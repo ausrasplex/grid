@@ -11,6 +11,7 @@ import { TextArea } from "./shared";
 export interface BrandJson {
   id: string;
   name: string;
+  logoUrl: string | null;
   website: string | null;
   supportUrl: string | null;
   supportPhone: string | null;
@@ -50,6 +51,8 @@ export function BrandCard({ brand, canEdit }: { brand: BrandJson; canEdit: boole
       }
     >
       <div className="flex flex-col">
+        {/* The maker's logo, added on Settings › Brands. */}
+        {brand.logoUrl && <img src={brand.logoUrl} alt={`${brand.name} logo`} className="mb-3 h-14 w-auto max-w-40 self-start rounded-md bg-white object-contain p-1" />}
         {rows.length ? (
           rows.map((row) => (
             <a

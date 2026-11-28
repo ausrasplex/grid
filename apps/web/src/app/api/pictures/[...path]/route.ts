@@ -9,6 +9,9 @@
 //   POST   /api/pictures/client/<clientId>                a client's photo
 //   POST   /api/pictures/business/<businessId>            a client business's logo
 //   DELETE /api/pictures/client/<id>, /business/<id>
+//   GET    /api/pictures/brands/<companyId>/<file>.jpg    a brand's logo (Settings › Brands): anyone in that business
+//   POST   /api/pictures/brand/<brandId>                  a brand's logo (Add and change materials)
+//   DELETE /api/pictures/brand/<brandId>
 //
 // Uploads return { pictureUrl }. Old pictures are deleted from disk straight away.
 import { Readable } from "node:stream";
@@ -17,6 +20,7 @@ import { can, isHttpError } from "@grid/core";
 import { MAX_UPLOAD_BYTES, db, openAvatar } from "@grid/db";
 import { businessPicture, removeBusinessPicture, uploadBusinessPicture } from "@grid/block-companies";
 import { canSeeClientPicture, setClientPicture, type PictureOwner } from "@grid/block-clients";
+import { canSeeBrandLogo, setBrandLogo } from "@grid/block-materials";
 import { pictureFromLogo } from "@grid/block-templates";
 import { getContext } from "@/lib/context";
 import { getSessionUserId } from "@/lib/session";
@@ -49,6 +53,10 @@ export async function GET(_request: Request, { params }: Params) {
   } else if (folder === "clients") {
     const ctx = await getContext();
     allowed = !!ctx && ctx.companyId === ownerId && can(ctx, "clients.view") && (await canSeeClientPicture(ctx, key));
+  } else if (folder === "brands") {
+    // A maker's logo isn't private: anyone in the business (asset pages show it too).
+    const ctx = await getContext();
+    allowed = !!ctx && ctx.companyId === ownerId && (await canSeeBrandLogo(ctx, key));
   }
   if (!allowed) return fail(404, "Not found");
 
@@ -81,6 +89,10 @@ async function changeTarget(path: string[]) {
     if (!can(ctx, "clients.edit")) return { error: fail(403, "You can't change clients") } as const;
     return { ctx, kind: kind as PictureOwner, id } as const;
   }
+  if (kind === "brand" && isId(id) && !rest.length) {
+    if (!can(ctx, "materials.manage")) return { error: fail(403, "You can't change brands") } as const;
+    return { ctx, kind: "brand", id } as const;
+  }
   return { error: fail(404, "Not found") } as const;
 }
 
@@ -108,13 +120,20 @@ export async function POST(request: NextRequest, { params }: Params) {
   }
   if (!file) return fail(400, "No picture was sent");
   const data = Buffer.from(await file.arrayBuffer());
-  return run(() => (target.kind === "company" ? uploadBusinessPicture(target.ctx, data) : setClientPicture(target.ctx, target.kind, target.id, data)));
+  return run(() =>
+    target.kind === "company"
+      ? uploadBusinessPicture(target.ctx, data)
+      : target.kind === "brand"
+        ? setBrandLogo(target.ctx, target.id, data)
+        : setClientPicture(target.ctx, target.kind, target.id, data),
+  );
 }
 
 export async function DELETE(_request: NextRequest, { params }: Params) {
   const target = await changeTarget((await params).path);
   if ("error" in target) return target.error;
   return run(async () => {
+    if (target.kind === "brand") return setBrandLogo(target.ctx, target.id, null);
     if (target.kind !== "company") return setClientPicture(target.ctx, target.kind, target.id, null);
     await removeBusinessPicture(target.ctx);
     await pictureFromLogo(target.ctx.companyId!, target.ctx.userId);

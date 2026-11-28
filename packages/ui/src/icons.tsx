@@ -51,6 +51,7 @@ import {
   Shield,
   User,
   Users,
+  Tag,
   type LucideIcon,
 } from "lucide-react";
 
@@ -104,6 +105,7 @@ export const ICONS: Record<string, LucideIcon> = {
   shield: Shield,
   user: User,
   users: Users,
+  tag: Tag,
 };
 
 export function Icon({ name, className }: { name?: string; className?: string }) {

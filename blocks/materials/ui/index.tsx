@@ -1,6 +1,7 @@
 // Materials pages (docs/materials-block.md §1).
 //   /materials        the list: search, trades, brands, add (Settings › Materials)
 //   /materials/<id>   one material: its picture and details, and the rest of its family
+//   /brands           Settings › Brands (shown at /brands, drawn here at /materials/brands)
 
 import { can, notFound, type RequestContext } from "@grid/core";
 import { Alert, List, PageHeader, Section, Stack, type BlockPages, rowLines } from "@grid/ui";
@@ -8,6 +9,7 @@ import { listBrands, listMaterials, materialPage } from "../service";
 import { tradeName } from "../trades";
 import { materialMeta } from "../words";
 import { MaterialActions } from "./MaterialActions";
+import { BrandsPage } from "./Brands";
 import { Materials } from "./Materials";
 import { MaterialPicture, photoUrl } from "./shared";
 
@@ -17,6 +19,10 @@ export const pages: BlockPages = {
     if (first) return <MaterialPage ctx={ctx} materialId={first} />;
     const [materials, brands] = await Promise.all([listMaterials(ctx), listBrands(ctx)]);
     return <Materials initial={materials} initialBrands={brands} canManage={can(ctx, "materials.manage")} />;
+  },
+  brands: async ({ ctx, params }) => {
+    if (!can(ctx, "materials.view") || params.length) throw notFound("Page not found");
+    return <BrandsPage initial={await listBrands(ctx)} canManage={can(ctx, "materials.manage")} />;
   },
 };
 

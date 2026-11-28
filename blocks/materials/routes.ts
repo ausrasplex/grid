@@ -1,7 +1,7 @@
 // HTTP routes, mounted at /api/materials.
 import type { Routes } from "@grid/core";
 import * as svc from "./service";
-import { brandSchema, brandSupportSchema, listQuery, materialSchema, sameQuery } from "./validation";
+import { brandDetailsSchema, brandSchema, brandSupportSchema, listQuery, materialSchema, sameQuery } from "./validation";
 
 const queryParams = (request: { query: URLSearchParams }) => Object.fromEntries(request.query);
 
@@ -15,6 +15,9 @@ export const routes: Routes = {
   "POST /brands": { permission: "materials.manage", handler: (ctx, request) => svc.saveBrand(ctx, null, brandSchema.parse(request.body)) },
   "PUT /brands/:id": { permission: "materials.manage", handler: (ctx, request) => svc.saveBrand(ctx, request.params.id!, brandSchema.parse(request.body)) },
   "PUT /brands/:id/support": { permission: "materials.manage", handler: (ctx, request) => svc.saveBrandSupport(ctx, request.params.id!, brandSupportSchema.parse(request.body)) },
+  // Settings › Brands: the name and the maker's details together.
+  "POST /brands/details": { permission: "materials.manage", handler: (ctx, request) => svc.saveBrandDetails(ctx, null, brandDetailsSchema.parse(request.body)) },
+  "PUT /brands/:id/details": { permission: "materials.manage", handler: (ctx, request) => svc.saveBrandDetails(ctx, request.params.id!, brandDetailsSchema.parse(request.body)) },
   "DELETE /brands/:id": { permission: "materials.manage", handler: (ctx, request) => svc.deleteBrand(ctx, request.params.id!) },
   "GET /:id": { permission: "materials.view", handler: (ctx, request) => svc.materialPage(ctx, request.params.id!) },
   "PUT /:id": { permission: "materials.manage", handler: (ctx, request) => svc.saveMaterial(ctx, request.params.id!, materialSchema.parse(request.body)) },
