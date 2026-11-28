@@ -143,7 +143,7 @@ export function BrandsSheet({ brands, onChanged, onClose }: { brands: BrandJson[
                   ) : (
                     <>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{brand.name}</span>
+                        <span className="block truncate font-semibold">{brand.name}</span>
                         <span className="block text-sm text-muted-foreground">
                           {brand.materials} {brand.materials === 1 ? "material" : "materials"}
                         </span>

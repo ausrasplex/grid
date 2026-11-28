@@ -342,7 +342,7 @@ export function SignoffLayer({
             <ul className="flex flex-col divide-y">
               {unmatched.map(([key, state]) => (
                 <li key={key} className="py-2">
-                  <span className="block font-medium">{state.by?.rowText || key}</span>
+                  <span className="block font-semibold">{state.by?.rowText || key}</span>
                   <span className="block text-sm text-muted-foreground">
                     Signed off by {state.by?.byName}, {state.by ? when(state.by.at) : ""}
                   </span>

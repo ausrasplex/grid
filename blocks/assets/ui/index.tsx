@@ -301,7 +301,7 @@ function History({ moves }: { moves: MoveJson[] }) {
       <ol className={rowLines}>
         {moves.map((move) => (
           <li key={move.id} className="flex flex-col gap-0.5 px-4 py-3 sm:px-5">
-            <span className="font-medium">
+            <span className="font-semibold">
               {MOVE_WORDS[move.move]}: {move.holder.text}
             </span>
             <span className="text-sm text-muted-foreground">{[move.by, when(move.at), move.until ? `until ${when(move.until)}` : "now"].join(" · ")}</span>

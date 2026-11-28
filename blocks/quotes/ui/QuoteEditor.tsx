@@ -1149,7 +1149,7 @@ function PriceBookPicker({
                 >
                   {item.favourite && <Star aria-label="Favourite" className="size-4 shrink-0 fill-current text-warning" />}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{item.name}</span>
+                    <span className="block truncate font-semibold">{item.name}</span>
                     <span className="block text-sm text-muted-foreground">
                       {item.kind === "LABOUR" ? "Labour" : "Material"} · {shown(item)} / {item.unit}{item.brand ? ` · ${item.brand}` : ""}
                     </span>
@@ -1439,9 +1439,9 @@ function SentDetails({ quote }: { quote: QuoteJson }) {
       <Section flush title="Sent versions">
         <ul className={rowLines}>
           {[...quote.revisions].reverse().map((revision) => (
-            <li key={revision.id} className="flex min-h-touch-lg items-center gap-3 px-4 py-2 sm:px-5">
+            <li key={revision.id} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 sm:px-5">
               <span className="min-w-0 flex-1">
-                <span className="block font-medium">Rev {revision.label}</span>
+                <span className="block font-semibold">Rev {revision.label}</span>
                 <span className="block truncate text-sm text-muted-foreground">
                   {when(revision.sentAt)} · {revision.sentTo ? `Emailed to ${revision.sentTo}` : "Sent by you"} · {revision.sentBy}
                 </span>

@@ -43,7 +43,7 @@ export function ShareCard({ projectId, hasClient }: { projectId: string; hasClie
       <div className="flex items-start gap-3">
         <Link2 className="mt-0.5 size-5 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
-          <h2 className="font-semibold">The client&apos;s link</h2>
+          <h2 className="text-lg font-semibold leading-tight">The client&apos;s link</h2>
           {share ? (
             <p className="text-sm text-muted-foreground">
               {[share.expiresAt ? `Works until ${day(share.expiresAt)}` : "No end date", share.lastOpenedAt ? `opened ${share.openCount} time${share.openCount === 1 ? "" : "s"}, last ${day(share.lastOpenedAt)}` : "not opened yet"].join(" · ")}

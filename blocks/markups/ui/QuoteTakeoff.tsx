@@ -182,7 +182,7 @@ export function QuoteTakeoff({ initial, canEditIcons, customIcons, groupColours 
                       </span>
                     )}
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">
+                      <span className="block truncate font-semibold">
                         {row.label} <span className="tabular-nums">× {row.count}</span>
                       </span>
                       <span className="block truncate text-sm text-muted-foreground">{row.priceItemId ? (names[row.priceItemId] ?? "Linked item") : "No price list item yet"}</span>

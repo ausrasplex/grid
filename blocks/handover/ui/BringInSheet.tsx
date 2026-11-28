@@ -6,7 +6,7 @@
 // by hand are listed but never touched.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, Button, Checkbox, FormActions, Sheet, SheetContent, api, useAction } from "@grid/ui";
+import { Alert, Button, Checkbox, FormActions, Sheet, SheetContent, api, groupLabel, useAction } from "@grid/ui";
 import { MaterialPicture } from "@grid/block-materials/components";
 import { finishLine } from "./shared";
 
@@ -58,7 +58,7 @@ function Row({ material, room, children, choice, ticked, onTick }: { material: M
 function Group({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-1">
-      <h3 className="text-sm font-bold tracking-wide text-muted-foreground uppercase">{title}</h3>
+      <h3 className={groupLabel}>{title}</h3>
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
       <ul className="divide-y overflow-hidden rounded-xl border">{children}</ul>
     </section>

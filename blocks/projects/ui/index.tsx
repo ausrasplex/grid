@@ -11,7 +11,7 @@
 
 import { redirect } from "next/navigation";
 import { can, notFound, type RequestContext } from "@grid/core";
-import { Alert, Badge, HomeTile, Icon, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
+import { Alert, Badge, HomeTile, Icon, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
 import { SiteDetails, SiteNotes } from "@grid/block-sites/components";
 import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/block-clients";
 import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
@@ -122,9 +122,9 @@ function BuildingsSection({ site, counts }: { site: SiteStructure; counts: Recor
             {building.kind === "MULTI" && building.levels.length > 0 ? (
               building.levels.map((level) => (
                 <li key={level.id}>
-                  <a href={siteHref(site.id, building.id, level.id)} className="flex min-h-touch items-center gap-3 px-4 py-2 hover:bg-muted sm:px-5">
+                  <a href={siteHref(site.id, building.id, level.id)} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted active:bg-muted sm:px-5">
                     <span className="w-12 shrink-0 rounded-md bg-muted py-1 text-center text-sm font-bold">{level.shortName}</span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{level.label}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">{level.label}</span>
                     {(counts[level.id] ?? 0) > 0 && <Badge variant="default">{counts[level.id]} active</Badge>}
                     <Icon name="chevron-right" className="size-5 text-muted-foreground" />
                   </a>
@@ -340,7 +340,7 @@ async function JobPage({
 
         {areas.length > 1 && (
           <section aria-label="Other work areas">
-            <h2 className="mb-2 px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Work areas</h2>
+            <h2 className={cn("mb-2 px-1", groupLabel)}>Work areas</h2>
             <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
               {areas.map((entry) => {
                 const on = same(entry, area);

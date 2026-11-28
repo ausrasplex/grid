@@ -252,7 +252,7 @@ export function Assets({ initial, categories, canManage, userId }: { initial: As
         ) : (
           groups.map((group) => (
             <section key={group.key} className="flex flex-col gap-3">
-              <h2 className="text-lg font-bold">
+              <h2 className="text-lg font-semibold leading-tight">
                 {group.name}
                 <span className="ml-2 text-sm font-medium text-muted-foreground">{group.rows.length}</span>
               </h2>

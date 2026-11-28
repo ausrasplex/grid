@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Pin } from "lucide-react";
-import { Alert, Grid, Icon, Section, api, cn, useAction } from "@grid/ui";
+import { Alert, Grid, Icon, RowIcon, Section, api, cn, useAction } from "@grid/ui";
 import type { SettingsSection } from "@/components/AppShell";
 
 export function SettingsSections({ sections, pinned: initial }: { sections: SettingsSection[]; pinned: string[] }) {
@@ -60,13 +60,13 @@ function SettingsRow({ item, pinned, onPin }: { item: SettingsSection["items"][n
     <li className="relative">
       <a href={item.href} className={cn("flex min-h-touch-lg items-center gap-3 rounded-lg bg-muted py-3 pr-24 pl-3 transition-colors sm:pl-4", HOVER)}>
         {item.icon && (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground [&_svg]:size-5">
+          <RowIcon>
             <Icon name={item.icon} />
-          </span>
+          </RowIcon>
         )}
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{item.label}</span>
-          {item.description && <span className="block truncate text-sm text-muted-foreground">{item.description}</span>}
+          <span className="block truncate font-semibold">{item.label}</span>
+          {item.description && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{item.description}</span>}
         </span>
       </a>
       {/* Its own button, beside the link rather than inside it. */}

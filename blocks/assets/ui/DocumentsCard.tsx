@@ -165,7 +165,7 @@ export function DocumentsCard({ assetId, assetName, documents, pieces, copies, c
         {groups.map((group) => (
           <section key={group.partId ?? "asset"} className="flex flex-col gap-1">
             {groups.length > 1 && (
-              <h3 className="flex items-center gap-2 font-bold">
+              <h3 className="flex items-center gap-2 font-semibold">
                 {group.isPiece && <Puzzle className="size-4 text-muted-foreground" />}
                 {group.name}
                 <span className="text-xs font-semibold text-muted-foreground">{group.documents.length}</span>

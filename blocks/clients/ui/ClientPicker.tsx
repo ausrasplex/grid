@@ -135,7 +135,7 @@ export function ClientPicker({
                         setOpen(false);
                       }}
                     >
-                      <span className="font-medium">{row.name}</span>
+                      <span className="font-semibold">{row.name}</span>
                       <span className="truncate text-sm text-muted-foreground">{[roleAt(row), row.contactName, row.email, row.address].filter(Boolean).join(" · ") || "No details yet"}</span>
                     </button>
                   </li>
@@ -320,7 +320,7 @@ function BusinessField({ value, onChange }: { value: BusinessJson | null; onChan
             {rows.slice(0, 6).map((row) => (
               <li key={row.id}>
                 <button type="button" onClick={() => pick(row)} className="flex min-h-touch w-full flex-col justify-center px-2 py-1.5 text-left hover:bg-muted">
-                  <span className="font-medium">{row.name}</span>
+                  <span className="font-semibold">{row.name}</span>
                   <span className="text-sm text-muted-foreground">{row.peopleCount === 1 ? "1 person" : `${row.peopleCount} people`}</span>
                 </button>
               </li>

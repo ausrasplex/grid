@@ -8,7 +8,7 @@
 // lost gets Recovered first, which checks it in wherever it is now.
 import { useEffect, useState } from "react";
 import { AlertTriangle, ArrowRightLeft, Hand, LogIn, LogOut, PackageCheck, SearchX } from "lucide-react";
-import { Alert, Button, Field, FormActions, Label, Segmented, SelectField, Sheet, SheetContent, api, useAction } from "@grid/ui";
+import { Alert, Button, Field, FormActions, Label, Segmented, SelectField, Sheet, SheetContent, api, groupLabel, useAction } from "@grid/ui";
 import { FaultSheet, LostSheet, type OpenFault } from "./ReportSheets";
 import { dropParam } from "./Sightings";
 import type { AssetJson } from "./shared";
@@ -273,7 +273,7 @@ export function CustodyActions({
 
   return (
     <section className="flex flex-col gap-2" aria-label="Actions">
-      <h2 className="text-sm font-bold tracking-wide text-muted-foreground uppercase">Actions</h2>
+      <h2 className={groupLabel}>Actions</h2>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
         {lost && canReport ? (
           <Button onClick={() => setOpen("recover")}>

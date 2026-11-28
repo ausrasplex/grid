@@ -32,6 +32,12 @@ The design canvas (https://claude.ai/artifact/TB5DBAto6SHu9pQWoxQTer, on claude.
 - **Button words don't repeat their section (decided Nov 2026):** a button in a section's heading or card says **+ Add**, not "Add note" under Site notes or "Add rate" under Tax rates. Its `aria-label` keeps the full words ("Add a site note") for screen readers. Where several different things can be added side by side ("Add photos", "Add note"), the words stay.
 - **Home screen:** one "On site now" card with a single main action, and one **Next up** list (max 3–4 items, most urgent first, coloured dot per item, "See all"). There's no stats row, quick-action grid or activity feed on Home.
 - **Type:** the system font. Compact headers: title, then a small muted meta line.
+- **Type that matches (decided Nov 2026, UI Tweaks):** things meant to look alike use the same type, set in `@grid/ui`:
+  - **Card titles** `text-lg font-semibold` (`Section` title, a hand-made card's heading, a group of cards' heading such as an asset location). Handover rooms show in normal case on screen ("Kitchen"); only the PDF puts them in capitals.
+  - **Headings inside a card** ("Routines", "Log", a site note's title, form sub-headings): `font-semibold`, body size.
+  - **Small labels over a group** ("WORK AREAS", "ON THIS PHONE", a trade on the handover list): `groupLabel`, `text-xs font-semibold` in spaced capitals, muted.
+  - **Row titles** `font-semibold` everywhere, in cards, pickers and sheets alike (`TapRow`, `LinkRow`, Settings buttons, hand-built rows); the **meta line** under them `text-sm text-muted-foreground`. A picked value shown inside a picker box, and labels beside switches and tick boxes, stay `font-medium` like other form labels.
+  - **Icon tiles** at the start of a row are one size, 40 px (`RowIcon`). Rows are 12 px top and bottom (`py-3`) at least 52 px tall.
 - **Phone bottom bar:** see `navigation.md` §5 (yellow top bar on the active item, raised Scan button).
 - **Touch:** 44 px minimum targets; 48–54 px for main buttons.
 - **Scrolling on phone and tablet:** no visible scrollbars. Anything that scrolls shows it instead:

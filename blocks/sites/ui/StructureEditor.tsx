@@ -161,10 +161,10 @@ function LevelRow({
 }) {
   const move = (direction: "up" | "down") => run(() => api(`/sites/levels/${level.id}/move`, { body: { direction } }));
   return (
-    <li className="flex min-h-touch-lg items-center gap-3 px-4 py-2 sm:px-5">
+    <li className="flex min-h-touch-lg items-center gap-3 px-4 py-3 sm:px-5">
       <span className="w-12 shrink-0 rounded-md bg-muted py-1 text-center text-sm font-bold">{level.shortName}</span>
       <span className="min-w-0 flex-1 truncate">
-        <span className="font-medium">{level.name}</span>
+        <span className="font-semibold">{level.name}</span>
         {level.use && <span className="text-muted-foreground"> · {level.use}</span>}
       </span>
       {editable && (

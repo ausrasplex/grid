@@ -27,6 +27,7 @@ import {
   api,
   buttonVariants,
   cn,
+  groupLabel,
 } from "@grid/ui";
 import { MaterialPicker, MaterialPicture, type MaterialJson } from "@grid/block-materials/components";
 import { tradeName } from "@grid/block-materials/trades";
@@ -143,11 +144,11 @@ export function HandoverList({
             )}
             {view.groups.map((group) => (
               <section key={group.trade} className="flex flex-col gap-3" aria-label={printed(group.trade)}>
-                {view.groups.length > 1 && <h2 className="text-sm font-bold tracking-wide text-muted-foreground uppercase">{printed(group.trade)}</h2>}
+                {view.groups.length > 1 && <h2 className={groupLabel}>{printed(group.trade)}</h2>}
                 {group.rooms.map((room) => (
                   <div key={room.room ?? ""} className="overflow-hidden rounded-xl bg-card">
                     <div className="flex min-h-touch items-center gap-2 border-b px-4 sm:px-5">
-                      <h3 className="flex-1 font-bold tracking-wide uppercase">{room.room ?? "General"}</h3>
+                      <h3 className="flex-1 text-lg font-semibold leading-tight">{room.room ?? "General"}</h3>
                       {canEdit && (
                         <Button variant="ghost" onClick={() => setOpen({ kind: "pick", room: room.room })} aria-label={`Add to ${room.room ?? "General"}`}>
                           <Plus /> Add

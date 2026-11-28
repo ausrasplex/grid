@@ -259,7 +259,25 @@ export function Avatar({ name, src, className }: { name: string; src?: string | 
   );
 }
 
-/** A tappable list row that navigates (settings-style), with a chevron. */
+/**
+ * Type for headings, the same everywhere (decided Nov 2026, UI Tweaks):
+ *   - card titles: CardTitle / Section title, `text-lg font-semibold`;
+ *   - a heading inside a card ("Routines", a note's title): `font-semibold`;
+ *   - a small label over a group of cards or rows ("WORK AREAS", "ON THIS PHONE"): groupLabel.
+ * Row titles are `font-semibold`, their meta line `text-sm text-muted-foreground`.
+ */
+export const groupLabel = "text-xs font-semibold tracking-wide text-muted-foreground uppercase";
+
+/** The square icon tile at the start of a row (jobs, sites, Settings, Name & address): the same size everywhere. */
+export function RowIcon({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span aria-hidden className={cn("flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground [&_svg]:size-5", className)}>
+      {children}
+    </span>
+  );
+}
+
+/** A tappable list row that navigates (settings-style), with a chevron. Same text as TapRow. */
 export function LinkRow({ href, icon, label, description }: { href: string; icon?: ReactNode; label: string; description?: string }) {
   return (
     <li>
@@ -267,10 +285,10 @@ export function LinkRow({ href, icon, label, description }: { href: string; icon
         href={href}
         className="flex min-h-touch-lg items-center gap-3 px-4 py-3 transition-colors hover:bg-muted active:bg-muted sm:px-5"
       >
-        {icon && <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground [&_svg]:size-5">{icon}</span>}
+        {icon && <RowIcon>{icon}</RowIcon>}
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{label}</span>
-          {description && <span className="block truncate text-sm text-muted-foreground">{description}</span>}
+          <span className="block truncate font-semibold">{label}</span>
+          {description && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{description}</span>}
         </span>
         <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
       </a>
