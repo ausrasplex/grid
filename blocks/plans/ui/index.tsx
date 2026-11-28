@@ -4,6 +4,7 @@
 //   slot "plans.viewer"                 other Blocks draw on the sheet (markups, photo pins)
 //   panel "job.area"                    "Plans · 24 sheets", and the sheets for the level you're on
 
+import { rowLines } from "@grid/ui";
 import { FileStack } from "lucide-react";
 import { can, isHttpError } from "@grid/core";
 import type { BlockPages, BlockPanels, PlanViewerPanelProps, PublicPages } from "@grid/ui";
@@ -83,7 +84,7 @@ export const panels: BlockPanels = {
           <span className="text-sm text-muted-foreground">{total ? `${total} sheet${total === 1 ? "" : "s"}` : "Upload plans"}</span>
         </a>
         {list.length > 0 && (
-          <ul className="divide-y border-t">
+          <ul className={rowLines}>
             {list.slice(0, 5).map((item) => (
               <li key={item.id}>
                 <a href={`/plans/sheet/${item.id}`} className="flex min-h-touch items-center gap-3 px-4 py-2 hover:bg-muted">

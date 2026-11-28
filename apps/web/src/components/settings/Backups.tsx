@@ -21,6 +21,7 @@ import {
   formatBytes,
   useAction,
   useApi,
+  rowLines,
 } from "@grid/ui";
 
 interface Settings {
@@ -136,7 +137,7 @@ export function Backups({ initial }: { initial: Settings }) {
         ) : (
           <>
             <Alert variant="error">{action.error}</Alert>
-            <ul className="divide-y">
+            <ul className={rowLines}>
               {data.runs.map((run) => {
                 const gone = !!run.deletedAt;
                 const total = run.dbBytes + run.mediaBytes;

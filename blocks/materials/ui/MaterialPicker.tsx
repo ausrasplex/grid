@@ -58,7 +58,7 @@ export function MaterialPicker({
             </Button>
           )}
           {rows && rows.length === 0 ? (
-            <EmptyState title={query ? "Nothing matches" : "No materials yet"}>{canAdd ? "Add it as a new material." : "Ask an Owner or Foreman to add it."}</EmptyState>
+            <EmptyState padded={false} title={query ? "Nothing matches" : "No materials yet"}>{canAdd ? "Add it as a new material." : "Ask an Owner or Foreman to add it."}</EmptyState>
           ) : (
             <List>
               {(rows ?? []).map((row) => (

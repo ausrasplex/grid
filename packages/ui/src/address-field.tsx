@@ -16,7 +16,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Building2, Home, MapPin } from "lucide-react";
-import { AUSTRALIAN_STATES, formatAddress, isEmptyAddress, parseAddress, type Address } from "@grid/core";
+import { AUSTRALIAN_STATES, capitalWords, formatAddress, isEmptyAddress, parseAddress, type Address } from "@grid/core";
 import { api } from "./api";
 import { NativeSelect } from "./components/native-select";
 import { Input } from "./components/input";
@@ -265,7 +265,12 @@ export function AddressField({
           send(parseAddress(event.target.value), event.target.value);
         }}
         onFocus={() => rows.length && setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onBlur={() => {
+          setTimeout(() => setOpen(false), 150);
+          // Capital first letters, as it'll be saved ("12 george st" → "12 George St").
+          const capitals = capitalWords(text);
+          if (capitals !== text) send(withCapitals(value), capitals);
+        }}
         onKeyDown={(event) => {
           if (!showing) return;
           if (event.key === "ArrowDown") (event.preventDefault(), setActive((current) => Math.min(rows.length - 1, current + 1)));
@@ -317,12 +322,20 @@ export function AddressField({
 
 const STATE_OPTIONS = AUSTRALIAN_STATES.map((state) => ({ value: state.short, label: state.short }));
 
+/** An address with capital first letters on its street and suburb (the server saves it so too). */
+const withCapitals = (address: Address): Address => ({ ...address, street: capitalWords(address.street), suburb: capitalWords(address.suburb) });
+
 /** The parts under the box: street across the top, then suburb, state and postcode. Changing one keeps the rest. */
 function AddressParts({ label, value, onChange }: { label: string; value: Address; onChange: (address: Address) => void }) {
   const auto = useId();
   // Changing a part by hand: it's no longer exactly the Google place.
   const set = (part: "street" | "suburb" | "state" | "postcode") => (event: { target: { value: string } }) =>
     onChange({ ...value, [part]: event.target.value, placeId: null, latitude: null, longitude: null });
+  // Capital first letters when leaving the box, as it'll be saved.
+  const capitals = () => {
+    const fixed = withCapitals(value);
+    if (fixed.street !== value.street || fixed.suburb !== value.suburb) onChange(fixed);
+  };
   const states = value.state && !STATE_OPTIONS.some((option) => option.value === value.state) ? [...STATE_OPTIONS, { value: value.state, label: value.state }] : STATE_OPTIONS;
   const part = (id: string, text: string, input: React.ReactNode, className?: string) => (
     <div className={cn("flex flex-col gap-1", className)}>
@@ -334,8 +347,8 @@ function AddressParts({ label, value, onChange }: { label: string; value: Addres
   );
   return (
     <div role="group" aria-label={`${label} in parts`} className="grid grid-cols-[1fr_6rem] gap-2 rounded-xl bg-muted/40 p-3 sm:grid-cols-[1fr_6rem_6rem]">
-      {part("street", "Street", <Input id={`${auto}-street`} value={value.street} onChange={set("street")} autoComplete="off" />, "col-span-2 sm:col-span-3")}
-      {part("suburb", "Suburb", <Input id={`${auto}-suburb`} value={value.suburb} onChange={set("suburb")} autoComplete="off" />, "col-span-2 sm:col-span-1")}
+      {part("street", "Street", <Input id={`${auto}-street`} value={value.street} onChange={set("street")} onBlur={capitals} autoComplete="off" />, "col-span-2 sm:col-span-3")}
+      {part("suburb", "Suburb", <Input id={`${auto}-suburb`} value={value.suburb} onChange={set("suburb")} onBlur={capitals} autoComplete="off" />, "col-span-2 sm:col-span-1")}
       {part("state", "State", <NativeSelect id={`${auto}-state`} options={states} value={value.state} placeholder="State" onChange={set("state")} />)}
       {part("postcode", "Postcode", <Input id={`${auto}-postcode`} value={value.postcode} onChange={set("postcode")} inputMode="numeric" autoComplete="off" />)}
     </div>

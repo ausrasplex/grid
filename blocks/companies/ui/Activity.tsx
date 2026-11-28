@@ -4,7 +4,7 @@
 // address, newest first, a day at a time. Tap a row for the details.
 
 import { useEffect, useState } from "react";
-import { Alert, Button, EmptyState, Loading, PageHeader, Section, SelectField, Stack, api, describeDevice } from "@grid/ui";
+import { Alert, Button, EmptyState, Loading, PageHeader, Section, SelectField, Stack, api, describeDevice, rowLines } from "@grid/ui";
 
 export interface ActivityJson {
   id: string;
@@ -77,13 +77,13 @@ export function Activity({ people }: { people: { id: string; name: string }[] })
         {rows === null ? (
           <Loading rows={6} />
         ) : rows.length === 0 ? (
-          <Section>
+          <Section flush>
             <EmptyState title="Nothing yet">Changes show here as people use Grid.</EmptyState>
           </Section>
         ) : (
           days.map((group) => (
             <Section key={group.label} title={group.label} flush>
-              <ul className="divide-y">
+              <ul className={rowLines}>
                 {group.rows.map((row) => (
                   <li key={row.id}>
                     <button

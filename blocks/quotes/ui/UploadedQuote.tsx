@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { FileText } from "lucide-react";
-import { Alert, Button, PageHeader, Section, Stack, api, buttonVariants, cn, useAction } from "@grid/ui";
+import { Alert, Button, PageHeader, Section, Stack, api, buttonVariants, cn, useAction, rowLines } from "@grid/ui";
 import { formatMoney } from "../money";
 import { AnswerSheet, type QuoteJson } from "./QuoteEditor";
 import { StatusBadge } from "./StatusBadge";
@@ -40,11 +40,11 @@ export function UploadedQuote({ quote, canAnswer }: { quote: UploadedQuoteJson; 
           </span>
         </a>
         <Section title="Details" flush>
-          <dl className="divide-y">
+          <dl className={rowLines}>
             {rows
               .filter(([, value]) => value)
               .map(([label, value]) => (
-                <div key={label} className="flex gap-4 px-4 py-3 sm:px-5">
+                <div key={label} className="flex gap-4 px-4 py-3.5 sm:gap-6 sm:px-5">
                   <dt className="w-28 shrink-0 text-muted-foreground">{label}</dt>
                   <dd className="min-w-0 flex-1">{value}</dd>
                 </div>

@@ -6,29 +6,23 @@ import { Plus } from "lucide-react";
 import { ActionButton, EmptyState, List, PageHeader, Scroller, SearchInput, Section, Stack, api, cn } from "@grid/ui";
 import { MATERIAL_TRADES, tradeName } from "../trades";
 import { materialMeta } from "../words";
-import { BrandChips, BrandsSheet, type BrandFilter } from "./Brands";
+import { BrandChips, type BrandFilter } from "./Brands";
 import { MaterialSheet } from "./MaterialSheet";
 import { MaterialPicture, type BrandJson, type MaterialJson } from "./shared";
 
 export function Materials({ initial, initialBrands, canManage }: { initial: MaterialJson[]; initialBrands: BrandJson[]; canManage: boolean }) {
   const [rows, setRows] = useState(initial);
   const [query, setQuery] = useState("");
-  const [brands, setBrands] = useState(initialBrands);
+  const brands = initialBrands;
   const [brand, setBrand] = useState<BrandFilter>("ALL");
   const [trade, setTrade] = useState("ALL");
   const [adding, setAdding] = useState<Partial<MaterialJson> | null>(null);
-  const [managingBrands, setManagingBrands] = useState(false);
 
   const load = async () => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
     if (brand !== "ALL") params.set("brand", brand);
     setRows(await api<MaterialJson[]>(`/materials?${params}`));
-  };
-  const loadBrands = async () => {
-    const next = await api<BrandJson[]>("/materials/brands");
-    setBrands(next);
-    if (brand !== "ALL" && brand !== "none" && !next.some((entry) => entry.id === brand)) setBrand("ALL");
   };
   useEffect(() => {
     const timer = setTimeout(() => void load().catch(() => {}), 200);
@@ -69,7 +63,7 @@ export function Materials({ initial, initialBrands, canManage }: { initial: Mate
             ))}
           </Scroller>
         )}
-        <BrandChips brands={brands} value={brand} onChange={setBrand} onManage={canManage ? () => setManagingBrands(true) : undefined} />
+        <BrandChips brands={brands} value={brand} onChange={setBrand} manageHref={canManage ? "/brands" : undefined} />
         <Section flush>
           {shown.length === 0 ? (
             <EmptyState title={filtered ? "Nothing matches" : "No materials yet"}>
@@ -105,7 +99,6 @@ export function Materials({ initial, initialBrands, canManage }: { initial: Mate
           onOpen={(existing) => (window.location.href = `/materials/${existing.id}`)}
         />
       )}
-      {managingBrands && <BrandsSheet brands={brands} onChanged={async () => void (await Promise.all([loadBrands(), load()]))} onClose={() => setManagingBrands(false)} />}
     </>
   );
 }

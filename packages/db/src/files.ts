@@ -402,7 +402,7 @@ export async function removeAvatar(key: string) {
 // ---------------------------------------------------------------------
 // Business pictures and client pictures: the same small square JPEGs,
 // kept at pictures/<folder>/<random>.jpg on the row that owns them
-// (Company.logoKey, Client.photoKey, ClientBusiness.logoKey). Served by
+// (Company.logoKey, Client.photoKey, ClientBusiness.logoKey, MaterialBrand.logoKey). Served by
 // /api/pictures/<folder>/<file>, which checks who may see them.
 // ---------------------------------------------------------------------
 
@@ -410,6 +410,7 @@ export async function removeAvatar(key: string) {
 export const pictureFolder = {
   company: (companyId: string) => `company/${companyId}`,
   clients: (companyId: string) => `clients/${companyId}`,
+  brands: (companyId: string) => `brands/${companyId}`,
 };
 
 /** Makes a square picture and stores it in `folder`. Returns the new key. */

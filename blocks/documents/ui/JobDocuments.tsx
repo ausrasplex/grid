@@ -115,7 +115,7 @@ export function JobDocuments({ job, initial, permissions }: { job: { id: string;
         <SearchResults query={query} projectId={job.id} />
 
         {total === 0 && !permissions.upload ? (
-          <Section>
+          <Section flush>
             <EmptyState title="No documents yet">Nobody has added documents to this job yet.</EmptyState>
           </Section>
         ) : (

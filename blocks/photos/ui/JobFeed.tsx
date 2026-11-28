@@ -18,6 +18,7 @@ import {
   SheetContent,
   api,
   cn,
+  groupLabel,
   useAction,
 } from "@grid/ui";
 import type { FeedItem, NoteItem, PhotoItem } from "../service";
@@ -187,7 +188,7 @@ export function JobFeed({ job, areas, area, initial, canAdd, canManage, userId }
 
         {pending.length > 0 && (
           <div>
-            <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">On this phone</h3>
+            <h3 className={cn("mb-2", groupLabel)}>On this phone</h3>
             <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10">
               {pending.map((upload) => (
                 <div key={upload.id} className="relative aspect-square overflow-hidden rounded-md bg-muted">
@@ -203,13 +204,13 @@ export function JobFeed({ job, areas, area, initial, canAdd, canManage, userId }
         )}
 
         {groups.length === 0 && pending.length === 0 ? (
-          <EmptyState title={tag === "ALL" ? "Nothing here yet" : `No ${tag === "BEFORE" ? "before" : "after"} photos yet`}>
+          <EmptyState padded={false} title={tag === "ALL" ? "Nothing here yet" : `No ${tag === "BEFORE" ? "before" : "after"} photos yet`}>
             {writable ? "Photos and notes you add show here, newest first." : undefined}
           </EmptyState>
         ) : (
           groups.map((group) => (
             <div key={group.label}>
-              <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{group.label}</h3>
+              <h3 className={cn("mb-2", groupLabel)}>{group.label}</h3>
               <DayItems
                 items={group.items}
                 areas={areas}

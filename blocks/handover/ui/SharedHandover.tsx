@@ -4,7 +4,7 @@
 // PDF gets the same landscape PDF. Nothing to change, so no browser code.
 
 import { Download, ExternalLink, Package } from "lucide-react";
-import { buttonVariants, cn } from "@grid/ui";
+import { buttonVariants, cn, groupLabel, rowLines } from "@grid/ui";
 import type { PrintLine, ScheduleModel } from "../pdf";
 
 export interface SharedHandoverJson {
@@ -87,11 +87,11 @@ export function SharedHandover({ view }: { view: SharedHandoverJson }) {
       {model.sections.length === 0 && <p className="text-muted-foreground">Nothing on the list yet.</p>}
       {model.sections.map((section) => (
         <section key={section.trade} className="flex flex-col gap-3" aria-label={section.name}>
-          {model.sections.length > 1 && <h2 className="text-sm font-bold tracking-wide text-muted-foreground uppercase">{section.name}</h2>}
+          {model.sections.length > 1 && <h2 className={groupLabel}>{section.name}</h2>}
           {section.rooms.map((room) => (
             <div key={room.room ?? ""} className="overflow-hidden rounded-xl border bg-card">
               <h3 className="border-b bg-muted px-4 py-2.5 font-bold tracking-wide uppercase">{room.room ?? "General"}</h3>
-              <ul className="divide-y">
+              <ul className={rowLines}>
                 {room.lines.map((line) => (
                   <Line key={line.id} line={line} base={base} showQty={model.showQty} />
                 ))}

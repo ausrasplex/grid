@@ -103,7 +103,7 @@ Clients can open and download their handover sheet themselves, without Grid: a p
 ## 4. Data
 
 - `MaterialBrand` (was `PriceBrand`): `companyId`, `name`, `deletedAt`.
-- `MaterialBrand`: `companyId`, `name`, and (decided Nov 2026, for Assets) the maker's `website?`, `supportUrl?`, `supportPhone?`, `supportEmail?`, `notes?`, set once on the brand card of any asset of that make (`PUT /api/materials/brands/<id>/support`, `materials.manage`). Typing a new make on an asset adds the brand (`brandForName`).
+- `MaterialBrand`: `companyId`, `name`, `logoKey?` (Settings › Brands), and (decided Nov 2026, for Assets) the maker's `website?`, `supportUrl?`, `supportPhone?`, `supportEmail?`, `notes?`, set once on the brand card of any asset of that make (`PUT /api/materials/brands/<id>/support`, `materials.manage`). Typing a new make on an asset adds the brand (`brandForName`).
 - `MaterialFamily`: `companyId`, `name`, `brandId?`, `deletedAt`.
 - `Material`: `companyId`, `name`, `itemType?`, `brandId?`, `familyId?`, `model?`, `finish?`, `size?`, `link?`, `trade`, `photoFileId?`, `swatch?` (hex colour), `notes?`, `catalogueModelId?`, `createdAt`, `updatedAt`, `deletedAt`.
 - `PriceItem.materialId?` (quotes).
@@ -118,6 +118,17 @@ Clients can open and download their handover sheet themselves, without Grid: a p
 1. **Materials core:** the list, brands and families, photos; the price list moved onto materials, with the data migration. **Done**, see "What part 1 built".
 2. **Handover Block:** the job's list (pick, rooms, quantities switch, swap finish), the landscape PDF, and the client's link. **Done**, see "What part 2 built".
 3. **Bring in from plans and from the accepted quote.** **Done**, see "What part 3 built".
+
+### Brands page (decided Nov 2026, UI Tweaks)
+
+Brands used to be a card at the top of Settings › Materials with an "Add brands" sheet, which made them look like a part of materials only and asked for brands before materials. But materials, the price list and assets all use the one Brands list, and an asset's brand carries the maker's support details. So brands have their own page.
+
+- **Settings › Brands** at `/brands`, beside Materials in the Business card (menu `materials.brands`, icon `tag`, `materials.view` to see, `materials.manage` to change). Still part of the core Materials Block: no new Block or permission. The page is drawn at `/materials/brands` and shown at `/brands` by a rewrite in `next.config.ts`, like `/sites/<site>`.
+- **Each brand** is a row with its **logo** (or its initials), name and "12 materials · clipsal.com". Tap it, or **Edit** in its ⋯ menu, for one sheet with the logo, name, website, support site, support phone and email, and notes. **Remove** hides it (`deletedAt`); its materials stay, without a brand. The header button just says **Add**. A search box shows once there are more than 8.
+- **Logos** (`MaterialBrand.logoKey`) are square pictures like client logos, kept whole: `pictures/brands/<companyId>/…`, served by `/api/pictures/brands/…` to anyone in the business (a maker's logo isn't private), changed with `POST`/`DELETE /api/pictures/brand/<id>` (`materials.manage`). The storage sweep knows them; deleting a business removes them. An asset's brand card shows the logo too.
+- **Brand names get capital first letters** when saved, like client and business names ("clipsal" → "Clipsal", "HPM" kept), from the form, the material sheet's "Add a new brand…" and a make typed on an asset.
+- **Settings › Materials** keeps the brand chips to filter by, with **Edit** going to Settings › Brands. With no brands yet the chips don't show. Adding a brand while adding a material or an asset works as before.
+- Routes: `POST /api/materials/brands/details` and `PUT /api/materials/brands/<id>/details` save the name and details together (`saveBrandDetails`); `listBrands` now returns each brand's logo and details.
 
 ### What part 1 built (Nov 2026)
 

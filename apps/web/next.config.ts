@@ -37,6 +37,8 @@ const config: NextConfig = {
       { source: "/s/:token", destination: "/p/plans/s/:token" },
       { source: "/h/:token", destination: "/p/handover/h/:token" },
       { source: "/verify", destination: "/p/signatures/verify" },
+      // Settings › Brands is drawn by the Materials Block (docs/materials-block.md "Brands page").
+      { source: "/brands", destination: "/materials/brands" },
       { source: "/verify/:code", destination: "/p/signatures/verify/:code" },
       // A site's pages (site, building, level) are drawn by the jobs Block
       // but shown at /sites/<site>/... (docs/navigation.md §8). /sites/new

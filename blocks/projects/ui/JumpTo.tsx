@@ -5,7 +5,7 @@
 // Enter jumps straight to it. Nothing typed shows your recent jobs.
 
 import { useEffect, useRef, useState } from "react";
-import { Badge, EmptyState, Icon, List, PageHeader, SearchInput, Section, Stack, api } from "@grid/ui";
+import { Badge, EmptyState, Icon, List, PageHeader, RowIcon, SearchInput, Section, Stack, api, cn, groupLabel } from "@grid/ui";
 import type { SearchResult } from "../service";
 
 interface Results {
@@ -66,7 +66,7 @@ export function JumpTo() {
           </Group>
         )}
         {response && query.trim() && !response.exact && !response.jobs.length && !response.sites.length && (
-          <Section>
+          <Section flush>
             <EmptyState title="Nothing found">Try a different number, or part of the street or client's name.</EmptyState>
           </Section>
         )}
@@ -78,7 +78,7 @@ export function JumpTo() {
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="mb-2 px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
+      <h2 className={cn("mb-2 px-1", groupLabel)}>{title}</h2>
       <Section flush>
         <List>{children}</List>
       </Section>
@@ -90,9 +90,9 @@ function Row({ result, highlight }: { result: SearchResult; highlight?: boolean 
   return (
     <li>
       <a href={result.href} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted active:bg-muted sm:px-5">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground [&_svg]:size-5">
+        <RowIcon>
           <Icon name={result.type === "job" ? "job" : "map"} />
-        </span>
+        </RowIcon>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate font-semibold">{result.title}</span>

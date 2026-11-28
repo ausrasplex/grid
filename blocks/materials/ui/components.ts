@@ -2,4 +2,5 @@
 export { MaterialPicker } from "./MaterialPicker";
 export { MaterialSheet } from "./MaterialSheet";
 export { BrandChips, type BrandFilter } from "./Brands";
+export { BrandLogo } from "./shared";
 export { MaterialPicture, photoUrl, uploadPhoto, type MaterialJson, type BrandJson } from "./shared";

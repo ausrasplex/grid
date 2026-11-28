@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { toOptionalAddress } from "@grid/core";
+import { capitalWords, capitalWordsOrNull, toOptionalAddress } from "@grid/core";
 
 const optText = (max: number) =>
   z
@@ -17,8 +17,8 @@ const optEmail = z.union([z.literal(""), z.string().trim().email("Check the emai
 
 export const clientSchema = z
   .object({
-    name: z.string().trim().min(1, "Give the client a name").max(160),
-    contactName: optText(160),
+    name: z.string().trim().min(1, "Give the client a name").max(160).transform(capitalWords),
+    contactName: optText(160).transform(capitalWordsOrNull),
     /** The business they work for (Honeywell), null for none; left out keeps it. */
     businessId: z.string().uuid().nullable().optional(),
     /** Their role there: "Project Manager". */
@@ -49,7 +49,7 @@ export type LeadSourceInput = z.infer<typeof leadSourceSchema>;
 
 export const businessSchema = z
   .object({
-    name: z.string().trim().min(1, "Give the business a name").max(160),
+    name: z.string().trim().min(1, "Give the business a name").max(160).transform(capitalWords),
     abn: optText(40),
     email: optEmail,
     phone: optText(40),

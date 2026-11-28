@@ -5,6 +5,7 @@
 // Blocks and where you land.
 
 import { useState, type ReactNode } from "react";
+import { capitalWords } from "@grid/core";
 import { Alert, Button, Field, Icon, Section, SelectField, api, cn, useAction } from "@grid/ui";
 import { tradeOptions } from "@grid/block-companies/trades";
 
@@ -41,6 +42,7 @@ export function SetupForm({ userName }: { userName: string }) {
             hint="Shown on your quotes. Leave it blank to use your own name. No ABN needed yet."
             value={name}
             onChange={(event) => setName(event.target.value)}
+            onBlur={() => setName((current) => capitalWords(current))}
           />
         </Section>
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { capitalWords } from "@grid/core";
 import { TRADE_IDS } from "./trades";
 import { cleanLink, cleanSwatch } from "./words";
 
@@ -30,7 +31,8 @@ export const materialSchema = z
   })
   .strict();
 
-export const brandSchema = z.object({ name: z.string().trim().min(1).max(60) }).strict();
+// Capital first letters, like client and business names ("clipsal" → "Clipsal", "HPM" kept).
+export const brandSchema = z.object({ name: z.string().trim().min(1).max(60).transform(capitalWords) }).strict();
 
 /** A web address, with https:// added when it's typed without ("makita.com.au/support"). */
 const link = z
@@ -50,6 +52,9 @@ export const brandSupportSchema = z
     notes: optText(2000),
   })
   .strict();
+
+/** Settings › Brands: the name and the maker's details in one form. */
+export const brandDetailsSchema = brandSupportSchema.extend(brandSchema.shape).strict();
 
 export const listQuery = z.object({
   q: z.string().optional(),
@@ -71,5 +76,6 @@ export const sameQuery = z.object({
 export type MaterialInput = z.infer<typeof materialSchema>;
 export type BrandInput = z.infer<typeof brandSchema>;
 export type BrandSupportInput = z.infer<typeof brandSupportSchema>;
+export type BrandDetailsInput = z.infer<typeof brandDetailsSchema>;
 export type ListQuery = z.infer<typeof listQuery>;
 export type SameQuery = z.infer<typeof sameQuery>;

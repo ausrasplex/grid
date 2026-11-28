@@ -109,7 +109,7 @@ export function PlacePicker({ value, onChange, hint }: { value: PlaceValue | nul
                     >
                       {row.kind === "MANAGED" ? <Building2 className="size-5 shrink-0 text-muted-foreground" /> : <Home className="size-5 shrink-0 text-muted-foreground" />}
                       <span className="min-w-0">
-                        <span className="block truncate font-medium">{row.name}</span>
+                        <span className="block truncate font-semibold">{row.name}</span>
                         {row.address !== row.name && <span className="block truncate text-sm text-muted-foreground">{row.address}</span>}
                       </span>
                     </button>

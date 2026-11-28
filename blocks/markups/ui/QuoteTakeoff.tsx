@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileStack, Loader2 } from "lucide-react";
-import { Alert, Badge, Button, Section, api, useAction, useQuoteTakeoff, type TakeoffLine } from "@grid/ui";
+import { Alert, Badge, Button, Section, api, useAction, useQuoteTakeoff, type TakeoffLine, rowLines } from "@grid/ui";
 import { iconLookup, type CustomIconRow, type GroupColours } from "../icons";
 import { IconGlyph } from "./IconGlyph";
 import type { JobIconsJson } from "./IconLayer";
@@ -169,7 +169,7 @@ export function QuoteTakeoff({ initial, canEditIcons, customIcons, groupColours 
           {rows.length === 0 ? (
             <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6">No icons on the plans yet. Open Plans, upload drawings, and place icons from Icons in the tool bar.</p>
           ) : (
-            <ul className="divide-y border-t">
+            <ul className={rowLines}>
               {rows.map((row) => {
                 const icon = lookup.icon(row.iconKey);
                 const trade = lookup.trade(row.iconKey);
@@ -182,7 +182,7 @@ export function QuoteTakeoff({ initial, canEditIcons, customIcons, groupColours 
                       </span>
                     )}
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">
+                      <span className="block truncate font-semibold">
                         {row.label} <span className="tabular-nums">× {row.count}</span>
                       </span>
                       <span className="block truncate text-sm text-muted-foreground">{row.priceItemId ? (names[row.priceItemId] ?? "Linked item") : "No price list item yet"}</span>

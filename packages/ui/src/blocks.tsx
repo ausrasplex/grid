@@ -5,7 +5,8 @@
 //   - sm (640px+): header actions show their labels, row actions sit inline
 //   - md (768px+, tablets): two-column grids where useful
 import type { ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Inbox } from "lucide-react";
+import { titleCase } from "@grid/core";
 import { cn } from "./lib/utils";
 import { Button, type ButtonProps } from "./components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/card";
@@ -88,7 +89,7 @@ export function Section({
           {/* The buttons sit level with the title; the description runs underneath. */}
           {(title || actions) && (
             <div className="flex items-center justify-between gap-3">
-              {title ? <CardTitle className="min-w-0">{title}</CardTitle> : <span />}
+              {title ? <CardTitle className="min-w-0">{titleCase(title)}</CardTitle> : <span />}
               {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
             </div>
           )}
@@ -120,7 +121,30 @@ export function List({ variant = "rows", children }: { variant?: "rows" | "butto
       </ul>
     );
   }
-  return <ul className="divide-y border-t first:border-t-0">{children}</ul>;
+  return <ul className={rowLines}>{children}</ul>;
+}
+
+/**
+ * Lines between rows, Docket's way: they stop short of the card's edges
+ * (lined up with the row text, 16px in, 20px from sm) and there's none
+ * above the first row. Put it on a card's edge-to-edge list (ul, ol, dl)
+ * in place of `divide-y`; each row is drawn with the line on top of it.
+ */
+export const rowLines =
+  "[&>*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-border [&>*+*]:before:inset-x-4 sm:[&>*+*]:before:inset-x-5";
+
+/** Small rounded labels on a row's own line under the meta (Docket's chips): "📷 3", "From plans". */
+export function RowChips({ children }: { children: ReactNode }) {
+  return <span className="mt-1.5 flex flex-wrap items-center gap-1.5">{children}</span>;
+}
+
+/** One small rounded label for RowChips. */
+export function RowChip({ className, children, title }: { className?: string; children: ReactNode; title?: string }) {
+  return (
+    <span title={title} className={cn("inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold [&_svg]:size-3.5", className)}>
+      {children}
+    </span>
+  );
 }
 
 /**
@@ -131,23 +155,27 @@ export function ListRow({
   title,
   meta,
   badges,
+  chips,
   actions,
   className,
 }: {
   title: ReactNode;
   meta?: ReactNode;
   badges?: ReactNode;
+  /** RowChip labels on their own line under the meta. */
+  chips?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }) {
   return (
-    <li className={cn("flex min-h-touch-lg flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5", className)}>
+    <li className={cn("flex min-h-touch-lg flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5", className)}>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="truncate font-semibold">{title}</span>
           {badges}
         </div>
         {meta && <div className="mt-0.5 truncate text-sm text-muted-foreground">{meta}</div>}
+        {chips && <RowChips>{chips}</RowChips>}
       </div>
       {actions && <div className="flex flex-col gap-2 sm:flex-row sm:items-center [&>*]:w-full sm:[&>*]:w-auto">{actions}</div>}
     </li>
@@ -158,12 +186,18 @@ export function ListRow({
  * A compact tappable row that opens something in place (usually a bottom
  * sheet with the row's details and actions). Keeps phone lists to one
  * line per item instead of stacking buttons under every row.
+ *
+ * On the right is a › chevron, or, when the row has quick actions worth
+ * reaching without opening it (Remove, Move…), a ⋯ `menu` instead: pass a
+ * DropdownMenu whose trigger is a ghost icon Button.
  */
 export function TapRow({
   leading,
   title,
   meta,
   badges,
+  chips,
+  menu,
   onClick,
   className,
 }: {
@@ -171,15 +205,22 @@ export function TapRow({
   title: ReactNode;
   meta?: ReactNode;
   badges?: ReactNode;
+  /** RowChip labels on their own line under the meta. */
+  chips?: ReactNode;
+  /** A ⋯ menu shown in place of the chevron. */
+  menu?: ReactNode;
   onClick: () => void;
   className?: string;
 }) {
   return (
-    <li className={className}>
+    <li className={cn("flex items-center transition-colors hover:bg-muted", className)}>
       <button
         type="button"
         onClick={onClick}
-        className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted active:bg-muted sm:px-5"
+        className={cn(
+          "flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-muted sm:pl-5",
+          menu ? "pr-1" : "pr-4 sm:pr-5",
+        )}
       >
         {leading}
         <span className="min-w-0 flex-1">
@@ -187,10 +228,12 @@ export function TapRow({
             <span className="truncate font-semibold">{title}</span>
             {badges}
           </span>
-          {meta && <span className="block truncate text-sm text-muted-foreground">{meta}</span>}
+          {meta && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{meta}</span>}
+          {chips && <RowChips>{chips}</RowChips>}
         </span>
-        <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        {!menu && <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
       </button>
+      {menu && <span className="shrink-0 pr-2 sm:pr-3">{menu}</span>}
     </li>
   );
 }
@@ -217,7 +260,26 @@ export function Avatar({ name, src, className }: { name: string; src?: string | 
   );
 }
 
-/** A tappable list row that navigates (settings-style), with a chevron. */
+/**
+ * Type for headings, the same everywhere (decided Nov 2026, UI Tweaks):
+ *   - card titles: CardTitle / Section title, `text-lg font-semibold`, in title case
+ *     ("Name & Address"; Section does it with titleCase from @grid/core);
+ *   - a heading inside a card ("Routines", a note's title): `font-semibold`;
+ *   - a small label over a group of cards or rows ("WORK AREAS", "ON THIS PHONE"): groupLabel.
+ * Row titles are `font-semibold`, their meta line `text-sm text-muted-foreground`.
+ */
+export const groupLabel = "text-xs font-semibold tracking-wide text-muted-foreground uppercase";
+
+/** The square icon tile at the start of a row (jobs, sites, Settings, Name & address): the same size everywhere. */
+export function RowIcon({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span aria-hidden className={cn("flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground [&_svg]:size-5", className)}>
+      {children}
+    </span>
+  );
+}
+
+/** A tappable list row that navigates (settings-style), with a chevron. Same text as TapRow. */
 export function LinkRow({ href, icon, label, description }: { href: string; icon?: ReactNode; label: string; description?: string }) {
   return (
     <li>
@@ -225,10 +287,10 @@ export function LinkRow({ href, icon, label, description }: { href: string; icon
         href={href}
         className="flex min-h-touch-lg items-center gap-3 px-4 py-3 transition-colors hover:bg-muted active:bg-muted sm:px-5"
       >
-        {icon && <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground [&_svg]:size-5">{icon}</span>}
+        {icon && <RowIcon>{icon}</RowIcon>}
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{label}</span>
-          {description && <span className="block truncate text-sm text-muted-foreground">{description}</span>}
+          <span className="block truncate font-semibold">{label}</span>
+          {description && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{description}</span>}
         </span>
         <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
       </a>
@@ -241,11 +303,38 @@ export function FormActions({ children }: { children: ReactNode }) {
   return <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">{children}</div>;
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+/**
+ * Nothing here yet, Docket's way (decided Nov 2026): a soft rounded box set
+ * in from the card's edges, an icon on the left, what's missing in a line
+ * and a muted sentence under it. The button to add the first one goes
+ * under the box (`action`), not inside it. It brings its own padding for a
+ * flush card; `padded={false}` inside a card that's already padded.
+ */
+export function EmptyState({
+  title,
+  icon,
+  action,
+  padded = true,
+  children,
+}: {
+  title: string;
+  icon?: ReactNode;
+  action?: ReactNode;
+  padded?: boolean;
+  children?: ReactNode;
+}) {
   return (
-    <div className="px-4 py-10 text-center">
-      <p className="font-semibold">{title}</p>
-      {children && <div className="mt-1 text-sm text-muted-foreground">{children}</div>}
+    <div className={cn("flex flex-col items-start gap-3", padded && "px-4 pb-4 first:pt-4 sm:px-5 sm:pb-5 sm:first:pt-5")}>
+      <div className="flex w-full items-start gap-3 rounded-xl bg-muted px-4 py-3.5 text-sm">
+        <span aria-hidden className="mt-px shrink-0 text-muted-foreground [&_svg]:size-5">
+          {icon ?? <Inbox />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{title}</p>
+          {children && <div className="mt-0.5 text-muted-foreground [&_a]:font-semibold [&_a]:text-foreground [&_a]:underline-offset-4 [&_a:hover]:underline">{children}</div>}
+        </div>
+      </div>
+      {action && <div className="flex flex-wrap gap-2">{action}</div>}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
   api,
   cn,
   useAction,
+  rowLines,
 } from "@grid/ui";
 import { VisitSheet } from "./VisitSheet";
 import type { VisitJson } from "./types";
@@ -90,7 +91,7 @@ export function JobVisits({
           {bookable && <VisitMenu visit={single} onChange={() => setEditing(single)} onConfirm={() => void confirm(single)} onStatus={(status) => void setStatus(single, status)} today={today} />}
         </div>
       ) : live.length > 1 ? (
-        <ul className="divide-y">
+        <ul className={rowLines}>
           {live.map((visit) => (
             <li key={visit.id} className="flex items-start gap-3 px-4 py-3 sm:px-6">
               <VisitLine visit={visit} />

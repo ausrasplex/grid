@@ -9,6 +9,8 @@ export {
   listBrands,
   brandsById,
   brandForName,
+  setBrandLogo,
+  canSeeBrandLogo,
   type BrandDetails,
   type MaterialRow,
   type BrandRow,

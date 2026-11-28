@@ -7,7 +7,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight, Pin } from "lucide-react";
-import { Alert, Grid, Icon, Section, api, cn, useAction } from "@grid/ui";
+import { titleCase } from "@grid/core";
+import { Alert, Icon, RowIcon, Section, Stack, api, cn, useAction } from "@grid/ui";
 import type { SettingsSection } from "@/components/AppShell";
 
 export function SettingsSections({ sections, pinned: initial }: { sections: SettingsSection[]; pinned: string[] }) {
@@ -37,17 +38,18 @@ export function SettingsSections({ sections, pinned: initial }: { sections: Sett
           <Alert variant="error">{action.error}</Alert>
         </div>
       )}
-      <Grid>
+      {/* Each card full width, its options three across on desktop (decided Nov 2026, UI Tweaks). */}
+      <Stack>
         {sections.map((section) => (
           <Section key={section.id} title={section.title} description={section.description} flush>
-            <ul className="flex flex-col gap-2 px-3 pb-3 sm:px-4 sm:pb-4">
+            <ul className="grid grid-cols-1 gap-2 px-3 pb-3 sm:px-4 sm:pb-4 md:grid-cols-2 xl:grid-cols-3">
               {section.items.map((item) => (
                 <SettingsRow key={item.id} item={item} pinned={pinned.includes(item.id)} onPin={() => toggle(item.id)} />
               ))}
             </ul>
           </Section>
         ))}
-      </Grid>
+      </Stack>
     </>
   );
 }
@@ -56,17 +58,19 @@ const HOVER = "hover:bg-[color-mix(in_srgb,var(--foreground)_7%,var(--muted))] a
 
 /** One option as a rounded button (Settings › List variant="buttons"), with its pin on the right. */
 function SettingsRow({ item, pinned, onPin }: { item: SettingsSection["items"][number]; pinned: boolean; onPin: () => void }) {
+  // Option names in title case like card titles: "Scheduling & Time Off".
+  const label = titleCase(item.label);
   return (
     <li className="relative">
       <a href={item.href} className={cn("flex min-h-touch-lg items-center gap-3 rounded-lg bg-muted py-3 pr-24 pl-3 transition-colors sm:pl-4", HOVER)}>
         {item.icon && (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground [&_svg]:size-5">
+          <RowIcon>
             <Icon name={item.icon} />
-          </span>
+          </RowIcon>
         )}
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{item.label}</span>
-          {item.description && <span className="block truncate text-sm text-muted-foreground">{item.description}</span>}
+          <span className="block truncate font-semibold">{label}</span>
+          {item.description && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{item.description}</span>}
         </span>
       </a>
       {/* Its own button, beside the link rather than inside it. */}
@@ -75,7 +79,7 @@ function SettingsRow({ item, pinned, onPin }: { item: SettingsSection["items"][n
           type="button"
           onClick={onPin}
           aria-pressed={pinned}
-          aria-label={pinned ? `Remove ${item.label} from the menu` : `Add ${item.label} to the menu`}
+          aria-label={pinned ? `Remove ${label} from the menu` : `Add ${label} to the menu`}
           title={pinned ? "Remove from the menu" : "Add to the menu"}
           className={cn(
             "pointer-events-auto flex size-touch items-center justify-center rounded-full transition-colors hover:bg-background/70 [&_svg]:size-[18px]",

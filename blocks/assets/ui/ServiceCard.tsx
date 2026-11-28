@@ -95,7 +95,7 @@ export function ServiceCard({ assetId, assetName, data, canManage, canRecord }: 
       <div className="flex flex-col gap-5">
         {/* Routines */}
         <div className="flex flex-col gap-1">
-          <h3 className="text-base font-bold">Routines</h3>
+          <h3 className="font-semibold">Routines</h3>
           {data.routines.length ? (
             <ul className="flex flex-col">
               {data.routines.map((entry) => (
@@ -185,7 +185,7 @@ export function ServiceCard({ assetId, assetName, data, canManage, canRecord }: 
 
         {/* Log */}
         <div className="flex flex-col gap-1">
-          <h3 className="text-base font-bold">Log</h3>
+          <h3 className="font-semibold">Log</h3>
           {data.checks.length ? (
             <ul className="flex flex-col">
               {data.checks.map((entry) => (

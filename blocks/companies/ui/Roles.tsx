@@ -22,6 +22,7 @@ import {
   api,
   useAction,
   useApi,
+  rowLines,
 } from "@grid/ui";
 
 interface Role {
@@ -108,7 +109,7 @@ export function Roles({ canManage }: { canManage: boolean }) {
 
           {data.catalog.map((catalogEntry) => (
             <Section key={catalogEntry.blockId} title={catalogEntry.blockName} flush>
-              <ul className="divide-y border-t">
+              <ul className={rowLines}>
                 {catalogEntry.permissions.map((permission) => {
                   const id = `perm-${permission.key}`;
                   return (

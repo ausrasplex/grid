@@ -4,7 +4,7 @@
 // the business's list of how clients find it. Add, rename, hide or show.
 // Hiding keeps it on the clients and jobs that already have it.
 import { useState } from "react";
-import { Alert, Button, Field, PageHeader, Section, Stack, api, cn, useAction } from "@grid/ui";
+import { Alert, Button, Field, PageHeader, Section, Stack, api, cn, useAction, rowLines } from "@grid/ui";
 import type { LeadSourceJson } from "./LeadSourceField";
 
 export function LeadSources({ initial, canManage }: { initial: LeadSourceJson[]; canManage: boolean }) {
@@ -24,7 +24,7 @@ export function LeadSources({ initial, canManage }: { initial: LeadSourceJson[];
       />
       <Stack>
         <Section flush>
-          <ul className="divide-y">
+          <ul className={rowLines}>
             {shown.map((source) => (
               <SourceRow key={source.id} source={source} canManage={canManage} onSaved={replace} />
             ))}
@@ -55,7 +55,7 @@ export function LeadSources({ initial, canManage }: { initial: LeadSourceJson[];
         )}
         {hidden.length > 0 && (
           <Section title="Hidden" description="Not offered for new clients. Clients and jobs that already have one keep it." flush>
-            <ul className="divide-y">
+            <ul className={rowLines}>
               {hidden.map((source) => (
                 <SourceRow key={source.id} source={source} canManage={canManage} onSaved={replace} />
               ))}

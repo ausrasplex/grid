@@ -20,7 +20,11 @@ export default defineBlock({
     EMPLOYEE: ["materials.view"],
     VIEWER: ["materials.view"],
   },
-  menus: [{ id: "materials.list", slot: "settings.company", label: "Materials", icon: "package", href: "/materials", permission: "materials.view", order: 48 }],
+  menus: [
+    { id: "materials.list", slot: "settings.company", label: "Materials", icon: "package", href: "/materials", permission: "materials.view", order: 48 },
+    // Its own page (decided Nov 2026, UI Tweaks): materials, the price list and assets all use brands.
+    { id: "materials.brands", slot: "settings.company", label: "Brands", icon: "tag", href: "/brands", permission: "materials.view", order: 49 },
+  ],
   routes: async () => (await import("./routes")).routes,
   fileAccess: async () => (await import("./service")).canReadMaterialFile,
   // Deleting a whole business.

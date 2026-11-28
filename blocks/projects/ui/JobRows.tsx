@@ -2,7 +2,7 @@
 // component: it asks other blocks for each active job's second status,
 // "Active • Scheduled", in one go).
 import type { RequestContext } from "@grid/core";
-import { EmptyState, Icon, List, Section } from "@grid/ui";
+import { EmptyState, Icon, List, RowIcon, Section } from "@grid/ui";
 import { withSecondStatus, type JobSummary } from "../service";
 import { SecondStatus } from "./SecondStatus";
 
@@ -20,9 +20,9 @@ export async function JobRows({ ctx, title, jobs: plainJobs, empty, showSite }: 
           {jobs.map((job) => (
             <li key={job.id}>
               <a href={`/jobs/${job.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted active:bg-muted sm:px-5">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground [&_svg]:size-5">
+                <RowIcon>
                   <Icon name={job.status === "COMPLETED" ? "done" : "job"} />
-                </span>
+                </RowIcon>
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate font-semibold">{job.name}</span>

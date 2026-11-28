@@ -25,7 +25,9 @@ import { AddressField, Alert,
   Switch,
   api,
   cn,
-  useAction, QuoteTakeoffProvider, type QuoteTakeoffValue } from "@grid/ui";
+  useAction, QuoteTakeoffProvider, type QuoteTakeoffValue,
+  rowLines,
+} from "@grid/ui";
 import { calculate, formatMoney, groupBySection, markedUpUnitCents } from "../money";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
 import { StatusBadge } from "./StatusBadge";
@@ -447,7 +449,7 @@ export function QuoteEditor({
             )
           }
         >
-          <ul className="divide-y border-t">
+          <ul className={rowLines}>
             {groupBySection(lines).map((group) => (
               <li key={group.section ?? ""}>
                 {group.section && <div className="bg-muted/50 px-4 pt-3 pb-1 text-xs font-bold tracking-wide text-muted-foreground uppercase sm:px-5">{group.section}</div>}
@@ -1147,7 +1149,7 @@ function PriceBookPicker({
                 >
                   {item.favourite && <Star aria-label="Favourite" className="size-4 shrink-0 fill-current text-warning" />}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{item.name}</span>
+                    <span className="block truncate font-semibold">{item.name}</span>
                     <span className="block text-sm text-muted-foreground">
                       {item.kind === "LABOUR" ? "Labour" : "Material"} · {shown(item)} / {item.unit}{item.brand ? ` · ${item.brand}` : ""}
                     </span>
@@ -1435,11 +1437,11 @@ function SentDetails({ quote }: { quote: QuoteJson }) {
   return (
     <>
       <Section flush title="Sent versions">
-        <ul className="divide-y border-t">
+        <ul className={rowLines}>
           {[...quote.revisions].reverse().map((revision) => (
-            <li key={revision.id} className="flex min-h-touch-lg items-center gap-3 px-4 py-2 sm:px-5">
+            <li key={revision.id} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 sm:px-5">
               <span className="min-w-0 flex-1">
-                <span className="block font-medium">Rev {revision.label}</span>
+                <span className="block font-semibold">Rev {revision.label}</span>
                 <span className="block truncate text-sm text-muted-foreground">
                   {when(revision.sentAt)} · {revision.sentTo ? `Emailed to ${revision.sentTo}` : "Sent by you"} · {revision.sentBy}
                 </span>
@@ -1461,7 +1463,7 @@ function SentDetails({ quote }: { quote: QuoteJson }) {
         </Section>
       )}
       <Section flush title="History">
-        <ul className="divide-y border-t">
+        <ul className={rowLines}>
           {quote.events.map((event, index) => (
             <li key={index} className="px-4 py-2 text-sm sm:px-5">
               <span className="font-medium">{EVENT_LABEL[event.type] ?? event.type}</span>

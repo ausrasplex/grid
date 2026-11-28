@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import type { JobSecondStatus } from "@grid/core";
 import { SecondStatus } from "./SecondStatus";
-import { ActionButton, Badge, EmptyState, List, PageHeader, Scroller, SearchInput, Section, Segmented, Stack, cn, formatBytes } from "@grid/ui";
+import { ActionButton, Badge, EmptyState, List, PageHeader, RowChip, RowChips, Scroller, SearchInput, Section, Segmented, Stack, buttonVariants, cn, formatBytes } from "@grid/ui";
 
 export interface JobsTableRowJson {
   id: string;
@@ -163,26 +163,43 @@ export function JobsTable({
 
         <Section flush>
           {shown.length === 0 ? (
-            <EmptyState title={query ? "No jobs match" : tab === "active" ? "No active jobs" : "Nothing here yet"}>{canCreate && !query && <a href="/jobs/new">Start a job</a>}</EmptyState>
+            <EmptyState
+              title={query ? "No jobs match" : tab === "active" ? "No active jobs" : "Nothing here yet"}
+              action={
+                canCreate &&
+                !query && (
+                  <a href="/jobs/new" className={buttonVariants({ variant: "outline" })}>
+                    <Plus /> Start a job
+                  </a>
+                )
+              }
+            />
           ) : (
             <>
               <div className="md:hidden">
                 <List>
                   {shown.map((row) => (
                     <li key={row.id}>
-                      <a href={`/jobs/${row.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-2.5 hover:bg-muted active:bg-muted">
+                      <a href={`/jobs/${row.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted active:bg-muted">
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
                             <span className="truncate font-semibold">{row.name}</span>
                             {row.archived ? <Badge variant="outline">Archived</Badge> : STATUS_BADGE[row.status] ? <Badge variant="secondary">{STATUS_BADGE[row.status]}</Badge> : row.secondStatus && <SecondStatus status={row.secondStatus} />}
                           </span>
-                          <span className="block truncate text-sm text-muted-foreground">{[row.jobNumber, row.clientName, row.address].filter(Boolean).join(" · ")}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {columns
-                              .filter((column) => row.counts[column.key])
-                              .map((column) => `${row.counts[column.key]} ${column.label.toLowerCase()}`)
-                              .join(" · ") || `Started ${date(row.startedAt)}`}
-                          </span>
+                          <span className="mt-0.5 block truncate text-sm text-muted-foreground">{[row.jobNumber, row.clientName, row.address].filter(Boolean).join(" · ")}</span>
+                          <RowChips>
+                            {columns.some((column) => row.counts[column.key]) ? (
+                              columns
+                                .filter((column) => row.counts[column.key])
+                                .map((column) => (
+                                  <RowChip key={column.key}>
+                                    {row.counts[column.key]} {column.label.toLowerCase()}
+                                  </RowChip>
+                                ))
+                            ) : (
+                              <RowChip>Started {date(row.startedAt)}</RowChip>
+                            )}
+                          </RowChips>
                         </span>
                         {row.storage && <span className="shrink-0 text-sm font-semibold tabular-nums">{formatBytes(sizeOf(row))}</span>}
                       </a>

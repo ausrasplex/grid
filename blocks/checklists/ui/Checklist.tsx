@@ -7,7 +7,7 @@
 
 import { useMemo, useState } from "react";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
-import { Alert, Button, Section, api, cn, useAction } from "@grid/ui";
+import { Alert, Button, Section, api, cn, useAction, rowLines } from "@grid/ui";
 import { showOrder } from "../lines";
 import type { ChecklistItemJson } from "../service";
 
@@ -102,7 +102,7 @@ export function Checklist({
       flush
     >
       {items.length > 0 && (
-        <ul className="divide-y">
+        <ul className={rowLines}>
           {todo.map(row)}
           {done.length > 0 &&
             (todo.length === 0 || showDone || editing ? (

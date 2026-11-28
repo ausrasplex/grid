@@ -3,6 +3,7 @@
 // Settings › Tax & currency. Nothing in Grid assumes GST: the tax name,
 // rates, currency and number format all come from here.
 import { useState } from "react";
+import { Plus } from "lucide-react";
 import { Alert, Button, Field, FormActions, Label, List, PageHeader, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, TapRow, api, useAction } from "@grid/ui";
 
 interface Code {
@@ -153,7 +154,9 @@ export function TaxSettingsForm({ initial }: { initial: TaxSettingsJson }) {
           </FormActions>
         </form>
 
-        <Section flush title="Tax rates" actions={<Button variant="outline" size="sm" onClick={() => setCode({ active: true })}>Add rate</Button>}>
+        <Section flush title="Tax rates" actions={<Button variant="outline" size="sm" aria-label="Add a tax rate" onClick={() => setCode({ active: true })}>
+              <Plus /> Add
+            </Button>}>
           <List>
             {settings.codes.filter((code) => !code.deleted).map((code) => (
               <TapRow key={code.id} title={code.name} meta={`${code.label} · ${code.ratePct}%${code.active ? "" : " · Not used"}`} onClick={() => setCode(code)} />

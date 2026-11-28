@@ -5,8 +5,8 @@
 // serial, warranty and photo. Not tagged on their own; a piece that moves
 // about by itself is better as its own asset.
 import { useRef, useState } from "react";
-import { Camera, MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
-import { Alert, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Field, Label, Section, Sheet, SheetContent, api, useAction } from "@grid/ui";
+import { Camera, MoreHorizontal, Package, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Alert, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, EmptyState, Field, Label, Section, Sheet, SheetContent, api, useAction } from "@grid/ui";
 import { CategoryTile } from "./CategoryTile";
 import { Chip, TextArea, WARRANTY_TONE, photoUrl, uploadPhoto, type WarrantyJson } from "./shared";
 
@@ -72,11 +72,13 @@ export function KitCard({ assetId, assetMake, parts, canManage }: { assetId: str
             ))}
           </ul>
         ) : (
-          <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">No pieces yet.{canManage ? " Add the batteries, charger and case that come with it." : ""}</p>
+          <EmptyState padded={false} title="No pieces yet" icon={<Package />}>
+            {canManage ? "Add the batteries, charger and case that come with it." : undefined}
+          </EmptyState>
         )}
         {canManage && (
-          <Button variant="outline" className="self-start" onClick={() => setEditing("new")}>
-            <Plus /> Add piece
+          <Button variant="outline" className="self-start" aria-label="Add a kit piece" onClick={() => setEditing("new")}>
+            <Plus /> Add
           </Button>
         )}
         <Alert variant="error">{action.error}</Alert>

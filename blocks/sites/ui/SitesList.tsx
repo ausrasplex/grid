@@ -13,6 +13,7 @@ import {
   List,
   Loading,
   PageHeader,
+  RowIcon,
   SearchInput,
   Section,
   Segmented,
@@ -75,7 +76,7 @@ export function SitesList({ solo, canCreateJob, canCreateSite }: { solo: boolean
         ) : error ? (
           <Alert variant="error">{error}</Alert>
         ) : !data?.length ? (
-          <Section>
+          <Section flush>
             <EmptyState title={query ? "No sites match that" : tab === "archived" ? "Nothing archived yet" : "No sites yet"}>
               {query
                 ? "Try part of the street name or the client's surname."
@@ -95,9 +96,9 @@ export function SitesList({ solo, canCreateJob, canCreateSite }: { solo: boolean
                     href={`/sites/${site.id}`}
                     className="flex min-h-touch-lg items-center gap-3 px-4 py-3 transition-colors hover:bg-muted active:bg-muted sm:px-5"
                   >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground [&_svg]:size-5">
+                    <RowIcon>
                       <Icon name={site.kind === "MANAGED" ? "building" : "home"} />
-                    </span>
+                    </RowIcon>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
                         <span className="truncate font-semibold">{site.name}</span>

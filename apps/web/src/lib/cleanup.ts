@@ -177,6 +177,8 @@ export async function runCleanup(options: { trigger: "schedule" | "manual"; user
       for (const company of await db.company.findMany({ where: { logoKey: { not: null } }, select: { logoKey: true } })) known.add(company.logoKey!);
       for (const client of await db.client.findMany({ where: { photoKey: { not: null } }, select: { photoKey: true } })) known.add(client.photoKey!);
       for (const business of await db.clientBusiness.findMany({ where: { logoKey: { not: null } }, select: { logoKey: true } })) known.add(business.logoKey!);
+      // And brand logos (MaterialBrand.logoKey).
+      for (const brand of await db.materialBrand.findMany({ where: { logoKey: { not: null } }, select: { logoKey: true } })) known.add(brand.logoKey!);
       for (const stray of await findStrayFiles(known, new Date(now - DAY))) {
         if (!dryRun) await removeStrayFile(stray.key);
         items.push({ companyId: null, kind: "stray", label: `File on disk with no record: ${stray.key}`, refId: null, bytes: stray.bytes });

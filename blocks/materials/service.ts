@@ -3,11 +3,11 @@
 // Quotes' price list items point at a material and add the money; the Handover
 // Block lists materials per job.
 
-import { app, conflict, notFound, requireCompany, type RequestContext } from "@grid/core";
-import { attachFile, audit, db, purgeStoredFile, type Prisma, type Tx } from "@grid/db";
+import { app, capitalWords, conflict, notFound, requireCompany, type RequestContext } from "@grid/core";
+import { attachFile, audit, db, pictureFolder, pictureUrl, purgeStoredFile, removePicture, savePicture, type Prisma, type Tx } from "@grid/db";
 import { tradeForCompany } from "./trades";
 import { priceBookName } from "./words";
-import type { BrandInput, BrandSupportInput, ListQuery, MaterialInput, SameQuery } from "./validation";
+import type { BrandDetailsInput, BrandInput, BrandSupportInput, ListQuery, MaterialInput, SameQuery } from "./validation";
 
 const MOD = "materials";
 
@@ -277,14 +277,12 @@ export async function canReadMaterialFile(ctx: RequestContext, fileId: string): 
 
 // Brands (Clipsal, HPM…): a list per business that materials pick from.
 
-export interface BrandRow {
-  id: string;
-  name: string;
+export interface BrandRow extends BrandDetails {
   /** How many materials use it. */
   materials: number;
 }
 
-/** The business's brands, A–Z, with how many materials use each. */
+/** The business's brands, A–Z, with their logo, details and how many materials use each (Settings › Brands). */
 export async function listBrands(ctx: RequestContext): Promise<BrandRow[]> {
   const companyId = requireCompany(ctx);
   const brands = await db.materialBrand.findMany({
@@ -292,7 +290,7 @@ export async function listBrands(ctx: RequestContext): Promise<BrandRow[]> {
     include: { _count: { select: { materials: { where: { deletedAt: null } } } } },
     orderBy: { name: "asc" },
   });
-  return brands.map((brand) => ({ id: brand.id, name: brand.name, materials: brand._count.materials }));
+  return brands.map((brand) => ({ ...details(brand), materials: brand._count.materials }));
 }
 
 export async function saveBrand(ctx: RequestContext, id: string | null, input: BrandInput) {
@@ -314,10 +312,12 @@ export async function saveBrand(ctx: RequestContext, id: string | null, input: B
   return brand;
 }
 
-/** A brand with the maker's support details (the assets page's brand card). */
+/** A brand with its logo and the maker's support details (Settings › Brands, the assets page's brand card). */
 export interface BrandDetails {
   id: string;
   name: string;
+  /** Where its logo is shown from (/api/pictures/brands/…), or null. */
+  logoUrl: string | null;
   website: string | null;
   supportUrl: string | null;
   supportPhone: string | null;
@@ -325,9 +325,12 @@ export interface BrandDetails {
   notes: string | null;
 }
 
-const details = (row: BrandDetails): BrandDetails => ({
+type BrandRecord = Omit<BrandDetails, "logoUrl"> & { logoKey: string | null };
+
+const details = (row: BrandRecord): BrandDetails => ({
   id: row.id,
   name: row.name,
+  logoUrl: pictureUrl(row.logoKey),
   website: row.website,
   supportUrl: row.supportUrl,
   supportPhone: row.supportPhone,
@@ -352,7 +355,7 @@ export async function brandForName(tx: Tx, companyId: string, userId: string, na
   if (!clean) return null;
   const same = await tx.materialBrand.findFirst({ where: { companyId, deletedAt: null, name: insensitive(clean) }, select: { id: true } });
   if (same) return same.id;
-  const row = await tx.materialBrand.create({ data: { companyId, name: clean.slice(0, 60) } });
+  const row = await tx.materialBrand.create({ data: { companyId, name: capitalWords(clean.slice(0, 60)) } });
   await audit(tx, { blockId: MOD, actorId: userId, companyId, entityType: "MaterialBrand", entityId: row.id, action: "created", diff: { name: row.name, from: "an asset" } });
   return row.id;
 }
@@ -367,6 +370,57 @@ export async function saveBrandSupport(ctx: RequestContext, id: string, input: B
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "MaterialBrand", entityId: id, action: "updated", diff: { name: row.name, ...input } });
     return details(row);
   });
+}
+
+/**
+ * Settings › Brands: the name and the maker's details saved together.
+ * A new brand when `id` is null.
+ */
+export async function saveBrandDetails(ctx: RequestContext, id: string | null, input: BrandDetailsInput): Promise<BrandDetails> {
+  const companyId = requireCompany(ctx);
+  const { name, ...support } = input;
+  return db.$transaction(async (tx) => {
+    const same = await tx.materialBrand.findFirst({ where: { companyId, deletedAt: null, name: insensitive(name), ...(id ? { id: { not: id } } : {}) } });
+    if (same) throw conflict(`There's already a brand called ${same.name}.`);
+    let row;
+    if (id) {
+      const result = await tx.materialBrand.updateMany({ where: { id, companyId, deletedAt: null }, data: { name, ...support } });
+      if (!result.count) throw notFound("Brand not found");
+      row = await tx.materialBrand.findUniqueOrThrow({ where: { id } });
+    } else {
+      row = await tx.materialBrand.create({ data: { companyId, name, ...support } });
+    }
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "MaterialBrand", entityId: row.id, action: id ? "updated" : "created", diff: input });
+    return details(row);
+  });
+}
+
+/** A brand's logo (or none). Kept whole in its square; the old file is deleted after. */
+export async function setBrandLogo(ctx: RequestContext, id: string, data: Buffer | null): Promise<{ pictureUrl: string | null }> {
+  const companyId = requireCompany(ctx);
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw notFound("Brand not found");
+  const key = data ? await savePicture(pictureFolder.brands(companyId), data, "contain") : null;
+  let previous: string | null = null;
+  try {
+    previous = await db.$transaction(async (tx) => {
+      const brand = await tx.materialBrand.findFirst({ where: { id, companyId, deletedAt: null }, select: { logoKey: true, name: true } });
+      if (!brand) throw notFound("Brand not found");
+      await tx.materialBrand.update({ where: { id }, data: { logoKey: key } });
+      await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "MaterialBrand", entityId: id, action: key ? "picture_changed" : "picture_removed", diff: { name: brand.name } });
+      return brand.logoKey;
+    });
+  } catch (error) {
+    await removePicture(key).catch(() => {});
+    throw error;
+  }
+  if (previous && previous !== key) await removePicture(previous).catch((error) => console.error("[pictures] couldn't delete an old brand logo", error));
+  return { pictureUrl: pictureUrl(key) };
+}
+
+/** May this person see this logo? Only their business's brands' logos, removed brands too. */
+export async function canSeeBrandLogo(ctx: RequestContext, key: string): Promise<boolean> {
+  if (!ctx.companyId || !key.startsWith(`pictures/${pictureFolder.brands(ctx.companyId)}/`)) return false;
+  return !!(await db.materialBrand.findFirst({ where: { companyId: ctx.companyId, logoKey: key }, select: { id: true } }));
 }
 
 /** Removes a brand from the list. Its materials stay, without a brand. */

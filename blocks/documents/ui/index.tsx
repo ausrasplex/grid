@@ -9,6 +9,7 @@
 //   panel "storage.deleted"            Recently deleted documents
 //   slot "documents.sheet"             other Blocks add to the spreadsheet viewer (row sign-offs)
 
+import { rowLines } from "@grid/ui";
 import { FolderOpen } from "lucide-react";
 import { can, forbidden, notFound } from "@grid/core";
 import { getStorageSettings } from "@grid/db";
@@ -105,7 +106,7 @@ export const panels: BlockPanels = {
           <span className="text-sm text-muted-foreground">{total ? `${total} document${total === 1 ? "" : "s"}` : "Add fit-off sheets, points lists…"}</span>
         </a>
         {recent.length > 0 && (
-          <ul className="divide-y border-t">
+          <ul className={rowLines}>
             {recent.map((item) => (
               <li key={item.id}>
                 <a href={`/documents/doc/${item.id}`} className="flex min-h-touch items-center gap-3 px-4 py-2 hover:bg-muted">

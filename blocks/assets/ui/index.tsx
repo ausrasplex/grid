@@ -13,7 +13,7 @@
 import type { ReactNode } from "react";
 import { ChevronLeft, ExternalLink, LifeBuoy, Phone } from "lucide-react";
 import { can, notFound, type RequestContext } from "@grid/core";
-import { Alert, AttentionList, AttentionRow, PageViewer, Section, Stack, buttonVariants, cn, type BlockPages, type BlockPanels } from "@grid/ui";
+import { Alert, AttentionList, AttentionRow, PageViewer, Section, Stack, buttonVariants, cn, type BlockPages, type BlockPanels, rowLines } from "@grid/ui";
 import type { JobTopPanelProps } from "@grid/block-projects";
 import { brandsById } from "@grid/block-materials";
 import { getAsset, listAssets, listCategories } from "../service";
@@ -271,7 +271,7 @@ async function AssetPage({ ctx, assetId }: { ctx: RequestContext; assetId: strin
         )}
         {faults.length > 0 && (
           <Section title="Faults" flush>
-            <div className="flex flex-col divide-y">
+            <div className={`${rowLines} flex flex-col`}>
               {faults.map((fault) => (
                 <FaultCard key={fault.id} fault={json(fault)} canManage={can(ctx, "assets.faults.manage")} />
               ))}
@@ -298,10 +298,10 @@ function History({ moves }: { moves: MoveJson[] }) {
   if (!moves.length) return null;
   return (
     <Section title="History" description="Every move: where it went, who did it, and when." flush>
-      <ol className="divide-y">
+      <ol className={rowLines}>
         {moves.map((move) => (
           <li key={move.id} className="flex flex-col gap-0.5 px-4 py-3 sm:px-5">
-            <span className="font-medium">
+            <span className="font-semibold">
               {MOVE_WORDS[move.move]}: {move.holder.text}
             </span>
             <span className="text-sm text-muted-foreground">{[move.by, when(move.at), move.until ? `until ${when(move.until)}` : "now"].join(" · ")}</span>
@@ -384,7 +384,7 @@ export const panels: BlockPanels = {
     if (!gear.length) return null;
     return (
       <Section title="Assets on site" description={`${gear.length} thing${gear.length === 1 ? "" : "s"} from the workshop on this job.`} flush>
-        <ul className="divide-y">
+        <ul className={rowLines}>
           {gear.map((entry) => (
             <li key={entry.assetId}>
               <a href={`/assets/${entry.assetId}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted sm:px-6">

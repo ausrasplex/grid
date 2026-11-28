@@ -24,9 +24,16 @@ export interface MaterialJson {
   removed: boolean;
 }
 
+/** A brand as the browser gets it (BrandRow from the service). */
 export interface BrandJson {
   id: string;
   name: string;
+  logoUrl: string | null;
+  website: string | null;
+  supportUrl: string | null;
+  supportPhone: string | null;
+  supportEmail: string | null;
+  notes: string | null;
   materials: number;
 }
 
@@ -40,6 +47,24 @@ export async function uploadPhoto(file: File): Promise<string> {
   const body = await response.json().catch(() => null);
   if (!response.ok || !body?.id) throw new Error(body?.error?.message ?? "Couldn't upload the photo");
   return body.id as string;
+}
+
+/** A brand's logo in the row's square tile, or its initials (Settings › Brands, the brand card). */
+export function BrandLogo({ brand, className }: { brand: { name: string; logoUrl: string | null }; className?: string }) {
+  const box = cn("flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md", className);
+  // A logo sits on white, the way makers draw them.
+  if (brand.logoUrl) return <img src={brand.logoUrl} alt="" aria-hidden className={cn(box, "bg-white object-contain p-0.5")} />;
+  const initials = brand.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]!.toUpperCase())
+    .join("");
+  return (
+    <span aria-hidden className={cn(box, "bg-accent text-sm font-bold text-accent-foreground")}>
+      {initials || "?"}
+    </span>
+  );
 }
 
 /** The material's picture: its photo, its colour swatch, or a plain box. */

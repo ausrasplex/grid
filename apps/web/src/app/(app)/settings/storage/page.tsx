@@ -1,7 +1,7 @@
 // Settings › Storage: Recently deleted, unfiled uploads, the clean-up
 // history, and (server admin) space used and the clean-up settings.
 import { redirect } from "next/navigation";
-import { Alert, PageHeader, Stack } from "@grid/ui";
+import { Alert, PageHeader, Stack, cn, groupLabel } from "@grid/ui";
 import { getStorageSettings } from "@grid/db";
 import { renderPanels } from "@/blocks";
 import { getContext } from "@/lib/context";
@@ -36,7 +36,7 @@ export default async function StoragePage() {
         <History serverAdmin={admin} />
         {admin && (
           <>
-            <h2 className="mt-4 px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Server (you're the server admin)</h2>
+            <h2 className={cn("mt-4 px-1", groupLabel)}>Server (you're the server admin)</h2>
             <ServerStorage initial={settings} />
           </>
         )}

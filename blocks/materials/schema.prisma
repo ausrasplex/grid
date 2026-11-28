@@ -15,6 +15,8 @@ model MaterialBrand {
   supportPhone String?
   supportEmail String?
   notes        String?
+  /// The maker's logo (pictures/brands/<companyId>/…), on Settings › Brands and an asset's brand card.
+  logoKey      String?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   deletedAt DateTime?

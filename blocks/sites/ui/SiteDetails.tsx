@@ -8,7 +8,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { addressOf, formatAddress, isEmptyAddress, type Address } from "@grid/core";
-import { AddressField, Alert, Button, Field, FormActions, Icon, List, Section, Sheet, SheetContent, TapRow, api, useAction } from "@grid/ui";
+import { AddressField, Alert, Button, Field, FormActions, Icon, List, RowIcon, Section, Sheet, SheetContent, TapRow, api, useAction } from "@grid/ui";
 import { siteNameFromAddress } from "../address";
 
 export interface SiteDetailsJson {
@@ -28,9 +28,9 @@ export function SiteDetails({ site }: { site: SiteDetailsJson }) {
       <List>
         <TapRow
           leading={
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground [&_svg]:size-5">
+            <RowIcon>
               <Icon name="pin" />
-            </span>
+            </RowIcon>
           }
           title="Name & address"
           meta={missing.length ? `Needs ${missing.join(", ")}` : site.address}

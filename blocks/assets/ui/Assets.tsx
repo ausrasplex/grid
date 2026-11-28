@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckSquare, ChevronRight, EyeOff, FileText, Plus, Printer, Puzzle, ScanLine, ShieldAlert, ShieldCheck, ShieldX } from "lucide-react";
 import { ActionButton, Alert, Button, Checkbox, EmptyState, PageHeader, Scroller, SearchInput, Segmented, Stack, api, buttonVariants, cn, useAction } from "@grid/ui";
+import { titleCase } from "@grid/core";
 import { AssetSheet } from "./AssetSheet";
 import { CategoryTile } from "./CategoryTile";
 import { PrintTagsSheet, download } from "./PrintTagsSheet";
@@ -252,8 +253,8 @@ export function Assets({ initial, categories, canManage, userId }: { initial: As
         ) : (
           groups.map((group) => (
             <section key={group.key} className="flex flex-col gap-3">
-              <h2 className="text-lg font-bold">
-                {group.name}
+              <h2 className="text-lg font-semibold leading-tight">
+                {titleCase(group.name)}
                 <span className="ml-2 text-sm font-medium text-muted-foreground">{group.rows.length}</span>
               </h2>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">

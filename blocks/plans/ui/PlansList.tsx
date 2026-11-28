@@ -6,8 +6,8 @@
 // whether each is a new sheet or a new revision.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, Loader2, Upload } from "lucide-react";
-import { ActionButton, Alert, Badge, Button, EmptyState, NativeSelect, PageHeader, SearchInput, Sheet, SheetContent, Stack, api, cn } from "@grid/ui";
+import { AlertTriangle, ArrowLeft, FileStack, Loader2, Upload } from "lucide-react";
+import { ActionButton, Alert, Badge, Button, EmptyState, NativeSelect, PageHeader, SearchInput, Section, Sheet, SheetContent, Stack, api, cn } from "@grid/ui";
 import { disciplineName } from "../parse";
 import { PlanShares } from "./Shares";
 
@@ -161,7 +161,7 @@ export function PlansList({
             ))}
             {reading && (
               <li className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" /> Reading sheet numbers and revisions…
+                <Loader2 className="size-4 animate-spin" /> Reading sheet numbers and revisionsâ€¦
               </li>
             )}
           </ul>
@@ -194,22 +194,27 @@ export function PlansList({
         )}
 
         {rows.length === 0 ? (
-          <EmptyState title="No plans yet">
-            {canUpload ? (
-              <>
-                Upload the drawings for this job: PDFs from Procore, Aconex or email (one per sheet or a whole set), or photos of printed plans.
-                <div className="mt-4">
-                  <Button onClick={() => input.current?.click()}>
-                    <Upload /> Upload plans
+          <Section flush>
+            <EmptyState
+              title="No plans yet"
+              icon={<FileStack />}
+              action={
+                canUpload && (
+                  <Button variant="outline" onClick={() => input.current?.click()}>
+                    <Upload /> Upload
                   </Button>
-                </div>
-              </>
-            ) : (
-              "Nobody has uploaded plans for this job yet."
-            )}
-          </EmptyState>
+                )
+              }
+            >
+              {canUpload
+                ? "Upload the drawings for this job: PDFs from Procore, Aconex or email (one per sheet or a whole set), or photos of printed plans."
+                : "Nobody has uploaded plans for this job yet."}
+            </EmptyState>
+          </Section>
         ) : shown.length === 0 ? (
-          <EmptyState title="No sheets match" />
+          <Section flush>
+            <EmptyState title="No sheets match" />
+          </Section>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
             {shown.map((row) => (
@@ -225,7 +230,7 @@ export function PlansList({
                       </span>
                     ) : (
                       <span className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
-                        <Loader2 className="size-5 animate-spin" /> Preparing…
+                        <Loader2 className="size-5 animate-spin" /> Preparingâ€¦
                       </span>
                     )}
                   </span>
@@ -278,7 +283,7 @@ function ImportReview({ projectId, rows: initial, onClose, onDone }: { projectId
               <li key={`${row.fileId}:${row.page}`} className={cn("flex flex-col gap-2 rounded-lg border p-3", row.action === "skip" && "opacity-60")}>
                 <p className="truncate text-xs text-muted-foreground">
                   {row.fileName}
-                  {row.pages > 1 && ` · page ${row.page} of ${row.pages}`}
+                  {row.pages > 1 && ` Â· page ${row.page} of ${row.pages}`}
                 </p>
                 <div className="grid grid-cols-[1fr_5rem] gap-2">
                   <label className="flex flex-col gap-1 text-xs font-semibold">
@@ -348,7 +353,7 @@ function ImportReview({ projectId, rows: initial, onClose, onDone }: { projectId
                 }
               }}
             >
-              {busy ? "Adding…" : `Add ${[counts.new && `${counts.new} new`, counts.revise && `${counts.revise} revision${counts.revise === 1 ? "" : "s"}`].filter(Boolean).join(" + ") || "nothing"}`}
+              {busy ? "Addingâ€¦" : `Add ${[counts.new && `${counts.new} new`, counts.revise && `${counts.revise} revision${counts.revise === 1 ? "" : "s"}`].filter(Boolean).join(" + ") || "nothing"}`}
             </Button>
           </div>
         </div>

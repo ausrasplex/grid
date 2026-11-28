@@ -201,7 +201,7 @@ export function TextArea({ id, label, value, onChange, rows = 3, placeholder, hi
 export function SubHeading({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="flex flex-col gap-0.5 pt-2">
-      <h3 className="text-base font-bold">{title}</h3>
+      <h3 className="font-semibold">{title}</h3>
       {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
     </div>
   );

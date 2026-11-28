@@ -1,13 +1,15 @@
 // Materials pages (docs/materials-block.md §1).
 //   /materials        the list: search, trades, brands, add (Settings › Materials)
 //   /materials/<id>   one material: its picture and details, and the rest of its family
+//   /brands           Settings › Brands (shown at /brands, drawn here at /materials/brands)
 
 import { can, notFound, type RequestContext } from "@grid/core";
-import { Alert, List, PageHeader, Section, Stack, type BlockPages } from "@grid/ui";
+import { Alert, List, PageHeader, Section, Stack, type BlockPages, rowLines } from "@grid/ui";
 import { listBrands, listMaterials, materialPage } from "../service";
 import { tradeName } from "../trades";
 import { materialMeta } from "../words";
 import { MaterialActions } from "./MaterialActions";
+import { BrandsPage } from "./Brands";
 import { Materials } from "./Materials";
 import { MaterialPicture, photoUrl } from "./shared";
 
@@ -17,6 +19,10 @@ export const pages: BlockPages = {
     if (first) return <MaterialPage ctx={ctx} materialId={first} />;
     const [materials, brands] = await Promise.all([listMaterials(ctx), listBrands(ctx)]);
     return <Materials initial={materials} initialBrands={brands} canManage={can(ctx, "materials.manage")} />;
+  },
+  brands: async ({ ctx, params }) => {
+    if (!can(ctx, "materials.view") || params.length) throw notFound("Page not found");
+    return <BrandsPage initial={await listBrands(ctx)} canManage={can(ctx, "materials.manage")} />;
   },
 };
 
@@ -45,12 +51,12 @@ async function MaterialPage({ ctx, materialId }: { ctx: RequestContext; material
         <Stack>
           {material.removed && <Alert>This material was removed from the list. Price list items and jobs that use it keep it.</Alert>}
           <Section title="Details" flush>
-            <dl className="divide-y">
+            <dl className={rowLines}>
               {details
                 .filter((detail) => detail.value)
                 .map((detail) => (
-                  <div key={detail.label} className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:gap-4 sm:px-5">
-                    <dt className="w-32 shrink-0 text-sm text-muted-foreground">{detail.label}</dt>
+                  <div key={detail.label} className="flex flex-col gap-1 px-4 py-3.5 sm:flex-row sm:gap-6 sm:px-5">
+                    <dt className="shrink-0 text-sm text-muted-foreground sm:w-36">{detail.label}</dt>
                     <dd className="min-w-0 font-medium break-words whitespace-pre-line">
                       {detail.href ? (
                         <a href={detail.href} target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">
