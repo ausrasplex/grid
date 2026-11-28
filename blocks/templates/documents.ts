@@ -4,9 +4,15 @@
 // that register them (BlockDefinition.documentTypes).
 
 import "server-only";
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { Readable } from "node:stream";
 import type { ReactNode } from "react";
 import { app, badRequest, conflict, forbidden, notFound, requireCompany, type RequestContext } from "@grid/core";
-import { attachFile, audit, db, DbNull, openStoredFile, type Prisma, type Tx } from "@grid/db";
+import { attachFile, audit, cacheRoot, db, DbNull, getRenderingSettings, openStoredFile, pageDpi, pdfLongestSideInches, renderPdfPages, type Prisma, type Tx } from "@grid/db";
 import { cleanContent, cleanFields, defaultContent, textsIn, walk, type ElementShape } from "./content";
 import { genericElements } from "./elements/generic";
 import { FOOTER_PLACEHOLDERS, SHARED_PLACEHOLDERS, fillText, unknownPlaceholders } from "./placeholders";
@@ -434,6 +440,15 @@ export async function discardDraft(ctx: RequestContext, id: string) {
   return getTemplate(ctx, id);
 }
 
+/** One saved version's content (History › Look). */
+export async function versionContent(ctx: RequestContext, id: string, versionId: string) {
+  const companyId = requireCompany(ctx);
+  await ownTemplate(db, companyId, id);
+  const version = await db.docTemplateVersion.findFirst({ where: { id: versionId, templateId: id } });
+  if (!version) throw notFound("That version isn't on this template");
+  return { number: version.number, content: version.content as unknown as TemplateContent, settings: (version.settings ?? {}) as FieldValues };
+}
+
 /** An older version saved again as the newest. */
 export async function restoreVersion(ctx: RequestContext, id: string, versionId: string) {
   const companyId = requireCompany(ctx);
@@ -528,4 +543,53 @@ export async function canReadTemplatePicture(ctx: RequestContext, fileId: string
   if (!ctx.companyId) return false;
   const file = await db.storedFile.findUnique({ where: { id: fileId }, select: { companyId: true, blockId: true } });
   return file?.companyId === ctx.companyId && file.blockId === MOD;
+}
+
+// ---------------------------------------------------------------------
+// PDF preview inside Grid: the PDF's pages as pictures (never a new tab)
+// ---------------------------------------------------------------------
+
+const PREVIEWS_KEPT = 6;
+const previewFolder = (companyId: string, key?: string) => (key ? cacheRoot("templates", "preview", companyId, key) : cacheRoot("templates", "preview", companyId));
+
+/** The PDF of what's being edited, as page pictures for PageViewer. */
+export async function previewPages(ctx: RequestContext, input: { docType: string; content: unknown; recordId?: string | null }) {
+  const companyId = requireCompany(ctx);
+  const pdf = (await previewTemplate(ctx, { ...input, format: "pdf" })) as Buffer;
+  const { quotes: level } = await getRenderingSettings();
+  const key = createHash("sha256").update(pdf).update(level).digest("hex").slice(0, 24);
+  const folder = previewFolder(companyId, key);
+  let sizes = await readFile(path.join(folder, "sizes.json"), "utf8").then((text) => JSON.parse(text) as [number, number][]).catch(() => null);
+  if (!sizes) {
+    const work = await mkdtemp(path.join(tmpdir(), "grid-template-pdf-"));
+    try {
+      const file = path.join(work, "preview.pdf");
+      await writeFile(file, pdf);
+      sizes = await renderPdfPages(file, folder, { dpi: pageDpi(level, await pdfLongestSideInches(file)), timeoutMs: 2 * 60_000 });
+      await writeFile(path.join(folder, "sizes.json"), JSON.stringify(sizes));
+    } finally {
+      await rm(work, { recursive: true, force: true });
+    }
+    // Only the newest few previews per business are kept.
+    const others = await readdir(previewFolder(companyId), { withFileTypes: true }).catch(() => []);
+    const dated = await Promise.all(
+      others.filter((entry) => entry.isDirectory() && entry.name !== key).map(async (entry) => ({ name: entry.name, at: (await stat(previewFolder(companyId, entry.name)).catch(() => null))?.mtimeMs ?? 0 })),
+    );
+    for (const old of dated.sort((first, second) => second.at - first.at).slice(PREVIEWS_KEPT - 1)) await rm(previewFolder(companyId, old.name), { recursive: true, force: true });
+  }
+  return { key, pages: sizes };
+}
+
+/** One preview page picture ("p2.jpg"). */
+export async function previewPageResponse(ctx: RequestContext, key: string, name: string) {
+  if (!/^[0-9a-f]{24}$/.test(key) || !/^p\d{1,4}\.jpg$/.test(name)) throw notFound();
+  const full = path.join(previewFolder(requireCompany(ctx), key), name);
+  try {
+    const stats = await stat(/*turbopackIgnore: true*/ full);
+    return new Response(Readable.toWeb(createReadStream(/*turbopackIgnore: true*/ full)) as ReadableStream, {
+      headers: { "content-type": "image/jpeg", "content-length": String(stats.size), "cache-control": "private, max-age=31536000, immutable" },
+    });
+  } catch {
+    throw notFound();
+  }
 }

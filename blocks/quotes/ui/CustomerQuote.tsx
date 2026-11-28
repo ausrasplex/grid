@@ -91,6 +91,13 @@ export function CustomerQuote({ view }: { view: CustomerViewJson }) {
 
         <StateBanner view={view} />
 
+        {view.snapshot.templateVersionId && (
+          <details className="group rounded-xl border bg-card">
+            <summary className="flex min-h-touch cursor-pointer items-center px-4 text-sm font-semibold">View as document</summary>
+            <iframe title={`${snapshot.tax.documentTitle} ${snapshot.number}`} sandbox="" src={`/api/public/quotes/q/${view.token}/document`} className="h-[75vh] w-full rounded-b-xl border-t bg-white" />
+          </details>
+        )}
+
         {snapshot.intro && <p className="whitespace-pre-line">{snapshot.intro}</p>}
 
         <section className="overflow-hidden rounded-xl border bg-card">

@@ -224,6 +224,32 @@ export const publicRoutes: PublicRoutes = {
       return pdf(await readStoredFile(file), `${snapshot.number} Rev ${revision.label}.pdf`);
     },
   },
+  // The quote drawn with its template, for "View as document" (docs/templates-block.md: the same HTML as the PDF).
+  "GET /q/:token/document": {
+    handler: async (request) => {
+      const { signRequest, snapshot } = await load(request.params.token!);
+      if (!snapshot.templateVersionId) throw notFound();
+      const [{ renderDocument }, { themeFor }] = await Promise.all([import("@grid/block-templates/documents"), import("@grid/block-templates")]);
+      const theme = await themeFor(signRequest.companyId);
+      const rendered = await renderDocument({
+        companyId: signRequest.companyId,
+        docType: "quotes.quote",
+        template: { versionId: snapshot.templateVersionId },
+        data: { snapshot, draft: false, businessEmail: theme.email, businessPhone: theme.phone },
+        format: "html",
+        generatedBy: snapshot.preparedBy.name,
+      });
+      return new Response(rendered.html, {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          // Grid's own markup only: no scripts, nothing fetched, shown only inside the client's page.
+          "content-security-policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'self'",
+          "cache-control": "private, no-store",
+          "referrer-policy": "no-referrer",
+        },
+      });
+    },
+  },
   "POST /q/:token/code": {
     handler: async (request) => {
       const { signRequest, snapshot } = await load(request.params.token!);

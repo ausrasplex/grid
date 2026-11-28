@@ -15,6 +15,7 @@ const FILTERS = new Set(["date", "currency", "upper", "lower", "title"]);
 export const SHARED_PLACEHOLDERS: PlaceholderDef[] = [
   { name: "company_name", group: "Business", description: "Your business name", kind: "text", sample: "Sparks Electrical" },
   { name: "company_abn", group: "Business", description: "Your ABN (or other registration number)", kind: "text", sample: "12 345 678 901" },
+  { name: "company_registration", group: "Business", description: "Label and number together: ABN 12 345 678 901 (empty when there's no number)", kind: "text", sample: "ABN 12 345 678 901" },
   { name: "company_registration_label", group: "Business", description: "What the number is called: ABN, VAT No.", kind: "text", sample: "ABN" },
   { name: "company_address", group: "Business", description: "Your address from Branding", kind: "text", sample: "12 Smith St, Brunswick VIC 3056" },
   { name: "company_phone", group: "Business", description: "Your phone from Branding", kind: "text", sample: "0400 123 456" },

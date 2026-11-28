@@ -1,10 +1,13 @@
 // HTTP routes, mounted at /api/templates.
 import { createElement } from "react";
 import { requireCompany, type Routes } from "@grid/core";
+import * as documents from "./documents";
 import { renderPdf, toHtml } from "./render";
 import { SampleDocument } from "./sample";
 import * as svc from "./service";
-import { themeSchema } from "./validation";
+import { createTemplateSchema, previewSchema, templateContentSchema, templateDetailsSchema, themeSchema } from "./validation";
+
+const manage = "templates.manage";
 
 export const routes: Routes = {
   "GET /theme": { handler: (ctx) => svc.getTheme(ctx) },
@@ -17,4 +20,23 @@ export const routes: Routes = {
     },
   },
   "PUT /theme": { permission: "templates.theme.manage", handler: (ctx, request) => svc.updateTheme(ctx, themeSchema.parse(request.body)) },
+
+  // Settings › Document templates (docs/templates-block.md "Template editor").
+  "GET /documents": { permission: "templates.view", handler: (ctx) => documents.listTemplates(ctx) },
+  "POST /documents": { permission: manage, handler: (ctx, request) => documents.createTemplate(ctx, createTemplateSchema.parse(request.body)) },
+  "GET /documents/kit/:docType": { permission: "templates.view", handler: (ctx, request) => documents.editorKit(ctx, request.params.docType!) },
+  "POST /documents/preview": {
+    permission: "templates.view",
+    handler: (ctx, request) => documents.previewTemplate(ctx, { ...previewSchema.parse(request.body), format: "html" }),
+  },
+  "POST /documents/preview/pages": { permission: "templates.view", handler: (ctx, request) => documents.previewPages(ctx, previewSchema.parse(request.body)) },
+  "GET /documents/preview/pages/:key/:name": { permission: "templates.view", handler: (ctx, request) => documents.previewPageResponse(ctx, request.params.key!, request.params.name!) },
+  "GET /documents/:id": { permission: "templates.view", handler: (ctx, request) => documents.getTemplate(ctx, request.params.id!) },
+  "PATCH /documents/:id": { permission: manage, handler: (ctx, request) => documents.updateTemplateDetails(ctx, request.params.id!, templateDetailsSchema.parse(request.body)) },
+  "DELETE /documents/:id": { permission: manage, handler: (ctx, request) => documents.deleteTemplate(ctx, request.params.id!) },
+  "PUT /documents/:id/draft": { permission: manage, handler: (ctx, request) => documents.saveDraft(ctx, request.params.id!, templateContentSchema.parse(request.body)) },
+  "DELETE /documents/:id/draft": { permission: manage, handler: (ctx, request) => documents.discardDraft(ctx, request.params.id!) },
+  "POST /documents/:id/save": { permission: manage, handler: (ctx, request) => documents.saveVersion(ctx, request.params.id!, templateContentSchema.parse(request.body)) },
+  "GET /documents/:id/versions/:versionId": { permission: "templates.view", handler: (ctx, request) => documents.versionContent(ctx, request.params.id!, request.params.versionId!) },
+  "POST /documents/:id/restore/:versionId": { permission: manage, handler: (ctx, request) => documents.restoreVersion(ctx, request.params.id!, request.params.versionId!) },
 };

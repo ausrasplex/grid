@@ -19,3 +19,24 @@ export const themeSchema = z
   .strict();
 
 export type ThemeInput = z.infer<typeof themeSchema>;
+
+const docType = z.string().regex(/^[a-z][a-z0-9-]*\.[a-zA-Z0-9]+$/);
+const name = z.string().trim().min(1, "Give it a name").max(120);
+
+export const createTemplateSchema = z
+  .object({ docType, name, starterKey: z.string().max(40).nullable().optional(), copyOf: z.string().uuid().nullable().optional() })
+  .strict();
+
+export const templateDetailsSchema = z
+  .object({ name, description: z.string().trim().max(500).nullable().transform((value) => value || null), isDefault: z.literal(true) })
+  .partial()
+  .strict();
+
+/** Content and settings are checked against the elements' own fields on the server (content.ts). */
+export const templateContentSchema = z
+  .object({ content: z.unknown(), settings: z.unknown().optional(), note: z.string().trim().max(200).nullable().optional() })
+  .strict();
+
+export const previewSchema = z
+  .object({ docType, content: z.unknown(), recordId: z.string().uuid().nullable().optional() })
+  .strict();

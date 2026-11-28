@@ -79,13 +79,14 @@ export function baseCss(content: TemplateContent, palette: Palette): string {
   const size = FONT_SIZE_PT[content.defaults.fontSize] ?? 10.5;
   const background = resolveColour(content.page.background, palette) ?? "#ffffff";
   const width = content.defaults.contentWidth === "full" ? "100%" : `${content.defaults.contentWidth}%`;
+  const [marginTop, marginRight, marginBottom, marginLeft] = MARGINS_MM[content.page.margins] ?? MARGINS_MM.normal!;
   return `
   :root { --accent: ${palette.accent}; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body { font-family: ${font}; font-size: ${size}pt; line-height: 1.45; color: ${palette.text}; background: ${background}; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .doc { width: ${width}; margin: 0 auto; }
-  .doc-preview { padding: 12mm; }
+  .doc-preview { padding: ${marginTop}mm ${marginRight}mm ${marginBottom}mm ${marginLeft}mm; }
   .el { position: relative; }
   .el a { color: var(--link-colour, ${palette.accent}); text-decoration: var(--link-line, underline); }
   .el p { margin: 0 0 0.5em; }

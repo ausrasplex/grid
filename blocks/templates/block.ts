@@ -9,7 +9,12 @@ export default defineBlock({
   dependsOn: ["companies"],
   permissions: [
     { key: "templates.theme.manage", label: "Change branding on documents", description: "Logo, colour and the business details printed on quotes and reports" },
+    { key: "templates.view", label: "See document templates", description: "Look at templates and preview them with sample details" },
+    { key: "templates.manage", label: "Change document templates", description: "Design, save and choose the default templates for quotes and other documents" },
   ],
+  grants: {
+    FOREMAN: ["templates.view"],
+  },
   menus: [
     {
       id: "templates.branding",
@@ -20,6 +25,16 @@ export default defineBlock({
       permission: "templates.theme.manage",
       order: 40,
     },
+    {
+      id: "templates.documents",
+      slot: "settings.company",
+      label: "Document templates",
+      icon: "file",
+      href: "/templates/documents",
+      permission: "templates.view",
+      activeFor: ["/templates/documents"],
+      order: 41,
+    },
   ],
   routes: async () => (await import("./routes")).routes,
   // Recently deleted running out (none here), and deleting a whole business.
@@ -27,5 +42,9 @@ export default defineBlock({
     const purge = await import("./purge");
     return { purgeCompany: purge.purgeCompany };
   },
-  fileAccess: async () => (await import("./service")).canReadLogo,
+  // The logo, and pictures used in templates.
+  fileAccess: async () => {
+    const [{ canReadLogo }, { canReadTemplatePicture }] = await Promise.all([import("./service"), import("./documents")]);
+    return async (ctx, fileId) => (await canReadLogo(ctx, fileId)) || (await canReadTemplatePicture(ctx, fileId));
+  },
 });
