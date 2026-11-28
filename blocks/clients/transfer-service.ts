@@ -3,7 +3,7 @@
 // "Export and import"). The layout and matching live in transfer.ts.
 
 import { randomUUID } from "node:crypto";
-import { addressData, badRequest, can, forbidden, notFound, requireCompany, toOptionalAddress, type AddressColumns, type RequestContext } from "@grid/core";
+import { addressData, badRequest, can, capitalWords, capitalWordsOrNull, forbidden, notFound, requireCompany, toOptionalAddress, type AddressColumns, type RequestContext } from "@grid/core";
 import { audit, db, pictureFolder, readPicture, savePicture } from "@grid/db";
 import { getCurrentCompany, listMembers } from "@grid/block-companies";
 import { themeFor } from "@grid/block-templates";
@@ -168,7 +168,13 @@ export interface ImportPreview extends ImportPlan {
 }
 
 async function planFor(companyId: string, cells: unknown[][], pictureNames: string[]) {
-  const { rows, skipped, columnsFound } = readTable(cells);
+  const { rows: asTyped, skipped, columnsFound } = readTable(cells);
+  // Capital first letters on names, as the forms save them (capitals.ts in core); addresses get theirs when they're split up.
+  const rows = asTyped.map((row) => ({
+    ...row,
+    business: row.business && { ...row.business, name: capitalWords(row.business.name) },
+    person: row.person && { ...row.person, name: capitalWords(row.person.name), contactName: capitalWordsOrNull(row.person.contactName) },
+  }));
   if (!columnsFound.length) throw badRequest("Grid couldn't find any columns it knows in that file. The first row needs headings like Business, Name, Phone and Email.");
   return { plan: planImport(rows, await cardsOf(companyId), skipped, new Set(pictureNames)), columnsFound };
 }

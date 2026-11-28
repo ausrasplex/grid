@@ -8,7 +8,7 @@
 //   /clients/lead-sources    how clients find you: the business's list (Settings › Clients)
 
 import { can, notFound, type RequestContext } from "@grid/core";
-import { Alert, Avatar, Icon, List, PageHeader, Section, Stack, type BlockPages, type PanelRenderer } from "@grid/ui";
+import { Alert, Avatar, Icon, List, PageHeader, Section, Stack, type BlockPages, type PanelRenderer, rowLines } from "@grid/ui";
 import { roleLine } from "../people";
 import { businessPage, clientPage, listBusinesses, listClients } from "../service";
 import { listLeadSources } from "../lead-sources";
@@ -63,10 +63,10 @@ function Details({ details, empty, picture }: { details: Detail[]; empty: string
       {shown.length === 0 ? (
         <p className="px-4 pb-4 text-muted-foreground sm:px-5">{empty}</p>
       ) : (
-        <dl className="divide-y">
+        <dl className={rowLines}>
           {shown.map((detail) => (
-            <div key={detail.label} className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:gap-4 sm:px-5">
-              <dt className="w-24 shrink-0 text-sm text-muted-foreground">{detail.label}</dt>
+            <div key={detail.label} className="flex flex-col gap-1 px-4 py-3.5 sm:flex-row sm:gap-6 sm:px-5">
+              <dt className="shrink-0 text-sm text-muted-foreground sm:w-28">{detail.label}</dt>
               <dd className="min-w-0 font-medium break-words whitespace-pre-line">
                 {detail.href ? (
                   <a href={detail.href} className="inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline">

@@ -11,7 +11,7 @@
 
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, Plus, RotateCcw, Trash2, Upload } from "lucide-react";
-import { ActionButton, Alert, Badge, Button, EmptyState, Field, FormActions, List, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, api, useAction } from "@grid/ui";
+import { ActionButton, Alert, Badge, Button, EmptyState, Field, FormActions, List, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, api, useAction, rowLines } from "@grid/ui";
 import { CUSTOM_TRADE, GROUP_PALETTE, ICON_OUTLINES, OUTLINE_NAMES, TRADES, contrastOnWhite, customIcon, iconLookup, replacedIcon, type CustomIconRow, type GroupColours, type IconOutline, type Trade, type TradeIcon } from "../icons";
 import { SVG_MAX_LENGTH, SvgError, sanitiseSvg } from "../svg";
 import { IconGlyph } from "./IconGlyph";
@@ -101,7 +101,7 @@ export function CustomIcons({ initial, initialColours, canManage }: { initial: C
           <div className="px-4 pb-3 sm:px-6">
             <SearchInput label="Search built-in icons" placeholder="e.g. GPO, smoke, tap" value={query} onChange={(event) => setQuery(event.target.value)} />
           </div>
-          <div className="flex flex-col divide-y border-t">
+          <div className={`${rowLines} flex flex-col`}>
             {builtInGroups.map(({ trade, icons }) => {
               const open = words.length > 0 || openTrades.has(trade.id);
               const changed = trade.icons.filter((entry) => replacements.has(entry.key)).length;

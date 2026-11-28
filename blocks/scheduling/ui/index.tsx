@@ -5,7 +5,7 @@
 import { can, notFound } from "@grid/core";
 import { myTimeOff } from "@grid/block-companies";
 import type { JobTopPanelProps } from "@grid/block-projects";
-import { AttentionRow, Section, cn, type BlockPages, type BlockPanels } from "@grid/ui";
+import { AttentionRow, Section, cn, type BlockPages, type BlockPanels, rowLines } from "@grid/ui";
 import { agenda, businessSettings, getSettings, jobVisits, toBeBooked, today as todaysVisits } from "../service";
 import { addDays, localDay } from "../times";
 import { timeWords } from "../words";
@@ -61,7 +61,7 @@ export const panels: BlockPanels = {
     if (!open.length) return null;
     return (
       <Section title="Today" description={`${open.length} visit${open.length === 1 ? "" : "s"} booked`} flush>
-        <ul className="divide-y">
+        <ul className={rowLines}>
           {open.map((visit) => (
             <li key={visit.id}>
               <a href={`/jobs/${visit.job.id}`} className={cn("flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted sm:px-6", visit.isTentative && "opacity-70")}>

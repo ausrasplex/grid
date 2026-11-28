@@ -6,7 +6,9 @@
 // made from the parts by formatAddress(). It's also stored next to them
 // (searching, matching, PDFs), but never typed into on its own.
 //
-// No imports, so it's unit-tested directly.
+// Only imports capitals.ts (no imports either), so it's unit-tested directly.
+
+import { capitalWords } from "./capitals.ts";
 
 export interface Address {
   /** Unit, number and street: "2/12 Smith St". Can also be a lot or a building name. */
@@ -145,6 +147,12 @@ const coordinate = (value: unknown, limit: number) => (typeof value === "number"
  * else is an empty address.
  */
 export function toAddress(value: unknown): Address {
+  const address = toAddressAsTyped(value);
+  // Capital first letters (capitals.ts): "12 george st" is saved as "12 George St".
+  return { ...address, street: capitalWords(address.street), suburb: capitalWords(address.suburb), country: capitalWords(address.country) };
+}
+
+function toAddressAsTyped(value: unknown): Address {
   if (typeof value === "string") return parseAddress(value.slice(0, 500));
   if (!value || typeof value !== "object") return { ...emptyAddress };
   const input = value as Record<string, unknown>;

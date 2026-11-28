@@ -4,7 +4,7 @@
 import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Palette, Plus, Upload } from "lucide-react";
-import { ActionButton, Alert, Badge, Button, EmptyState, Loading, PageHeader, Section, Stack, useAction, useApi } from "@grid/ui";
+import { ActionButton, Alert, Badge, Button, EmptyState, Loading, PageHeader, Section, Stack, useAction, useApi, rowLines } from "@grid/ui";
 import { Swatches, importThemeFile, useUseTheme, type ThemeJson, type ThemeList } from "./shared";
 
 export function Themes({ companyName }: { companyName: string | null }) {
@@ -28,7 +28,7 @@ export function Themes({ companyName }: { companyName: string | null }) {
   const businessName = companyName ?? "Business";
 
   const rows = (themes: ThemeJson[]) => (
-    <ul className="divide-y">
+    <ul className={rowLines}>
       {themes.map((theme) => {
         const inUse = data.current === `custom:${theme.id}`;
         return (

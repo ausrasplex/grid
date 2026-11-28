@@ -6,7 +6,7 @@
 // its job, where it's changed; "Book" opens the job with the booking sheet.
 import { useEffect, useState } from "react";
 import { CalendarDays, Check, ChevronRight, Plane } from "lucide-react";
-import { Button, EmptyState, PageHeader, Section, Segmented, Stack, api, cn, useAction } from "@grid/ui";
+import { Button, EmptyState, PageHeader, Section, Segmented, Stack, api, cn, useAction, rowLines } from "@grid/ui";
 import { dayWords, timeWords } from "../words";
 import type { AgendaDayJson, AgendaVisitJson, ToBookJson } from "./types";
 
@@ -89,7 +89,7 @@ function Agenda({ days, today }: { days: AgendaDayJson[]; today: string }) {
     <div className="flex flex-col gap-4">
       {shown.map(({ entry, awayLine }) => (
         <Section key={entry.day} title={dayHeading(entry.day, today)} flush>
-          <ul className="divide-y">
+          <ul className={rowLines}>
             {awayLine && (
               <li className="flex min-h-touch items-center gap-3 px-4 py-3 text-muted-foreground sm:px-6">
                 <Plane className="size-5 shrink-0" aria-hidden />
@@ -149,7 +149,7 @@ function ToBook({ rows }: { rows: ToBookJson[] }) {
   if (!rows.length) return <EmptyState title="Every won job has a visit booked">Jobs show here when they're won with nothing booked, or every visit's done but the job isn't finished.</EmptyState>;
   return (
     <Section flush>
-      <ul className="divide-y">
+      <ul className={rowLines}>
         {rows.map((row) => (
           <li key={row.job.id} className="flex items-center gap-3 px-4 py-3 sm:px-6">
             <a href={`/jobs/${row.job.id}`} className="flex min-w-0 flex-1 flex-col hover:underline">

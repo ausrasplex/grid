@@ -5,7 +5,7 @@
 // server admin can switch to everything on the server.
 
 import { useState } from "react";
-import { Badge, EmptyState, Icon, Loading, Section, Segmented, cn, formatBytes, useApi } from "@grid/ui";
+import { Badge, EmptyState, Icon, Loading, Section, Segmented, cn, formatBytes, useApi, rowLines } from "@grid/ui";
 
 interface Run {
   id: string;
@@ -55,7 +55,7 @@ export function History({ serverAdmin }: { serverAdmin: boolean }) {
       ) : !data?.length ? (
         <EmptyState title="Nothing removed yet" />
       ) : (
-        <ul className="divide-y">
+        <ul className={rowLines}>
           {data.map((entry) => {
             const count = entry.items.length;
             const bytes = entry.items.reduce((total, item) => total + item.bytes, 0);

@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
 import { cn } from "./lib/utils";
+import { rowLines } from "./blocks";
 
 export function HomeTile({
   label,
@@ -92,7 +93,7 @@ export function AttentionList({ children, subtitle }: { children: ReactNode; sub
         <h2 className="text-xl font-semibold tracking-tight">Needs attention</h2>
         {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
-      <ul className="divide-y pb-2">{children}</ul>
+      <ul className={`${rowLines} pb-2`}>{children}</ul>
     </section>
   );
 }

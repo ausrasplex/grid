@@ -120,7 +120,30 @@ export function List({ variant = "rows", children }: { variant?: "rows" | "butto
       </ul>
     );
   }
-  return <ul className="divide-y border-t first:border-t-0">{children}</ul>;
+  return <ul className={rowLines}>{children}</ul>;
+}
+
+/**
+ * Lines between rows, Docket's way: they stop short of the card's edges
+ * (lined up with the row text, 16px in, 20px from sm) and there's none
+ * above the first row. Put it on a card's edge-to-edge list (ul, ol, dl)
+ * in place of `divide-y`; each row is drawn with the line on top of it.
+ */
+export const rowLines =
+  "[&>*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-border [&>*+*]:before:inset-x-4 sm:[&>*+*]:before:inset-x-5";
+
+/** Small rounded labels on a row's own line under the meta (Docket's chips): "📷 3", "From plans". */
+export function RowChips({ children }: { children: ReactNode }) {
+  return <span className="mt-1.5 flex flex-wrap items-center gap-1.5">{children}</span>;
+}
+
+/** One small rounded label for RowChips. */
+export function RowChip({ className, children, title }: { className?: string; children: ReactNode; title?: string }) {
+  return (
+    <span title={title} className={cn("inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold [&_svg]:size-3.5", className)}>
+      {children}
+    </span>
+  );
 }
 
 /**
@@ -131,23 +154,27 @@ export function ListRow({
   title,
   meta,
   badges,
+  chips,
   actions,
   className,
 }: {
   title: ReactNode;
   meta?: ReactNode;
   badges?: ReactNode;
+  /** RowChip labels on their own line under the meta. */
+  chips?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }) {
   return (
-    <li className={cn("flex min-h-touch-lg flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5", className)}>
+    <li className={cn("flex min-h-touch-lg flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5", className)}>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="truncate font-semibold">{title}</span>
           {badges}
         </div>
         {meta && <div className="mt-0.5 truncate text-sm text-muted-foreground">{meta}</div>}
+        {chips && <RowChips>{chips}</RowChips>}
       </div>
       {actions && <div className="flex flex-col gap-2 sm:flex-row sm:items-center [&>*]:w-full sm:[&>*]:w-auto">{actions}</div>}
     </li>
@@ -158,12 +185,18 @@ export function ListRow({
  * A compact tappable row that opens something in place (usually a bottom
  * sheet with the row's details and actions). Keeps phone lists to one
  * line per item instead of stacking buttons under every row.
+ *
+ * On the right is a › chevron, or, when the row has quick actions worth
+ * reaching without opening it (Remove, Move…), a ⋯ `menu` instead: pass a
+ * DropdownMenu whose trigger is a ghost icon Button.
  */
 export function TapRow({
   leading,
   title,
   meta,
   badges,
+  chips,
+  menu,
   onClick,
   className,
 }: {
@@ -171,15 +204,22 @@ export function TapRow({
   title: ReactNode;
   meta?: ReactNode;
   badges?: ReactNode;
+  /** RowChip labels on their own line under the meta. */
+  chips?: ReactNode;
+  /** A ⋯ menu shown in place of the chevron. */
+  menu?: ReactNode;
   onClick: () => void;
   className?: string;
 }) {
   return (
-    <li className={className}>
+    <li className={cn("flex items-center transition-colors hover:bg-muted", className)}>
       <button
         type="button"
         onClick={onClick}
-        className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted active:bg-muted sm:px-5"
+        className={cn(
+          "flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-muted sm:pl-5",
+          menu ? "pr-1" : "pr-4 sm:pr-5",
+        )}
       >
         {leading}
         <span className="min-w-0 flex-1">
@@ -187,10 +227,12 @@ export function TapRow({
             <span className="truncate font-semibold">{title}</span>
             {badges}
           </span>
-          {meta && <span className="block truncate text-sm text-muted-foreground">{meta}</span>}
+          {meta && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{meta}</span>}
+          {chips && <RowChips>{chips}</RowChips>}
         </span>
-        <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        {!menu && <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
       </button>
+      {menu && <span className="shrink-0 pr-2 sm:pr-3">{menu}</span>}
     </li>
   );
 }

@@ -7,3 +7,4 @@ export * from "./registry.ts";
 export * from "./dispatch.ts";
 export * from "./app.ts";
 export * from "./address.ts";
+export * from "./capitals.ts";

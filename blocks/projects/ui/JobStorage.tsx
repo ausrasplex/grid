@@ -4,7 +4,7 @@
 // job. Originals can't be made again; viewing copies (thumbnails, plan
 // tiles, page pictures) can. docs/stage-2-projects.md "Job storage".
 
-import { Section, formatBytes } from "@grid/ui";
+import { Section, formatBytes, rowLines } from "@grid/ui";
 import type { JobStorage as JobStorageData } from "../storage";
 
 export function JobStorage({ storage }: { storage: JobStorageData }) {
@@ -17,7 +17,7 @@ export function JobStorage({ storage }: { storage: JobStorageData }) {
         <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6">Nothing stored for this job yet.</p>
       ) : (
         <>
-          <dl className="divide-y">
+          <dl className={rowLines}>
             {shown.map((line) => (
               <div key={line.key} className="flex min-h-touch items-center justify-between gap-3 px-4 py-2 sm:px-6">
                 <dt className="min-w-0">

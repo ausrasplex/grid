@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { capitalWords } from "@grid/core";
 import { Alert, Button, Field, FormActions, Loading, PicturePicker, Section, SelectField, api, useAction, useApi } from "@grid/ui";
 import { tradeOptions } from "../trades";
 
@@ -71,6 +72,7 @@ export function CompanyForm({ mode, canEdit = true }: { mode: "create" | "edit";
           autoComplete="organization"
           value={name}
           onChange={(event) => setName(event.target.value)}
+          onBlur={() => setName((current) => capitalWords(current))}
           required
           disabled={!canEdit}
         />

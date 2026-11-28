@@ -75,8 +75,8 @@ export function KitCard({ assetId, assetMake, parts, canManage }: { assetId: str
           <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">No pieces yet.{canManage ? " Add the batteries, charger and case that come with it." : ""}</p>
         )}
         {canManage && (
-          <Button variant="outline" className="self-start" onClick={() => setEditing("new")}>
-            <Plus /> Add piece
+          <Button variant="outline" className="self-start" aria-label="Add a kit piece" onClick={() => setEditing("new")}>
+            <Plus /> Add
           </Button>
         )}
         <Alert variant="error">{action.error}</Alert>

@@ -11,7 +11,7 @@
 
 import { redirect } from "next/navigation";
 import { can, notFound, type RequestContext } from "@grid/core";
-import { Alert, Badge, HomeTile, Icon, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, type BlockPages, type BlockPanels, type PanelRenderer } from "@grid/ui";
+import { Alert, Badge, HomeTile, Icon, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
 import { SiteDetails, SiteNotes } from "@grid/block-sites/components";
 import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/block-clients";
 import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
@@ -378,7 +378,7 @@ async function JobPage({
 
       <Stack>
         <Section title="Details" flush>
-          <dl className="divide-y">
+          <dl className={rowLines}>
             <Detail label="Address" value={site.address} href={siteHref(site.id)} />
             {job.clientName && <Detail label="Client" value={job.clientName} href={job.clientId && can(ctx, "clients.view") ? `/clients/${job.clientId}` : undefined} />}
             {job.jobNumber && <Detail label="Job number" value={job.jobNumber} />}
@@ -407,8 +407,8 @@ async function JobPage({
 
 function Detail({ label, value, href }: { label: string; value: string; href?: string }) {
   return (
-    <div className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:gap-4 sm:px-5">
-      <dt className="w-32 shrink-0 text-sm text-muted-foreground">{label}</dt>
+    <div className="flex flex-col gap-1 px-4 py-3.5 sm:flex-row sm:gap-6 sm:px-5">
+      <dt className="shrink-0 text-sm text-muted-foreground sm:w-36">{label}</dt>
       <dd className="min-w-0 font-medium">{href ? <a href={href} className="underline-offset-4 hover:underline">{value}</a> : value}</dd>
     </div>
   );

@@ -8,7 +8,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Link2, Share2 } from "lucide-react";
-import { Alert, Badge, Button, Field, FormActions, Segmented, Sheet, SheetContent, api, cn, useAction } from "@grid/ui";
+import { Alert, Badge, Button, Field, FormActions, Segmented, Sheet, SheetContent, api, cn, useAction, rowLines } from "@grid/ui";
 
 export interface ShareJson {
   id: string;
@@ -88,7 +88,7 @@ export function PlanShares({ projectId, sheets }: { projectId: string; sheets: {
       {old.length > 0 && (
         <details className="rounded-xl bg-card">
           <summary className="flex min-h-touch cursor-pointer items-center px-4 text-sm text-muted-foreground">Turned off and run out ({old.length})</summary>
-          <ul className="divide-y border-t">
+          <ul className={rowLines}>
             {old.map((share) => (
               <ShareRow key={share.id} share={share} busy />
             ))}

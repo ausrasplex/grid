@@ -5,7 +5,7 @@
 // Block's), and the business's booking defaults for whoever can change them.
 import { useState } from "react";
 import { Plane, Plus } from "lucide-react";
-import { Alert, Button, EmptyState, Field, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, api, useAction } from "@grid/ui";
+import { Alert, Button, EmptyState, Field, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, api, useAction, rowLines } from "@grid/ui";
 import { dayWords, lengthWords } from "../words";
 import type { AgendaVisitJson, LeaveJson } from "./types";
 
@@ -111,7 +111,7 @@ function TimeOff({ initial, today }: { initial: LeaveJson[]; today: string }) {
       }
     >
       {entries.length ? (
-        <ul className="divide-y">
+        <ul className={rowLines}>
           {entries.map((entry) => (
             <li key={entry.id}>
               <button type="button" onClick={() => setEditing(entry)} className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted sm:px-6">

@@ -6,7 +6,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Building2 } from "lucide-react";
-import { emptyAddress, parseAddress, type Address } from "@grid/core";
+import { capitalWords, emptyAddress, parseAddress, type Address } from "@grid/core";
 import { AddressField, Alert, Button, Field, Label, PicturePicker, SearchInput, Sheet, SheetContent, api, useAction } from "@grid/ui";
 import { LeadSourceField, type ReferrerJson } from "./LeadSourceField";
 
@@ -185,7 +185,9 @@ export function ClientForm({
   const action = useAction();
   const router = useRouter();
   const set = (field: keyof typeof form) => (event: { target: { value: string } }) => setForm({ ...form, [field]: event.target.value });
-  const nameField = <Field label="Name" hint={business ? undefined : "A person or a business"} value={form.name} onChange={set("name")} required autoFocus={!initial.id} />;
+  /** Capital first letters when leaving a name box, as it'll be saved ("john smith" → "John Smith"). */
+  const capitals = (field: "name" | "contactName") => () => setForm((current) => ({ ...current, [field]: capitalWords(current[field]) }));
+  const nameField = <Field label="Name" hint={business ? undefined : "A person or a business"} value={form.name} onChange={set("name")} onBlur={capitals("name")} required autoFocus={!initial.id} />;
   return (
     <form
       className="flex flex-col gap-3 px-2"
@@ -237,7 +239,7 @@ export function ClientForm({
       />
       {moreOpen ? (
         <>
-          {!business && <Field label="Contact person" value={form.contactName} onChange={set("contactName")} />}
+          {!business && <Field label="Contact person" value={form.contactName} onChange={set("contactName")} onBlur={capitals("contactName")} />}
           {!business && <Field label="ABN" value={form.abn} onChange={set("abn")} />}
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             Notes
@@ -375,7 +377,7 @@ export function BusinessForm({ initial, onSaved, onDelete }: { initial: Partial<
       {initial.id && (
         <PicturePicker name={form.name || "Business"} url={initial.logoUrl ?? null} path={`/pictures/business/${initial.id}`} onChange={() => router.refresh()} centred />
       )}
-      <Field label="Business name" placeholder="e.g. Honeywell" value={form.name} onChange={set("name")} required autoFocus={!initial.id} />
+      <Field label="Business name" placeholder="e.g. Honeywell" value={form.name} onChange={set("name")} onBlur={() => setForm((current) => ({ ...current, name: capitalWords(current.name) }))} required autoFocus={!initial.id} />
       <Field label="ABN" value={form.abn} onChange={set("abn")} hint="Goes on quotes to anyone here" />
       <Field label="Main email" type="email" inputMode="email" autoComplete="off" value={form.email} onChange={set("email")} hint="Used when a person here has none of their own" />
       <Field label="Main phone" type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} />

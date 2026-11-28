@@ -59,8 +59,8 @@ export function SiteNotes({ siteId, initial, canEdit }: { siteId: string; initia
       flush={notes.length > 0}
       actions={
         canEdit && editing !== "new" ? (
-          <Button variant="outline" size="sm" onClick={() => setEditing("new")}>
-            <Plus /> Add note
+          <Button variant="outline" size="sm" aria-label="Add a site note" onClick={() => setEditing("new")}>
+            <Plus /> Add
           </Button>
         ) : undefined
       }
