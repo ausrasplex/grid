@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { chmod, copyFile, link, lstat, mkdir, readFile, readdir, rm, stat, statfs, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { CACHE_DIR, audit, db, filesRoot, getBackupSettings, lastDue } from "@grid/db";
+import { BACKUPS_MARKER, CACHE_DIR, audit, db, filesRoot, getBackupSettings, isBackupsFolder, lastDue } from "@grid/db";
 import pkg from "../../package.json";
 
 const HOUR = 3_600_000;
@@ -135,7 +135,8 @@ async function snapshot(source: string, dest: string, previous: string | null) {
       const childPath = path.join(relativePath, entry.name);
       if (relativePath === "" && entry.name === CACHE_DIR) continue; // plan tiles etc. are made again from the originals
       if (entry.isDirectory()) {
-        await walk(childPath);
+        // The Backups folder set up inside the files share: copying it would copy this backup into itself.
+        if (!(await isBackupsFolder(path.join(source, childPath)))) await walk(childPath);
         continue;
       }
       if (!entry.isFile() || entry.name.endsWith(".tmp")) continue;
@@ -171,6 +172,8 @@ export async function executeBackup(runId: string): Promise<void> {
   const directory = path.join(backupsRoot(), run.folder);
   try {
     await mkdir(/*turbopackIgnore: true*/ directory, { recursive: true });
+    // Marks the Backups folder, so the file copy and the stray-file sweep skip it if it's inside the files share.
+    await writeFile(/*turbopackIgnore: true*/ path.join(backupsRoot(), BACKUPS_MARKER), "Grid's backups folder. Grid skips this folder when it copies or cleans up the files share.\n");
     const manifest: Record<string, unknown> = {
       grid: pkg.version,
       createdAt: run.startedAt.toISOString(),

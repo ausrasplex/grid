@@ -33,6 +33,28 @@ export function filesRoot(): string {
  * Things Grid can make again from stored files (plan tiles…), kept under
  * <files>/.cache. Backups and the stray-file sweep skip it.
  */
+/**
+ * Backups kept inside the files share (decided Nov 2026, after a backup
+ * copied itself into itself). The Backups folder is meant to be its own
+ * share, but if it's set up inside the files share (or the same Unraid
+ * folder is mapped to both), anything walking the files must skip it: the
+ * backup's file copy, and the stray-file sweep, which would otherwise delete
+ * old backups as files the database doesn't know about. Each backup leaves
+ * this marker file in the Backups folder, so it's found however the folders
+ * are mapped into the container.
+ */
+export const BACKUPS_MARKER = ".grid-backups";
+
+/** True when `directory` is the Backups folder (same path, or holds the marker). */
+export async function isBackupsFolder(directory: string): Promise<boolean> {
+  const backups = path.resolve(/*turbopackIgnore: true*/ process.env.BACKUPS_ROOT || "./data/backups");
+  if (path.resolve(/*turbopackIgnore: true*/ directory) === backups) return true;
+  return stat(/*turbopackIgnore: true*/ path.join(directory, BACKUPS_MARKER)).then(
+    () => true,
+    () => false,
+  );
+}
+
 export const CACHE_DIR = ".cache";
 export function cacheRoot(...parts: string[]): string {
   const root = path.join(filesRoot(), CACHE_DIR);
@@ -302,7 +324,9 @@ export async function findStrayFiles(known: Set<string>, olderThan: Date): Promi
     for (const entry of entries) {
       const full = path.join(directory, entry.name);
       if (directory === root && entry.name === CACHE_DIR) continue; // made again from stored files
-      if (entry.isDirectory()) await walk(full);
+      if (entry.isDirectory()) {
+        if (!(await isBackupsFolder(full))) await walk(full); // never sweep away backups
+      }
       else if (entry.isFile()) {
         const key = path.relative(root, full).split(path.sep).join("/");
         if (known.has(key)) continue;

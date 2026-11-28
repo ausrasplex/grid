@@ -30,7 +30,7 @@ So a backup can be database only, media only, or both. Scheduled and manual back
 - **Keep forever** (pin) on any backup: pinned backups don't count towards N and are never replaced. Handy before an upgrade.
 - Scheduled and manual backups share the same N.
 
-**Where:** the template's **Backups** folder (`/data/backups`, an Unraid share, ideally on a different disk or pool from the files share). Later: copy each backup off-site (another NAS, Backblaze B2 or S3) with rclone.
+**Where:** the template's **Backups** folder (`/data/backups`, an Unraid share, ideally on a different disk or pool from the files share). If it's set up inside the files share anyway (say `/mnt/user/grid-files/backups`), Grid copes (decided Nov 2026, after a backup copied itself into itself until the path was too long): each backup writes a `.grid-backups` marker file in the Backups folder, and both the backup's file copy and the nightly stray-file sweep skip any folder holding that marker or at the Backups path, so backups are never copied into themselves or swept away. A separate share is still better: a backup on the same disk as the files doesn't survive that disk failing. Later: copy each backup off-site (another NAS, Backblaze B2 or S3) with rclone.
 
 ## Back up now
 
