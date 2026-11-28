@@ -34,6 +34,8 @@ function sampleSnapshot(): QuoteSnapshot {
     tax: { taxName: "GST", pricesIncludeTax: false, rounding: "LINE", currency: "AUD", locale: "en-AU", registrationLabel: "ABN", registrationNumber: "12 345 678 901", documentTitle: "Quote" },
     preparedBy: { name: "Jamie Spark", email: "jamie@example.com" },
     acceptOnline: true,
+    // Only its name and placement are drawn; the preview never reads the file.
+    termsFile: { docId: "", versionId: "", name: "Homeowner T&C", version: 1, fileId: "", sha256: "", pages: 2, placement: "END" },
   };
 }
 
@@ -50,6 +52,8 @@ const parts: DocumentTypeParts<QuoteDocData> = {
     const { previewData } = await import("../service");
     return previewData(ctx, recordId);
   },
+  // A template's T&C file and how it goes (docs/quotations-block.md "Terms & conditions files").
+  settings: async (ctx: RequestContext) => (await import("../terms")).termsTemplateSettings(ctx),
   recent: async (ctx: RequestContext) => {
     const companyId = requireCompany(ctx);
     const quotes = await db.quote.findMany({ where: { companyId, deletedAt: null, uploadedFileId: null }, orderBy: { updatedAt: "desc" }, take: 12, select: { id: true, number: true, title: true } });

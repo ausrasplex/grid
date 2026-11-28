@@ -22,6 +22,7 @@ export interface QuoteDocData {
 
 export const QUOTE_PLACEHOLDERS: PlaceholderDef[] = [
   { name: "document_title", group: "Quote", description: "Quote, or what Settings › Tax & currency calls it (· Accepted once signed)", kind: "text", sample: "Quote" },
+  { name: "document_name", group: "Quote", description: "Quote, or what Settings › Tax & currency calls it (never with · Accepted)", kind: "text", sample: "Quote" },
   { name: "quote_number", group: "Quote", description: "The quote number", kind: "text", sample: "Q-1001" },
   { name: "quote_revision", group: "Quote", description: "The revision letter (empty on a draft)", kind: "text", sample: "A" },
   { name: "quote_reference", group: "Quote", description: "Number and revision: Q-1001 Rev A", kind: "text", sample: "Q-1001 Rev A" },
@@ -56,6 +57,8 @@ export const QUOTE_PLACEHOLDERS: PlaceholderDef[] = [
   { name: "prepared_by_email", group: "People", description: "Their email", kind: "text", sample: "jamie@sparks.com.au" },
   { name: "prepared_by_phone", group: "People", description: "Their phone (later)", kind: "text", sample: "" },
   { name: "approved_by_name", group: "People", description: "Who approved it (later, with reviews)", kind: "text", sample: "" },
+  { name: "quote_terms_file_name", group: "Quote", description: "The Terms & conditions file's name (empty when there's none)", kind: "text", sample: "Homeowner T&C" },
+  { name: "quote_terms_file_where", group: "Quote", description: "Where the T&C are: \"on the pages after this quote\" or \"in a separate file\"", kind: "text", sample: "on the pages after this quote" },
   { name: "signed_by_name", group: "Acceptance", description: "Who signed it online", kind: "text", sample: "Sam Lee" },
   { name: "signed_date", group: "Acceptance", description: "When it was signed", kind: "date", sample: "1 Dec 2026" },
 ];
@@ -79,6 +82,7 @@ export function quoteValues(data: QuoteDocData): PlaceholderValues {
     `${data.businessPhone ? ` or call ${data.businessPhone}` : ""}. This ${tax.documentTitle.toLowerCase()} is valid until ${snapshot.validUntil}.`;
   return {
     document_title: accepted ? `${tax.documentTitle} · Accepted` : tax.documentTitle,
+    document_name: tax.documentTitle,
     quote_number: snapshot.number,
     quote_revision: snapshot.revision,
     quote_reference: snapshot.revision ? `${snapshot.number} Rev ${snapshot.revision}` : snapshot.number,
@@ -113,6 +117,8 @@ export function quoteValues(data: QuoteDocData): PlaceholderValues {
     prepared_by_email: snapshot.preparedBy.email,
     prepared_by_phone: null,
     approved_by_name: null,
+    quote_terms_file_name: snapshot.termsFile?.name ?? null,
+    quote_terms_file_where: snapshot.termsFile ? (snapshot.termsFile.placement === "END" ? "on the pages after this quote" : "in a separate file") : null,
     signed_by_name: accepted?.signerName ?? null,
     signed_date: accepted ? { kind: "date", iso: new Date(accepted.signedAt).toISOString() } : null,
     // The business's number as the quote was sent (Settings › Tax & currency's label).

@@ -16,7 +16,7 @@ const page = (body: Draft[], overrides: Partial<TemplateContent["defaults"]> = {
   body: body as ElementNode[],
 });
 
-const META = "{document_title} no.: {quote_reference}\nDate: {quote_date}\nValid until: {quote_valid_until}";
+const META = "{document_name} no.: {quote_reference}\nDate: {quote_date}\nValid until: {quote_valid_until}";
 
 export const quoteStarters: Starter[] = [
   {
@@ -32,6 +32,7 @@ export const quoteStarters: Starter[] = [
       element("extras", "quotes.options", {}, { spaceBelow: 0 }),
       element("totals", "quotes.totals", {}, { spaceBelow: 0 }),
       element("terms", "quotes.terms", {}, { spaceBelow: 0 }),
+      element("termsFile", "quotes.termsFile", {}, { spaceAbove: 8, spaceBelow: 0 }),
       element("accept", "quotes.acceptance", {}, { ...box, spaceAbove: 20 }),
     ]),
   },
@@ -40,7 +41,7 @@ export const quoteStarters: Starter[] = [
     name: "Homeowner quote",
     description: "Friendly, with a scope list and a big total. For houses and small jobs.",
     content: page([
-      element("header", "header", { layout: "centred", logoSize: "large", meta: "{document_title} {quote_reference}\nDate: {quote_date}" }, { spaceBelow: 18 }),
+      element("header", "header", { layout: "centred", logoSize: "large", meta: "{document_name} {quote_reference}\nDate: {quote_date}" }, { spaceBelow: 18 }),
       element("hello", "heading", { text: "Hi {client_first_name|there},", level: "2" }, { spaceBelow: 6 }),
       element(
         "welcome",
@@ -54,6 +55,7 @@ export const quoteStarters: Starter[] = [
       element("totals", "quotes.totals", { lines: ["tax"], highlight: "band", tableWidth: "100" }, { spaceAbove: 8, spaceBelow: 0 }),
       element("extras", "quotes.options", { heading: "You can also add", columns: ["amount"], groupBySection: false, rows: "striped" }, { spaceBelow: 0 }),
       element("terms", "quotes.terms", { heading: "The fine print" }, { spaceBelow: 0 }),
+      element("termsFile", "quotes.termsFile", {}, { spaceAbove: 8, spaceBelow: 0 }),
       element("accept", "quotes.acceptance", { heading: "Happy to go ahead?" }, { ...box, borderColor: "", borderWidth: 1.5, spaceAbove: 20 }),
     ]),
   },
@@ -83,6 +85,7 @@ export const quoteStarters: Starter[] = [
         element("extras", "quotes.options", { heading: "Separable portions and options", headerStyle: "plain", rows: "striped", descriptionWidth: "60" }, { spaceBelow: 0 }),
         element("totals", "quotes.totals", { tableWidth: "60" }, { spaceBelow: 0 }),
         element("terms", "quotes.terms", { heading: "Inclusions, exclusions and terms" }, { spaceBelow: 0 }),
+        element("termsFile", "quotes.termsFile", {}, { spaceAbove: 8, spaceBelow: 0 }),
         element("accept", "quotes.acceptance", { heading: "Acceptance" }, { ...box, spaceAbove: 20 }),
         element("sign", "signature", { people: "2", firstLabel: "For {client_business_name|the client}", secondLabel: "For {company_name}", lines: ["name", "position", "signature", "date"] }, { spaceAbove: 16 }),
       ],

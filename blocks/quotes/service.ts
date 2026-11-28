@@ -481,6 +481,12 @@ export async function getQuote(ctx: RequestContext, id: string) {
     template: await templateFor(companyId, quote),
     templates: await (await import("@grid/block-templates/documents")).templateChoices(companyId, DOC_TYPE),
     clientTemplateId: quote.client?.preferredTemplateId ?? null,
+    /** The T&C file: the quote's own choice, and what its template would use. */
+    termsChoice: quote.termsChoice as "TEMPLATE" | "CHOSEN" | "NONE",
+    termsDocId: quote.termsDocId,
+    termsPlacement: quote.termsPlacement as "END" | "SEPARATE" | null,
+    termsDocs: await (await import("./terms")).termsChoicesFor(companyId),
+    termsFile: await termsNow(companyId, quote),
     internalNotes: quote.internalNotes,
     projectId: quote.projectId,
     sentAt: quote.sentAt,
@@ -537,6 +543,10 @@ export async function updateQuote(ctx: RequestContext, id: string, input: Update
     if (fields.templateId && fields.templateId !== quote.templateId) {
       const template = await tx.docTemplate.findFirst({ where: { id: fields.templateId, companyId, docType: DOC_TYPE, deletedAt: null }, select: { id: true } });
       if (!template) throw badRequest("Pick a quote template from the list");
+    }
+    if (fields.termsDocId && fields.termsDocId !== quote.termsDocId) {
+      const doc = await tx.quoteTermsDoc.findFirst({ where: { id: fields.termsDocId, companyId, archivedAt: null }, select: { id: true } });
+      if (!doc) throw badRequest("Pick Terms & conditions from the list");
     }
     // "Use for this client from now on": the client's quotes start with it.
     const clientId = input.clientId !== undefined ? input.clientId : quote.clientId;
@@ -604,6 +614,12 @@ async function templateFor(companyId: string, quote: { templateId: string | null
   return { id: chosen.templateId, name: chosen.name, versionId: chosen.versionId, settings: chosen.settings };
 }
 
+/** The T&C file a quote goes with right now (its choice, else its template's). */
+async function termsNow(companyId: string, quote: Parameters<typeof templateFor>[1] & { termsChoice: string; termsDocId: string | null; termsPlacement: string | null }) {
+  const { termsFor } = await import("./terms");
+  return termsFor(companyId, quote, (await templateFor(companyId, quote)).settings);
+}
+
 /** Everything the PDF shows, frozen. Changing settings later never changes a sent quote. */
 async function buildSnapshot(companyId: string, quoteId: string, userId: string, revision: string | null): Promise<QuoteSnapshot> {
   const quote = await ownQuote(db, companyId, quoteId);
@@ -658,6 +674,7 @@ async function buildSnapshot(companyId: string, quoteId: string, userId: string,
     preparedBy: user,
     templateVersionId: template.versionId,
     templateName: template.name,
+    termsFile: await (await import("./terms")).termsFor(companyId, quote, template.settings),
   };
 }
 
@@ -675,17 +692,26 @@ export async function renderQuotePdf(
   const [{ themeFor, renderPdf, toHtml }, { createElement }] = await Promise.all([import("@grid/block-templates"), import("react")]);
   const theme = await themeFor(companyId);
   if (snapshot.templateVersionId) {
-    const [{ renderDocumentPdf, templateVersion }, { SigningCertificate }] = await Promise.all([import("@grid/block-templates/documents"), import("@grid/block-signatures/certificate")]);
+    const [{ renderDocument, renderDocumentPdf, templateVersion }, { SigningCertificate }, terms] = await Promise.all([
+      import("@grid/block-templates/documents"),
+      import("@grid/block-signatures/certificate"),
+      import("./terms"),
+    ]);
     if (await templateVersion(companyId, snapshot.templateVersionId)) {
       const data: QuoteDocData = { snapshot, draft, accepted: signed?.accepted, certificate: signed?.certificate, businessEmail: theme.email, businessPhone: theme.phone };
-      return renderDocumentPdf({
-        companyId,
-        docType: DOC_TYPE,
-        template: { versionId: snapshot.templateVersionId },
-        data,
-        after: signed?.certificate ? createElement(SigningCertificate, { certificate: signed.certificate }) : undefined,
-        generatedBy: snapshot.preparedBy.name,
-      });
+      const base = { companyId, docType: DOC_TYPE, template: { versionId: snapshot.templateVersionId }, data, generatedBy: snapshot.preparedBy.name };
+      // T&C on the end: the quote, then its pages, then (once signed) the signing certificate.
+      if (snapshot.termsFile?.placement === "END") {
+        // Drawn without page numbers; the whole thing is numbered once joined (the T&C pages keep their own footers).
+        const quoteRendered = await renderDocument({ ...base, format: "pdf", pageNumbers: false });
+        const parts = [await renderPdf(quoteRendered.html, quoteRendered.pdf), await terms.termsBytes(snapshot.termsFile)];
+        if (signed?.certificate) {
+          const certificate = await renderDocument({ ...base, format: "pdf", pageNumbers: false, only: "after", after: createElement(SigningCertificate, { certificate: signed.certificate }) });
+          parts.push(await renderPdf(certificate.html, certificate.pdf));
+        }
+        return terms.joinPdfs(parts, quoteRendered.pageNumbers ? { numberParts: [0, 2], marginsMm: quoteRendered.pdf.marginsMm } : undefined);
+      }
+      return renderDocumentPdf({ ...base, after: signed?.certificate ? createElement(SigningCertificate, { certificate: signed.certificate }) : undefined });
     }
   }
   const { QuoteDocument } = await import("./document");
@@ -883,7 +909,13 @@ export async function sendQuote(ctx: RequestContext, id: string, input: SendInpu
         `Total: ${money} incl. ${snapshot.tax.taxName}\nValid until: ${snapshot.validUntil}\n\n` +
         (link ? `View, accept and sign online:\n${link}\n\n` : "") +
         `Reply to this email with any questions.\n\n${snapshot.preparedBy.name}`,
-      attachments: [{ filename, content: new Uint8Array(pdf), contentType: "application/pdf" }],
+      attachments: [
+        { filename, content: new Uint8Array(pdf), contentType: "application/pdf" },
+        // T&C as their own file (docs/quotations-block.md "Terms & conditions files").
+        ...(snapshot.termsFile?.placement === "SEPARATE"
+          ? [{ filename: `${snapshot.termsFile.name.replace(/[^\w.\- &]/g, "")}.pdf`, content: new Uint8Array(await (await import("./terms")).termsBytes(snapshot.termsFile)), contentType: "application/pdf" }]
+          : []),
+      ],
     });
   }
   await emit("quotes.sent", { quoteId: id, revisionId: revision.id }, ctx);
@@ -1043,7 +1075,8 @@ export async function canReadQuoteFile(ctx: RequestContext, fileId: string) {
   if (!ctx.companyId || !ctx.permissions.has("quotes.view")) return false;
   const revision = await db.quoteRevision.findFirst({ where: { pdfFileId: fileId, quote: { companyId: ctx.companyId } } });
   if (revision) return true;
-  return !!(await db.quote.findFirst({ where: { uploadedFileId: fileId, companyId: ctx.companyId } }));
+  if (await db.quote.findFirst({ where: { uploadedFileId: fileId, companyId: ctx.companyId } })) return true;
+  return (await import("./terms")).canReadTermsFile(ctx, fileId);
 }
 
 /**

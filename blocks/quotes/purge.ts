@@ -27,6 +27,8 @@ export async function purgeCompany(companyId: string): Promise<void> {
     await tx.taxSettings.deleteMany({ where: { companyId } });
     await tx.taxCode.deleteMany({ where: { companyId } });
     await tx.quoteUserSettings.deleteMany({ where: { companyId } });
+    // T&C versions go with their T&C (cascade).
+    await tx.quoteTermsDoc.deleteMany({ where: { companyId } });
   });
   // The PDF page pictures shown inside Grid (cache, so not files of the business).
   for (const id of quoteIds) await rm(cacheRoot("quotes", "pdf", id), { recursive: true, force: true });

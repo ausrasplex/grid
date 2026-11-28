@@ -139,6 +139,11 @@ model Quote {
   /// The document template (templates block) to draw it with; empty = the
   /// client's preferred template, then the business's default.
   templateId       String?
+  /// The T&C file: "TEMPLATE" (the template's), "CHOSEN" (termsDocId) or "NONE".
+  termsChoice      String          @default("TEMPLATE")
+  termsDocId       String?
+  /// "END" (its pages after the quote's) or "SEPARATE" (its own file); empty = the template's.
+  termsPlacement   String?
   /// Never on the PDF.
   internalNotes    String?
   /// Materials markup: when on, every material line with a cost is priced at
@@ -237,4 +242,39 @@ model QuoteEvent {
   quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 
   @@index([quoteId, at])
+}
+
+/// A business's Terms & conditions as a PDF (Settings › Terms & conditions,
+/// docs/quotations-block.md "Terms & conditions files"). Uploading a new
+/// version keeps the old ones: quotes already sent keep the exact file.
+model QuoteTermsDoc {
+  id               String    @id @default(uuid())
+  companyId        String
+  name             String
+  currentVersionId String?
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  /// Archived: not offered on templates or quotes; kept for quotes that used it.
+  archivedAt       DateTime?
+
+  versions QuoteTermsVersion[]
+
+  @@index([companyId])
+}
+
+model QuoteTermsVersion {
+  id           String        @id @default(uuid())
+  docId        String
+  doc          QuoteTermsDoc @relation(fields: [docId], references: [id], onDelete: Cascade)
+  /// 1, 2, 3… per T&C.
+  number       Int
+  /// The PDF (StoredFile, block quotes).
+  fileId       String
+  sha256       String
+  pages        Int
+  uploadedById String?
+  createdAt    DateTime      @default(now())
+
+  @@unique([docId, number])
 }

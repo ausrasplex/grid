@@ -37,6 +37,9 @@ export function SigningCertificate({ certificate }: { certificate: CertificateIn
           <tr><td className="muted">Identity check</td><td>One-time code sent to {certificate.verifiedEmail} and entered correctly</td></tr>
           <tr><td className="muted">Signature</td><td>{certificate.method === "DRAWN" ? "Drawn on screen" : "Name typed and adopted as signature"}</td></tr>
           <tr><td className="muted">Document shown (SHA-256)</td><td className="small" style={{ wordBreak: "break-all" }}>{certificate.docSha256}</td></tr>
+          {(certificate.attachments ?? []).map((attachment) => (
+            <tr key={attachment.sha256}><td className="muted">Also agreed to (SHA-256)</td><td className="small" style={{ wordBreak: "break-all" }}>{attachment.name}: {attachment.sha256}</td></tr>
+          ))}
           <tr><td className="muted">Sealed with</td><td className="small" style={{ wordBreak: "break-all" }}>{certificate.seal.subject} · SHA-256 {certificate.seal.fingerprint}</td></tr>
         </tbody>
       </table>

@@ -109,7 +109,7 @@ async function sign(token: string, body: unknown, caller: Caller) {
   const docLabel = `${snapshot.tax.documentTitle} ${snapshot.number} Rev ${revision.label}`;
   const consents = [
     "I agree to sign this document electronically.",
-    `I accept this ${snapshot.tax.documentTitle.toLowerCase()}, including its terms and the options I selected, for ${formatMoney(totals.totalCents, snapshot.tax.currency, snapshot.tax.locale)} incl. ${snapshot.tax.taxName}.`,
+    `I accept this ${snapshot.tax.documentTitle.toLowerCase()}, including its terms${snapshot.termsFile ? ` and the Terms & conditions (${snapshot.termsFile.name})` : ""} and the options I selected, for ${formatMoney(totals.totalCents, snapshot.tax.currency, snapshot.tax.locale)} incl. ${snapshot.tax.taxName}.`,
   ];
   const signed = await completeSignature(
     signRequest,
@@ -121,6 +121,8 @@ async function sign(token: string, body: unknown, caller: Caller) {
       png: Buffer.from(input.signature.slice("data:image/png;base64,".length), "base64"),
       consents,
       details: { chosen, totalCents: totals.totalCents, revision: revision.label },
+      // T&C sent as their own file: named with their fingerprint on the certificate (on the end, they're inside the signed PDF).
+      attachments: snapshot.termsFile?.placement === "SEPARATE" ? [{ name: `Terms & conditions: ${snapshot.termsFile.name} (version ${snapshot.termsFile.version})`, sha256: snapshot.termsFile.sha256 }] : [],
     },
     caller,
     docLabel,
@@ -248,6 +250,15 @@ export const publicRoutes: PublicRoutes = {
           "referrer-policy": "no-referrer",
         },
       });
+    },
+  },
+  // The Terms & conditions PDF the quote went with.
+  "GET /q/:token/terms": {
+    handler: async (request) => {
+      const { snapshot } = await load(request.params.token!);
+      if (!snapshot.termsFile) throw notFound();
+      const { termsBytes } = await import("./terms");
+      return pdf(await termsBytes(snapshot.termsFile), `${snapshot.termsFile.name}.pdf`);
     },
   },
   "POST /q/:token/code": {

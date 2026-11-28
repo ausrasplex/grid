@@ -58,6 +58,20 @@ export interface QuoteSnapshot {
    */
   templateVersionId?: string | null;
   templateName?: string | null;
+  /**
+   * The Terms & conditions PDF it went with (docs/quotations-block.md "Terms
+   * & conditions files"): on the end of the PDF or as a separate file.
+   */
+  termsFile?: {
+    docId: string;
+    versionId: string;
+    name: string;
+    version: number;
+    fileId: string;
+    sha256: string;
+    pages: number;
+    placement: "END" | "SEPARATE";
+  } | null;
 }
 
 /** The indexes of a snapshot's optional lines. */

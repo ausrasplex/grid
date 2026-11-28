@@ -323,6 +323,19 @@ export const quoteElements: ElementDef<QuoteDocData>[] = [
     },
   },
   {
+    type: "quotes.termsFile",
+    label: "T&C file note",
+    group: "Quote",
+    description: "Says the Terms & conditions file goes with the quote (shown only when it does)",
+    icon: "ScrollText",
+    styleGroups: [...ALL_STYLE],
+    fields: [{ key: "text", label: "Wording", kind: "text", multiline: true, default: "The Terms & conditions ({quote_terms_file_name}) are {quote_terms_file_where} and form part of this quote." }],
+    render: ({ options, data, fill, preview }) => {
+      if (!data.snapshot.termsFile) return preview ? <div className="empty-hint">Shows when the quote goes with a Terms &amp; conditions file</div> : null;
+      return <div className="text small">{fill(options.text as string)}</div>;
+    },
+  },
+  {
     type: "quotes.acceptance",
     label: "How to accept",
     group: "Quote",

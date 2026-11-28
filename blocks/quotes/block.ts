@@ -22,6 +22,7 @@ export default defineBlock({
     { id: "quotes.list", slot: "sidebar.main", label: "Quotes", icon: "dollar", href: "/quotes", permission: "quotes.view", prominence: "main", order: 30 },
     { id: "quotes.pricebook", slot: "settings.company", label: "Price list", icon: "clipboard", href: "/quotes/price-list", permission: "quotes.view", order: 50 },
     { id: "quotes.tax", slot: "settings.company", label: "Tax & currency", icon: "dollar", href: "/quotes/settings", permission: "quotes.settings.manage", order: 52 },
+    { id: "quotes.terms", slot: "settings.company", label: "Terms & conditions", icon: "file", href: "/quotes/terms", permission: "quotes.settings.manage", order: 53 },
     // Each person's own (Settings › You); shown while the Quotes Block is on.
     { id: "quotes.me", slot: "settings.user", label: "Quote screen", icon: "dollar", href: "/quotes/me", permission: "quotes.view", order: 30 },
   ],

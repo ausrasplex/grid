@@ -1,6 +1,6 @@
 # Document & Email Templates block: agreed design
 
-Status: **basics built** (phase 3a): `DocTheme` (logo, accent colour, business details, licence, footer) under Settings › Branding with a sample PDF; `DocShell` document frame; `renderPdf` (puppeteer-core + Chromium in the image, JavaScript off, no network, only `data:` URLs). The template editor below is still to come.
+Status: **basics built** (phase 3a): `DocTheme` (logo, accent colour, business details, licence, footer) under Settings › Branding with a sample PDF; `DocShell` document frame; `renderPdf` (puppeteer-core + Chromium in the image, JavaScript off, no network, only `data:` URLs). **Template editor built** (Nov 2026) for quotes: see "What the editor build made" below. Email templates are still to come.
 
 > **Words:** in this doc a **Block** (capital B) is a Grid feature package (Quotes, Photos…). The drag-and-drop pieces a template is built from are **elements** (heading, rich text, photo grid…), so the two never get mixed up. Block id `templates`, depends on `companies`. **Required (core) block**: always on, because any block that produces a PDF or branded document relies on it.
 Build it just before the first block that needs it (Quotes, phase 3); it can ship earlier with the theme only.
@@ -342,6 +342,18 @@ The owner chose the **full editor** as designed above (not a cut-down first vers
 **Part 3: T&C files** (see `quotations-block.md` "Terms & conditions files").
 
 **Later:** email templates (E1–E4 below), photo reports as `photos.report`, and other document types.
+
+### What the editor build made (and decided)
+
+- **Code:** `types.ts` (fields, elements, content, document type parts), `content.ts` (the shared style fields, checking content and rich text, colours and contrast; pure and tested), `placeholders.ts` (tested), `renderer.tsx` (content → HTML), `elements/generic.tsx`, `documents.ts` (starters, choosing a template, drawing, the editor's service), `ui/` (TemplatesList, TemplateEditor, Outline, fields, RichTextField, tree).
+- **Permissions:** `templates.view` (see templates and preview them; Foreman gets it) and `templates.manage` (change them; Owner). Rendering a real record also needs the document type's permission (`quotes.view`).
+- **API** at `/api/templates/documents`: list, kit (elements and placeholders without the drawing code), create, get, rename/default, delete, `PUT …/draft` (unsaved changes, kept as you work), `POST …/save` (next version), `GET …/versions/<id>`, `POST …/restore/<id>`, `POST …/preview` (HTML) and `…/preview/pages` (PDF as page pictures in `<files>/.cache/templates/preview/<business>`, newest 6 kept).
+- **Element fields** are declared once per element (select, multi, toggle, number, text, richtext, colour, picture) with `showIf`; the same list draws the editor's controls and checks what's saved. Colours are `theme:accent`, `theme:text`, `theme:muted`, `theme:light`, `theme:white` or `#rrggbb`.
+- **The preview** is the server's HTML in a sandboxed frame (`allow-same-origin` only, no scripts in the page), drawn at the page's real width (A4 794 px, Letter 816 px, wider on its side) and scaled to fit, so it lays out like the PDF. The page footer only shows on the PDF.
+- **Editing:** tap an element in the preview or the outline to pick it. Add elements by tapping (goes under the picked one) or dragging into the outline; drag rows to reorder or into columns and sections (the innermost place under the pointer wins). Columns going from 3 to 2 move the last column's elements into the one before. Undo/Redo (Ctrl/Cmd+Z, Shift+Z or Y), 100 steps.
+- **Images** in templates are uploaded through `/api/files` and attached to `templates` on save; anyone in the business can see them (`fileAccess`). PNG and WebP are drawn from the original (see-through backgrounds), photos from the display copy.
+- **Placeholders added:** `{company_registration}` ("ABN 12 345 678 901", empty without a number); quotes add `{document_name}` (Quote, never "· Accepted"), `{quote_reference}`, `{quote_options_total}`, `{quote_lines_heading}`, `{quote_accept_instructions}`, `{client_first_name}`, `{client_role}`, `{client_business_name}`, `{signed_by_name}`, `{signed_date}`, `{quote_terms_file_name}`, `{quote_terms_file_where}`.
+- **Not yet:** item photos in the line items table (the snapshot has no photos yet), `Client.preferredTemplateId` on the client's own page (it's set from a quote), a quote's online page fully drawn by its template (it keeps its own phone layout and gets **View as document**), email templates.
 
 ## Build order
 

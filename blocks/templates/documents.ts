@@ -234,6 +234,10 @@ export interface RenderRequest<Data> {
   preview?: boolean;
   /** Drawn after the template's elements (the signing certificate). */
   after?: ReactNode;
+  /** "after": only what's in `after` (a certificate going after other pages). */
+  only?: "after";
+  /** Turn off "Page x of y" (the pages get numbered after being joined to others). */
+  pageNumbers?: false;
   generatedBy?: string | null;
 }
 
@@ -242,6 +246,8 @@ export interface Rendered {
   /** For renderPdf. */
   pdf: { format: "A4" | "Letter"; landscape: boolean; marginsMm: [number, number, number, number]; footer: string; pageNumbers: boolean };
   title: string;
+  /** Whether the template itself wants "Page x of y". */
+  pageNumbers: boolean;
 }
 
 /** A document as HTML (and the PDF page settings it needs). */
@@ -259,7 +265,7 @@ export async function renderDocument<Data>(request: RenderRequest<Data>): Promis
   const title = parts.title(request.data);
   const html = await toHtml(
     TemplateDocument({
-      content,
+      content: request.only === "after" ? { ...content, body: [] } : content,
       elements: elementsFor(parts as DocumentTypeParts) as ElementDef<Data>[],
       theme,
       values,
@@ -268,12 +274,13 @@ export async function renderDocument<Data>(request: RenderRequest<Data>): Promis
       preview: request.preview,
       after: request.after,
       title: `${title} · ${theme.companyName}`,
-      watermark: parts.watermark?.(request.data) ?? null,
+      watermark: request.only === "after" ? null : (parts.watermark?.(request.data) ?? null),
     }),
   );
   // The footer: the template's text, or the Branding footer, or the title.
   const footerText = fillText(content.footer.text || theme.footerText || title, { ...values, page: "{page}", pages: "{pages}" });
-  return { html, pdf: pdfPageFor(content, footerText), title };
+  const pdf = pdfPageFor(content, footerText);
+  return { html, pdf: request.pageNumbers === false ? { ...pdf, pageNumbers: false } : pdf, title, pageNumbers: pdf.pageNumbers };
 }
 
 export async function renderDocumentPdf<Data>(request: Omit<RenderRequest<Data>, "format">): Promise<Buffer> {

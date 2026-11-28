@@ -115,7 +115,13 @@ export function baseCss(content: TemplateContent, palette: Palette): string {
   .columns > .column { display: flex; flex-direction: column; min-width: 0; }
   .page-break { break-after: page; height: 0; }
   .doc-preview .page-break { break-after: auto; border-top: 1px dashed #9ca3af; margin: 12pt 0; height: 0; }
-  @media (max-width: 600px) { .columns.stack { flex-direction: column; } .button.full-mobile { display: block !important; text-align: center; } }
+  @media (max-width: 600px) {
+    .columns.stack { flex-direction: column; }
+    .button.full-mobile { display: block !important; text-align: center; }
+    .doc-preview { padding: 16px 12px; }
+    table { font-size: 0.9em; }
+    th, td { padding-left: 4px; padding-right: 4px; }
+  }
   .empty-hint { color: #9ca3af; font-style: italic; font-size: 9pt; border: 1px dashed #d1d5db; padding: 8pt; text-align: center; }
   `;
 }

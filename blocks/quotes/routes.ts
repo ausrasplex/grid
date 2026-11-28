@@ -13,7 +13,11 @@ import {
   updateQuoteSchema,
   uploadQuoteSchema,
   userSettingsSchema,
+  termsCreateSchema,
+  termsVersionSchema,
+  termsUpdateSchema,
 } from "./validation";
+import * as terms from "./terms";
 
 const listQuery = z.object({ tab: z.enum(["open", "draft", "sent", "won", "all"]).optional(), q: z.string().max(200).optional() });
 const itemsQuery = z.object({
@@ -31,6 +35,14 @@ const itemsQuery = z.object({
 const queryParams = (request: { query: URLSearchParams }) => Object.fromEntries(request.query);
 
 export const routes: Routes = {
+  // Settings › Terms & conditions (docs/quotations-block.md "Terms & conditions files").
+  "GET /terms": { permission: "quotes.view", handler: (ctx) => terms.listTerms(ctx) },
+  "POST /terms": { permission: "quotes.settings.manage", handler: (ctx, request) => terms.createTerms(ctx, termsCreateSchema.parse(request.body)) },
+  "PATCH /terms/:id": { permission: "quotes.settings.manage", handler: (ctx, request) => terms.updateTerms(ctx, request.params.id!, termsUpdateSchema.parse(request.body)) },
+  "POST /terms/:id/versions": { permission: "quotes.settings.manage", handler: (ctx, request) => terms.newTermsVersion(ctx, request.params.id!, termsVersionSchema.parse(request.body)) },
+  "GET /terms/versions/:versionId/pages": { permission: "quotes.view", handler: (ctx, request) => terms.termsPages(ctx, request.params.versionId!) },
+  "GET /terms/versions/:versionId/pages/:key/:name": { permission: "quotes.view", handler: (ctx, request) => terms.termsPageResponse(ctx, request.params.versionId!, request.params.key!, request.params.name!) },
+  "GET /terms/versions/:versionId/pdf": { permission: "quotes.view", handler: (ctx, request) => terms.termsDownload(ctx, request.params.versionId!) },
   // Tax & currency
   "GET /settings": { permission: "quotes.view", handler: (ctx) => svc.getTaxSettings(ctx) },
   // Settings › You › Quote screen (each person's own)
