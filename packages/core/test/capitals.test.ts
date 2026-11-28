@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { capitalWords, capitalWordsOrNull } from "../src/capitals.ts";
+import { capitalWords, capitalWordsOrNull, titleCase } from "../src/capitals.ts";
 import { toAddress } from "../src/address.ts";
 
 test("capital first letters on each word", () => {
@@ -30,4 +30,14 @@ test("addresses from a request get capital first letters", () => {
   const line = toAddress("12 smith st, brunswick vic 3056");
   assert.equal(line.street, "12 Smith St");
   assert.equal(line.suburb, "Brunswick");
+});
+
+test("card titles in title case", () => {
+  assert.equal(titleCase("Name & address"), "Name & Address");
+  assert.equal(titleCase("Buildings and levels"), "Buildings and Levels");
+  assert.equal(titleCase("the client's link"), "The Client's Link");
+  assert.equal(titleCase("Plans & PDFs"), "Plans & PDFs");
+  assert.equal(titleCase("Sign-offs on this sheet"), "Sign-offs on This Sheet");
+  assert.equal(titleCase("Storage: of this job"), "Storage: Of This Job");
+  assert.equal(titleCase("How this job came in"), "How This Job Came In");
 });

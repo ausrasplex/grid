@@ -6,6 +6,7 @@
 //   - md (768px+, tablets): two-column grids where useful
 import type { ReactNode } from "react";
 import { ChevronRight, Inbox } from "lucide-react";
+import { titleCase } from "@grid/core";
 import { cn } from "./lib/utils";
 import { Button, type ButtonProps } from "./components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/card";
@@ -88,7 +89,7 @@ export function Section({
           {/* The buttons sit level with the title; the description runs underneath. */}
           {(title || actions) && (
             <div className="flex items-center justify-between gap-3">
-              {title ? <CardTitle className="min-w-0">{title}</CardTitle> : <span />}
+              {title ? <CardTitle className="min-w-0">{titleCase(title)}</CardTitle> : <span />}
               {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
             </div>
           )}
@@ -261,7 +262,8 @@ export function Avatar({ name, src, className }: { name: string; src?: string | 
 
 /**
  * Type for headings, the same everywhere (decided Nov 2026, UI Tweaks):
- *   - card titles: CardTitle / Section title, `text-lg font-semibold`;
+ *   - card titles: CardTitle / Section title, `text-lg font-semibold`, in title case
+ *     ("Name & Address"; Section does it with titleCase from @grid/core);
  *   - a heading inside a card ("Routines", a note's title): `font-semibold`;
  *   - a small label over a group of cards or rows ("WORK AREAS", "ON THIS PHONE"): groupLabel.
  * Row titles are `font-semibold`, their meta line `text-sm text-muted-foreground`.

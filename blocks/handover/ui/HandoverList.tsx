@@ -29,6 +29,7 @@ import {
   cn,
   groupLabel,
 } from "@grid/ui";
+import { titleCase } from "@grid/core";
 import { MaterialPicker, MaterialPicture, type MaterialJson } from "@grid/block-materials/components";
 import { tradeName } from "@grid/block-materials/trades";
 import { LineSheet } from "./LineSheet";
@@ -148,7 +149,7 @@ export function HandoverList({
                 {group.rooms.map((room) => (
                   <div key={room.room ?? ""} className="overflow-hidden rounded-xl bg-card">
                     <div className="flex min-h-touch items-center gap-2 border-b px-4 sm:px-5">
-                      <h3 className="flex-1 text-lg font-semibold leading-tight">{room.room ?? "General"}</h3>
+                      <h3 className="flex-1 text-lg font-semibold leading-tight">{titleCase(room.room ?? "General")}</h3>
                       {canEdit && (
                         <Button variant="ghost" onClick={() => setOpen({ kind: "pick", room: room.room })} aria-label={`Add to ${room.room ?? "General"}`}>
                           <Plus /> Add
