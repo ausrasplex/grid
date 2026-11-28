@@ -34,3 +34,69 @@ model DocTheme {
   footerText    String?
   updatedAt     DateTime @updatedAt
 }
+
+/// A business's own design for one kind of document (docs/templates-block.md
+/// "Template editor"): "Homeowner quote" for `quotes.quote`. Saving makes a
+/// new version; sent documents keep the version they were drawn with.
+model DocTemplate {
+  id               String    @id @default(uuid())
+  companyId        String
+  /// "quotes.quote".
+  docType          String
+  name             String
+  description      String?
+  /// The one used when nothing else is chosen (one per document type).
+  isDefault        Boolean   @default(false)
+  /// The starter it was copied from ("quick"), so starters are only copied once.
+  starterKey       String?
+  currentVersionId String?
+  /// Changes not saved yet (the editor keeps them between visits).
+  draftContent     Json?
+  draftSettings    Json?
+  draftUpdatedAt   DateTime?
+  draftUpdatedById String?
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  versions DocTemplateVersion[]
+
+  @@index([companyId, docType])
+  @@unique([companyId, docType, starterKey])
+}
+
+/// One saved version of a template. Never changed once made.
+model DocTemplateVersion {
+  id          String      @id @default(uuid())
+  templateId  String
+  template    DocTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  /// 1, 2, 3… per template.
+  number      Int
+  /// The page, defaults, footer and elements (TemplateContent in types.ts).
+  content     Json
+  /// The document type's own template settings (a quote's T&C file).
+  settings    Json?
+  /// "Restored version 3", or what the person typed.
+  note        String?
+  createdById String?
+  createdAt   DateTime    @default(now())
+
+  @@unique([templateId, number])
+}
+
+/// A document drawn for something sent or signed, with the version used.
+model RenderedDocument {
+  id                String   @id @default(uuid())
+  companyId         String
+  docType           String
+  recordId          String
+  templateVersionId String?
+  fileId            String?
+  /// "pdf" | "html"
+  format            String   @default("pdf")
+  renderedAt        DateTime @default(now())
+  renderedById      String?
+
+  @@index([companyId, docType, recordId])
+}

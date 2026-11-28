@@ -12,7 +12,7 @@ export interface ClientPagePanelProps {
   clientIds: string[];
 }
 
-export { listClients, getClient, requireClient, clientsById, clientIdsNamed, type ClientRow, type ClientRenamedEvent } from "./service";
+export { listClients, getClient, requireClient, clientsById, setPreferredTemplate, clientIdsNamed, type ClientRow, type ClientRenamedEvent } from "./service";
 export { clientLabel, roleLine, quoteDetails, type BusinessDetails } from "./people";
 export { listLeadSources, requireLeadSource, leadSourceNames, type LeadSourceRow } from "./lead-sources";
 export { setClientPicture, canSeeClientPicture, type PictureOwner } from "./pictures";

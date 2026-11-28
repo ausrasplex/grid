@@ -66,6 +66,13 @@ export interface QuoteJson {
   validUntil: string;
   intro: string | null;
   terms: string | null;
+  /** The document template chosen on this quote; null = automatic (the client's, else the default). */
+  templateId: string | null;
+  /** The template it's drawn with now. */
+  template: { id: string; name: string };
+  templates: { id: string; name: string; isDefault: boolean }[];
+  /** The client's own template, when they have one. */
+  clientTemplateId: string | null;
   internalNotes: string | null;
   projectId: string | null;
   acceptedAt: string | null;
@@ -153,10 +160,14 @@ export function QuoteEditor({
     validUntil: dateInput(initial.validUntil),
     intro: initial.intro ?? "",
     terms: initial.terms ?? "",
+    templateId: initial.templateId ?? "",
     internalNotes: initial.internalNotes ?? "",
     materialsMarkup: initial.materialsMarkup,
     materialsMarkupPct: initial.materialsMarkupPct == null ? "" : String(initial.materialsMarkupPct),
   });
+  // "Use for this client from now on": null until the switch is touched.
+  const [templateForClient, setTemplateForClient] = useState<boolean | null>(null);
+  const [template, setTemplate] = useState({ current: initial.template, clientTemplateId: initial.clientTemplateId });
   const [save, setSave] = useState<"saved" | "pending" | "saving" | "error">("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [editing, setEditing] = useState<LineJson | null>(null);
@@ -198,6 +209,8 @@ export function QuoteEditor({
       validUntil: form.validUntil,
       intro: form.intro,
       terms: form.terms,
+      templateId: form.templateId || null,
+      ...(templateForClient !== null ? { templateForClient } : {}),
       internalNotes: form.internalNotes,
       ...(quote.canSeeCosts ? { materialsMarkup: form.materialsMarkup, materialsMarkupPct: form.materialsMarkupPct.trim() === "" ? null : toNum(form.materialsMarkupPct) } : {}),
       lines: lines
@@ -217,7 +230,7 @@ export function QuoteEditor({
           ...(quote.canSeeCosts ? { cost: line.cost } : {}),
         })),
     }),
-    [form, lines, quote.title, quote.canSeeCosts],
+    [form, lines, quote.title, quote.canSeeCosts, templateForClient],
   );
   const json = JSON.stringify(body);
   const lastSaved = useRef(json);
@@ -235,6 +248,7 @@ export function QuoteEditor({
           let position = 0;
           setLines((currentLines) => currentLines.map((line) => (line.description.trim() ? { ...line, markupSell: saved.lines[position++]?.markupSell ?? null } : line)));
         }
+        setTemplate({ current: saved.template, clientTemplateId: saved.clientTemplateId });
         lastSaved.current = json;
         setSave("saved");
         setSaveError(null);
@@ -535,6 +549,28 @@ export function QuoteEditor({
                     ]}
                   />
                 </div>
+                <SelectField
+                  label="Template"
+                  hint="How the PDF looks. Change templates in Settings › Document templates."
+                  value={form.templateId}
+                  onChange={(event) => setForm({ ...form, templateId: event.target.value })}
+                  options={[
+                    { value: "", label: `Automatic: ${form.templateId ? (quote.templates.find((choice) => choice.id === (template.clientTemplateId ?? "")) ?? quote.templates.find((choice) => choice.isDefault))?.name ?? "the default" : template.current.name}` },
+                    ...quote.templates.map((choice) => ({ value: choice.id, label: choice.isDefault ? `${choice.name} (default)` : choice.name })),
+                  ]}
+                />
+                {form.client && form.templateId && (
+                  <label className="flex items-center justify-between gap-3">
+                    <span>
+                      <span className="block font-medium">Use this template for {form.client.name} from now on</span>
+                      <span className="block text-sm text-muted-foreground">Their new quotes start with it</span>
+                    </span>
+                    <Switch
+                      checked={templateForClient ?? template.clientTemplateId === form.templateId}
+                      onCheckedChange={(checked) => setTemplateForClient(checked)}
+                    />
+                  </label>
+                )}
                 <label className="flex items-center justify-between gap-3">
                   <span>
                     <span className="block font-medium">Prices include {settings.taxName}</span>

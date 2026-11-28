@@ -7,7 +7,11 @@
     ".": "./index.ts",
     "./block": "./block.ts",
     "./ui": "./ui/index.tsx",
-    "./document": "./document.tsx"
+    "./document": "./document.tsx",
+    "./types": "./types.ts",
+    "./content": "./content.ts",
+    "./placeholders": "./placeholders.ts",
+    "./documents": "./documents.ts"
   },
   "dependencies": {
     "@grid/block-companies": "workspace:*",

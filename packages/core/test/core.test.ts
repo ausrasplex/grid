@@ -255,3 +255,17 @@ test("block pages get an address: the id, or a chosen word, never one the app us
   assert.throws(() => new BlockRegistry([defineBlock({ id: "settings", name: "S", version: "1.0.0" })]), /the app uses it/);
   assert.throws(() => new BlockRegistry([defineBlock({ id: "a", name: "A", version: "1.0.0", address: "x" }), defineBlock({ id: "x", name: "X", version: "1.0.0" })]), /both use/);
 });
+
+test("document types must start with the block id, once, and only list blocks that are on", () => {
+  const load = async () => ({});
+  const quotes = defineBlock({ id: "quotes", name: "Quotes", version: "1.0.0", documentTypes: [{ id: "quotes.quote", name: "Quote", load }] });
+  const registry = new BlockRegistry([users, quotes]);
+  assert.deepEqual(registry.documentTypesFor(new Set(["users", "quotes"])).map((documentType) => [documentType.id, documentType.blockId]), [["quotes.quote", "quotes"]]);
+  assert.deepEqual(registry.documentTypesFor(new Set(["users"])), []);
+  assert.equal(registry.documentType("quotes.quote")?.name, "Quote");
+  assert.throws(() => new BlockRegistry([defineBlock({ id: "photos", name: "P", version: "1.0.0", documentTypes: [{ id: "quotes.report", name: "R", load }] })]), /must start with "photos."/);
+  assert.throws(
+    () => new BlockRegistry([defineBlock({ id: "photos", name: "P", version: "1.0.0", documentTypes: [{ id: "photos.report", name: "R", load }, { id: "photos.report", name: "R", load }] })]),
+    /registered twice/,
+  );
+});

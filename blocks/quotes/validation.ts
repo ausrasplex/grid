@@ -129,6 +129,10 @@ export const updateQuoteSchema = z
     validUntil: z.coerce.date(),
     intro: optText(10000),
     terms: optText(20000),
+    /** The document template; null = the client's preferred, then the default. */
+    templateId: uuid.nullable(),
+    /** Also make it this client's template from now on. */
+    templateForClient: z.boolean(),
     internalNotes: optText(10000),
     /** Materials markup: on or off, and the % (kept when switched off). Needs quotes.costs.view. */
     materialsMarkup: z.boolean(),

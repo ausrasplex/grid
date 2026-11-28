@@ -37,6 +37,8 @@ export interface ClientRow {
   leadSource: { id: string; name: string; isReferral: boolean } | null;
   /** Referral: the client who sent them, as "Sam Lee, Honeywell". */
   referredBy: { id: string; label: string } | null;
+  /** The quote template new quotes for them use (set from a quote), or null. */
+  preferredTemplateId: string | null;
 }
 
 const businessDetailsSelect = { id: true, name: true, abn: true, email: true, phone: true, ...addressSelect } as const;
@@ -51,6 +53,7 @@ const clientSelect = {
   ...addressSelect,
   abn: true,
   notes: true,
+  preferredTemplateId: true,
   photoKey: true,
   business: { select: { ...businessDetailsSelect, logoKey: true } },
   leadSource: { select: { id: true, name: true, isReferral: true } },
@@ -228,6 +231,11 @@ export async function requireClient(tx: Tx, companyId: string, id: string): Prom
   const client = await tx.client.findFirst({ where: { id, companyId, deletedAt: null }, select: clientSelect });
   if (!client) throw badRequest("Client not found");
   return toRow(client);
+}
+
+/** The template a client's quotes use from now on (a quote's "Use for this client"). */
+export async function setPreferredTemplate(tx: Tx, companyId: string, clientId: string, templateId: string | null): Promise<void> {
+  await tx.client.updateMany({ where: { id: clientId, companyId }, data: { preferredTemplateId: templateId } });
 }
 
 /** Clients by id, removed ones included (a quote still shows who it was for). Only this company's. */

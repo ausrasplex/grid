@@ -136,6 +136,9 @@ model Quote {
   validUntil       DateTime
   intro            String?
   terms            String?
+  /// The document template (templates block) to draw it with; empty = the
+  /// client's preferred template, then the business's default.
+  templateId       String?
   /// Never on the PDF.
   internalNotes    String?
   /// Materials markup: when on, every material line with a cost is priced at

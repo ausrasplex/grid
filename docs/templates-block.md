@@ -316,6 +316,33 @@ E4. Attachments from document templates; email log; per-type on/off.
 
 `packages/core/src/block.ts`: add `documentTypes?: DocumentTypeDef[]` to `BlockDefinition`; the registry validates ids and exposes `documentTypes()` (filtered by enabled blocks), like `menusFor`.
 
+## Template editor: build plan (decided Nov 2026)
+
+The owner chose the **full editor** as designed above (not a cut-down first version), starting with quotes. Built in three parts:
+
+**Part 1: templates behind the quote PDF**
+- Core: `documentTypes` on `BlockDefinition` (`{ id, name, permission, load }`; `load()` returns the placeholders, elements, starters, data loader and template settings). The registry checks ids start with the Block id and aren't repeated, and `documentTypesFor(enabledBlocks)` lists them.
+- `DocTemplate` and `DocTemplateVersion` (with `number`, `content Json`, `settings Json`), `RenderedDocument` for snapshots. Unsaved changes live in `DocTemplate.draftContent`/`draftSettings`; **Save** makes the next version. Restoring an old version saves it as a new one.
+- **Content** is JSON: page (A4 or Letter, upright or on its side, margins Narrow/Normal/Wide, background), defaults (font, size, text and accent colour, from the theme unless changed), the page footer (text with placeholders, page numbers on or off) and the body: a list of elements, each `{ id, type, options, style, showWhen, showIn, children }`. Options and style are only values from fixed lists and ranges; the server checks every one against the element's declared fields and drops anything else. Never HTML or CSS.
+- **Rich text** is stored as TipTap's JSON and turned into HTML by Grid itself (only paragraphs, headings, bold, italic, underline, colour, links, lists, quotes, line breaks and placeholder chips), so nothing typed is ever HTML.
+- **Placeholders**: `{name}`, a fallback `{client_contact_name|Sir/Madam}`, filters `date:"d MMM yyyy"`, `currency`, `upper`, `lower`, `title`. Unknown names are listed as warnings. Values are escaped.
+- **Generic elements**: document header (logo, business details, title and number), heading, rich text, image (an uploaded picture or the logo), company details, divider, spacer, page break, columns (2 or 3), background section, signature lines, button (online view only). **Quote elements** (registered by Quotes): prepared-for box, job box, introduction, line items (follows the quote's client view), optional extras, totals, terms text, how to accept / acceptance (filled when signed).
+- **Fonts** are the ones in the Docker image, so PDFs never fetch anything: Sans (Liberation Sans), Serif (Liberation Serif), Noto Sans, Noto Serif, DejaVu Sans, Mono.
+- **Starters**, copied into a business the first time templates are listed or a quote is made: **Quick quote** (today's layout, the default), **Homeowner quote** (friendly, big total, scope list) and **Builder tender** (formal, itemised by section, signature lines).
+- **Quotes** pick a template (`Quote.templateId`; empty means the client's `Client.preferredTemplateId`, then the business's default). Sending stores `templateVersionId` in the snapshot, so a sent or signed quote is always drawn with the version it was sent with. Quotes sent before templates have none and use Quick quote's built-in layout, which looks the same as before.
+- The client's online page (`/q/<token>`) keeps its own phone layout for now; it gets **View as document** (the template's HTML) in part 2.
+
+**Part 2: the editor screen** at Settings › Document templates (`/templates/documents`, `/templates/documents/<id>`)
+- Templates grouped by document type: New (from a starter or blank), Duplicate, Rename, Set as default, Delete (not the last one or the default).
+- Editor on tablet and computer: elements list on the left (drag in with dnd-kit, drag to reorder, into columns and sections), the page preview in the middle, the chosen element's options on the right (Colours, Spacing, Border, Size, Alignment, Visibility, Shadow, Text, then its own). Phones get the preview and the list read-only, with "Edit on a tablet or computer".
+- **Live preview** is the real HTML from the server in a sandboxed frame, with sample data or a real quote you pick; **PDF preview** shows the actual PDF in `PageViewer`.
+- Placeholder picker (search, descriptions, sample values; `{` in rich text), unknown-placeholder warnings, contrast warning below 4.5:1, Undo/Redo, Save, Discard changes, History (preview and restore versions).
+- Template settings from the document type (for quotes: the T&C file, part 3).
+
+**Part 3: T&C files** (see `quotations-block.md` "Terms & conditions files").
+
+**Later:** email templates (E1–E4 below), photo reports as `photos.report`, and other document types.
+
 ## Build order
 
 1. Theme + render service (Puppeteer job) + generic elements + shared placeholders.

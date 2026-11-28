@@ -25,6 +25,8 @@ export default defineBlock({
     // Each person's own (Settings › You); shown while the Quotes Block is on.
     { id: "quotes.me", slot: "settings.user", label: "Quote screen", icon: "dollar", href: "/quotes/me", permission: "quotes.view", order: 30 },
   ],
+  // The quote PDF and its templates (Settings › Document templates, docs/templates-block.md).
+  documentTypes: [{ id: "quotes.quote", name: "Quote", permission: "quotes.view", load: async () => (await import("./doc")).default }],
   routes: async () => (await import("./routes")).routes,
   // Recently deleted running out (none here), and deleting a whole business.
   cleanup: async () => {

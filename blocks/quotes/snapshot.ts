@@ -52,6 +52,12 @@ export interface QuoteSnapshot {
   preparedBy: { name: string; email: string };
   /** Sent with a link to accept and sign online (3b). */
   acceptOnline?: boolean;
+  /**
+   * The document template version it's drawn with (templates block). Quotes
+   * sent before templates have none and keep the built-in layout.
+   */
+  templateVersionId?: string | null;
+  templateName?: string | null;
 }
 
 /** The indexes of a snapshot's optional lines. */

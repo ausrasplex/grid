@@ -1,9 +1,11 @@
 // One shared Prisma 7 client. The generated client lands in ./generated
 // when you run `pnpm db:generate` (see prisma/schema/base.prisma).
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "./generated/client";
+import { PrismaClient, Prisma as PrismaValues } from "./generated/client";
 
 export type { Prisma } from "./generated/client";
+/** Clears a Json column (null alone means "leave it" to Prisma). */
+export const DbNull = PrismaValues.DbNull;
 export * from "./generated/enums";
 
 function create(): PrismaClient {

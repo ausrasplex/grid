@@ -238,6 +238,29 @@ export interface BlockDefinition {
    * with the block id ("plans.render"). Lazy. Queue with app().jobs.send().
    */
   jobs?: () => Promise<Record<string, BlockJob>>;
+  /**
+   * Kinds of document this block makes that businesses can design their own
+   * templates for (docs/templates-block.md "Extension point: document types"):
+   * the quote PDF, a photo report… Ids start with the block id ("quotes.quote").
+   */
+  documentTypes?: DocumentTypeDef[];
+}
+
+/**
+ * A kind of document with editable templates. Only the id, name and who may
+ * use it live here; `load()` gives the templates block the rest (its
+ * placeholders, elements, starters, data and template settings), typed in
+ * `@grid/block-templates/types`.
+ */
+export interface DocumentTypeDef {
+  /** "<block>.<name>": "quotes.quote". */
+  id: string;
+  /** "Quote". */
+  name: string;
+  /** Needed to preview it with a real record. */
+  permission?: Permission;
+  /** Lazy: the document type's parts. */
+  load: () => Promise<unknown>;
 }
 
 /** A job's second status ("Active • Scheduled"), from a block's jobSecondStatus hook. */

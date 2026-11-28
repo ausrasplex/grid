@@ -7,6 +7,7 @@ import {
   type MenuItem,
   type MenuSlot,
   type BlockDefinition,
+  type DocumentTypeDef,
   type Permission,
   type PermissionDef,
   type RequestContext,
@@ -82,6 +83,17 @@ export class BlockRegistry {
       const taken = this.byAddress.get(address);
       if (taken) throw new Error(`Blocks "${taken.id}" and "${block.id}" both use the address "/${address}"`);
       this.byAddress.set(address, block);
+    }
+    const documentTypes = new Set<string>();
+    for (const block of this.blocks) {
+      for (const documentType of block.documentTypes ?? []) {
+        if (!documentType.id.startsWith(`${block.id}.`)) throw new Error(`Document type "${documentType.id}" must start with "${block.id}."`);
+        if (documentTypes.has(documentType.id)) throw new Error(`Document type "${documentType.id}" registered twice`);
+        if (documentType.permission && !permissionKeys.has(documentType.permission)) {
+          throw new Error(`Document type "${documentType.id}" needs undeclared permission "${documentType.permission}"`);
+        }
+        documentTypes.add(documentType.id);
+      }
     }
     const menus = new Set<string>();
     for (const block of this.blocks) {
@@ -163,6 +175,20 @@ export class BlockRegistry {
       }
     }
     return items.sort((first, second) => (first.order ?? 100) - (second.order ?? 100) || first.label.localeCompare(second.label));
+  }
+
+  /** Document types from the blocks that are on, with the block that owns each. */
+  documentTypesFor(enabledBlocks: ReadonlySet<string>): (DocumentTypeDef & { blockId: string })[] {
+    return this.blocks.filter((block) => enabledBlocks.has(block.id)).flatMap((block) => (block.documentTypes ?? []).map((documentType) => ({ ...documentType, blockId: block.id })));
+  }
+
+  /** One document type, whether or not its block is on (saved templates are kept when it's off). */
+  documentType(id: string): (DocumentTypeDef & { blockId: string }) | undefined {
+    for (const block of this.blocks) {
+      const found = block.documentTypes?.find((documentType) => documentType.id === id);
+      if (found) return { ...found, blockId: block.id };
+    }
+    return undefined;
   }
 
   /** Where a route code's target opens, or null if no block claims that entity type. */
