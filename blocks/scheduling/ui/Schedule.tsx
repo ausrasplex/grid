@@ -80,9 +80,11 @@ function Agenda({ days, today }: { days: AgendaDayJson[]; today: string }) {
   }
   if (!shown.some(({ entry, awayLine }) => entry.visits.length || awayLine)) {
     return (
-      <EmptyState title="Nothing booked yet">
-        Book visits from a job's page, or from <a href="/schedule?show=tobook">To be booked</a>.
-      </EmptyState>
+      <Section flush>
+        <EmptyState title="Nothing booked yet" icon={<CalendarDays />}>
+          Book visits from a job's page, or from <a href="/schedule?show=tobook">To be booked</a>.
+        </EmptyState>
+      </Section>
     );
   }
   return (
@@ -146,7 +148,14 @@ function VisitRow({ visit, day }: { visit: AgendaVisitJson; day: string }) {
 }
 
 function ToBook({ rows }: { rows: ToBookJson[] }) {
-  if (!rows.length) return <EmptyState title="Every won job has a visit booked">Jobs show here when they're won with nothing booked, or every visit's done but the job isn't finished.</EmptyState>;
+  if (!rows.length)
+    return (
+      <Section flush>
+        <EmptyState title="Every won job has a visit booked" icon={<CalendarDays />}>
+          Jobs show here when they&apos;re won with nothing booked, or every visit&apos;s done but the job isn&apos;t finished.
+        </EmptyState>
+      </Section>
+    );
   return (
     <Section flush>
       <ul className={rowLines}>

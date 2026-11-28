@@ -5,7 +5,7 @@
 // and upload into a library.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Settings, Upload } from "lucide-react";
+import { FileText, Settings, Upload } from "lucide-react";
 import { ActionButton, Alert, Button, EmptyState, List, PageHeader, SearchInput, Section, SelectField, Sheet, SheetContent, Stack, api, useAction } from "@grid/ui";
 import { UPLOAD_ACCEPT } from "../kinds";
 import { SearchResults } from "./SearchResults";
@@ -177,19 +177,18 @@ export function DocumentsHome({
             query ? (
               <EmptyState title="No titles match">Try fewer words, or a model number without the dashes.</EmptyState>
             ) : (
-              <EmptyState title={current ? `Nothing in ${current.name} yet` : "No documents yet"}>
-                {permissions.upload ? (
-                  <>
-                    Upload manuals, data sheets and certificates: PDFs, photos, Word and Excel files.
-                    <div className="mt-4">
-                      <Button onClick={startUpload}>
-                        <Upload /> Upload
-                      </Button>
-                    </div>
-                  </>
-                ) : (
-                  "Nobody has uploaded anything here yet."
-                )}
+              <EmptyState
+                title={current ? `Nothing in ${current.name} yet` : "No documents yet"}
+                icon={<FileText />}
+                action={
+                  permissions.upload && (
+                    <Button variant="outline" onClick={startUpload}>
+                      <Upload /> Upload
+                    </Button>
+                  )
+                }
+              >
+                {permissions.upload ? "Upload manuals, data sheets and certificates: PDFs, photos, Word and Excel files." : "Nobody has uploaded anything here yet."}
               </EmptyState>
             )
           ) : (

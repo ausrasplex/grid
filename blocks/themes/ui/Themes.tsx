@@ -79,11 +79,16 @@ export function Themes({ companyName }: { companyName: string | null }) {
           {data.mine.length ? (
             rows(data.mine)
           ) : (
-            <EmptyState title="No themes yet">
-              <p>Start from Grid or Soft and pick your own page, card, text and button colours.</p>
-              <Button className="mt-3" onClick={() => router.push("/themes/new")}>
-                <Palette /> Make a theme
-              </Button>
+            <EmptyState
+              title="No themes yet"
+              icon={<Palette />}
+              action={
+                <Button variant="outline" onClick={() => router.push("/themes/new")}>
+                  <Plus /> Make one
+                </Button>
+              }
+            >
+              Start from Grid or Soft and pick your own page, card, text and button colours.
             </EmptyState>
           )}
         </Section>
@@ -104,17 +109,18 @@ export function Themes({ companyName }: { companyName: string | null }) {
             {data.business.length ? (
               rows(data.business)
             ) : (
-              <EmptyState title="No business themes">
-                {data.canManageBusiness ? (
-                  <>
-                    <p>Make one in your business colours for the whole team, or share one of yours.</p>
-                    <Button className="mt-3" variant="outline" onClick={() => router.push("/themes/new?for=business")}>
-                      <Plus /> Make a business theme
+              <EmptyState
+                title="No business themes"
+                icon={<Palette />}
+                action={
+                  data.canManageBusiness && (
+                    <Button variant="outline" onClick={() => router.push("/themes/new?for=business")}>
+                      <Plus /> Make one
                     </Button>
-                  </>
-                ) : (
-                  <p>Your Owner hasn&apos;t made one yet.</p>
-                )}
+                  )
+                }
+              >
+                {data.canManageBusiness ? "Make one in your business colours for the whole team, or share one of yours." : "Your Owner hasn't made one yet."}
               </EmptyState>
             )}
           </Section>

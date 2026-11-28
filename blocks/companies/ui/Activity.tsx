@@ -77,7 +77,7 @@ export function Activity({ people }: { people: { id: string; name: string }[] })
         {rows === null ? (
           <Loading rows={6} />
         ) : rows.length === 0 ? (
-          <Section>
+          <Section flush>
             <EmptyState title="Nothing yet">Changes show here as people use Grid.</EmptyState>
           </Section>
         ) : (

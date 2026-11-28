@@ -33,11 +33,17 @@ export function Capture({ job, areas, lastArea, jobs }: Props) {
     return (
       <>
         <PageHeader title="Take a photo" />
-        <Section>
-          <EmptyState title="Start a job first">Photos are filed against a job, so they're easy to find later.</EmptyState>
-          <Button asChild size="lg" block>
-            <a href="/jobs/new">New job</a>
-          </Button>
+        <Section flush>
+          <EmptyState
+            title="Start a job first"
+            action={
+              <Button asChild size="lg">
+                <a href="/jobs/new">New job</a>
+              </Button>
+            }
+          >
+            Photos are filed against a job, so they're easy to find later.
+          </EmptyState>
         </Section>
       </>
     );

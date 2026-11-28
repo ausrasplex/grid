@@ -75,7 +75,7 @@ export function SitesList({ solo, canCreateJob, canCreateSite }: { solo: boolean
         ) : error ? (
           <Alert variant="error">{error}</Alert>
         ) : !data?.length ? (
-          <Section>
+          <Section flush>
             <EmptyState title={query ? "No sites match that" : tab === "archived" ? "Nothing archived yet" : "No sites yet"}>
               {query
                 ? "Try part of the street name or the client's surname."

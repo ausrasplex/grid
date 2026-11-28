@@ -3,7 +3,7 @@
 // Quotes list: open quotes first, searchable, one row per quote.
 import { useEffect, useState } from "react";
 import { Plus, Upload } from "lucide-react";
-import { ActionButton, Badge, EmptyState, List, PageHeader, SearchInput, Section, Segmented, Stack, api } from "@grid/ui";
+import { ActionButton, Badge, EmptyState, List, PageHeader, SearchInput, Section, Segmented, Stack, api, buttonVariants } from "@grid/ui";
 import { formatMoney } from "../money";
 import { StatusBadge } from "./StatusBadge";
 
@@ -79,9 +79,17 @@ export function QuotesList({ initial, currency, locale, canCreate }: { initial: 
         </div>
         <Section flush>
           {rows.length === 0 ? (
-            <EmptyState title={query ? "No quotes match" : tab === "open" ? "No open quotes" : "Nothing here yet"}>
-              {canCreate && !query && <a href="/quotes/new">Write a quote</a>}
-            </EmptyState>
+            <EmptyState
+              title={query ? "No quotes match" : tab === "open" ? "No open quotes" : "Nothing here yet"}
+              action={
+                canCreate &&
+                !query && (
+                  <a href="/quotes/new" className={buttonVariants({ variant: "outline" })}>
+                    <Plus /> Write a quote
+                  </a>
+                )
+              }
+            />
           ) : (
             <List>
               {rows.map((row) => {

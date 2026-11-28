@@ -61,7 +61,7 @@ export function Tickets({ initial }: { initial: TicketJson[] }) {
       />
       <Stack>
         {tickets.length === 0 ? (
-          <Section>
+          <Section flush>
             <EmptyState title="No tickets yet">Add your White Card, licence, EWP and the rest, with a photo of each card, so they&apos;re always on your phone.</EmptyState>
           </Section>
         ) : (

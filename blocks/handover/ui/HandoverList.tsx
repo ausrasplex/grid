@@ -7,7 +7,7 @@
 // The PDF, the sheet's switches and the client's link are at the top.
 
 import { useState } from "react";
-import { ArrowDownToLine, ArrowLeft, FileText, ListOrdered, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, FileText, Lamp, ListOrdered, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import {
   ActionButton,
   Alert,
@@ -21,6 +21,7 @@ import {
   List,
   PageHeader,
   RowChip,
+  Section,
   Stack,
   TapRow,
   api,
@@ -107,17 +108,24 @@ export function HandoverList({
         {canShare && <ShareCard projectId={jobId} hasClient={!!view.job.clientId} />}
 
         {view.lines.length === 0 ? (
-          <EmptyState title="Nothing on the list yet">
-            <p>Add the things you installed, room by room: downlights, switches, power points, fans. Each comes from Materials with its photo, brand and finish.</p>
-            {canEdit && (
-              <div className="mt-3 flex flex-wrap justify-center gap-2">
-                <Button onClick={() => setOpen({ kind: "pick", room: null })}>
-                  <Plus /> Add a material
-                </Button>
-                {bringButton}
-              </div>
-            )}
-          </EmptyState>
+          <Section flush>
+            <EmptyState
+              title="Nothing on the list yet"
+              icon={<Lamp />}
+              action={
+                canEdit && (
+                  <>
+                    <Button variant="outline" onClick={() => setOpen({ kind: "pick", room: null })}>
+                      <Plus /> Add a material
+                    </Button>
+                    {bringButton}
+                  </>
+                )
+              }
+            >
+              Add the things you installed, room by room: downlights, switches, power points, fans. Each comes from Materials with its photo, brand and finish.
+            </EmptyState>
+          </Section>
         ) : (
           <>
             {canEdit && (

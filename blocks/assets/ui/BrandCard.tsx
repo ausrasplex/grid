@@ -5,7 +5,7 @@
 // shown on every asset of that make.
 import { useState } from "react";
 import { Globe, LifeBuoy, Mail, Pencil, Phone } from "lucide-react";
-import { Alert, Button, Field, Section, Sheet, SheetContent, api, useAction } from "@grid/ui";
+import { Alert, Button, EmptyState, Field, Section, Sheet, SheetContent, api, useAction } from "@grid/ui";
 import { TextArea } from "./shared";
 
 export interface BrandJson {
@@ -69,7 +69,9 @@ export function BrandCard({ brand, canEdit }: { brand: BrandJson; canEdit: boole
             </a>
           ))
         ) : (
-          <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">No support details yet.{canEdit ? " Add the support site and phone number once, and every asset of this brand gets them." : ""}</p>
+          <EmptyState padded={false} title="No support details yet" icon={<LifeBuoy />}>
+            {canEdit ? "Add the support site and phone number once, and every asset of this brand gets them." : undefined}
+          </EmptyState>
         )}
         {brand.notes && <p className="mt-2 text-sm whitespace-pre-line text-muted-foreground">{brand.notes}</p>}
       </div>

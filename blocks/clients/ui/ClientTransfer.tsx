@@ -442,7 +442,7 @@ export function ImportClients() {
             )}
 
             {preview.businesses.length === 0 && preview.people.length === 0 && (
-              <Section>
+              <Section flush>
                 <EmptyState title="Nothing to import">No rows in that file have a name or a business.</EmptyState>
               </Section>
             )}

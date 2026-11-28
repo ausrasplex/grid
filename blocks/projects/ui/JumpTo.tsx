@@ -66,7 +66,7 @@ export function JumpTo() {
           </Group>
         )}
         {response && query.trim() && !response.exact && !response.jobs.length && !response.sites.length && (
-          <Section>
+          <Section flush>
             <EmptyState title="Nothing found">Try a different number, or part of the street or client's name.</EmptyState>
           </Section>
         )}

@@ -203,7 +203,7 @@ export function JobFeed({ job, areas, area, initial, canAdd, canManage, userId }
         )}
 
         {groups.length === 0 && pending.length === 0 ? (
-          <EmptyState title={tag === "ALL" ? "Nothing here yet" : `No ${tag === "BEFORE" ? "before" : "after"} photos yet`}>
+          <EmptyState padded={false} title={tag === "ALL" ? "Nothing here yet" : `No ${tag === "BEFORE" ? "before" : "after"} photos yet`}>
             {writable ? "Photos and notes you add show here, newest first." : undefined}
           </EmptyState>
         ) : (

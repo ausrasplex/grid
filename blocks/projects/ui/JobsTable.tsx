@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import type { JobSecondStatus } from "@grid/core";
 import { SecondStatus } from "./SecondStatus";
-import { ActionButton, Badge, EmptyState, List, PageHeader, Scroller, SearchInput, Section, Segmented, Stack, cn, formatBytes } from "@grid/ui";
+import { ActionButton, Badge, EmptyState, List, PageHeader, Scroller, SearchInput, Section, Segmented, Stack, buttonVariants, cn, formatBytes } from "@grid/ui";
 
 export interface JobsTableRowJson {
   id: string;
@@ -163,7 +163,17 @@ export function JobsTable({
 
         <Section flush>
           {shown.length === 0 ? (
-            <EmptyState title={query ? "No jobs match" : tab === "active" ? "No active jobs" : "Nothing here yet"}>{canCreate && !query && <a href="/jobs/new">Start a job</a>}</EmptyState>
+            <EmptyState
+              title={query ? "No jobs match" : tab === "active" ? "No active jobs" : "Nothing here yet"}
+              action={
+                canCreate &&
+                !query && (
+                  <a href="/jobs/new" className={buttonVariants({ variant: "outline" })}>
+                    <Plus /> Start a job
+                  </a>
+                )
+              }
+            />
           ) : (
             <>
               <div className="md:hidden">

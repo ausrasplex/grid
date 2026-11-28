@@ -5,7 +5,7 @@
 //   - sm (640px+): header actions show their labels, row actions sit inline
 //   - md (768px+, tablets): two-column grids where useful
 import type { ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Inbox } from "lucide-react";
 import { cn } from "./lib/utils";
 import { Button, type ButtonProps } from "./components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/card";
@@ -283,11 +283,38 @@ export function FormActions({ children }: { children: ReactNode }) {
   return <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">{children}</div>;
 }
 
-export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+/**
+ * Nothing here yet, Docket's way (decided Nov 2026): a soft rounded box set
+ * in from the card's edges, an icon on the left, what's missing in a line
+ * and a muted sentence under it. The button to add the first one goes
+ * under the box (`action`), not inside it. It brings its own padding for a
+ * flush card; `padded={false}` inside a card that's already padded.
+ */
+export function EmptyState({
+  title,
+  icon,
+  action,
+  padded = true,
+  children,
+}: {
+  title: string;
+  icon?: ReactNode;
+  action?: ReactNode;
+  padded?: boolean;
+  children?: ReactNode;
+}) {
   return (
-    <div className="px-4 py-10 text-center">
-      <p className="font-semibold">{title}</p>
-      {children && <div className="mt-1 text-sm text-muted-foreground">{children}</div>}
+    <div className={cn("flex flex-col items-start gap-3", padded && "px-4 pb-4 first:pt-4 sm:px-5 sm:pb-5 sm:first:pt-5")}>
+      <div className="flex w-full items-start gap-3 rounded-xl bg-muted px-4 py-3.5 text-sm">
+        <span aria-hidden className="mt-px shrink-0 text-muted-foreground [&_svg]:size-5">
+          {icon ?? <Inbox />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{title}</p>
+          {children && <div className="mt-0.5 text-muted-foreground [&_a]:font-semibold [&_a]:text-foreground [&_a]:underline-offset-4 [&_a:hover]:underline">{children}</div>}
+        </div>
+      </div>
+      {action && <div className="flex flex-wrap gap-2">{action}</div>}
     </div>
   );
 }
