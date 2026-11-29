@@ -30,6 +30,18 @@ export default defineBlock({
     { id: "scheduling.settings", slot: "settings.user", label: "Scheduling & time off", icon: "calendar", href: "/schedule/settings", permission: "scheduling.view", order: 30 },
   ],
   routes: async () => (await import("./routes")).routes,
+  homeWidgets: [
+    {
+      id: "scheduling.today",
+      name: "Today",
+      description: "Today's visits still to do, in time order.",
+      icon: "calendar",
+      permission: "scheduling.view",
+      sizes: ["normal", "wide"],
+      defaultSize: "normal",
+      defaultOrder: 30,
+    },
+  ],
   // "Active • Scheduled" on jobs, from their visits.
   jobSecondStatus: async () => (await import("./service")).secondStatusFor,
   // Rows only (no files): they go with a deleted job or business.

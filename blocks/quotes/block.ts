@@ -29,6 +29,17 @@ export default defineBlock({
   // The quote PDF and its templates (Settings › Document templates, docs/templates-block.md).
   documentTypes: [{ id: "quotes.quote", name: "Quote", permission: "quotes.view", load: async () => (await import("./doc")).default }],
   routes: async () => (await import("./routes")).routes,
+  homeWidgets: [
+    {
+      id: "quotes.quotesOut",
+      name: "Quotes out",
+      description: "What your sent quotes add up to, and how many are waiting for an answer.",
+      icon: "dollar",
+      permission: "quotes.view",
+      sizes: ["normal"],
+      defaultSize: "normal",
+    },
+  ],
   // Recently deleted running out (none here), and deleting a whole business.
   cleanup: async () => {
     const purge = await import("./purge");

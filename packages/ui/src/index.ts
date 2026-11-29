@@ -43,7 +43,7 @@ export * from "./blocks";
 export { Field, SelectField } from "./fields";
 export { AddressField, type SiteMatch } from "./address-field";
 export { Crumbs, type Crumb } from "./crumbs";
-export { HomeTile, AttentionRow, AttentionList } from "./home";
+export { HomeTile, AttentionRow, AttentionList, WidgetCard, NumberWidget } from "./home";
 export { Icon, ICONS } from "./icons";
 export { Scroller, useOverflow } from "./scroller";
 export { PageViewer, type FindMatch, type ViewerPage } from "./page-viewer";

@@ -28,6 +28,48 @@ export default defineBlock({
     { id: "projects.search", slot: "header.actions", label: "Search", icon: "search", href: "/jobs/search", permission: "projects.view", order: 5 },
   ],
   routes: async () => (await import("./routes")).routes,
+  // Home widgets (docs/home-widgets.md). Drawn by ui/HomeWidgets.tsx.
+  homeWidgets: [
+    {
+      id: "projects.overview",
+      name: "Overview",
+      description: "How many active jobs you have, and on how many sites.",
+      icon: "grid",
+      permission: "projects.view",
+      sizes: ["normal", "wide"],
+      defaultSize: "wide",
+      defaultOrder: 10,
+    },
+    {
+      id: "projects.onSiteNow",
+      name: "On site now",
+      description: "The job you were last on, to carry on where you left off.",
+      icon: "pin",
+      permission: "projects.view",
+      sizes: ["normal", "wide"],
+      defaultSize: "normal",
+      defaultOrder: 20,
+    },
+    {
+      id: "projects.activeJobs",
+      name: "Active jobs",
+      description: "Your active jobs, the ones you used last first, with when each is booked.",
+      icon: "job",
+      permission: "projects.view",
+      sizes: ["normal", "wide"],
+      defaultSize: "normal",
+      defaultOrder: 60,
+    },
+    {
+      id: "projects.activeJobsNumber",
+      name: "Active jobs (number)",
+      description: "One big number: active jobs, and on how many sites.",
+      icon: "job",
+      permission: "projects.view",
+      sizes: ["normal"],
+      defaultSize: "normal",
+    },
+  ],
   // Recently deleted running out (none here), and deleting a whole business.
   cleanup: async () => {
     const purge = await import("./purge");
