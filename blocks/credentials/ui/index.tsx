@@ -10,6 +10,7 @@ import { myTickets, ticketAlerts } from "../service";
 import { myShares } from "../share";
 import { expiryWords } from "../types";
 import { Shares, type ShareJson } from "./Shares";
+import { PinBox } from "./PinBox";
 import { SharedWallet, type SharedWalletJson } from "./SharedWallet";
 import { Tickets, type TicketJson } from "./Tickets";
 
@@ -27,9 +28,12 @@ export const pages: BlockPages = {
 /** A Wallet link, /w/<token>. */
 export const publicPages: PublicPages = {
   w: async ({ params: [token] }) => {
-    const { openSharedWallet } = await import("../share");
+    const [{ openSharedWallet }, { cookies }] = await Promise.all([import("../share"), import("next/headers")]);
+    const cookieStore = await cookies();
     try {
-      return <SharedWallet view={json<SharedWalletJson>(await openSharedWallet(token ?? ""))} />;
+      const view = await openSharedWallet(token ?? "", (name) => cookieStore.get(name)?.value);
+      if (view.locked) return <PinBox token={view.token} lockedUntil={view.lockedUntil ? view.lockedUntil.toISOString() : null} />;
+      return <SharedWallet view={json<SharedWalletJson>(view)} />;
     } catch (error) {
       if (!isHttpError(error) || error.status !== 404) throw error;
       return (

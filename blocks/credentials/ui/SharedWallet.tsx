@@ -22,6 +22,7 @@ export interface SharedTicketJson {
 
 export interface SharedWalletJson {
   token: string;
+  locked: false;
   person: string;
   name: string;
   allowDownload: boolean;

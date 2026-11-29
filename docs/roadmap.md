@@ -227,7 +227,7 @@ The first part of the credentials wallet (`inductions-credentials.md` §2), move
 - **Data:** `Credential` (`userId`, `type`, `name`, `numberEnc`, `issuer`, `issuedOn`, `expiresOn`, `frontFileId`, `backFileId`, `notes`, `remindedAt`, timestamps, soft delete). Files are `StoredFile`s only the owner can open. Built so phase 9 adds inductions, `CredentialShare` and the access log without moving anything.
 - **Offline:** viewing your tickets offline (e.g. at a gate with no signal) comes with phase 6's offline sync; until then the page needs a connection.
 
-## Wallet links (decided Nov 2026; part 1 built)
+## Wallet links (decided and built Nov 2026)
 
 A private link to some of your own Wallet, for someone without Grid: a builder's site office checking tickets before an induction, a head contractor's compliance check. `/w/<token>`. Separate from phase 9's sharing with a business (`CredentialShare`), which is for people inside Grid.
 
@@ -235,13 +235,17 @@ A private link to some of your own Wallet, for someone without Grid: a builder's
 - **Each link has:** who it's for ("Smith Builders induction"), the **tickets you pick** from your Wallet (Tick all to share everything), **how long it works** (24 hours, 7 days, 30 days, or to 11:59 pm on a day you pick, in the server's `TZ`; there's no "no end"), and **Allow downloads** (off by default: they see the card photos but there's no Download button; a screenshot can't be stopped either way, and the screen says so).
 - **Always live:** each ticket shows as it is now, so a renewed licence shows the new card and date. Expired tickets still show, marked **Expired**. A ticket deleted from the Wallet drops off the link. Notes are never shown (they're yours).
 - **What they see:** your name, who it's for, when the link stops, and each ticket: title and class, number, issued by, issued and expiry dates, status badge, and the card photos (Download on each photo when allowed).
-- **Managing:** each link shows its tickets, end date, View only or downloads, the link with **Copy link** and **Share** (the phone's Share menu), and **Turn off** (for good, straight away; make a new one to share again). Ended and turned-off links stay listed (folded away) for 90 days.
+- **Managing:** each link shows its tickets, end date, View only or downloads, PIN, the link with **Copy link**, **Share** (the phone's Share menu), **QR code**, **Change** and **Turn off** (for good, straight away; make a new one to share again). Ended and turned-off links stay listed (folded away) for 90 days.
 - **View log:** every opening is recorded (`WalletShareView`, date and time only). Each link shows "Opened 3 times, last 2 Dec 2026, 7:42 am" and the latest 20 openings. Your proof you supplied your tickets.
 - **It stops working** when it runs out, when it's turned off, or when your account is deleted. Anything wrong shows the same "This link isn't working" page.
 - **Security:** the token is 32 random bytes, stored hashed (to find it) and encrypted (to show the link again), like plan and handover links. Every request checks the token, the end date, and that the photo belongs to a ticket on the link. Photos come through `/api/public/credentials/w/<token>/photo/<fileId>` (`?v=view` the screen-sized copy, `?v=download` the original as a file, only when allowed), never cached by the browser. `/w/` pages are `noindex` and send no referrer. Making and turning off a link go in the activity log.
-- **Data:** `WalletShare` (`userId`, `name`, `tokenHash`, `tokenEnc`, `credentialIds`, `allowDownload`, `expiresAt`, `revokedAt`, `lastOpenedAt`, `openCount`, and `pinHash`, `failedPinCount`, `pinLockedUntil` stored for part 2) and `WalletShareView` (`shareId`, `openedAt`).
+- **PIN (optional, per link):** 4 to 6 numbers, sent separately (the screen says to read it out or text it on its own); never in the link, stored only as a salted scrypt hash (`share-pin.ts`). Until it's typed in, the page shows only "Enter the PIN": not even whose tickets they are, and the photos don't load. The right PIN sets a cookie for that link (made from the token and the PIN's hash, `HttpOnly`, 12 hours, never past the link's end), so a new PIN asks everyone again. **5 wrong tries lock the link for 15 minutes**, counted on the link itself so another tab or phone gets no extra tries. A visit is only logged once the tickets show. Public routes can now read a cookie (`PublicRequest.cookie`).
+- **QR code:** each working link has QR code, shown big and black on white (`.paper`) for someone on site to scan.
+- **Change:** a working link can be changed (who it's for, its tickets, how long it works or Keep, downloads, PIN on, off or new) and keeps its address. An ended or turned-off link can't; make a new one.
+- **Clear ended links:** under the folded list, removes ended and turned-off links for good, with their view logs (asks first).
+- **Data:** `WalletShare` (`userId`, `name`, `tokenHash`, `tokenEnc`, `credentialIds`, `allowDownload`, `expiresAt`, `revokedAt`, `pinHash`, `failedPinCount`, `pinLockedUntil`, `lastOpenedAt`, `openCount`) and `WalletShareView` (`shareId`, `openedAt`).
 
-**Part 2 (next):** an optional PIN per link (4–6 digits, sent separately, never in the link; 5 wrong tries locks the link for 15 minutes), a QR code to show someone on site, editing a link (tickets, end date, downloads, PIN), and Clear ended links.
+Built in two parts: part 1 the links, page, photos and view log; part 2 the PIN, QR code, Change and Clear ended links.
 
 **Later:** an Owner sharing a crew's tickets in one link (teams); a reminder when a shared ticket is about to run out.
 

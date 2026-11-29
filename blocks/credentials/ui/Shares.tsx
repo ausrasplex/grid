@@ -3,11 +3,11 @@
 // Wallet › Share (/wallet/share): private links to some of your tickets and
 // licences, for someone without Grid (a builder's induction, a head
 // contractor's compliance check). Make a link (pick the tickets, how long it
-// works, whether photos can be downloaded), copy or share it, see when it was
-// opened, and turn it off.
+// works, whether photos can be downloaded, an optional PIN), copy, share or
+// show it as a QR code, change it, see when it was opened, and turn it off.
 
-import { useState } from "react";
-import { Check, ChevronLeft, Copy, Link2, Plus, Share2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, ChevronLeft, Copy, Link2, LockKeyhole, Pencil, Plus, QrCode, Share2 } from "lucide-react";
 import { ActionButton, Alert, Badge, Button, Checkbox, EmptyState, Field, FormActions, PageHeader, Section, Segmented, Sheet, SheetContent, Stack, Switch, api, cn, useAction } from "@grid/ui";
 import { expiryWords } from "../types";
 import type { TicketJson } from "./Tickets";
@@ -18,6 +18,7 @@ export interface ShareJson {
   link: string;
   tickets: { id: string; title: string }[];
   allowDownload: boolean;
+  hasPin: boolean;
   expiresAt: string;
   state: "on" | "ended" | "off";
   createdAt: string;
@@ -29,14 +30,9 @@ export interface ShareJson {
 const fullLink = (link: string) => `${window.location.origin}${link}`;
 const longDate = (value: string) => new Date(value).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
 const dateAndTime = (value: string) => new Date(value).toLocaleString("en-AU", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
-/** Today as "YYYY-MM-DD" on this device, for the date picker's lowest day. */
-const todayOnDevice = () => {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-};
 
 const LENGTHS = { "1": "24 hours", "7": "7 days", "30": "30 days", custom: "Pick a day" } as const;
-type Length = keyof typeof LENGTHS;
+type Length = keyof typeof LENGTHS | "keep";
 
 function openedWords(share: ShareJson) {
   if (!share.lastOpenedAt) return "Not opened yet";
@@ -75,6 +71,8 @@ function ShareButton({ share }: { share: ShareJson }) {
 export function Shares({ tickets, initial }: { tickets: TicketJson[]; initial: ShareJson[] }) {
   const [shares, setShares] = useState(initial);
   const [making, setMaking] = useState(false);
+  const [editing, setEditing] = useState<ShareJson | null>(null);
+  const [showingQr, setShowingQr] = useState<ShareJson | null>(null);
   const [justMade, setJustMade] = useState<string | null>(null);
   const action = useAction();
   const reload = async () => setShares(await api<ShareJson[]>("/credentials/shares"));
@@ -106,7 +104,15 @@ export function Shares({ tickets, initial }: { tickets: TicketJson[]; initial: S
         ) : (
           <ul className="grid gap-3 lg:grid-cols-2">
             {working.map((share) => (
-              <ShareCard key={share.id} share={share} highlighted={share.id === justMade} busy={action.busy} onTurnOff={() => void action.run(async () => (await api(`/credentials/shares/${share.id}`, { method: "DELETE" }), await reload()))} />
+              <ShareCard
+                key={share.id}
+                share={share}
+                highlighted={share.id === justMade}
+                busy={action.busy}
+                onEdit={() => setEditing(share)}
+                onShowQr={() => setShowingQr(share)}
+                onTurnOff={() => void action.run(async () => (await api(`/credentials/shares/${share.id}`, { method: "DELETE" }), await reload()))}
+              />
             ))}
           </ul>
         )}
@@ -119,25 +125,55 @@ export function Shares({ tickets, initial }: { tickets: TicketJson[]; initial: S
                 <ShareCard key={share.id} share={share} />
               ))}
             </ul>
+            <div className="flex justify-end p-3 pt-0">
+              <Button
+                variant="ghost"
+                className="text-destructive"
+                disabled={action.busy}
+                onClick={() => {
+                  if (!window.confirm(`Clear ${ended.length} ended link${ended.length === 1 ? "" : "s"}? They go for good, with the record of when they were opened.`)) return;
+                  void action.run(async () => (await api("/credentials/shares/clear-ended", { body: {} }), await reload()));
+                }}
+              >
+                Clear ended links
+              </Button>
+            </div>
           </details>
         )}
       </Stack>
-      {making && (
-        <NewShareSheet
+      {(making || editing) && (
+        <ShareSheet
           tickets={tickets}
-          onClose={() => setMaking(false)}
-          onMade={async (id) => {
+          share={editing}
+          onClose={() => (setMaking(false), setEditing(null))}
+          onSaved={async (id) => {
             setMaking(false);
+            setEditing(null);
             setJustMade(id);
             await reload();
           }}
         />
       )}
+      {showingQr && <QrSheet share={showingQr} onClose={() => setShowingQr(null)} />}
     </>
   );
 }
 
-function ShareCard({ share, highlighted = false, busy = false, onTurnOff }: { share: ShareJson; highlighted?: boolean; busy?: boolean; onTurnOff?: () => void }) {
+function ShareCard({
+  share,
+  highlighted = false,
+  busy = false,
+  onEdit,
+  onShowQr,
+  onTurnOff,
+}: {
+  share: ShareJson;
+  highlighted?: boolean;
+  busy?: boolean;
+  onEdit?: () => void;
+  onShowQr?: () => void;
+  onTurnOff?: () => void;
+}) {
   const isWorking = share.state === "on";
   return (
     <li className={cn("flex flex-col gap-3 rounded-xl bg-card p-4", !isWorking && "bg-muted/40 text-muted-foreground", highlighted && "ring-2 ring-primary")}>
@@ -148,6 +184,7 @@ function ShareCard({ share, highlighted = false, busy = false, onTurnOff }: { sh
             {isWorking ? `Works until ${dateAndTime(share.expiresAt)}` : share.state === "off" ? "Turned off" : `Ran out ${longDate(share.expiresAt)}`}
             {" · "}
             {share.allowDownload ? "Photos can be downloaded" : "View only"}
+            {share.hasPin && " · PIN"}
           </p>
         </div>
         {isWorking ? <Badge variant="success">Working</Badge> : <Badge variant="outline">{share.state === "off" ? "Off" : "Ended"}</Badge>}
@@ -171,6 +208,12 @@ function ShareCard({ share, highlighted = false, busy = false, onTurnOff }: { sh
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <CopyButton link={share.link} />
           <ShareButton share={share} />
+          <Button variant="outline" onClick={onShowQr}>
+            <QrCode /> QR code
+          </Button>
+          <Button variant="outline" onClick={onEdit}>
+            <Pencil /> Change
+          </Button>
           <Button
             variant="ghost"
             className="text-destructive sm:ml-auto"
@@ -187,33 +230,62 @@ function ShareCard({ share, highlighted = false, busy = false, onTurnOff }: { sh
   );
 }
 
-function NewShareSheet({ tickets, onClose, onMade }: { tickets: TicketJson[]; onClose: () => void; onMade: (id: string) => Promise<void> }) {
-  const [name, setName] = useState("");
-  const [chosenIds, setChosenIds] = useState<string[]>([]);
-  const [length, setLength] = useState<Length>("7");
+/** Today's date plus a number of days, as "YYYY-MM-DD" on this device. */
+function dayFromToday(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** Make a new link, or change a working one (share). */
+function ShareSheet({ tickets, share, onClose, onSaved }: { tickets: TicketJson[]; share: ShareJson | null; onClose: () => void; onSaved: (id: string) => Promise<void> }) {
+  const [name, setName] = useState(share?.name ?? "");
+  // Tickets deleted from the Wallet since aren't offered again.
+  const [chosenIds, setChosenIds] = useState<string[]>(share ? share.tickets.map((ticket) => ticket.id) : []);
+  const [length, setLength] = useState<Length>(share ? "keep" : "7");
   const [endsOn, setEndsOn] = useState("");
-  const [allowDownload, setAllowDownload] = useState(false);
+  const [allowDownload, setAllowDownload] = useState(share?.allowDownload ?? false);
+  // PIN: "keep" (changing, leave it), "none", or "set" with the numbers typed.
+  const [pinChoice, setPinChoice] = useState<"keep" | "none" | "set">(share?.hasPin ? "keep" : "none");
+  const [pin, setPin] = useState("");
   const action = useAction();
   const toggle = (id: string, checked: boolean) => setChosenIds((current) => (checked ? [...current, id] : current.filter((entry) => entry !== id)));
   // Keep the Wallet's order, whatever order they were ticked in.
   const orderedIds = tickets.filter((ticket) => chosenIds.includes(ticket.id)).map((ticket) => ticket.id);
+  const lengthChoices = (share ? (["keep", "1", "7", "30", "custom"] as Length[]) : (Object.keys(LENGTHS) as Length[])).map((value) => ({
+    value,
+    label: value === "keep" ? "Keep" : LENGTHS[value],
+  }));
+  const pinReady = pinChoice !== "set" || /^\d{4,6}$/.test(pin);
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent desktop="dialog" title="New share link" description="Only the tickets you pick are on it. It always shows them as they are now, so a renewed licence shows the new card.">
+      <SheetContent
+        desktop="dialog"
+        title={share ? `Change the link for ${share.name}` : "New share link"}
+        description={share ? "It keeps the same address, so nobody needs a new link." : "Only the tickets you pick are on it. It always shows them as they are now, so a renewed licence shows the new card."}
+      >
         <form
           className="flex flex-col gap-4 px-2"
           onSubmit={(event) => {
             event.preventDefault();
             void action.run(async () => {
-              const made = await api<{ id: string }>("/credentials/shares", {
-                body: { name: name.trim(), credentialIds: orderedIds, allowDownload, days: length === "custom" ? null : Number(length), endsOn: length === "custom" ? endsOn : null },
-              });
-              await onMade(made.id);
+              const body = {
+                name: name.trim(),
+                credentialIds: orderedIds,
+                allowDownload,
+                days: length === "keep" || length === "custom" ? null : Number(length),
+                endsOn: length === "custom" ? endsOn : null,
+                ...(pinChoice === "keep" ? {} : { pin: pinChoice === "set" ? pin : null }),
+              };
+              const saved = share
+                ? await api<{ id: string }>(`/credentials/shares/${share.id}`, { method: "PUT", body })
+                : await api<{ id: string }>("/credentials/shares", { body });
+              await onSaved(saved.id);
             });
           }}
         >
-          <Field label="Who it's for" placeholder="e.g. Smith Builders induction" value={name} onChange={(event) => setName(event.target.value)} required autoFocus />
+          <Field label="Who it's for" placeholder="e.g. Smith Builders induction" value={name} onChange={(event) => setName(event.target.value)} required autoFocus={!share} />
 
           <fieldset className="flex flex-col gap-1">
             <legend className="mb-1 flex w-full items-center justify-between text-sm font-medium">
@@ -221,9 +293,9 @@ function NewShareSheet({ tickets, onClose, onMade }: { tickets: TicketJson[]; on
               <button
                 type="button"
                 className="min-h-touch px-2 text-sm font-semibold text-primary"
-                onClick={() => setChosenIds(chosenIds.length === tickets.length ? [] : tickets.map((ticket) => ticket.id))}
+                onClick={() => setChosenIds(orderedIds.length === tickets.length ? [] : tickets.map((ticket) => ticket.id))}
               >
-                {chosenIds.length === tickets.length ? "Untick all" : "Tick all"}
+                {orderedIds.length === tickets.length ? "Untick all" : "Tick all"}
               </button>
             </legend>
             <ul className="divide-y rounded-lg bg-muted/40">
@@ -244,10 +316,15 @@ function NewShareSheet({ tickets, onClose, onMade }: { tickets: TicketJson[]; on
           </fieldset>
 
           <div className="flex flex-col gap-2">
-            <Segmented label="Works for" value={length} onChange={setLength} items={(Object.keys(LENGTHS) as Length[]).map((value) => ({ value, label: LENGTHS[value] }))} />
-            {length === "custom" && (
-              <Field label="Works until the end of" type="date" min={todayOnDevice()} value={endsOn} onChange={(event) => setEndsOn(event.target.value)} required />
-            )}
+            <Segmented label="Works for" value={length} onChange={setLength} items={lengthChoices} />
+            <p className="text-sm text-muted-foreground">
+              {length === "keep" && share
+                ? `Until ${dateAndTime(share.expiresAt)}`
+                : length === "custom"
+                  ? "Until 11:59 pm on the day you pick."
+                  : `Until ${new Date(Date.now() + Number(length) * 86_400_000).toLocaleString("en-AU", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}${share ? ", from now" : ""}`}
+            </p>
+            {length === "custom" && <Field label="Works until the end of" type="date" min={dayFromToday(0)} value={endsOn} onChange={(event) => setEndsOn(event.target.value)} required />}
           </div>
 
           <label className="flex min-h-touch items-center justify-between gap-3">
@@ -260,16 +337,80 @@ function NewShareSheet({ tickets, onClose, onMade }: { tickets: TicketJson[]; on
             <Switch checked={allowDownload} onCheckedChange={setAllowDownload} aria-label="Allow downloads" />
           </label>
 
+          <div className="flex flex-col gap-2">
+            <label className="flex min-h-touch items-center justify-between gap-3">
+              <span>
+                <span className="block font-medium">PIN</span>
+                <span className="block text-sm text-muted-foreground">Nothing shows until it&apos;s typed in. Send it separately from the link, e.g. read it out or text it on its own.</span>
+              </span>
+              <Switch
+                checked={pinChoice !== "none"}
+                onCheckedChange={(checked) => (setPinChoice(checked ? (share?.hasPin ? "keep" : "set") : "none"), setPin(""))}
+                aria-label="PIN"
+              />
+            </label>
+            {pinChoice === "keep" && (
+              <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-sm">
+                <span className="flex items-center gap-2">
+                  <LockKeyhole className="size-4" /> The link has a PIN.
+                </span>
+                <Button type="button" variant="ghost" onClick={() => setPinChoice("set")}>
+                  New PIN
+                </Button>
+              </div>
+            )}
+            {pinChoice === "set" && (
+              <Field
+                label={share?.hasPin ? "New PIN" : "PIN"}
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={6}
+                value={pin}
+                onChange={(event) => setPin(event.target.value.replace(/\D/g, ""))}
+                hint={share?.hasPin ? "4 to 6 numbers. Anyone who opened it before types the new one." : "4 to 6 numbers. 5 wrong tries locks the link for 15 minutes."}
+                required
+              />
+            )}
+          </div>
+
           <Alert variant="error">{action.error}</Alert>
           <FormActions>
             <Button type="button" variant="outline" size="lg" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" size="lg" disabled={action.busy || !orderedIds.length || !name.trim() || (length === "custom" && !endsOn)}>
-              <Link2 /> {action.busy ? "Making…" : "Make the link"}
+            <Button type="submit" size="lg" disabled={action.busy || !orderedIds.length || !name.trim() || (length === "custom" && !endsOn) || !pinReady}>
+              {share ? <Check /> : <Link2 />} {action.busy ? "Saving…" : share ? "Save" : "Make the link"}
             </Button>
           </FormActions>
         </form>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** The link as a QR code, big on the screen, to show someone on site. */
+function QrSheet({ share, onClose }: { share: ShareJson; onClose: () => void }) {
+  const [svg, setSvg] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void import("qrcode")
+      .then(({ toString }) => toString(fullLink(share.link), { type: "svg", margin: 2, errorCorrectionLevel: "M" }))
+      .then((drawn) => !cancelled && setSvg(drawn))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [share.link]);
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent desktop="dialog" title={share.name} description={`Scan with a phone camera to open the link.${share.hasPin ? " They'll still need the PIN." : ""}`}>
+        <div className="flex flex-col items-center gap-3 px-2 pb-2">
+          {/* The QR stays black on white whatever the theme, so every camera reads it. */}
+          <div className="paper w-full max-w-xs rounded-xl p-3">
+            {svg ? <div className="aspect-square w-full [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="aspect-square w-full" />}
+          </div>
+          <p className="text-sm text-muted-foreground">Works until {dateAndTime(share.expiresAt)}</p>
+        </div>
       </SheetContent>
     </Sheet>
   );

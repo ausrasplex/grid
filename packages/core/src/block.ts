@@ -116,6 +116,8 @@ export interface PublicRequest {
   /** Best guess at the caller's address (X-Forwarded-For when behind a proxy). */
   ip: string;
   userAgent: string;
+  /** A cookie sent with the request (e.g. a Wallet link unlocked with its PIN). */
+  cookie: (name: string) => string | undefined;
 }
 
 export interface PublicRouteDef {
