@@ -1,0 +1,168 @@
+// Invoices Block (docs/invoices-block.md): Grid's own tax invoices. Grid is
+// always the master record; the xero Block can number, send and track them
+// in Xero (Settings › Invoicing › Send with). Money is Decimal(12,2) in
+// dollars; maths happens in cents (maths.ts).
+
+enum InvoiceStatus {
+  DRAFT
+  /// Approved, handed to Xero, not there yet (Send with Xero only).
+  WAITING
+  SENT
+  PART_PAID
+  PAID
+  VOID
+}
+
+/// Who numbers, sends and tracks payment (docs/invoices-block.md §2).
+enum InvoiceSendWith {
+  GRID
+  XERO
+  GRID_COPY_XERO
+}
+
+/// One per business: Settings › Invoicing.
+model InvoiceSettings {
+  companyId       String          @id
+  /// "INV-": Grid's numbers are prefix + nextNumber, padded to 4 digits.
+  prefix          String          @default("INV-")
+  nextNumber      Int             @default(1)
+  /// Issue date + this many days.
+  dueDays         Int             @default(14)
+  /// Make a draft when a job is marked Completed.
+  draftOnComplete Boolean         @default(true)
+  /// "Tax invoice": the PDF's title.
+  documentTitle   String          @default("Tax invoice")
+  /// The business's own bank details, under "How to pay" on the PDF.
+  paymentDetails  String?
+  /// A few words at the bottom of every invoice ("Thanks for your business").
+  footerNote      String?
+  sendWith        InvoiceSendWith @default(GRID)
+  updatedAt       DateTime        @updatedAt
+}
+
+model Invoice {
+  id               String          @id @default(uuid())
+  companyId        String
+  /// "INV-0001": unique per business. Null until approved (and, with Send
+  /// with Xero, until Xero gives it one).
+  number           String?
+  title            String
+  /// The job it's for (projects Block), and the accepted quotes its lines came from.
+  projectId        String?
+  quoteIds         String[]        @default([])
+  /// Who it's for: a Client (clients Block).
+  clientId         String?
+  status           InvoiceStatus   @default(DRAFT)
+  /// Set when approved, from Settings › Invoicing; never changes after.
+  sendWith         InvoiceSendWith?
+  pricesIncludeTax Boolean         @default(false)
+  issueDate        DateTime?
+  dueDate          DateTime?
+  /// On the PDF, under the lines.
+  notes            String?
+  /// Never on the PDF.
+  internalNotes    String?
+  /// Everything the PDF shows, frozen when approved (InvoiceSnapshot, snapshot.ts).
+  snapshot         Json?
+  pdfFileId        String?
+  /// Cached from the lines (drafts) or the snapshot (approved), for lists.
+  totalCents       Int             @default(0)
+  paidCents        Int             @default(0)
+  approvedAt       DateTime?
+  approvedById     String?
+  sentAt           DateTime?
+  /// Email address it went to, or null when sent by hand.
+  sentTo           String?
+  /// "EMAIL" | "MANUAL": how it was to be sent (Xero emails it for Send with Xero).
+  sendHow          String?
+  sendMessage      String?
+  voidedAt         DateTime?
+  voidReason       String?
+  /// Made by Void and redo from this one.
+  redoOfId         String?
+  /// The made-automatically draft from a finished job.
+  autoMade         Boolean         @default(false)
+
+  /// The copy in an accounting system (the xero Block): "xero".
+  externalProvider String?
+  /// Its id there (Xero's InvoiceID).
+  externalId       String?
+  externalNumber   String?
+  /// Xero's online invoice ("Pay now").
+  externalUrl      String?
+  /// Its status there, as that system says it ("AUTHORISED", "PAID", "VOIDED").
+  externalStatus   String?
+  /// Why it isn't there yet (not connected, Xero said no): shown on the invoice.
+  externalError    String?
+  externalSyncedAt DateTime?
+
+  createdById      String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  lines    InvoiceLine[]
+  payments InvoicePayment[]
+  events   InvoiceEvent[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@index([companyId, projectId])
+  @@index([externalProvider, externalId])
+}
+
+model InvoiceLine {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  sort        Int
+  section     String?
+  description String
+  qty         Decimal  @db.Decimal(12, 3)
+  unit        String   @default("each")
+  /// Per unit, incl. or excl. tax as the invoice's pricesIncludeTax says.
+  unitPrice   Decimal  @db.Decimal(12, 2)
+  /// A tax code (quotes Block), and its label and rate kept with the line.
+  taxCodeId   String?
+  taxLabel    String   @default("")
+  /// 0.1000 = 10%
+  taxRate     Decimal  @default(0) @db.Decimal(6, 4)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId, sort])
+}
+
+model InvoicePayment {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  companyId   String
+  amount      Decimal  @db.Decimal(12, 2)
+  paidOn      DateTime
+  /// "Bank transfer", "Card", "Cash"…
+  method      String?
+  reference   String?
+  /// "GRID" (added by hand) | "XERO" (read from Xero).
+  source      String   @default("GRID")
+  /// Xero's PaymentID.
+  externalId  String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([invoiceId, externalId])
+  @@index([companyId, paidOn])
+}
+
+model InvoiceEvent {
+  id       String   @id @default(uuid())
+  invoiceId String
+  /// CREATED | APPROVED | SENT | WAITING | PAYMENT | PAID | VOIDED | EXTERNAL | REDO
+  type     String
+  byUserId String?
+  note     String?
+  at       DateTime @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId, at])
+}

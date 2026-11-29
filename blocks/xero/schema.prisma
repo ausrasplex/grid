@@ -1,0 +1,57 @@
+// Xero Block (docs/invoices-block.md §4–§5): the business's connection to
+// its Xero organisation, so Invoices can number, send and track invoices
+// there. The app's details, the webhook key and the tokens are kept
+// encrypted (encryptSecret).
+
+enum XeroState {
+  NOT_CONNECTED
+  CONNECTED
+  /// The tokens stopped working: every Xero invoice waits until someone connects again.
+  NEEDS_RECONNECT
+}
+
+/// One per business: Settings › Xero.
+model XeroConnection {
+  companyId        String    @id
+  /// The Web app made at developer.xero.com.
+  clientId         String?
+  clientSecretEnc  String?
+  /// The webhook key from the app's Webhooks page (optional).
+  webhookKeyEnc    String?
+  state            XeroState @default(NOT_CONNECTED)
+  /// The organisation in Xero.
+  tenantId         String?
+  tenantName       String?
+  /// Xero's id for this connection (Disconnect removes it).
+  connectionId     String?
+  accessTokenEnc   String?
+  refreshTokenEnc  String?
+  accessExpiresAt  DateTime?
+  connectedAt      DateTime?
+  connectedById    String?
+  /// The last thing that went wrong talking to Xero, for Settings › Xero.
+  lastError        String?
+  lastErrorAt      DateTime?
+  lastSyncAt       DateTime?
+  /// The account code invoice lines go to (Sales).
+  salesAccountCode String    @default("200")
+  /// Grid tax code id → Xero TaxType ("OUTPUT"). Missing ones use the defaults.
+  taxTypes         Json      @default("{}")
+  /// Connect to Xero in progress: the state Xero hands back, who started it and when.
+  oauthState       String?
+  oauthUserId      String?
+  oauthStartedAt   DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  @@index([tenantId])
+}
+
+/// A Grid client and their contact in Xero, matched (or made) the first time they're invoiced.
+model XeroContactLink {
+  companyId String
+  clientId  String
+  contactId String
+  createdAt DateTime @default(now())
+
+  @@id([companyId, clientId])
+}

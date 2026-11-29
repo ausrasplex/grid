@@ -1,4 +1,4 @@
-// Public API for blocks that depend on "quotes" (kits; invoices later).
+// Public API for blocks that depend on "quotes" (kits, invoices).
 export {
   appendQuoteLines,
   getQuote,
@@ -14,3 +14,5 @@ export {
   type QuoteSnapshot,
 } from "./service";
 export { calculate, formatMoney, markupFor, sellFromMarkup, withKits } from "./money";
+export { acceptedQuotesForJob, type AgreedLine, type AgreedQuote } from "./invoice-lines";
+export { totalsFor } from "./snapshot";

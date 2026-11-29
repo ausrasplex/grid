@@ -17,6 +17,8 @@
     "@grid/block-credentials": "workspace:*",
     "@grid/block-documents": "workspace:*",
     "@grid/block-handover": "workspace:*",
+    "@grid/block-invoices": "workspace:*",
+    "@grid/block-xero": "workspace:*",
     "@grid/block-home": "workspace:*",
     "@grid/block-kits": "workspace:*",
     "@grid/block-materials": "workspace:*",
