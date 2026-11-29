@@ -4,7 +4,7 @@
 
 import type { Choice, ElementDef } from "@grid/block-templates/types";
 import { groupBySection } from "../money";
-import { totalsFor } from "../snapshot";
+import { displayRows, totalsFor, type DisplayRow } from "../snapshot";
 import { moneyFor, type QuoteDocData } from "./values";
 
 const choices = (...pairs: [string, string][]): Choice[] => pairs.map(([value, label]) => ({ value, label }));
@@ -20,7 +20,8 @@ const TABLE_FIELDS = [
   { key: "descriptionWidth", label: "Description column", kind: "select" as const, choices: choices(["auto", "As wide as it needs"], ["50", "Half"], ["60", "60%"], ["70", "70%"]), default: "auto" },
 ];
 
-type Line = QuoteDocData["snapshot"]["lines"][number] & { index: number };
+/** A row: a line, or a Kit shown as one line (docs/kits-block.md). */
+type Line = DisplayRow;
 
 function LineTable({ rows, data, options, chosenColumn }: { rows: Line[]; data: QuoteDocData; options: Record<string, unknown>; chosenColumn: boolean }) {
   const money = moneyFor(data.snapshot);
@@ -54,6 +55,7 @@ function LineTable({ rows, data, options, chosenColumn }: { rows: Line[]; data: 
               <td className="text">
                 {line.description}
                 {columns.has("taxLabel") && line.taxLabel && <span className="muted small"> · {line.taxLabel}</span>}
+                {line.detail && <div className="muted small" style={{ whiteSpace: "pre-line" }}>{line.detail}</div>}
               </td>
               {columns.has("qty") && (
                 <td className="num">
@@ -71,7 +73,8 @@ function LineTable({ rows, data, options, chosenColumn }: { rows: Line[]; data: 
   );
 }
 
-const indexed = (data: QuoteDocData) => data.snapshot.lines.map((line, index) => ({ ...line, index }));
+// A Kit shown as one line is one row (indexes stay the snapshot's).
+const indexed = (data: QuoteDocData) => displayRows(data.snapshot.lines);
 
 export const quoteElements: ElementDef<QuoteDocData>[] = [
   {

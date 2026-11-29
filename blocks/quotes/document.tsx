@@ -7,7 +7,7 @@ import { DocShell } from "@grid/block-templates/document";
 import { SigningCertificate } from "@grid/block-signatures/certificate";
 import type { CertificateInfo } from "@grid/block-signatures";
 import { formatMoney, groupBySection } from "./money";
-import { totalsFor, type QuoteSnapshot } from "./snapshot";
+import { displayRows, totalsFor, type QuoteSnapshot } from "./snapshot";
 
 const qtyText = (quantity: number) => (Number.isInteger(quantity) ? String(quantity) : quantity.toFixed(3).replace(/0+$/, ""));
 
@@ -37,7 +37,8 @@ export function QuoteDocument({
   const money = (cents: number) => formatMoney(cents, snapshot.tax.currency, snapshot.tax.locale);
   const tax = snapshot.tax;
   const pricesIncludeTax = tax.pricesIncludeTax;
-  const indexed = snapshot.lines.map((line, index) => ({ ...line, index }));
+  // A Kit shown as one line is one row (docs/kits-block.md).
+  const indexed = displayRows(snapshot.lines);
   const main = indexed.filter((line) => !line.optional);
   const options = indexed.filter((line) => line.optional);
   const chosen = new Set(accepted?.chosen ?? []);
@@ -78,6 +79,7 @@ export function QuoteDocument({
               <td className="text">
                 {line.description}
                 {line.taxLabel && <span className="muted small"> · {line.taxLabel}</span>}
+                {line.detail && <div className="muted small" style={{ whiteSpace: "pre-line" }}>{line.detail}</div>}
               </td>
               <td className="num">
                 {qtyText(line.qty)} {line.unit !== "each" ? line.unit : ""}

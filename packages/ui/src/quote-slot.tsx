@@ -51,3 +51,50 @@ export function useQuoteTakeoff(): QuoteTakeoffValue {
   if (!value) throw new Error("useQuoteTakeoff() must be used inside the quote editor");
   return value;
 }
+
+// ---------------------------------------------------------------------
+// The quote editor's "Add" slot (docs/kits-block.md): other Blocks add
+// choices to the quote's Add sheet (beside "From the price list" and
+// "Type a line"), like Kits' "Add a Kit". A Block puts a panel in the
+// "quote.add" slot (props: QuoteTakeoffPanelProps); inside it,
+// useQuoteAdd() registers its choice and opens its own sheet when tapped.
+// Lines it adds go in on the server, then the quote reloads.
+// ---------------------------------------------------------------------
+
+/** One choice in the quote's Add sheet. */
+export interface QuoteAddChoice {
+  id: string;
+  label: string;
+  description: string;
+  icon?: ReactNode;
+  /** Tapped: the Add sheet closes, then this runs. */
+  open: () => void;
+}
+
+export interface QuoteAddValue {
+  quoteId: string;
+  /** The quote can be changed (a draft) by this person. */
+  editable: boolean;
+  pricesIncludeTax: boolean;
+  /** Sections already on the quote, for putting new lines in one. */
+  sections: string[];
+  /** Saves what's on screen, so lines added on the server go after it. */
+  save: () => Promise<void>;
+  /** Loads the quote again after lines were added on the server. */
+  reload: () => Promise<void>;
+  /** Adds a choice to the Add sheet; returns a function that takes it away. */
+  register: (choice: QuoteAddChoice) => () => void;
+}
+
+const QuoteAddContext = createContext<QuoteAddValue | null>(null);
+
+export function QuoteAddProvider({ value, children }: { value: QuoteAddValue; children: ReactNode }) {
+  return <QuoteAddContext.Provider value={value}>{children}</QuoteAddContext.Provider>;
+}
+
+/** The quote this Add panel sits in. */
+export function useQuoteAdd(): QuoteAddValue {
+  const value = useContext(QuoteAddContext);
+  if (!value) throw new Error("useQuoteAdd() must be used inside the quote editor");
+  return value;
+}

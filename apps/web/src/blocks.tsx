@@ -22,6 +22,7 @@ import photos from "@grid/block-photos/block";
 import templates from "@grid/block-templates/block";
 import signatures from "@grid/block-signatures/block";
 import quotes from "@grid/block-quotes/block";
+import kits from "@grid/block-kits/block";
 import plans from "@grid/block-plans/block";
 import markups from "@grid/block-markups/block";
 import documents from "@grid/block-documents/block";
@@ -31,7 +32,7 @@ import scheduling from "@grid/block-scheduling/block";
 import handover from "@grid/block-handover/block";
 import assets from "@grid/block-assets/block";
 
-const definitions = [users, companies, themes, clients, materials, credentials, sites, projects, plans, markups, photos, templates, signatures, quotes, documents, signoffs, checklists, handover, assets, scheduling];
+const definitions = [users, companies, themes, clients, materials, credentials, sites, projects, plans, markups, photos, templates, signatures, quotes, kits, documents, signoffs, checklists, handover, assets, scheduling];
 
 /** Lazy page loaders, keyed by block id. */
 export const blockPages: Record<string, () => Promise<BlockPages>> = {
@@ -46,6 +47,7 @@ export const blockPages: Record<string, () => Promise<BlockPages>> = {
   photos: async () => (await import("@grid/block-photos/ui")).pages,
   templates: async () => (await import("@grid/block-templates/ui")).pages,
   quotes: async () => (await import("@grid/block-quotes/ui")).pages,
+  kits: async () => (await import("@grid/block-kits/ui")).pages,
   plans: async () => (await import("@grid/block-plans/ui")).pages,
   documents: async () => (await import("@grid/block-documents/ui")).pages,
   markups: async () => (await import("@grid/block-markups/ui")).pages,
@@ -70,6 +72,7 @@ export const blockPanels: Record<string, () => Promise<BlockPanels>> = {
   plans: async () => (await import("@grid/block-plans/ui")).panels,
   markups: async () => (await import("@grid/block-markups/ui")).panels,
   quotes: async () => (await import("@grid/block-quotes/ui")).panels,
+  kits: async () => (await import("@grid/block-kits/ui")).panels,
   documents: async () => (await import("@grid/block-documents/ui")).panels,
   signoffs: async () => (await import("@grid/block-signoffs/ui")).panels,
   checklists: async () => (await import("@grid/block-checklists/ui")).panels,

@@ -36,7 +36,7 @@ export const BUSINESS_SIZES = ["solo", "team"] as const;
 export type BusinessSize = (typeof BUSINESS_SIZES)[number];
 
 /** What a sole trader needs day to day. */
-export const SOLO_BLOCKS = ["sites", "projects", "checklists", "photos", "quotes", "templates", "plans", "markups", "documents", "assets"];
+export const SOLO_BLOCKS = ["sites", "projects", "checklists", "photos", "quotes", "kits", "templates", "plans", "markups", "documents", "assets"];
 
 /** Blocks that only make sense with other people. One switch away in the Store. */
 export const TEAM_BLOCKS = ["rfis", "revisions", "variations", "swms", "forms", "inductions"];

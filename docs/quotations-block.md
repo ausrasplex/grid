@@ -105,7 +105,7 @@ Called the "price book" until November 2026. The screens say **Price list** (Set
 - **Labour rates:** standard, overtime, apprentice, after-hours call-out; per hour.
 - **Materials:** cost price, supplier, unit, sell price or markup %, supplier code, brand. (Decided Nov 2026: a material item will point at a material in the core Materials list, which holds its name, brand, photo and finish; the price list keeps the money side. See `materials-block.md`.)
 - **Brands** (built November 2026, moved to Materials the same month): each business keeps its own list of makes (Clipsal, HPM, Schneider…). They now belong to materials, not price list items: see `materials-block.md` "What part 1 built". The price list still filters by brand (through each item's material) but brands are added, renamed and removed in Settings › Materials.
-- **Assemblies (kits):** priced bundles of materials + labour, e.g. "Double GPO installed" = GPO + mounting block + 3 m cable allowance + 0.5 h labour. Nested assemblies allowed.
+- **Assemblies (kits):** built as the **Kits Block** (Nov 2026, `docs/kits-block.md`), which also added custom labour rates and markups per line and per Kit. Originally: priced bundles of materials + labour, e.g. "Double GPO installed" = GPO + mounting block + 3 m cable allowance + 0.5 h labour. Nested assemblies allowed.
 - **Supplier price list import (CSV):** map columns once per supplier; bulk-update costs. Assemblies recalculate; quotes in Draft can opt to refresh prices, sent quotes keep their prices.
 - **Price history** per item, so you can see when and how costs changed.
 - **Markup icons link to assemblies:** e.g. the "Double GPO" markup icon maps to the "Double GPO installed" assembly (used for take-offs, §3).

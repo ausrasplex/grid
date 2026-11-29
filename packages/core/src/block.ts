@@ -234,6 +234,13 @@ export interface BlockDefinition {
    */
   jobSecondStatus?: () => Promise<(ctx: RequestContext, projectIds: string[]) => Promise<Record<string, JobSecondStatus>>>;
   /**
+   * How Kits show on quotes and the margin to warn under (kits, Settings ›
+   * Kits). Quotes asks for it when drawing a quote, so it works without
+   * importing the kits Block. Asked only when the business has the block
+   * on. Lazy. docs/kits-block.md.
+   */
+  kitSettings?: () => Promise<(companyId: string) => Promise<KitSettingsInfo>>;
+  /**
    * Background work this block does, keyed by queue name, which must start
    * with the block id ("plans.render"). Lazy. Queue with app().jobs.send().
    */
@@ -261,6 +268,14 @@ export interface DocumentTypeDef {
   permission?: Permission;
   /** Lazy: the document type's parts. */
   load: () => Promise<unknown>;
+}
+
+/** Settings › Kits, as Quotes needs them (kitSettings hook). */
+export interface KitSettingsInfo {
+  /** "PER_KIT": each Kit (or quote) says one line or itemised. "ALWAYS_LINE": every Kit is one line on the PDF. */
+  display: "PER_KIT" | "ALWAYS_LINE";
+  /** Warn when a quote's margin is under this % (null: no warning). */
+  marginTargetPct: number | null;
 }
 
 /** A job's second status ("Active • Scheduled"), from a block's jobSecondStatus hook. */

@@ -23,6 +23,7 @@ const config: NextConfig = {
     "@grid/block-signoffs",
     "@grid/block-checklists",
     "@grid/block-quotes",
+    "@grid/block-kits",
     "@grid/block-documents",
     "@grid/block-handover",
     "@grid/block-assets",

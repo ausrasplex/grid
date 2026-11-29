@@ -2,7 +2,7 @@
 // totals once the customer picks optional extras. No imports beyond the
 // money maths, so it runs the same on the customer's phone and the server.
 
-import { calculate, type Totals } from "./money.ts";
+import { calculate, groupBySection, withKits, type Totals } from "./money.ts";
 
 export interface QuoteSnapshot {
   number: string;
@@ -36,6 +36,13 @@ export interface QuoteSnapshot {
     /** 0.1 for 10%. Missing in quotes sent before 3b (worked out from taxByCode). */
     taxRate?: number;
     optional: boolean;
+    /**
+     * Added as part of a Kit (docs/kits-block.md): every line of one Kit has
+     * the same group. "LINE" shows the Kit as one line on the PDF, with its
+     * description under it; "ITEMISED" shows each line. Missing on quotes
+     * sent before Kits.
+     */
+    kit?: { group: string; name: string; detail: string | null; qty: number; display: "LINE" | "ITEMISED" } | null;
   }[];
   totals: { subtotalExCents: number; taxCents: number; totalCents: number; optionsIncCents: number; taxByCode: { label: string; rate: number; taxCents: number }[] };
   tax: {
@@ -88,4 +95,63 @@ export function totalsFor(snapshot: QuoteSnapshot, chosen: number[]): Totals {
     return { qty: line.qty, unitCents: line.unitCents, taxCodeId: id, optional: line.optional, chosen: line.optional && chosen.includes(index) };
   });
   return calculate(lines, { pricesIncludeTax: snapshot.tax.pricesIncludeTax, rounding: snapshot.tax.rounding ?? "LINE", codes: [...codes.values()] });
+}
+
+type SnapshotLine = QuoteSnapshot["lines"][number];
+
+/** A row on the PDF or the client's page: a line, or a whole Kit shown as one line. */
+export type DisplayRow = SnapshotLine & {
+  /** The line's index in the snapshot (a one-line Kit: its first line's). */
+  index: number;
+  /** Shown under the description: a one-line Kit's description. */
+  detail?: string | null;
+  /** A one-line Kit: how many lines it stands for. */
+  kitLines?: number;
+};
+
+/**
+ * The rows to show, in order: lines as they are, except a Kit shown as one
+ * line becomes a single row ("Replace downlight × 6 — $540") with its
+ * description under it. Optional extras are never folded into a Kit's row.
+ * Indexes stay the snapshot's, so chosen extras still match.
+ */
+export function displayRows(lines: SnapshotLine[]): DisplayRow[] {
+  const rows: DisplayRow[] = [];
+  for (const group of groupBySection(lines.map((line) => ({ ...line, kitGroup: line.kit && !line.optional ? line.kit.group : null })))) {
+    for (const entry of withKits(group.items)) {
+      if (entry.kind === "line") {
+        const { kitGroup: _kitGroup, ...line } = entry.item.line;
+        rows.push({ ...line, index: entry.item.index });
+        continue;
+      }
+      const first = entry.items[0]!.line;
+      const kit = first.kit!;
+      if (kit.display !== "LINE") {
+        for (const { line, index } of entry.items) {
+          const { kitGroup: _kitGroup, ...rest } = line;
+          rows.push({ ...rest, index });
+        }
+        continue;
+      }
+      const amountCents = entry.items.reduce((total, { line }) => total + line.amountCents, 0);
+      const labels = [...new Set(entry.items.map(({ line }) => line.taxLabel).filter(Boolean))];
+      const quantity = kit.qty > 0 ? kit.qty : 1;
+      rows.push({
+        section: first.section,
+        description: kit.name,
+        detail: kit.detail,
+        qty: quantity,
+        unit: "each",
+        unitCents: Math.round(amountCents / quantity),
+        amountCents,
+        taxLabel: labels.join(", "),
+        taxRate: labels.length === 1 ? first.taxRate : undefined,
+        optional: false,
+        kit,
+        index: entry.items[0]!.index,
+        kitLines: entry.items.length,
+      });
+    }
+  }
+  return rows;
 }

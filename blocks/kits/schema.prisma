@@ -1,0 +1,76 @@
+// Kits Block (docs/kits-block.md): saved bundles of quote lines for jobs
+// done over and over ("Replace downlight"). Adding a Kit to a quote copies
+// its lines onto the quote, priced that day (QuoteLine's kit columns, in the
+// quotes Block); changing a Kit later never changes a quote.
+
+/// One Kit in a business's list (Settings › Kits).
+model Kit {
+  id          String    @id @default(uuid())
+  companyId   String
+  name        String
+  /// The client-facing wording: under the Kit's line on the PDF.
+  description String?
+  /// "Lighting", "Power", "Safety"… for finding it fast. Free text.
+  category    String?
+  /// "ADD_UP": the price is its lines added up. "FIXED": fixedSell per one.
+  pricing     String    @default("ADD_UP")
+  /// Fixed price per one, ex tax.
+  fixedSell   Decimal?  @db.Decimal(12, 2)
+  /// Markup % for all its materials instead of their price list price (null: their own price).
+  markupPct   Decimal?  @db.Decimal(7, 2)
+  /// "LINE" (one line on the PDF) | "ITEMISED" (every line). Used while Settings › Kits is on "Choose per Kit".
+  display     String    @default("LINE")
+  /// How often it's been added to a quote, and when last (most used first).
+  timesUsed   Int       @default(0)
+  lastUsedAt  DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  /// Removed from the list; quotes that used it keep their own copy of the lines.
+  deletedAt   DateTime?
+
+  lines KitLine[]
+
+  @@index([companyId])
+}
+
+/// One line of a Kit, with how many for one of the Kit.
+model KitLine {
+  id          String   @id @default(uuid())
+  kitId       String
+  kit         Kit      @relation(fields: [kitId], references: [id], onDelete: Cascade)
+  sort        Int
+  /// "LABOUR" | "MATERIAL" | "OTHER"
+  kind        String
+  /// The price list item: a material, or a named labour rate (Standard, After hours…).
+  priceItemId String?
+  /// What the line says on the quote. Blank: the price list item's name.
+  description String
+  /// How many for one of the Kit: 0.5 hr, 1 downlight, 0.05 of a roll.
+  qty         Decimal  @db.Decimal(12, 3)
+  unit        String   @default("each")
+  /// Other lines' price, or a labour line's typed-in (custom) rate, ex tax, per unit.
+  sell        Decimal? @db.Decimal(12, 2)
+  /// Its own cost (Other lines), ex tax, per unit.
+  cost        Decimal? @db.Decimal(12, 2)
+  /// A labour line with a typed rate instead of a named one.
+  customRate  Boolean  @default(false)
+  /// This material's own markup %, over the Kit's.
+  markupPct   Decimal? @db.Decimal(7, 2)
+  /// Only sometimes needed (a ceiling patch): ticked off when adding.
+  optional    Boolean  @default(false)
+  /// Sold in whole units (a 100 m roll): rounds up after multiplying.
+  wholeUnits  Boolean  @default(false)
+
+  @@index([kitId, sort])
+}
+
+/// Settings › Kits, one per business.
+model KitSettings {
+  companyId       String   @id
+  /// "PER_KIT": each Kit (or quote) says one line or itemised. "ALWAYS_LINE": every Kit is one line.
+  display         String   @default("PER_KIT")
+  /// Warn when a Kit's or a quote's margin is under this %. Null: no warning.
+  marginTargetPct Decimal? @db.Decimal(7, 2)
+  updatedAt       DateTime @updatedAt
+}
