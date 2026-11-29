@@ -2,15 +2,12 @@
 import type { Routes } from "@grid/core";
 import * as svc from "./service";
 import * as storage from "./storage";
-import { createProjectSchema, deleteSchema, jobNumberingSchema, statusSchema, updateProjectSchema } from "./validation";
+import { createProjectSchema, deleteSchema, statusSchema, updateProjectSchema } from "./validation";
 
 export const routes: Routes = {
   "GET /search": { permission: "projects.view", handler: (ctx, request) => svc.search(ctx, request.query.get("q") ?? "") },
   // The Jobs table (/jobs) and a job's Storage section (docs/stage-2-projects.md "Job storage").
   "GET /table": { permission: "projects.view", handler: (ctx) => storage.jobsTable(ctx) },
-  // Settings › Job numbers: the prefix and starting number for new jobs.
-  "GET /numbering": { permission: "projects.view", handler: (ctx) => svc.getJobNumbering(ctx) },
-  "PUT /numbering": { permission: "projects.numbering", handler: (ctx, request) => svc.saveJobNumbering(ctx, jobNumberingSchema.parse(request.body)) },
   "GET /mine": { permission: "projects.view", handler: (ctx) => svc.myActiveJobs(ctx) },
   // Deleting a job: archived only, typed confirmation, Recently deleted first (delete.ts).
   "GET /deleted": { permission: "projects.delete", handler: async (ctx) => (await import("./delete")).deletedProjects(ctx) },

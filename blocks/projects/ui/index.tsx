@@ -7,7 +7,6 @@
 //   /jobs/<job>/settings                         job details and Covers
 //   /jobs/new[/<site>]                           start a job
 //   /jobs/search                                 Jump to
-//   /jobs/numbers                                Settings › Job numbers
 //   /jobs                                        every job in one table (phase 2e)
 
 import { redirect } from "next/navigation";
@@ -16,7 +15,7 @@ import { Alert, Badge, HomeTile, Icon, LinkRow, List, PageHeader, Section, Stack
 import { SiteDetails, SiteNotes } from "@grid/block-sites/components";
 import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/block-clients";
 import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
-import { activeJobCounts, getJobNumbering, getProject, previewNextJobNumber, secondStatuses, jobsAt, jobsForClient, recordArea, resumeOnSite, type Area } from "../service";
+import { activeJobCounts, getProject, previewNextJobNumber, secondStatuses, jobsAt, jobsForClient, recordArea, resumeOnSite, type Area } from "../service";
 import type { PlaceStartPanelProps } from "../index";
 import { CopyLink, FinishJob } from "./JobActions";
 import { DeleteJob, DeletedJobs, type DeletedJobJson } from "./DeleteJob";
@@ -31,7 +30,6 @@ import { JobSettings } from "./JobSettings";
 import { JumpTo } from "./JumpTo";
 import { LocationBar, type LocBuilding } from "./LocationBar";
 import { NewJobForm } from "./NewJobForm";
-import { JobNumberSettings } from "./JobNumberSettings";
 
 const date = (date: Date) => date.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 const siteHref = (siteId: string, buildingId?: string | null, levelId?: string | null) => `/sites/${siteId}${buildingId ? `/${buildingId}` : ""}${levelId ? `/${levelId}` : ""}`;
@@ -500,12 +498,6 @@ export const pages: BlockPages = {
     const level = levelId ? building?.levels.find((candidate) => candidate.id === levelId) : undefined;
     const cover = building ? { buildingId: building.id, levelId: level?.id ?? null } : undefined;
     return <NewJobForm site={site} cover={cover} clients={clientAccess(ctx)} nextJobNumber={await previewNextJobNumber(ctx)} />;
-  },
-
-  // Settings › Job numbers: the prefix and starting number for new jobs.
-  numbers: async ({ ctx }) => {
-    if (!can(ctx, "projects.numbering")) return <Alert variant="error">You don't have permission to change job numbers.</Alert>;
-    return <JobNumberSettings initial={await getJobNumbering(ctx)} />;
   },
 
   search: () => <JumpTo />,
