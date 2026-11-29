@@ -53,3 +53,17 @@ export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 
 /** Deleting a job: what the person typed to confirm (its job number, or name). */
 export const deleteSchema = z.object({ confirm: z.string().max(300) }).strict();
+
+/** Settings › Job numbers. */
+export const jobNumberingSchema = z
+  .object({
+    /** In front of the number; empty for plain numbers. Ends in letters or a dash, not a digit, so the number can be read back. */
+    prefix: z
+      .string()
+      .trim()
+      .max(10)
+      .refine((value) => !/\d$/.test(value), "Finish the prefix with a letter or a dash, not a number"),
+    startAt: z.number().int().min(1).max(999_999_999),
+  })
+  .strict();
+export type JobNumberingInput = z.infer<typeof jobNumberingSchema>;

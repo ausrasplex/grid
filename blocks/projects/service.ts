@@ -20,7 +20,8 @@ import {
 } from "@grid/block-sites";
 import { requireClient, requireLeadSource, type ClientRenamedEvent } from "@grid/block-clients";
 import type { LevelDeletedEvent } from "@grid/block-sites";
-import type { CoverInput, CreateProjectInput, UpdateProjectInput } from "./validation";
+import type { CoverInput, CreateProjectInput, JobNumberingInput, UpdateProjectInput } from "./validation";
+import { DEFAULT_JOB_NUMBERING, nextJobNumberFrom, type JobNumbering } from "./job-numbers";
 
 const MOD = "projects";
 const JOB_LABEL = "Job no.";
@@ -93,14 +94,43 @@ export async function syncSite(tx: Tx, siteId: string, companyId: string, actorI
   });
 }
 
-/** Next job number for a company: J-1001, J-1002… (numbers someone typed themselves are skipped over). */
-async function nextJobNumber(tx: Tx, companyId: string): Promise<string> {
-  const refs = await tx.projectReference.findMany({ where: { companyId, label: JOB_LABEL }, select: { value: true } });
-  const max = refs.reduce((total, ref) => {
-    const numberPart = Number(ref.value.match(/(\d+)\s*$/)?.[1]);
-    return Number.isFinite(numberPart) && numberPart > total ? numberPart : total;
-  }, 1000);
-  return `J-${max + 1}`;
+/** How this company's new job numbers are made (Settings › Job numbers). */
+export async function jobNumbering(companyId: string, tx: Tx | typeof db = db): Promise<JobNumbering> {
+  const row = await tx.jobNumberSettings.findUnique({ where: { companyId } });
+  return row ? { prefix: row.prefix, startAt: row.startAt } : DEFAULT_JOB_NUMBERING;
+}
+
+/** Next job number for a company: its prefix and one more than the highest used (typed ones are skipped over). */
+async function nextJobNumber(tx: Tx | typeof db, companyId: string): Promise<string> {
+  const [numbering, references] = await Promise.all([
+    jobNumbering(companyId, tx),
+    tx.projectReference.findMany({ where: { companyId, label: JOB_LABEL }, select: { value: true } }),
+  ]);
+  return nextJobNumberFrom(
+    references.map((reference) => reference.value),
+    numbering,
+  );
+}
+
+/** Settings › Job numbers: the settings and the number the next job would get. */
+export async function getJobNumbering(ctx: RequestContext) {
+  const companyId = requireCompany(ctx);
+  const [numbering, nextNumber] = await Promise.all([jobNumbering(companyId), nextJobNumber(db, companyId)]);
+  return { ...numbering, nextNumber };
+}
+
+export async function saveJobNumbering(ctx: RequestContext, input: JobNumberingInput) {
+  const companyId = requireCompany(ctx);
+  await db.$transaction(async (tx) => {
+    await tx.jobNumberSettings.upsert({ where: { companyId }, create: { companyId, ...input }, update: input });
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "JobNumberSettings", entityId: companyId, action: "updated", diff: input });
+  });
+  return getJobNumbering(ctx);
+}
+
+/** The number the next job would get, for the New job form (it's worked out again when saved). */
+export async function previewNextJobNumber(ctx: RequestContext): Promise<string> {
+  return nextJobNumber(db, requireCompany(ctx));
 }
 
 async function assertJobNumberFree(tx: Tx, companyId: string, value: string, exceptProjectId?: string) {

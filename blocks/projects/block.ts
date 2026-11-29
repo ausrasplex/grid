@@ -14,6 +14,7 @@ export default defineBlock({
     { key: "projects.create", label: "Start jobs" },
     { key: "projects.edit", label: "Change job details and what a job covers" },
     { key: "projects.complete", label: "Finish, reopen and archive jobs, and see what they store" },
+    { key: "projects.numbering", label: "Change how job numbers are made", description: "The prefix and starting number for new jobs" },
     // Highly destructive: Owners only (no grants). docs/stage-2-projects.md "Deleting a job".
     { key: "projects.delete", label: "Delete archived jobs", description: "Photos, plans and documents go for good once Recently deleted runs out" },
   ],
@@ -25,6 +26,7 @@ export default defineBlock({
   menus: [
     // Every job in one searchable table, with what each holds (phase 2e).
     { id: "projects.table", slot: "sidebar.main", label: "Jobs", icon: "job", href: "/jobs", permission: "projects.view", order: 15 },
+    { id: "projects.numbering", slot: "settings.company", label: "Job numbers", icon: "job", href: "/jobs/numbers", permission: "projects.numbering", order: 44 },
     { id: "projects.search", slot: "header.actions", label: "Search", icon: "search", href: "/jobs/search", permission: "projects.view", order: 5 },
   ],
   routes: async () => (await import("./routes")).routes,

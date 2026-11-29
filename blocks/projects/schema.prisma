@@ -132,3 +132,14 @@ model UserProjectLevel {
 
   @@id([userId, projectId])
 }
+
+/// One per company: how new job numbers are made (Settings › Job numbers).
+/// No row means the defaults in job-numbers.ts (J-1001, J-1002…).
+model JobNumberSettings {
+  companyId String   @id
+  /// Goes in front of the number ("J-", "SPK-"); empty for plain numbers.
+  prefix    String   @default("J-")
+  /// The first number, when nothing higher has been used with this prefix.
+  startAt   Int      @default(1001)
+  updatedAt DateTime @updatedAt
+}
