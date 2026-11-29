@@ -88,3 +88,10 @@ test("quotes sent before Kits show as they always did", () => {
   const rows = displayRows([line({ section: "A" }), line({ section: "B" })]);
   assert.deepEqual(rows.map((row) => [row.section, row.index]), [["A", 0], ["B", 1]]);
 });
+
+import { estimateRange } from "../snapshot.ts";
+
+test("an estimate's range is its total ± the %", () => {
+  assert.deepEqual(estimateRange(700000, 10), { lowCents: 630000, highCents: 770000 });
+  assert.deepEqual(estimateRange(12345, 0), { lowCents: 12345, highCents: 12345 });
+});

@@ -72,5 +72,8 @@ model KitSettings {
   display         String   @default("PER_KIT")
   /// Warn when a Kit's or a quote's margin is under this %. Null: no warning.
   marginTargetPct Decimal? @db.Decimal(7, 2)
+  /// Estimates (part 2): on for the business, and the ± % new Estimates start with (null: one total).
+  estimatesOn      Boolean  @default(true)
+  estimateRangePct Decimal? @db.Decimal(5, 2)
   updatedAt       DateTime @updatedAt
 }

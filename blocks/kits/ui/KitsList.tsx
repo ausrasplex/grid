@@ -6,7 +6,7 @@
 
 import { useMemo, useState } from "react";
 import { Package, Plus } from "lucide-react";
-import { ActionButton, Alert, Badge, Button, EmptyState, Field, Label, List, PageHeader, SearchInput, Section, Segmented, SelectField, Stack, TapRow, api, useAction } from "@grid/ui";
+import { ActionButton, Alert, Badge, Button, EmptyState, Field, Label, List, PageHeader, SearchInput, Section, Segmented, SelectField, Stack, Switch, TapRow, api, useAction } from "@grid/ui";
 import { formatMoney } from "@grid/block-quotes/money";
 
 export interface KitRowJson {
@@ -26,6 +26,8 @@ export interface KitRowJson {
 export interface KitSettingsJson {
   display: "PER_KIT" | "ALWAYS_LINE";
   marginTargetPct: number | null;
+  estimatesOn: boolean;
+  estimateRangePct: number | null;
 }
 
 export function KitsList({
@@ -129,6 +131,7 @@ export function KitsList({
 function SettingsCard({ initial, canSeeCosts }: { initial: KitSettingsJson; canSeeCosts: boolean }) {
   const [settings, setSettings] = useState(initial);
   const [target, setTarget] = useState(initial.marginTargetPct == null ? "" : String(initial.marginTargetPct));
+  const [range, setRange] = useState(initial.estimateRangePct == null ? "" : String(initial.estimateRangePct));
   const [saved, setSaved] = useState(false);
   const action = useAction();
   const save = (next: KitSettingsJson) =>
@@ -167,6 +170,29 @@ function SettingsCard({ initial, canSeeCosts }: { initial: KitSettingsJson; canS
           >
             <div className="sm:w-56">
               <Field label="Warn when the margin is under %" inputMode="decimal" placeholder="No warning" value={target} onChange={(event) => setTarget(event.target.value)} />
+            </div>
+            <Button type="submit" variant="outline" disabled={action.busy}>
+              Save
+            </Button>
+          </form>
+        )}
+        <label className="flex items-center justify-between gap-3">
+          <span>
+            <span className="block font-medium">Estimates</span>
+            <span className="block text-sm text-muted-foreground">Rough, non-binding prices for any job, turned into a Quote when the client wants to go ahead. Turn off if you only ever quote.</span>
+          </span>
+          <Switch checked={settings.estimatesOn} onCheckedChange={(estimatesOn) => save({ ...settings, estimatesOn, marginTargetPct: canSeeCosts ? settings.marginTargetPct : initial.marginTargetPct })} />
+        </label>
+        {settings.estimatesOn && (
+          <form
+            className="flex flex-col gap-2 sm:flex-row sm:items-end"
+            onSubmit={(event) => {
+              event.preventDefault();
+              save({ ...settings, marginTargetPct: canSeeCosts ? settings.marginTargetPct : initial.marginTargetPct, estimateRangePct: range.trim() === "" ? null : Number(range) });
+            }}
+          >
+            <div className="sm:w-56">
+              <Field label="New Estimates show a range of ± %" inputMode="decimal" placeholder="One total" value={range} onChange={(event) => setRange(event.target.value)} hint="e.g. 15 shows $6,300 – $7,700 for $7,000" />
             </div>
             <Button type="submit" variant="outline" disabled={action.busy}>
               Save

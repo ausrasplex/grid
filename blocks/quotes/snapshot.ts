@@ -6,6 +6,11 @@ import { calculate, groupBySection, withKits, type Totals } from "./money.ts";
 
 export interface QuoteSnapshot {
   number: string;
+  /**
+   * An Estimate (docs/kits-block.md "Estimates"): a rough, non-binding price,
+   * with its ± % range when it has one. Null or missing on quotes.
+   */
+  estimate?: { rangePct: number | null } | null;
   revision: string | null;
   title: string;
   date: string;
@@ -154,4 +159,9 @@ export function displayRows(lines: SnapshotLine[]): DisplayRow[] {
     }
   }
   return rows;
+}
+
+/** An Estimate's low and high totals for its ± range, in cents. */
+export function estimateRange(totalCents: number, rangePct: number) {
+  return { lowCents: Math.round(totalCents * (1 - rangePct / 100)), highCents: Math.round(totalCents * (1 + rangePct / 100)) };
 }

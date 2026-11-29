@@ -15,6 +15,7 @@ interface PagesJson {
   label: string;
   number: string;
   title: string;
+  kind?: "QUOTE" | "ESTIMATE";
 }
 
 export function QuotePdf({ quoteId, which }: { quoteId: string; which: { revisionId: string | null; signed: boolean } }) {
@@ -38,7 +39,7 @@ export function QuotePdf({ quoteId, which }: { quoteId: string; which: { revisio
       </a>
       <PageHeader
         title={pages ? `${pages.number} · ${pages.label}` : "Quote PDF"}
-        subtitle={pages?.label === "Draft preview" ? "How the quote will look. It's marked DRAFT until it's sent." : undefined}
+        subtitle={pages?.label === "Draft preview" ? `How the ${pages.kind === "ESTIMATE" ? "estimate" : "quote"} will look. It's marked DRAFT until it's sent.` : undefined}
         actions={
           <Button variant="outline" asChild>
             <a href={download} aria-label="Download the PDF">

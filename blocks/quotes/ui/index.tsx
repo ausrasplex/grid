@@ -22,7 +22,7 @@ import type { PlaceSite } from "@grid/block-sites/components";
 import { getClient, type ClientPagePanelProps } from "@grid/block-clients";
 import { formatMoney } from "../money";
 import { listBrands } from "@grid/block-materials";
-import { getQuote, getTaxSettings, listPriceItems, listQuotes, quoteForJob, userSettings } from "../service";
+import { getQuote, getTaxSettings, kitSettingsFor, listPriceItems, listQuotes, quoteForJob, userSettings } from "../service";
 import { CustomerQuote, type CustomerViewJson } from "./CustomerQuote";
 import { NewQuote } from "./NewQuote";
 import { PriceBook, type PriceItemRow } from "./PriceBook";
@@ -64,8 +64,8 @@ export const pages: BlockPages = {
         />
       );
     }
-    const [rows, settings] = await Promise.all([listQuotes(ctx), getTaxSettings(ctx)]);
-    return <QuotesList initial={json<QuoteRowJson[]>(rows)} currency={settings.currency} locale={settings.locale} canCreate={can(ctx, "quotes.create")} />;
+    const [rows, settings, kits] = await Promise.all([listQuotes(ctx), getTaxSettings(ctx), kitSettingsFor(ctx.companyId!)]);
+    return <QuotesList initial={json<QuoteRowJson[]>(rows)} currency={settings.currency} locale={settings.locale} canCreate={can(ctx, "quotes.create")} estimatesOn={kits.estimatesOn} />;
   },
 
   // Settings › You › Quote screen.
@@ -89,11 +89,23 @@ export const pages: BlockPages = {
         />
       );
     }
-    const jobId = params[0];
+    // /quotes/new/estimate (New estimate), /quotes/new/estimate/<job>, or /quotes/new/<job>.
+    const startAsEstimate = params[0] === "estimate";
+    const jobId = startAsEstimate ? params[1] : params[0];
     const job = jobId ? await getProject(ctx, jobId) : null;
     // Start with the job's client.
     const client = job?.clientId && can(ctx, "clients.view") ? await getClient(ctx, job.clientId) : null;
-    return <NewQuote job={job && { id: job.id, name: job.name, address: job.site.address ?? "" }} client={client} canAddClient={can(ctx, "clients.add")} canPickSite={can(ctx, "sites.view")} />;
+    const { estimatesOn } = await kitSettingsFor(ctx.companyId!);
+    return (
+      <NewQuote
+        job={job && { id: job.id, name: job.name, address: job.site.address ?? "" }}
+        client={client}
+        canAddClient={can(ctx, "clients.add")}
+        canPickSite={can(ctx, "sites.view")}
+        estimatesOn={estimatesOn}
+        startAsEstimate={startAsEstimate}
+      />
+    );
   },
 
   // /quotes/upload, or /quotes/upload/<job> ("Attach a quote PDF" on a job without a quote).

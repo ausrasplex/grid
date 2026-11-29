@@ -45,6 +45,9 @@ model Project {
   clientName    String?
   description   String?
   status        ProjectStatus  @default(ACTIVE)
+  /// A Quoting job's stage, from the Quotes Block's events: "ESTIMATING" while
+  /// it only has Estimates (shown as "Estimating"), null once it has a Quote.
+  quoteStage    String?
   /// How this job came in, when it's different from the client's own (a repeat
   /// client who found you again on Google). Null: the client's. A LeadSource id
   /// (clients block); no relation across Blocks.

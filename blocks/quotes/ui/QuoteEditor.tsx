@@ -132,8 +132,14 @@ export interface QuoteJson {
     swipeRight: string;
   };
   canSeeCosts: boolean;
-  /** Settings › Kits: how Kits show on the PDF, and the margin to warn under (only with costs). */
-  kits: { display: "PER_KIT" | "ALWAYS_LINE"; marginTargetPct: number | null };
+  /** Settings › Kits: how Kits show on the PDF, the margin to warn under (only with costs), and Estimates. */
+  kits: { display: "PER_KIT" | "ALWAYS_LINE"; marginTargetPct: number | null; estimatesOn: boolean; estimateRangePct: number | null };
+  /** "ESTIMATE": a rough, non-binding price (docs/kits-block.md "Estimates"). */
+  kind: "QUOTE" | "ESTIMATE";
+  /** An Estimate's ± % range on its PDF; null for one total. */
+  rangePct: number | null;
+  /** The Quote an Estimate became, or the Estimate a Quote came from. */
+  linked: { id: string; number: string; kind: "QUOTE" | "ESTIMATE" } | null;
 }
 
 interface PriceItemJson {
@@ -191,7 +197,10 @@ export function QuoteEditor({
     internalNotes: initial.internalNotes ?? "",
     materialsMarkup: initial.materialsMarkup,
     materialsMarkupPct: initial.materialsMarkupPct == null ? "" : String(initial.materialsMarkupPct),
+    rangePct: initial.rangePct == null ? "" : String(initial.rangePct),
   });
+  const isEstimate = quote.kind === "ESTIMATE";
+  const word = isEstimate ? "estimate" : "quote";
   // "Use for this client from now on": null until the switch is touched.
   const [templateForClient, setTemplateForClient] = useState<boolean | null>(null);
   const [template, setTemplate] = useState({ current: initial.template, clientTemplateId: initial.clientTemplateId });
@@ -255,6 +264,7 @@ export function QuoteEditor({
       termsPlacement: form.termsPlacement,
       ...(templateForClient !== null ? { templateForClient } : {}),
       internalNotes: form.internalNotes,
+      ...(isEstimate ? { rangePct: form.rangePct.trim() === "" ? null : toNum(form.rangePct) } : {}),
       ...(quote.canSeeCosts ? { materialsMarkup: form.materialsMarkup, materialsMarkupPct: form.materialsMarkupPct.trim() === "" ? null : toNum(form.materialsMarkupPct) } : {}),
       lines: lines
         .filter((line) => line.description.trim())
@@ -281,7 +291,7 @@ export function QuoteEditor({
           kitFixed: line.kitFixed ?? false,
         })),
     }),
-    [form, lines, quote.title, quote.canSeeCosts, templateForClient],
+    [form, lines, quote.title, quote.canSeeCosts, templateForClient, isEstimate],
   );
   const json = JSON.stringify(body);
   const lastSaved = useRef(json);
@@ -515,6 +525,7 @@ export function QuoteEditor({
   const status = (
     <span className="flex flex-wrap items-center gap-2">
       <span>{quote.number}</span>
+      {isEstimate && <Badge variant="secondary">Estimate</Badge>}
       <StatusBadge status={quote.status} viewed={!!quote.viewedAt} />
       {expired && <Badge variant="warning">Past valid date</Badge>}
       {draft && (
@@ -528,7 +539,7 @@ export function QuoteEditor({
   return (
     <>
       <PageHeader
-        title={form.title || "Quote"}
+        title={form.title || (isEstimate ? "Estimate" : "Quote")}
         meta={status}
         actions={
           <Button variant="outline" asChild>
@@ -556,7 +567,19 @@ export function QuoteEditor({
       <Stack>
         <Alert variant="error">{saveError && `Couldn't save: ${saveError}`}</Alert>
 
-        {!draft && <Outcome quote={quote} permissions={permissions} onAnswer={setAnswer} reload={reload} />}
+        {quote.linked && (
+          <Alert>
+            {quote.linked.kind === "QUOTE" ? "Turned into quote " : "Made from estimate "}
+            <a className="font-semibold underline" href={`/quotes/${quote.linked.id}`}>
+              {quote.linked.number}
+            </a>
+            .
+          </Alert>
+        )}
+        {isEstimate && draft && (
+          <Alert>An estimate is a rough price, not a fixed one. Its PDF says so. When the client wants to go ahead, turn it into a quote.</Alert>
+        )}
+        {!draft && (isEstimate ? <EstimateOutcome quote={quote} permissions={permissions} onAnswer={setAnswer} reload={reload} /> : <Outcome quote={quote} permissions={permissions} onAnswer={setAnswer} reload={reload} />)}
 
         {/* Lines */}
         <Section
@@ -633,7 +656,16 @@ export function QuoteEditor({
               )}
             </div>
           )}
-          <Totals totals={totals} money={money} includesTax={form.pricesIncludeTax} taxName={settings.taxName} canSeeCosts={quote.canSeeCosts} markupPct={markupPct} marginTargetPct={quote.kits.marginTargetPct} />
+          <Totals
+            totals={totals}
+            money={money}
+            includesTax={form.pricesIncludeTax}
+            taxName={settings.taxName}
+            canSeeCosts={quote.canSeeCosts}
+            markupPct={markupPct}
+            marginTargetPct={quote.kits.marginTargetPct}
+            rangePct={isEstimate && form.rangePct.trim() !== "" ? toNum(form.rangePct) : null}
+          />
         </Section>
 
         {takeoffPanels && takeoffPanels.length > 0 && <QuoteTakeoffProvider value={takeoff}>{takeoffPanels}</QuoteTakeoffProvider>}
@@ -648,6 +680,16 @@ export function QuoteEditor({
                 <ClientPicker value={form.client} onChange={(value) => setForm({ ...form, client: value, siteAddress: isEmptyAddress(form.siteAddress) ? addressOf(value) : form.siteAddress })} />
                 <AddressField label="Site address" value={form.siteAddress} onChange={(siteAddress) => setForm({ ...form, siteAddress })} />
                 <Field label="Valid until" type="date" value={form.validUntil} onChange={(event) => setForm({ ...form, validUntil: event.target.value })} />
+                {isEstimate && (
+                  <Field
+                    label="Show the total as a range of ± %"
+                    inputMode="decimal"
+                    placeholder="One total"
+                    value={form.rangePct}
+                    onChange={(event) => setForm({ ...form, rangePct: event.target.value })}
+                    hint="e.g. 15 shows $6,300 – $7,700 for $7,000. Leave blank for one total."
+                  />
+                )}
                 <div className="flex flex-col gap-2">
                   <Label>What the client sees</Label>
                   <Segmented
@@ -727,8 +769,9 @@ export function QuoteEditor({
             </Section>
             {permissions.send && (
               <div className="sticky bottom-24 z-10 md:bottom-4 flex flex-col gap-2 sm:static sm:flex-row sm:justify-end">
+                {isEstimate && permissions.edit && <TurnIntoQuote quoteId={quote.id} beforeTurning={flush} variant="outline" />}
                 <Button size="lg" className="shadow-lg sm:shadow-sm" disabled={!lines.some((line) => !line.optional && line.description.trim())} onClick={() => void flush().then(() => setSending(true)).catch(() => {})}>
-                  <Send /> {quote.revisions.length ? `Send Rev ${String.fromCharCode(65 + quote.revisions.length)}` : "Send quote"}
+                  <Send /> {quote.revisions.length ? `Send Rev ${String.fromCharCode(65 + quote.revisions.length)}` : `Send ${word}`}
                 </Button>
               </div>
             )}
@@ -861,6 +904,7 @@ function Totals({
   canSeeCosts,
   markupPct,
   marginTargetPct,
+  rangePct,
 }: {
   totals: ReturnType<typeof calculate>;
   money: (cents: number) => string;
@@ -870,6 +914,8 @@ function Totals({
   markupPct: number | null;
   /** Settings › Kits: warn when the margin is under this %. */
   marginTargetPct: number | null;
+  /** An Estimate's ± % range. */
+  rangePct?: number | null;
 }) {
   const marginPct = totals.margin == null ? null : Math.round(totals.margin * 1000) / 10;
   return (
@@ -892,9 +938,17 @@ function Totals({
           </div>
         ))}
       <div className="flex justify-between pt-1 text-lg font-bold">
-        <dt>Total incl. {taxName}</dt>
+        <dt>{rangePct != null ? "Estimated total" : "Total"} incl. {taxName}</dt>
         <dd>{money(totals.totalCents)}</dd>
       </div>
+      {rangePct != null && rangePct > 0 && (
+        <div className="flex justify-between">
+          <dt className="text-muted-foreground">Shown as ± {rangePct}%</dt>
+          <dd>
+            {money(Math.round(totals.totalCents * (1 - rangePct / 100)))} – {money(Math.round(totals.totalCents * (1 + rangePct / 100)))}
+          </dd>
+        </div>
+      )}
       {totals.optionsIncCents > 0 && (
         <div className="flex justify-between text-muted-foreground">
           <dt>Optional extras (not in total)</dt>
@@ -1574,6 +1628,104 @@ function CopyLink({ url }: { url: string }) {
   );
 }
 
+/** Turn an Estimate into a Quote: keep its prices, or take today's price list prices. */
+function TurnIntoQuote({ quoteId, beforeTurning, variant = "default" }: { quoteId: string; beforeTurning?: () => Promise<void>; variant?: "default" | "outline" }) {
+  const [open, setOpen] = useState(false);
+  const [prices, setPrices] = useState<"KEEP" | "UPDATE">("KEEP");
+  const action = useAction();
+  return (
+    <>
+      <Button size="lg" variant={variant} onClick={() => setOpen(true)}>
+        <FileText /> Turn into quote
+      </Button>
+      {open && (
+        <Sheet open onOpenChange={(next) => !next && setOpen(false)}>
+          <SheetContent desktop="dialog" title="Turn into a quote">
+            <div className="flex flex-col gap-3 px-2 pb-2">
+              <p className="text-sm text-muted-foreground">Makes a new draft quote with every line, the client, site and notes. This estimate is marked “Turned into Quote” and links to it.</p>
+              <Segmented
+                label="Prices"
+                value={prices}
+                onChange={setPrices}
+                items={[
+                  { value: "KEEP", label: "Keep the estimate's prices" },
+                  { value: "UPDATE", label: "Update to today's prices" },
+                ]}
+              />
+              <p className="text-sm text-muted-foreground">
+                {prices === "KEEP"
+                  ? "Every line keeps the price it has on the estimate."
+                  : "Price list materials and labour rates take today's prices. Typed-in rates, other lines, fixed-price Kits and markups stay as they are."}
+              </p>
+              <Alert variant="error">{action.error}</Alert>
+              <FormActions>
+                <Button
+                  disabled={action.busy}
+                  onClick={() =>
+                    void action.run(async () => {
+                      await beforeTurning?.();
+                      const made = await api<{ id: string }>(`/quotes/${quoteId}/turn-into-quote`, { body: { prices } });
+                      window.location.href = `/quotes/${made.id}`;
+                    })
+                  }
+                >
+                  {action.busy ? "Making the quote…" : "Make the quote"}
+                </Button>
+              </FormActions>
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/** A sent Estimate: when it went, and Turn into quote, Record decline, Edit or Withdraw. */
+function EstimateOutcome({ quote, permissions, onAnswer, reload }: { quote: QuoteJson; permissions: { edit: boolean; send: boolean }; onAnswer: (kind: "accept" | "decline") => void; reload: () => Promise<void> }) {
+  const action = useAction();
+  const latest = quote.revisions.at(-1);
+  const post = (path: string) => action.run(async () => (await api(`/quotes/${quote.id}/${path}`, { body: {} }), await reload()));
+  return (
+    <Section>
+      <div className="flex flex-col gap-3">
+        {quote.status === "SENT" && (
+          <p>
+            Rev {latest?.label} sent {latest && when(latest.sentAt)}
+            {latest?.sentTo ? ` to ${latest.sentTo}` : " (sent by you)"}. It&apos;s an estimate, so there&apos;s nothing for the client to sign. When they want to go ahead, turn it into a quote.
+          </p>
+        )}
+        {quote.status === "CONVERTED" && <p>Turned into a quote{quote.linked ? ` (${quote.linked.number})` : ""}.</p>}
+        {quote.status === "DECLINED" && <p>Not going ahead{quote.declineReason ? `: ${quote.declineReason}` : "."}</p>}
+        {quote.status === "WITHDRAWN" && <p>Withdrawn.</p>}
+        <Alert variant="error">{action.error}</Alert>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {["SENT", "EXPIRED"].includes(quote.status) && permissions.edit && <TurnIntoQuote quoteId={quote.id} />}
+          {quote.status === "CONVERTED" && quote.linked && (
+            <Button variant="outline" asChild>
+              <a href={`/quotes/${quote.linked.id}`}>Open {quote.linked.number}</a>
+            </Button>
+          )}
+          {quote.status === "SENT" && permissions.send && (
+            <Button variant="outline" onClick={() => onAnswer("decline")}>
+              Not going ahead
+            </Button>
+          )}
+          {["SENT", "DECLINED", "EXPIRED"].includes(quote.status) && permissions.edit && (
+            <Button variant="outline" disabled={action.busy} onClick={() => void post("reopen")}>
+              Edit (new revision)
+            </Button>
+          )}
+          {quote.status === "SENT" && permissions.send && (
+            <Button variant="ghost" disabled={action.busy} onClick={() => void post("withdraw")}>
+              Withdraw
+            </Button>
+          )}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 function Outcome({ quote, permissions, onAnswer, reload }: { quote: QuoteJson; permissions: { edit: boolean; send: boolean }; onAnswer: (kind: "accept" | "decline") => void; reload: () => Promise<void> }) {
   const action = useAction();
   const latest = quote.revisions.at(-1);
@@ -1671,8 +1823,8 @@ export function AnswerSheet({ quote, kind, onClose, onDone }: { quote: QuoteJson
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent desktop="dialog"
-        title={kind === "accept" ? "Record acceptance" : "Record decline"}
-        description={kind === "accept" ? "For a yes by phone, email or on paper. The client's link stops working." : "The client's link stops working."}
+        title={kind === "accept" ? "Record acceptance" : quote.kind === "ESTIMATE" ? "Not going ahead" : "Record decline"}
+        description={kind === "accept" ? "For a yes by phone, email or on paper. The client's link stops working." : quote.kind === "ESTIMATE" ? "The client isn't going ahead with this estimate." : "The client's link stops working."}
       >
         <form
           className="flex flex-col gap-3 px-2"
@@ -1724,6 +1876,7 @@ const EVENT_LABEL: Record<string, string> = {
   DECLINED: "Declined",
   WITHDRAWN: "Withdrawn",
   JOB_CREATED: "Job made",
+  TURNED_INTO_QUOTE: "Turned into a quote",
 };
 
 function SentDetails({ quote }: { quote: QuoteJson }) {

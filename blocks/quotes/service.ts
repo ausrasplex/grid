@@ -32,7 +32,7 @@ import { clientIdsNamed, clientsById, quoteDetails, requireClient, setPreferredT
 import { createSignRequest, latestSignRequest, maskEmail, revokeSignRequests } from "@grid/block-signatures";
 import { materialIdsMatching, materialsById, priceBookName, requireMaterial, type MaterialChangedEvent, type MaterialRow } from "@grid/block-materials";
 import { calculate, formatMoney, type LineInput, type Settings as MathSettings, type TaxRate } from "./money";
-import { totalsFor, type QuoteSnapshot } from "./snapshot";
+import { estimateRange, totalsFor, type QuoteSnapshot } from "./snapshot";
 import type { QuoteDocData } from "./doc/values";
 
 /** A quote's site address columns (siteAddress, siteStreet, siteSuburb…); none clears them. */
@@ -325,8 +325,9 @@ async function ownQuote(tx: Tx, companyId: string, id: string): Promise<QuoteRow
 }
 
 /** "Q-1001", "Q-1002"… (numbers typed by hand are skipped over). */
-async function nextNumber(tx: Tx, companyId: string, prefix: string) {
-  const rows = await tx.quote.findMany({ where: { companyId }, select: { number: true } });
+/** Quotes and Estimates each have their own run of numbers (Q-1001…, E-1001…). */
+async function nextNumber(tx: Tx, companyId: string, prefix: string, kind: QuoteKind = "QUOTE") {
+  const rows = await tx.quote.findMany({ where: { companyId, kind }, select: { number: true } });
   const max = rows.reduce((total, row) => {
     const numberPart = Number(row.number.match(/(\d+)\s*$/)?.[1]);
     return Number.isFinite(numberPart) && numberPart > total ? numberPart : total;
@@ -353,7 +354,8 @@ function linesForMaths(
   }));
 }
 
-const NO_KIT_SETTINGS: KitSettingsInfo = { display: "PER_KIT", marginTargetPct: null };
+// Without the kits Block there are no Kits settings and no Estimates.
+const NO_KIT_SETTINGS: KitSettingsInfo = { display: "PER_KIT", marginTargetPct: null, estimatesOn: false, estimateRangePct: null };
 
 /**
  * Settings › Kits, from the kits Block when the business has it on
@@ -445,6 +447,7 @@ export async function listQuotes(ctx: RequestContext, options: { tab?: "open" | 
       clientName: clients.get(row.clientId ?? "")?.label ?? null,
       siteAddress: row.siteAddress,
       status: row.status,
+      kind: row.kind as QuoteKind,
       totalCents: row.uploadedTotal != null ? cents(row.uploadedTotal)! : (agreed.get(row.currentRevisionId ?? "") ?? totals.totalCents),
       uploaded: !!row.uploadedFileId,
       validUntil: row.validUntil,
@@ -458,6 +461,9 @@ export async function listQuotes(ctx: RequestContext, options: { tab?: "open" | 
 
 export async function createQuote(ctx: RequestContext, input: CreateQuoteInput) {
   const companyId = requireCompany(ctx);
+  const kind: QuoteKind = input.kind ?? "QUOTE";
+  const kitSettings = await kitSettingsFor(companyId);
+  if (kind === "ESTIMATE" && !kitSettings.estimatesOn) throw badRequest("Estimates are turned off (Settings › Kits)");
   const quote = await db.$transaction(async (tx) => {
     const settings = await taxSettings(companyId, tx);
     const client = input.clientId ? await requireClient(tx, companyId, input.clientId) : null;
@@ -466,7 +472,9 @@ export async function createQuote(ctx: RequestContext, input: CreateQuoteInput) 
     const quote = await tx.quote.create({
       data: {
         companyId,
-        number: await nextNumber(tx, companyId, settings.quotePrefix),
+        number: await nextNumber(tx, companyId, kind === "ESTIMATE" ? settings.estimatePrefix : settings.quotePrefix, kind),
+        kind,
+        rangePct: kind === "ESTIMATE" ? kitSettings.estimateRangePct : null,
         title: input.title,
         clientId: input.clientId ?? null,
         ...siteAddressColumns(input.siteAddress ?? place?.addressParts ?? client?.addressParts ?? null),
@@ -481,10 +489,11 @@ export async function createQuote(ctx: RequestContext, input: CreateQuoteInput) 
       },
     });
     await event(tx, quote.id, "CREATED", ctx.userId);
-    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Quote", entityId: quote.id, action: "created", diff: { number: quote.number, title: input.title } });
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Quote", entityId: quote.id, action: "created", diff: { number: quote.number, title: input.title, kind } });
     return quote;
   });
   await emit("quotes.created", { quoteId: quote.id }, ctx);
+  await syncQuoteStage(ctx, quote.projectId);
   return { id: quote.id, number: quote.number };
 }
 
@@ -499,11 +508,20 @@ export async function getQuote(ctx: RequestContext, id: string) {
   const names = new Map(
     (await db.user.findMany({ where: { id: { in: [...quote.events.map((event) => event.byUserId ?? ""), ...quote.revisions.map((revision) => revision.sentById)] } }, select: { id: true, name: true } })).map((user) => [user.id, user.name]),
   );
+  // An Estimate's Quote, or a Quote's Estimate, to link to.
+  const linkedId = quote.turnedIntoQuoteId ?? quote.fromEstimateId;
+  const linked = linkedId ? await db.quote.findFirst({ where: { id: linkedId, companyId, deletedAt: null }, select: { id: true, number: true, kind: true } }) : null;
   return {
     id: quote.id,
     number: quote.number,
     title: quote.title,
     status: quote.status,
+    /** "QUOTE" or "ESTIMATE" (docs/kits-block.md "Estimates"). */
+    kind: quote.kind as QuoteKind,
+    /** An Estimate's ± % range on its PDF; null for one total. */
+    rangePct: quote.rangePct == null ? null : Number(quote.rangePct),
+    /** The Quote an Estimate was turned into, or the Estimate a Quote came from. */
+    linked: linked ? { id: linked.id, number: linked.number, kind: linked.kind as QuoteKind } : null,
     client: quote.client,
     clientId: quote.clientId,
     siteAddress: quote.siteAddress,
@@ -589,7 +607,8 @@ export async function updateQuote(ctx: RequestContext, id: string, input: Update
     // A different client must be one on the list (keeping a since-removed one is fine).
     if (input.clientId && input.clientId !== quote.clientId) await requireClient(tx, companyId, input.clientId);
     const showCost = ctx.permissions.has("quotes.costs.view");
-    const { lines, materialsMarkup, materialsMarkupPct, siteAddress, templateForClient, ...fields } = input;
+    const { lines, materialsMarkup, materialsMarkupPct, siteAddress, templateForClient, rangePct, ...fields } = input;
+    if (rangePct !== undefined && quote.kind === "ESTIMATE") await tx.quote.update({ where: { id }, data: { rangePct } });
     if (fields.templateId && fields.templateId !== quote.templateId) {
       const template = await tx.docTemplate.findFirst({ where: { id: fields.templateId, companyId, docType: DOC_TYPE, deletedAt: null }, select: { id: true } });
       if (!template) throw badRequest("Pick a quote template from the list");
@@ -745,8 +764,10 @@ async function buildSnapshot(companyId: string, quoteId: string, userId: string,
   const totals = calculate(linesForMaths(quote.lines), mathSettings(quote, settings));
   const kitSettings = await kitSettingsFor(companyId);
   const codeFor = (id: string | null) => settings.codes.find((code) => code.id === id);
+  const isEstimate = quote.kind === "ESTIMATE";
   return {
     number: quote.number,
+    estimate: isEstimate ? { rangePct: quote.rangePct == null ? null : Number(quote.rangePct) } : null,
     revision,
     title: quote.title,
     date: day(new Date()),
@@ -784,7 +805,8 @@ async function buildSnapshot(companyId: string, quoteId: string, userId: string,
       locale: settings.locale,
       registrationLabel: settings.registrationLabel,
       registrationNumber: company.abn,
-      documentTitle: settings.documentTitle,
+      // An Estimate is always called an Estimate, whatever quotes are called.
+      documentTitle: isEstimate ? "Estimate" : settings.documentTitle,
     },
     preparedBy: user,
     templateVersionId: template.versionId,
@@ -931,7 +953,7 @@ export async function quotePdfPages(ctx: RequestContext, id: string, options: Qu
     );
     for (const old of dated.sort((first, second) => second.at - first.at).slice(PDF_RENDERS_KEPT - 1)) await rm(pdfFolder(id, old.name), { recursive: true, force: true });
   }
-  return { key, pages: sizes, filename, label, number: quote.number, title: quote.title };
+  return { key, pages: sizes, filename, label, number: quote.number, title: quote.title, kind: quote.kind as QuoteKind };
 }
 
 /** One page picture ("p2.jpg"). A key's pictures never change, so phones keep them. */
@@ -974,7 +996,8 @@ export async function sendQuote(ctx: RequestContext, id: string, input: SendInpu
   const settings = await taxSettings(companyId);
   // One-time codes go to the address the quote went to (or the client's, if you send it yourself).
   const codeEmail = input.how === "email" ? input.to! : (quote.client?.email ?? null);
-  const online = settings.onlineAccept && !!codeEmail && (await app().mail.configured());
+  // Estimates aren't accepted or signed: no link (they're turned into a Quote instead).
+  const online = quote.kind !== "ESTIMATE" && settings.onlineAccept && !!codeEmail && (await app().mail.configured());
 
   const label = String.fromCharCode(65 + quote.revisions.length); // A, B, C…
   const snapshot = { ...(await buildSnapshot(companyId, id, ctx.userId, label)), acceptOnline: online };
@@ -1021,7 +1044,9 @@ export async function sendQuote(ctx: RequestContext, id: string, input: SendInpu
       text:
         `Hi ${greeting},\n\n` +
         (input.message ? `${input.message}\n\n` : `Please find attached our ${snapshot.tax.documentTitle.toLowerCase()} for ${quote.title}.\n\n`) +
-        `Total: ${money} incl. ${snapshot.tax.taxName}\nValid until: ${snapshot.validUntil}\n\n` +
+        (snapshot.estimate
+          ? `Estimated total: ${snapshot.estimate.rangePct ? estimateRangeText(snapshot.totals.totalCents, snapshot.estimate.rangePct, snapshot.tax.currency, snapshot.tax.locale) : money} incl. ${snapshot.tax.taxName}\nThis is an estimate, not a fixed price. We'll send a quote before any work starts.\n\n`
+          : `Total: ${money} incl. ${snapshot.tax.taxName}\nValid until: ${snapshot.validUntil}\n\n`) +
         (link ? `View, accept and sign online:\n${link}\n\n` : "") +
         `Reply to this email with any questions.\n\n${snapshot.preparedBy.name}`,
       attachments: [
@@ -1120,6 +1145,7 @@ export async function startTakeoff(ctx: RequestContext, id: string) {
     await event(tx, id, "JOB_CREATED", ctx.userId, "Quoting job made for the take-off");
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Quote", entityId: id, action: "takeoff_started", diff: { projectId } });
   });
+  await syncQuoteStage(ctx, projectId);
   return { projectId, made: true };
 }
 
@@ -1131,6 +1157,7 @@ export async function startTakeoff(ctx: RequestContext, id: string) {
 export async function acceptQuote(ctx: RequestContext, id: string, input: { note?: string; createJob: boolean }) {
   const companyId = requireCompany(ctx);
   const quote = await ownQuote(db, companyId, id);
+  if (quote.kind === "ESTIMATE") throw conflict("An estimate isn't accepted: turn it into a quote instead");
   if (quote.status !== "SENT") throw conflict(quote.status === "DRAFT" ? "Send the quote before marking it accepted" : "This quote isn't waiting for an answer");
 
   let projectId = quote.projectId;
@@ -1182,6 +1209,7 @@ export async function deleteDraft(ctx: RequestContext, id: string) {
   const quote = await ownQuote(db, companyId, id);
   if (quote.status !== "DRAFT" || quote.revisions.length) throw conflict("Only a draft that was never sent can be deleted. Withdraw it instead.");
   await db.quote.update({ where: { id }, data: { deletedAt: new Date() } });
+  await syncQuoteStage(ctx, quote.projectId);
   return { id, deleted: true };
 }
 
@@ -1284,4 +1312,101 @@ export interface PriceItemPrice {
   taxCodeId: string | null;
   /** Taken off the price list: a Kit using it needs another item. */
   removed: boolean;
+}
+
+// ---------------------------------------------------------------------
+// Estimates (docs/kits-block.md "Estimates")
+// ---------------------------------------------------------------------
+
+export type QuoteKind = "QUOTE" | "ESTIMATE";
+
+/** "$6,300.00 – $7,700.00": an Estimate's total ± its range %. */
+export function estimateRangeText(totalCents: number, rangePct: number, currency: string, locale: string) {
+  const { lowCents, highCents } = estimateRange(totalCents, rangePct);
+  return `${formatMoney(lowCents, currency, locale)} – ${formatMoney(highCents, currency, locale)}`;
+}
+
+/**
+ * Tells Jobs where a Quoting job is up to: "ESTIMATING" while it only has
+ * Estimates, "QUOTING" once it has a Quote. An event, so Jobs doesn't
+ * depend on Quotes; Jobs only shows it on Quoting jobs.
+ */
+async function syncQuoteStage(ctx: RequestContext, projectId: string | null) {
+  if (!projectId) return;
+  const companyId = requireCompany(ctx);
+  const kinds = await db.quote.findMany({ where: { companyId, projectId, deletedAt: null }, select: { kind: true } });
+  const stage = kinds.length > 0 && kinds.every((row) => row.kind === "ESTIMATE") ? "ESTIMATING" : "QUOTING";
+  await emit("quotes.stage", { projectId, stage }, ctx);
+}
+
+/**
+ * Turns an Estimate into a Quote: a new draft Quote with every line, the
+ * client, site, job and notes. "KEEP" keeps the Estimate's prices; "UPDATE"
+ * takes today's price list prices and named labour rates (typed-in rates,
+ * other lines and markups are kept; marked-up materials follow their new
+ * cost). The Estimate is marked "Turned into Quote" and linked to it.
+ */
+export async function turnIntoQuote(ctx: RequestContext, id: string, input: { prices: "KEEP" | "UPDATE" }) {
+  const companyId = requireCompany(ctx);
+  const created = await db.$transaction(async (tx) => {
+    const estimate = await ownQuote(tx, companyId, id);
+    if (estimate.kind !== "ESTIMATE") throw conflict("This is already a quote");
+    if (estimate.status === "CONVERTED") throw conflict("This estimate has already been turned into a quote");
+    if (estimate.status !== "DRAFT" && estimate.status !== "SENT" && estimate.status !== "EXPIRED") throw conflict("Only a draft or sent estimate can be turned into a quote");
+    const settings = await taxSettings(companyId, tx);
+    const items =
+      input.prices === "UPDATE"
+        ? new Map(
+            (await tx.priceItem.findMany({ where: { companyId, deletedAt: null, id: { in: estimate.lines.flatMap((line) => (line.priceItemId ? [line.priceItemId] : [])) } } })).map((item) => [item.id, item]),
+          )
+        : new Map();
+    const rate = (taxCodeId: string | null) => settings.codes.find((code) => code.id === taxCodeId)?.rate ?? 0;
+    const quote = await tx.quote.create({
+      data: {
+        companyId,
+        number: await nextNumber(tx, companyId, settings.quotePrefix, "QUOTE"),
+        kind: "QUOTE",
+        title: estimate.title,
+        clientId: estimate.clientId,
+        ...siteAddressColumns(estimate.siteAddress ? addressFromPrefixedColumns(estimate, "site") : null),
+        siteId: estimate.siteId,
+        buildingId: estimate.buildingId,
+        levelId: estimate.levelId,
+        projectId: estimate.projectId,
+        clientView: estimate.clientView,
+        pricesIncludeTax: estimate.pricesIncludeTax,
+        validUntil: new Date(Date.now() + settings.validityDays * 86_400_000),
+        intro: estimate.intro,
+        terms: estimate.terms,
+        templateId: estimate.templateId,
+        termsChoice: estimate.termsChoice,
+        termsDocId: estimate.termsDocId,
+        termsPlacement: estimate.termsPlacement,
+        internalNotes: estimate.internalNotes,
+        materialsMarkup: estimate.materialsMarkup,
+        materialsMarkupPct: estimate.materialsMarkupPct,
+        fromEstimateId: estimate.id,
+        createdById: ctx.userId,
+        lines: {
+          create: estimate.lines.map(({ id: _id, quoteId: _quoteId, ...line }) => {
+            const item = line.priceItemId ? items.get(line.priceItemId) : undefined;
+            // Today's price for price list lines (not typed-in rates or fixed-price Kits).
+            if (!item || line.customRate || line.kitFixed) return line;
+            const sell = Number(item.sell);
+            // Price list prices are ex tax; convert when the quote is typed incl.
+            return { ...line, cost: item.cost, sell: estimate.pricesIncludeTax ? Math.round(sell * (1 + rate(line.taxCodeId)) * 100) / 100 : sell };
+          }),
+        },
+      },
+    });
+    await tx.quote.update({ where: { id }, data: { status: "CONVERTED", turnedIntoQuoteId: quote.id } });
+    await revokeSignRequests(tx, MOD, id, "Turned into a quote");
+    await event(tx, id, "TURNED_INTO_QUOTE", ctx.userId, `${quote.number}${input.prices === "UPDATE" ? ", at today's prices" : ""}`);
+    await event(tx, quote.id, "CREATED", ctx.userId, `From estimate ${estimate.number}`);
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Quote", entityId: id, action: "turned_into_quote", diff: { number: estimate.number, quote: quote.number, prices: input.prices } });
+    return { id: quote.id, number: quote.number, projectId: quote.projectId };
+  });
+  await emit("quotes.created", { quoteId: created.id }, ctx);
+  await syncQuoteStage(ctx, created.projectId);
+  return { id: created.id, number: created.number };
 }

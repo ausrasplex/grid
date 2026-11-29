@@ -4,7 +4,7 @@
 
 import type { Choice, ElementDef } from "@grid/block-templates/types";
 import { groupBySection } from "../money";
-import { displayRows, totalsFor, type DisplayRow } from "../snapshot";
+import { displayRows, estimateRange, totalsFor, type DisplayRow } from "../snapshot";
 import { moneyFor, type QuoteDocData } from "./values";
 
 const choices = (...pairs: [string, string][]): Choice[] => pairs.map(([value, label]) => ({ value, label }));
@@ -271,6 +271,8 @@ export const quoteElements: ElementDef<QuoteDocData>[] = [
             ? { fontWeight: 800, fontSize: "16pt", paddingTop: 6 }
             : { fontWeight: 700, fontSize: "12.5pt", borderTop: `2px solid ${accent}`, paddingTop: 6 };
       const codes = totals.taxByCode.filter((code) => code.rate > 0);
+      // An Estimate's total says so, as a range when it has one (docs/kits-block.md "Estimates").
+      const estimate = data.snapshot.estimate;
       return (
         <table className="avoid" style={{ marginLeft: "auto", width: `${options.tableWidth}%`, marginTop: 10 }}>
           <tbody>
@@ -298,10 +300,19 @@ export const quoteElements: ElementDef<QuoteDocData>[] = [
                   ))}
             <tr>
               <td style={{ border: "none", ...grand }}>
-                Total {tax.currency !== "AUD" ? tax.currency : ""} incl. {tax.taxName}
+                {estimate ? "Estimated total" : "Total"} {tax.currency !== "AUD" ? tax.currency : ""} incl. {tax.taxName}
               </td>
-              <td className="num" style={{ border: "none", ...grand }}>{money(totals.totalCents)}</td>
+              <td className="num" style={{ border: "none", ...grand }}>
+                {estimate?.rangePct ? `${money(estimateRange(totals.totalCents, estimate.rangePct).lowCents)} – ${money(estimateRange(totals.totalCents, estimate.rangePct).highCents)}` : money(totals.totalCents)}
+              </td>
             </tr>
+            {estimate && (
+              <tr>
+                <td colSpan={2} className="small" style={{ border: "none", padding: "4px 8px", fontWeight: 700 }}>
+                  Estimate: not a fixed price.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       );
@@ -377,6 +388,16 @@ export const quoteElements: ElementDef<QuoteDocData>[] = [
                 {data.certificate && <div className="muted">Verify code {data.certificate.verifyCode}</div>}
               </div>
             </div>
+          </div>
+        );
+      }
+      // An Estimate isn't accepted: say what it is and what happens next instead.
+      if (data.snapshot.estimate) {
+        return (
+          <div className="avoid">
+            <div style={{ fontWeight: 700 }}>About this estimate</div>
+            <div className="small text">{fill("{quote_accept_instructions}")}</div>
+            {!!options.showPreparedBy && <div className="small muted" style={{ marginTop: 6 }}>Prepared by {data.snapshot.preparedBy.name}</div>}
           </div>
         );
       }

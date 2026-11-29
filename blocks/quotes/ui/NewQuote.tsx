@@ -5,7 +5,7 @@
 // address. With a site, the job it becomes when accepted goes there.
 import { addressOf, isEmptyAddress } from "@grid/core";
 import { useState } from "react";
-import { AddressField, Alert, Button, Field, FormActions, PageHeader, Section, api, useAction } from "@grid/ui";
+import { AddressField, Alert, Button, Field, FormActions, PageHeader, Section, Segmented, api, useAction } from "@grid/ui";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
 import { PlacePicker, type PlaceValue } from "@grid/block-sites/components";
 
@@ -15,6 +15,8 @@ export function NewQuote({
   client: jobClient,
   canAddClient,
   canPickSite,
+  estimatesOn = false,
+  startAsEstimate = false,
 }: {
   job: { id: string; name: string; address: string } | null;
   /** Started from an empty building or floor (or nothing): the site, building and floor already picked. */
@@ -24,7 +26,13 @@ export function NewQuote({
   canAddClient: boolean;
   /** May see sites (sites.view): offer the site, building and floor pickers. */
   canPickSite: boolean;
+  /** Estimates are on (Settings › Kits): offer Quote or Estimate. */
+  estimatesOn?: boolean;
+  /** Opened from New estimate. */
+  startAsEstimate?: boolean;
 }) {
+  const [kind, setKind] = useState<"QUOTE" | "ESTIMATE">(estimatesOn && startAsEstimate ? "ESTIMATE" : "QUOTE");
+  const word = kind === "ESTIMATE" ? "estimate" : "quote";
   const [title, setTitle] = useState(job?.name ?? "");
   const [client, setClient] = useState<ClientJson | null>(jobClient);
   const [place, setPlace] = useState<PlaceValue | null>(startPlace ?? null);
@@ -37,8 +45,14 @@ export function NewQuote({
   return (
     <>
       <PageHeader
-        title="New quote"
-        subtitle={job ? `For the job ${job.name}.` : where ? `At ${where}. If it's accepted, the job goes here.` : "What it's for, who it's for and where. You'll add the prices next."}
+        title={kind === "ESTIMATE" ? "New estimate" : "New quote"}
+        subtitle={
+          job
+            ? `For the job ${job.name}.`
+            : where
+              ? `At ${where}. If it's accepted, the job goes here.`
+              : "What it's for, who it's for and where. You'll add the prices next."
+        }
       />
       <Section>
         <form
@@ -49,6 +63,7 @@ export function NewQuote({
               api<{ id: string }>("/quotes", {
                 body: {
                   title,
+                  kind,
                   clientId: client?.id ?? null,
                   siteAddress: isEmptyAddress(address) ? null : address,
                   projectId: job?.id ?? null,
@@ -59,6 +74,20 @@ export function NewQuote({
             if (created) window.location.href = `/quotes/${created.id}`;
           }}
         >
+          {estimatesOn && (
+            <div className="flex flex-col gap-2">
+              <Segmented
+                label="Quote or estimate"
+                value={kind}
+                onChange={setKind}
+                items={[
+                  { value: "QUOTE", label: "Quote" },
+                  { value: "ESTIMATE", label: "Estimate" },
+                ]}
+              />
+              <p className="text-sm text-muted-foreground">{kind === "ESTIMATE" ? "A rough price, not a fixed one. Turn it into a quote when the client wants to go ahead." : "A fixed price the client accepts."}</p>
+            </div>
+          )}
           <Field label="What's the job?" placeholder="e.g. Switchboard upgrade" value={title} onChange={(event) => setTitle(event.target.value)} required autoFocus />
           <ClientPicker
             value={client}
@@ -94,7 +123,7 @@ export function NewQuote({
           <Alert variant="error">{action.error}</Alert>
           <FormActions>
             <Button type="submit" size="lg" disabled={action.busy}>
-              {action.busy ? "Starting…" : "Start quote"}
+              {action.busy ? "Starting…" : `Start ${word}`}
             </Button>
           </FormActions>
         </form>

@@ -9,6 +9,7 @@
 //   /jobs/search                                 Jump to
 //   /jobs                                        every job in one table (phase 2e)
 
+import { jobStatusWord } from "../status-words";
 import { redirect } from "next/navigation";
 import { can, notFound, type RequestContext } from "@grid/core";
 import { Alert, Badge, HomeTile, Icon, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
@@ -280,7 +281,7 @@ async function JobPage({
   const plain = isHouse(site);
   const currentArea = area ? areas.find((entry) => same(entry, area)) : undefined;
   // Things for the whole job (the checklist), from whichever Blocks are on.
-  const metaText = [job.jobNumber ?? job.quoteNumber, job.clientName, job.archivedAt ? "Archived" : job.status === "COMPLETED" ? "Finished" : job.status === "QUOTING" ? "Quoting" : job.status === "NOT_WON" ? "Not won" : null].filter(Boolean).join(" · ");
+  const metaText = [job.jobNumber ?? job.quoteNumber, job.clientName, job.archivedAt ? "Archived" : jobStatusWord(job.status, job.quoteStage)].filter(Boolean).join(" · ");
   const secondStatus = (await secondStatuses(ctx, [{ id: job.id, status: job.status, archivedAt: job.archivedAt }]))[job.id] ?? null;
   const topPanels = await panels("job.top", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
   // Photos, notes (and later plans) for the area you're in, from whichever Blocks are on.
@@ -324,7 +325,7 @@ async function JobPage({
       <div className="flex flex-col gap-4 sm:gap-6 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_26rem]">
       <Stack>
         {job.status === "QUOTING" && (
-          <Alert>Quoting{job.quoteNumber ? ` for ${job.quoteNumber}` : ""}: it becomes a job when the quote is accepted. Upload plans and place icons for the take-off; it stays out of the Sites list until then.</Alert>
+          <Alert>{jobStatusWord(job.status, job.quoteStage)}{job.quoteNumber ? ` for ${job.quoteNumber}` : ""}: it becomes a job when {job.quoteStage === "ESTIMATING" ? "the estimate is turned into a quote and" : "the quote is"} accepted. Upload plans and place icons for the take-off; it stays out of the Sites list until then.</Alert>
         )}
         {job.status === "NOT_WON" && <Alert>Not won{job.quoteNumber ? `: ${job.quoteNumber}` : ""} was declined or withdrawn. Its plans are kept in case the client comes back; revising the quote picks it up again.</Alert>}
         {job.archivedAt ? (

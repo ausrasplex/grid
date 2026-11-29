@@ -46,6 +46,8 @@ export default defineBlock({
     "quotes.declined": async (payload, meta) => (await import("./service")).quotingOutcome(payload, meta, "NOT_WON"),
     "quotes.withdrawn": async (payload, meta) => (await import("./service")).quotingOutcome(payload, meta, "NOT_WON"),
     "quotes.reopened": async (payload, meta) => (await import("./service")).quotingOutcome(payload, meta, "QUOTING"),
+    // Estimating or Quoting: what a Quoting job says on screen (docs/kits-block.md "Estimates").
+    "quotes.stage": async (payload, meta) => (await import("./service")).quoteStageChanged(payload as { projectId: string; stage: "ESTIMATING" | "QUOTING" }, meta),
     // Forget a deleted floor as anyone's "last area" on a job.
     "sites.level.deleted": async (payload) => (await import("./service")).levelDeleted(payload),
   },

@@ -2,7 +2,7 @@
 
 // Quotes list: open quotes first, searchable, one row per quote.
 import { useEffect, useState } from "react";
-import { Plus, Upload } from "lucide-react";
+import { Plus, Upload, Calculator } from "lucide-react";
 import { ActionButton, Badge, EmptyState, List, PageHeader, SearchInput, Section, Segmented, Stack, api, buttonVariants } from "@grid/ui";
 import { formatMoney } from "../money";
 import { StatusBadge } from "./StatusBadge";
@@ -14,6 +14,8 @@ export interface QuoteRowJson {
   clientName: string | null;
   siteAddress: string | null;
   status: string;
+  /** "ESTIMATE": a rough price (docs/kits-block.md). */
+  kind?: "QUOTE" | "ESTIMATE";
   totalCents: number;
   validUntil: string;
   sentAt: string | null;
@@ -25,7 +27,20 @@ export interface QuoteRowJson {
 
 type Tab = "open" | "draft" | "sent" | "won" | "all";
 
-export function QuotesList({ initial, currency, locale, canCreate }: { initial: QuoteRowJson[]; currency: string; locale: string; canCreate: boolean }) {
+export function QuotesList({
+  initial,
+  currency,
+  locale,
+  canCreate,
+  estimatesOn = false,
+}: {
+  initial: QuoteRowJson[];
+  currency: string;
+  locale: string;
+  canCreate: boolean;
+  /** Estimates are on (Settings › Kits): offer New estimate. */
+  estimatesOn?: boolean;
+}) {
   const [tab, setTab] = useState<Tab>("open");
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState(initial);
@@ -45,7 +60,7 @@ export function QuotesList({ initial, currency, locale, canCreate }: { initial: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, query]);
 
-  const total = rows.filter((row) => row.status === "SENT").reduce((total, row) => total + row.totalCents, 0);
+  const total = rows.filter((row) => row.status === "SENT" && row.kind !== "ESTIMATE").reduce((total, row) => total + row.totalCents, 0);
 
   return (
     <>
@@ -56,6 +71,7 @@ export function QuotesList({ initial, currency, locale, canCreate }: { initial: 
           canCreate && (
             <>
               <ActionButton variant="outline" icon={<Upload />} label="Upload a quote" onClick={() => (window.location.href = "/quotes/upload")} />
+              {estimatesOn && <ActionButton variant="outline" icon={<Calculator />} label="New estimate" onClick={() => (window.location.href = "/quotes/new/estimate")} />}
               <ActionButton icon={<Plus />} label="New quote" onClick={() => (window.location.href = "/quotes/new")} />
             </>
           )
@@ -100,6 +116,7 @@ export function QuotesList({ initial, currency, locale, canCreate }: { initial: 
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
                           <span className="truncate font-semibold">{row.title}</span>
+                          {row.kind === "ESTIMATE" && <Badge variant="secondary">Estimate</Badge>}
                           <StatusBadge status={row.status} viewed={!!row.viewedAt} />
                           {expired && <Badge variant="warning">Past valid date</Badge>}
                         </span>

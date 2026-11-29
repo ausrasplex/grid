@@ -54,6 +54,9 @@ export const settingsSchema = z
   .object({
     display: z.enum(["PER_KIT", "ALWAYS_LINE"]),
     marginTargetPct: z.number().min(0).max(100).nullable(),
+    /** Estimates (rough prices) on, and the ± % new ones start with. */
+    estimatesOn: z.boolean(),
+    estimateRangePct: z.number().min(0).max(100).nullable(),
   })
   .strict();
 

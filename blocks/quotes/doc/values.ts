@@ -3,7 +3,7 @@
 
 import type { PlaceholderDef, PlaceholderValue, PlaceholderValues } from "@grid/block-templates/types";
 import { formatMoney } from "../money.ts";
-import { totalsFor, type QuoteSnapshot } from "../snapshot.ts";
+import { estimateRange, totalsFor, type QuoteSnapshot } from "../snapshot.ts";
 import type { Acceptance } from "../document";
 import type { CertificateInfo } from "@grid/block-signatures";
 
@@ -59,6 +59,7 @@ export const QUOTE_PLACEHOLDERS: PlaceholderDef[] = [
   { name: "approved_by_name", group: "People", description: "Who approved it (later, with reviews)", kind: "text", sample: "" },
   { name: "quote_terms_file_name", group: "Quote", description: "The Terms & conditions file's name (empty when there's none)", kind: "text", sample: "Homeowner T&C" },
   { name: "quote_terms_file_where", group: "Quote", description: "Where the T&C are: \"on the pages after this quote\" or \"in a separate file\"", kind: "text", sample: "on the pages after this quote" },
+  { name: "estimate_range", group: "Quote", description: "An estimate's total as a range: \"$6,300 – $7,700\" (empty on quotes and on estimates with one total)", kind: "text", sample: "$6,300.00 – $7,700.00" },
   { name: "signed_by_name", group: "Acceptance", description: "Who signed it online", kind: "text", sample: "Sam Lee" },
   { name: "signed_date", group: "Acceptance", description: "When it was signed", kind: "date", sample: "1 Dec 2026" },
 ];
@@ -77,7 +78,10 @@ export function quoteValues(data: QuoteDocData): PlaceholderValues {
   const client = snapshot.client;
   const contact = client?.contactName || client?.name || null;
   const email = data.businessEmail || snapshot.preparedBy.email;
-  const instructions =
+  const instructions = snapshot.estimate
+    ? `This is an estimate, not a fixed price: our best guess from what we know now. The final price can change once the work is better known. ` +
+      `When you'd like to go ahead, reply to ${email} quoting ${snapshot.number}${data.businessPhone ? ` or call ${data.businessPhone}` : ""} and we'll send you a quote with a fixed price before any work starts.`
+    :
     `${snapshot.acceptOnline ? "Use the link in the email to accept and sign online, or reply" : "Reply"} to ${email} quoting ${snapshot.number}` +
     `${data.businessPhone ? ` or call ${data.businessPhone}` : ""}. This ${tax.documentTitle.toLowerCase()} is valid until ${snapshot.validUntil}.`;
   return {
@@ -96,6 +100,7 @@ export function quoteValues(data: QuoteDocData): PlaceholderValues {
     quote_discount: null,
     quote_tax_total: money(totals.taxCents),
     quote_total: money(totals.totalCents),
+    estimate_range: snapshot.estimate?.rangePct ? `${estimateMoney(totals.totalCents, snapshot.estimate.rangePct, tax.currency, tax.locale)}` : null,
     quote_options_total: snapshot.totals.optionsIncCents ? money(snapshot.totals.optionsIncCents) : null,
     tax_name: tax.taxName,
     currency: tax.currency,
@@ -129,3 +134,9 @@ export function quoteValues(data: QuoteDocData): PlaceholderValues {
 }
 
 export const moneyFor = (snapshot: QuoteSnapshot) => (cents: number) => formatMoney(cents, snapshot.tax.currency, snapshot.tax.locale);
+
+/** "$6,300.00 – $7,700.00": an Estimate's total ± its range. */
+function estimateMoney(totalCents: number, rangePct: number, currency: string, locale: string) {
+  const { lowCents, highCents } = estimateRange(totalCents, rangePct);
+  return `${formatMoney(lowCents, currency, locale)} – ${formatMoney(highCents, currency, locale)}`;
+}

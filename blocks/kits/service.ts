@@ -28,7 +28,12 @@ async function settingsRow(companyId: string) {
 /** For the quotes Block (the kitSettings hook): how Kits show on the PDF and the margin to warn under. */
 export async function kitSettingsInfo(companyId: string): Promise<KitSettingsInfo> {
   const row = await settingsRow(companyId);
-  return { display: row?.display === "ALWAYS_LINE" ? "ALWAYS_LINE" : "PER_KIT", marginTargetPct: row?.marginTargetPct == null ? null : Number(row.marginTargetPct) };
+  return {
+    display: row?.display === "ALWAYS_LINE" ? "ALWAYS_LINE" : "PER_KIT",
+    marginTargetPct: row?.marginTargetPct == null ? null : Number(row.marginTargetPct),
+    estimatesOn: row?.estimatesOn ?? true,
+    estimateRangePct: row?.estimateRangePct == null ? null : Number(row.estimateRangePct),
+  };
 }
 
 export async function getSettings(ctx: RequestContext) {
@@ -38,9 +43,12 @@ export async function getSettings(ctx: RequestContext) {
 
 export async function updateSettings(ctx: RequestContext, input: KitSettingsInput) {
   const companyId = requireCompany(ctx);
+  // The margin target is about costs: people who can't see them keep what's there.
+  const current = canSeeCosts(ctx) ? null : await settingsRow(companyId);
+  const data = canSeeCosts(ctx) ? input : { ...input, marginTargetPct: current?.marginTargetPct == null ? null : Number(current.marginTargetPct) };
   await db.$transaction(async (tx) => {
-    await tx.kitSettings.upsert({ where: { companyId }, create: { companyId, ...input }, update: input });
-    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "KitSettings", entityId: companyId, action: "updated", diff: input });
+    await tx.kitSettings.upsert({ where: { companyId }, create: { companyId, ...data }, update: data });
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "KitSettings", entityId: companyId, action: "updated", diff: data });
   });
   return getSettings(ctx);
 }

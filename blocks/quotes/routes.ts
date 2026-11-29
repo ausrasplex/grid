@@ -16,6 +16,7 @@ import {
   termsCreateSchema,
   termsVersionSchema,
   termsUpdateSchema,
+  turnIntoQuoteSchema,
 } from "./validation";
 import * as terms from "./terms";
 
@@ -90,5 +91,7 @@ export const routes: Routes = {
   "POST /:id/reopen": { permission: "quotes.create", handler: (ctx, request) => svc.reopenQuote(ctx, request.params.id!) },
   "POST /:id/accept": { permission: "quotes.send", handler: (ctx, request) => svc.acceptQuote(ctx, request.params.id!, acceptSchema.parse(request.body ?? {})) },
   "POST /:id/decline": { permission: "quotes.send", handler: (ctx, request) => svc.declineQuote(ctx, request.params.id!, declineSchema.parse(request.body ?? {}).reason) },
+  // An Estimate into a Quote (docs/kits-block.md "Estimates"): keep its prices or take today's.
+  "POST /:id/turn-into-quote": { permission: "quotes.create", handler: (ctx, request) => svc.turnIntoQuote(ctx, request.params.id!, turnIntoQuoteSchema.parse(request.body ?? {})) },
   "POST /:id/withdraw": { permission: "quotes.send", handler: (ctx, request) => svc.withdrawQuote(ctx, request.params.id!) },
 };

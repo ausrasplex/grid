@@ -25,6 +25,7 @@ export interface TaxSettingsJson {
   documentTitle: string;
   defaultTaxCodeId: string | null;
   quotePrefix: string;
+  estimatePrefix: string;
   validityDays: number;
   defaultTerms: string | null;
   onlineAccept: boolean;
@@ -61,6 +62,7 @@ export function TaxSettingsForm({ initial }: { initial: TaxSettingsJson }) {
                   documentTitle: form.documentTitle,
                   defaultTaxCodeId: form.defaultTaxCodeId || null,
                   quotePrefix: form.quotePrefix,
+                  estimatePrefix: form.estimatePrefix,
                   validityDays: Number(form.validityDays) || 30,
                   defaultTerms: form.defaultTerms,
                   onlineAccept: form.onlineAccept,
@@ -109,8 +111,9 @@ export function TaxSettingsForm({ initial }: { initial: TaxSettingsJson }) {
             <div className="grid grid-cols-2 gap-3">
               <Field label="Currency" hint="AUD, NZD, GBP…" maxLength={3} value={form.currency} onChange={(event) => setForm({ ...form, currency: event.target.value.toUpperCase() })} required />
               <Field label="Number format" hint="en-AU, en-NZ…" value={form.locale} onChange={(event) => setForm({ ...form, locale: event.target.value })} required />
-              <Field label="Document title" hint="Quote, Estimate…" value={form.documentTitle} onChange={(event) => setForm({ ...form, documentTitle: event.target.value })} required />
+              <Field label="Document title" hint="Quote, Proposal… (Estimates are always called Estimate)" value={form.documentTitle} onChange={(event) => setForm({ ...form, documentTitle: event.target.value })} required />
               <Field label="Number prefix" hint="Q- gives Q-1001" value={form.quotePrefix} onChange={(event) => setForm({ ...form, quotePrefix: event.target.value })} />
+              <Field label="Estimate number prefix" hint="E- gives E-1001. Estimates have their own numbers." value={form.estimatePrefix} onChange={(event) => setForm({ ...form, estimatePrefix: event.target.value })} />
               <Field label="Valid for (days)" inputMode="numeric" value={form.validityDays} onChange={(event) => setForm({ ...form, validityDays: event.target.value })} />
             </div>
             <div className="mt-4 flex flex-col gap-2">

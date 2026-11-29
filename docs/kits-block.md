@@ -1,6 +1,6 @@
 # Kits Block: agreed design
 
-Status: **Part 1 built** (Nov 2026): Kits in Settings › Kits, Add a Kit on quotes, Kits on the quote screen and PDF, custom labour rates, markups per line, per Kit and per quote, margin warnings. **Part 2 to come:** rough estimates (see "Still to come").
+Status: **Part 1 built** (Nov 2026): Kits in Settings › Kits, Add a Kit on quotes, Kits on the quote screen and PDF, custom labour rates, markups per line, per Kit and per quote, margin warnings. **Part 2 built** (Nov 2026): Estimates (see "What part 2 built").
 
 A **Kit** is a saved bundle of quote lines for a job done over and over: "Replace downlight", "New double power point", "Smoke alarm swap". Add one to a quote, say how many, and every line goes in priced from the price list that day. This is the "Assemblies (kits)" idea from `quotations-block.md` §2, built as its own optional Block (id `kits`, depends on `quotes`), so a business that never uses Kits can switch it off in the Store. It's on for sole traders by default (`SOLO_BLOCKS`).
 
@@ -44,13 +44,21 @@ A **Kit** is a saved bundle of quote lines for a job done over and over: "Replac
   - The line sheet has **Labour rate** (named or custom) for labour lines and **Markup % for this line** for materials.
 - **Core:** the `kitSettings` Block hook (`KitSettingsInfo`), so Quotes knows Settings › Kits without importing Kits. **`@grid/ui`:** the quote editor's `quote.add` slot (`QuoteAddProvider`, `useQuoteAdd()`): a Block registers a choice in the Add sheet and opens its own sheet.
 
+## What part 2 built: Estimates
+
+- **An Estimate is a Quote with `kind = "ESTIMATE"`** (quotes Block): same screen, lines, Kits, price list, take-offs and markups, for any size of job. Its own run of numbers (`TaxSettings.estimatePrefix`, "E-" → E-1001; Settings › Tax & currency). It's always called "Estimate", whatever quotes are called.
+- **Settings › Kits › Estimates:** on by default (`KitSettings.estimatesOn`; off hides New estimate and refuses new ones) and **New Estimates show a range of ± %** (`estimateRangePct`). Without the Kits Block there are no Estimates (the `kitSettings` hook says so).
+- **Starting one:** **New estimate** on the Quotes list (`/quotes/new/estimate`), or Quote / Estimate on New quote. Lists show an **Estimate** chip; Estimates don't count in "waiting for an answer".
+- **On the estimate:** a note says it's a rough price; **Show the total as a range of ± %** (`Quote.rangePct`, blank for one total); totals show "Estimated total" and the range.
+- **The PDF:** titled ESTIMATE (the templates' `document_name`), "Estimated total" (as a range when it has one: "$6,300.00 – $7,700.00", placeholder `{estimate_range}`), **"Estimate: not a fixed price."** under it, and the How to accept box becomes **About this estimate** (rough price, can change, reply to go ahead and we'll send a fixed-price quote).
+- **Sending** works as for quotes (email or I'll send it), but never makes a signing link, and the email says it's an estimate, not a fixed price. No Record acceptance; **Not going ahead** records a decline; Edit (new revision) and Withdraw as for quotes.
+- **Turn into quote** (draft or sent; `POST /api/quotes/:id/turn-into-quote`): a new draft Quote (next Q- number) with every line, client, site, job, template, T&C and notes. **Keep the estimate's prices** (default) or **Update to today's prices** (price list materials and named labour rates take today's price; typed-in rates, Other lines, fixed-price Kits and markups stay). The Estimate becomes **Turned into Quote** (`QuoteStatus.CONVERTED`, `turnedIntoQuoteId`), and each links to the other (`fromEstimateId`). Written to the activity log and both histories.
+- **Estimating jobs:** a Quoting job whose only quotes are Estimates shows **Estimating** on the job page, the Jobs table and search (`Project.quoteStage`, set by the Quotes Block's `quotes.stage` event; words in `blocks/projects/status-words.ts`). Its status is still QUOTING underneath. Like quotes, an Estimate gets a job when it's for one, or when a take-off starts; otherwise the job is made when its quote is accepted.
+- Migration `20261129130000_estimates`.
+
 ## Still to come
 
-- **Estimates** (part 2, decided Nov 2026): a rough, non-binding price for **any size of job**, from "about $700 for six downlights" to a ballpark for a whole house. The name **Estimate** is kept: the old "Estimate mode for larger jobs" was dropped (`quotations-block.md` "One quote screen for every job").
-  - Built on the same quote screen (lines, Kits, price list, take-offs, markups). Its PDF says **"Estimate: not a fixed price"**, with an optional ± range (default in Settings › Kits).
-  - Statuses *Draft*, *Sent*, *Turned into Quote*; no acceptance or signature. **Turn into Quote** copies every line, keeping the Estimate's prices (default) or updating to today's.
-  - It sits on a job like a quote: one with no job yet starts a Quoting job. **A job whose only quotes are Estimates shows as "Estimating"** (a label on the Quoting status, not a new job status); it shows "Quoting" once a Quote is on it, then Won as now. One job keeps the whole story: Estimate → Quote → Won.
-  - A part the Owner can switch off for businesses that only ever quote.
+- Estimates: making a Quoting job as soon as an Estimate is sent (now it's when it's for a job or a take-off starts), and a ± range on quotes' Section totals view.
 - Kits in take-offs: a markup icon linked to a Kit (`quotations-block.md` §2 "Markup icons link to assemblies").
 - Kit choices (pick the downlight model when adding), Kits inside Kits, starter Kit packs per trade from the Store, a Kit's labour hours suggesting a visit length, a default markup per client, and for teams a default rate per worker and who may use custom rates and markups.
 - Analytics: most-used Kits and Kit revenue (`timesUsed` and `lastUsedAt` are kept now).

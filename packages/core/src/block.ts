@@ -276,6 +276,10 @@ export interface KitSettingsInfo {
   display: "PER_KIT" | "ALWAYS_LINE";
   /** Warn when a quote's margin is under this % (null: no warning). */
   marginTargetPct: number | null;
+  /** Estimates (rough, non-binding prices) are on for this business. */
+  estimatesOn: boolean;
+  /** The ± % a new Estimate starts with (null: one total). */
+  estimateRangePct: number | null;
 }
 
 /** A job's second status ("Active • Scheduled"), from a block's jobSecondStatus hook. */

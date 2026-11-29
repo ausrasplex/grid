@@ -9,6 +9,8 @@ enum QuoteStatus {
   DECLINED
   EXPIRED
   WITHDRAWN
+  /// An Estimate turned into a Quote (docs/kits-block.md "Estimates").
+  CONVERTED
 }
 
 enum PriceItemKind {
@@ -36,6 +38,8 @@ model TaxSettings {
   documentTitle      String   @default("Quote")
   defaultTaxCodeId   String?
   quotePrefix        String   @default("Q-")
+  /// Estimates' numbers: "E-1001" (their own run of numbers).
+  estimatePrefix     String   @default("E-")
   validityDays       Int      @default(30)
   defaultTerms       String?
   /// Quote emails include a link where the customer can view, sign or decline.
@@ -106,8 +110,17 @@ model PriceItem {
 model Quote {
   id               String          @id @default(uuid())
   companyId        String
-  /// "Q-1001": unique per company.
+  /// "Q-1001" (an Estimate "E-1001"): unique per company.
   number           String
+  /// "QUOTE": a firm price the client accepts. "ESTIMATE": a rough,
+  /// non-binding price for any size of job (docs/kits-block.md "Estimates"):
+  /// no acceptance or signing; it's turned into a Quote instead.
+  kind             String          @default("QUOTE")
+  /// An Estimate's ± % shown as a range on its PDF ("$6,300 – $7,700"); null: one total.
+  rangePct         Decimal?        @db.Decimal(5, 2)
+  /// On an Estimate: the Quote it was turned into. On a Quote: the Estimate it came from.
+  turnedIntoQuoteId String?
+  fromEstimateId   String?
   title            String
   /// Who it's for: a Client (clients block).
   clientId         String?

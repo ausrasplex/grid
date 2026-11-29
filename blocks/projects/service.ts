@@ -4,6 +4,7 @@
 // ACTIVE or COMPLETED. In 2a that's always the host; 2b adds invited
 // companies down the contract chain.
 
+import { jobStatusWord } from "./status-words";
 import { app, badRequest, conflict, forbidden, notFound, requireCompany, type JobSecondStatus, type LevelUsage, type RequestContext } from "@grid/core";
 import { audit, db, ensureRouteCode, type Prisma, type Tx } from "@grid/db";
 import {
@@ -207,6 +208,16 @@ export async function createQuotingJob(ctx: RequestContext, input: CreateProject
  * revised again → back to Quoting. Jobs that aren't Quoting or Not won
  * (a quote for extra work on a real job) are left alone.
  */
+/**
+ * Where a Quoting job is up to, from the Quotes Block ("quotes.stage"):
+ * "ESTIMATING" while it only has Estimates, "QUOTING" once it has a Quote.
+ * Only kept on Quoting jobs; it's just what the status says on screen.
+ */
+export async function quoteStageChanged(event: { projectId: string; stage: "ESTIMATING" | "QUOTING" }, meta: { companyId: string | null }) {
+  if (!event.projectId || !meta.companyId) return;
+  await db.project.updateMany({ where: { id: event.projectId, hostCompanyId: meta.companyId, deletedAt: null }, data: { quoteStage: event.stage === "ESTIMATING" ? "ESTIMATING" : null } });
+}
+
 export async function quotingOutcome(event: { projectId: string | null }, meta: { companyId: string | null; actorId: string | null }, outcome: "WON" | "NOT_WON" | "QUOTING") {
   if (!event.projectId || !meta.companyId) return;
   const companyId = meta.companyId;
@@ -306,6 +317,8 @@ export interface JobSummary {
   clientName: string | null;
   /** QUOTING and NOT_WON are a quote's job before (or instead of) being won. */
   status: "ACTIVE" | "COMPLETED" | "QUOTING" | "NOT_WON";
+  /** A Quoting job's stage: "ESTIMATING" while it only has Estimates (shows "Estimating"). */
+  quoteStage: string | null;
   jobNumber: string | null;
   startedAt: Date;
   completedAt: Date | null;
@@ -350,6 +363,7 @@ const summarySelect = (companyId: string) =>
     clientId: true,
     clientName: true,
     status: true,
+    quoteStage: true,
     startedAt: true,
     completedAt: true,
     archivedAt: true,
@@ -367,6 +381,7 @@ function toSummary(row: SummaryRow, siteName: string): JobSummary {
     clientId: row.clientId,
     clientName: row.clientName,
     status: row.status,
+    quoteStage: row.quoteStage,
     jobNumber: row.references[0]?.value ?? null,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
@@ -405,6 +420,7 @@ export async function getProject(ctx: RequestContext, projectId: string): Promis
     leadSourceId: project.leadSourceId,
     description: project.description,
     status: project.status,
+    quoteStage: project.quoteStage,
     listing: project.listing,
     startedAt: project.startedAt,
     completedAt: project.completedAt,
@@ -748,7 +764,6 @@ export interface SearchResult {
   status?: JobSummary["status"];
 }
 
-const STATUS_WORD: Record<JobSummary["status"], string | null> = { ACTIVE: null, COMPLETED: "Finished", QUOTING: "Quoting", NOT_WON: "Not won" };
 
 function jobHref(id: string) {
   return `/jobs/${id}`;
@@ -812,7 +827,7 @@ export async function search(ctx: RequestContext, typed: string): Promise<{ exac
       type: "job",
       id: summary.id,
       title: summary.name,
-      meta: [summary.jobNumber, summary.clientName, STATUS_WORD[summary.status]].filter(Boolean).join(" · "),
+      meta: [summary.jobNumber, summary.clientName, jobStatusWord(summary.status, summary.quoteStage)].filter(Boolean).join(" · "),
       trail: summary.siteName,
       href: jobHref(summary.id),
       status: summary.status,

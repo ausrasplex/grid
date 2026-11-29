@@ -27,6 +27,7 @@ export const taxSettingsSchema = z
     documentTitle: z.string().trim().min(1).max(40),
     defaultTaxCodeId: uuid.nullable(),
     quotePrefix: z.string().trim().max(10),
+    estimatePrefix: z.string().trim().max(10).default("E-"),
     validityDays: z.number().int().min(1).max(365),
     defaultTerms: optText(10000),
     onlineAccept: z.boolean(),
@@ -67,6 +68,8 @@ export const priceItemSchema = z
 export const createQuoteSchema = z
   .object({
     title: z.string().trim().min(1).max(200),
+    /** A Quote, or an Estimate (a rough, non-binding price; docs/kits-block.md). */
+    kind: z.enum(["QUOTE", "ESTIMATE"]).default("QUOTE"),
     clientId: uuid.nullable().optional(),
     siteAddress: optAddress,
     projectId: uuid.nullable().optional(),
@@ -155,6 +158,8 @@ export const updateQuoteSchema = z
     /** Materials markup: on or off, and the % (kept when switched off). Needs quotes.costs.view. */
     materialsMarkup: z.boolean(),
     materialsMarkupPct: z.number().min(0).max(10000).nullable(),
+    /** An Estimate's ± % range on its PDF; null for one total. Ignored on quotes. */
+    rangePct: z.number().min(0).max(100).nullable(),
     lines: z.array(lineSchema).max(500),
   })
   .partial()
@@ -175,6 +180,13 @@ export const acceptSchema = z
     note: z.string().trim().max(2000).optional(),
     /** Make a job from it (needs a site address). */
     createJob: z.boolean().default(true),
+  })
+  .strict();
+
+export const turnIntoQuoteSchema = z
+  .object({
+    /** Keep the Estimate's prices, or take today's price list prices. */
+    prices: z.enum(["KEEP", "UPDATE"]).default("KEEP"),
   })
   .strict();
 

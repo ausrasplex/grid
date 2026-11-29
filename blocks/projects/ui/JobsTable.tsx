@@ -5,6 +5,7 @@
 // finish jobs, how much space it takes. A table from tablet up; cards on a
 // phone. docs/stage-2-projects.md "Job storage".
 
+import { jobStatusWord } from "../status-words";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import type { JobSecondStatus } from "@grid/core";
@@ -19,6 +20,7 @@ export interface JobsTableRowJson {
   siteName: string;
   address: string;
   status: "ACTIVE" | "COMPLETED" | "QUOTING" | "NOT_WON";
+  quoteStage?: string | null;
   /** Finished and archived (phase 2e). */
   archived: boolean;
   startedAt: string;
@@ -36,7 +38,7 @@ const date = (value: string) => new Date(value).toLocaleDateString("en-AU", { da
 /** Quoting and Not won jobs (a quote's job, phase 4c) only show under All. */
 const tabOf = (row: JobsTableRowJson): Exclude<Tab, "all"> | null =>
   row.status === "QUOTING" || row.status === "NOT_WON" ? null : row.archived ? "archived" : row.status === "ACTIVE" ? "active" : "finished";
-const STATUS_BADGE: Partial<Record<JobsTableRowJson["status"], string>> = { COMPLETED: "Finished", QUOTING: "Quoting", NOT_WON: "Not won" };
+const statusBadge = (row: JobsTableRowJson) => jobStatusWord(row.status, row.quoteStage);
 const sizeOf = (row: JobsTableRowJson) => (row.storage ? row.storage.originalBytes + row.storage.copyBytes : 0);
 
 export function JobsTable({
@@ -184,7 +186,7 @@ export function JobsTable({
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
                             <span className="truncate font-semibold">{row.name}</span>
-                            {row.archived ? <Badge variant="outline">Archived</Badge> : STATUS_BADGE[row.status] ? <Badge variant="secondary">{STATUS_BADGE[row.status]}</Badge> : row.secondStatus && <SecondStatus status={row.secondStatus} />}
+                            {row.archived ? <Badge variant="outline">Archived</Badge> : statusBadge(row) ? <Badge variant="secondary">{statusBadge(row)}</Badge> : row.secondStatus && <SecondStatus status={row.secondStatus} />}
                           </span>
                           <span className="mt-0.5 block truncate text-sm text-muted-foreground">{[row.jobNumber, row.clientName, row.address].filter(Boolean).join(" · ")}</span>
                           <RowChips>
@@ -229,7 +231,7 @@ export function JobsTable({
                           </a>
                           <span className="flex items-center gap-2 text-xs text-muted-foreground">
                             {row.jobNumber}
-                            {row.archived ? <Badge variant="outline">Archived</Badge> : STATUS_BADGE[row.status] ? <Badge variant="secondary">{STATUS_BADGE[row.status]}</Badge> : row.secondStatus && <SecondStatus status={row.secondStatus} />}
+                            {row.archived ? <Badge variant="outline">Archived</Badge> : statusBadge(row) ? <Badge variant="secondary">{statusBadge(row)}</Badge> : row.secondStatus && <SecondStatus status={row.secondStatus} />}
                           </span>
                         </td>
                         <td className="max-w-48 truncate px-3 py-2">{row.clientName ?? <span className="text-muted-foreground">—</span>}</td>
