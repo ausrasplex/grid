@@ -1,5 +1,5 @@
 // Upload: POST /api/files with multipart field "file". Returns { id }.
-// Photos (JPEG, PNG, WebP, 25 MB), PDFs (plans, documents, 150 MB), or Word,
+// Photos (JPEG, PNG, WebP; plain SVG drawings for templates, 25 MB), PDFs (plans, documents, 150 MB), or Word,
 // Excel, PowerPoint, CSV and text files (documents, 150 MB).
 // The file then belongs to nobody until a block attaches it (e.g. photos).
 import { NextResponse, type NextRequest } from "next/server";

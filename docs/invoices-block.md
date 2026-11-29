@@ -45,7 +45,7 @@ Rules that keep it from getting messy:
 - **Sent invoices don't change.** To fix one: **Void and redo** voids it (and its Xero copy) and opens a new draft with the same lines. An invoice with payments can't be voided, in Grid or Xero: it's locked.
 - **Due date**: issue date + *Settings › Invoicing › Days to pay* (14), changeable per invoice. Overdue shows on the list.
 
-The PDF is titled *Tax invoice* (changeable), with the business's name, ABN and logo, the client (and their ABN when known), the issue and due dates, each line with its tax label, the tax total, and *How to pay* (the business's own bank details, written in Settings › Invoicing). It uses the built-in layout; a template in Settings › Document templates is later.
+The PDF is titled *Tax invoice* (changeable), with the business's name, ABN and logo, the client (and their ABN when known), the issue and due dates, each line with its tax label, the tax total, and *How to pay* (the business's own bank details, written in Settings › Invoicing). It's drawn with a template from Settings › Document templates (see §7a); invoices approved before templates keep the built-in layout.
 
 ## 4. Xero: connecting
 
@@ -95,10 +95,19 @@ These are business settings in the app, not environment variables: nothing new i
 - `xero` Block: Settings › Xero (app details, Connect, Disconnect, tax and account matching), contacts matched or made, push on Approve for both Xero modes, email through Xero, void, webhooks with signature checks, the 30-minute check, retries.
 - Core: public routes can read a request header and the exact bytes sent (`PublicRequest.header`, `PublicRequest.raw`), for webhook signatures.
 
+## 7a. Invoice templates (part 2)
+
+- Document type **`invoices.invoice`** (`blocks/invoices/doc/`), so Settings › Document templates has **Invoice** next to Quote, with the same editor, live preview, PDF preview, versions and page art (docs/templates-block.md "Page art").
+- **Placeholders:** document_title, invoice_number (Draft before approval), invoice_title, invoice_date, invoice_due_date, invoice_job_number, invoice_quote_numbers, invoice_site_address, invoice_notes, invoice_payment_details, invoice_pay_reference, invoice_footer_note, invoice_subtotal, invoice_tax_total, invoice_total, tax_name, currency, the client_* ones, project_name, project_address, prepared_by_name and _email, plus the business's own.
+- **Elements:** Bill to, Job (with job and quote numbers if wanted), Line items (columns, sections, heading row, rows, description width), Totals (lines, tax breakdown, highlight, the total's words, width), How to pay (bank details, reference, due date) and Notes.
+- **Starters:** Standard invoice (the built-in layout, the default), Homeowner invoice, Builder invoice and Waves.
+- **Which template:** each draft has a **Template** box (empty = the business's default). Approving freezes the template version in the snapshot, so changing a template never changes an approved invoice. A client's own preferred invoice template is later (Clients keeps one preferred template, for quotes).
+- With Send with **Xero**, Xero emails its own PDF (your branding in Xero); Grid's template draws the PDF Grid keeps and shows.
+
 ## 8. Later
 
 - Overdue reminder emails for Send with Grid.
 - The client's private invoice link (`/i/<token>`), like a quote's.
-- Invoice templates in Settings › Document templates (`invoices.invoice` document type).
+- A client's preferred invoice template.
 - Progress claims and deposits (docs/quotations-block.md §8), variations onto invoices.
 - Credit notes. MYOB as a second connection, the same way as Xero.

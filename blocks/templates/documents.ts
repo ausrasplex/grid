@@ -13,11 +13,12 @@ import { Readable } from "node:stream";
 import type { ReactNode } from "react";
 import { app, badRequest, conflict, forbidden, notFound, requireCompany, type RequestContext } from "@grid/core";
 import { attachFile, audit, cacheRoot, db, DbNull, getRenderingSettings, openStoredFile, pageDpi, pdfLongestSideInches, renderPdfPages, type Prisma, type Tx } from "@grid/db";
-import { cleanContent, cleanFields, defaultContent, textsIn, walk, type ElementShape } from "./content";
-import { genericElements } from "./elements/generic";
+import { fitSvg, shapeDataUrl, type DrawnArt } from "./art";
+import { cleanContent, cleanFields, defaultContent, resolveColour, textsIn, walk, type ElementShape } from "./content";
+import { genericElements, imageSource } from "./elements/generic";
 import { FOOTER_PLACEHOLDERS, SHARED_PLACEHOLDERS, fillText, unknownPlaceholders } from "./placeholders";
-import { pdfPageFor, TemplateDocument } from "./renderer";
-import { renderPdf, toHtml } from "./render";
+import { paletteFor, pdfPageFor, TemplateDocument, type Palette } from "./renderer";
+import { renderPdf, toHtml, type PdfArt } from "./render";
 import { themeFor } from "./service";
 import type { DocumentTypeParts, ElementDef, ElementMeta, FieldDef, FieldValues, PlaceholderValues, RenderTheme, TemplateContent } from "./types";
 
@@ -178,6 +179,8 @@ function imageIds(content: TemplateContent, parts: DocumentTypeParts): string[] 
       if (field.kind === "image" && typeof value === "string" && value && value !== "logo") ids.add(value);
     }
   });
+  // Page art's own pictures.
+  for (const art of content.page.art ?? []) if (art.kind === "picture" && art.image && art.image !== "logo") ids.add(art.image);
   return [...ids];
 }
 
@@ -241,10 +244,24 @@ export interface RenderRequest<Data> {
   generatedBy?: string | null;
 }
 
+const fitImage = (source: string | null, fit: string, place: string) => (source ? fitSvg(source, fit, place) : null);
+
+/** The template's page art with its pictures as data: URLs (shapes drawn in the template's colours). */
+function drawnArt(content: TemplateContent, theme: RenderTheme, palette: Palette): DrawnArt[] {
+  return (content.page.art ?? []).flatMap((art): DrawnArt[] => {
+    const src =
+      art.kind === "picture"
+        ? fitImage(imageSource(art.image, theme), art.fit, art.place)
+        : shapeDataUrl(art.kind, art.place, resolveColour(art.colour, palette) ?? palette.accent, resolveColour(art.colour2, palette) ?? "#f3f4f6");
+    if (!src) return [];
+    return [{ id: art.id, src, place: art.place, pages: art.pages, size: art.size, fit: art.kind === "picture" ? art.fit : "stretch", flip: art.flip, opacity: art.opacity, layer: art.layer }];
+  });
+}
+
 export interface Rendered {
   html: string;
   /** For renderPdf. */
-  pdf: { format: "A4" | "Letter"; landscape: boolean; marginsMm: [number, number, number, number]; footer: string; pageNumbers: boolean };
+  pdf: { format: "A4" | "Letter"; landscape: boolean; marginsMm: [number, number, number, number]; footer: string; pageNumbers: boolean; art?: PdfArt };
   title: string;
   /** Whether the template itself wants "Page x of y". */
   pageNumbers: boolean;
@@ -263,8 +280,11 @@ export async function renderDocument<Data>(request: RenderRequest<Data>): Promis
   const theme = await renderTheme(request.companyId, content, parts as DocumentTypeParts);
   const values = { ...(await sharedValues(request.companyId, theme, request.generatedBy ?? null)), ...parts.values(request.data) };
   const title = parts.title(request.data);
+  const palette = paletteFor(content, theme);
+  const art = drawnArt(content, theme, palette);
   const html = await toHtml(
     TemplateDocument({
+      art: request.format === "html" ? art : undefined,
       content: request.only === "after" ? { ...content, body: [] } : content,
       elements: elementsFor(parts as DocumentTypeParts) as ElementDef<Data>[],
       theme,
@@ -279,7 +299,7 @@ export async function renderDocument<Data>(request: RenderRequest<Data>): Promis
   );
   // The footer: the template's text, or the Branding footer, or the title.
   const footerText = fillText(content.footer.text || theme.footerText || title, { ...values, page: "{page}", pages: "{pages}" });
-  const pdf = pdfPageFor(content, footerText);
+  const pdf = pdfPageFor(content, footerText, request.only === "after" ? [] : art, palette);
   return { html, pdf: request.pageNumbers === false ? { ...pdf, pageNumbers: false } : pdf, title, pageNumbers: pdf.pageNumbers };
 }
 

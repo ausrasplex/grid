@@ -3,6 +3,7 @@
 // helpers (colours, contrast, walking the tree). Pure: the server, the
 // editor and the tests all use it.
 
+import { cleanArt } from "./art.ts";
 import type { Choice, ElementNode, FieldDef, FieldValues, RichDoc, RichMark, RichNode, StyleGroup, TemplateContent } from "./types.ts";
 
 const choices = (...pairs: [string, string][]): Choice[] => pairs.map(([value, label]) => ({ value, label }));
@@ -242,7 +243,7 @@ const NAME = /^[a-z][a-z0-9_]*$/;
 
 export function defaultContent(): TemplateContent {
   return {
-    page: { size: "A4", orientation: "portrait", margins: "normal", background: "" },
+    page: { size: "A4", orientation: "portrait", margins: "normal", background: "", art: [] },
     defaults: { fontFamily: "theme", fontSize: "base", textColor: "", accentColor: "", contentWidth: "full" },
     footer: { text: "", pageNumbers: true },
     body: [],
@@ -302,6 +303,7 @@ export function cleanContent(input: unknown, shapes: ElementShape[]): TemplateCo
       orientation: pick(page.orientation, PAGE_FIELDS.orientation, base.page.orientation),
       margins: pick(page.margins, PAGE_FIELDS.margins, base.page.margins),
       background: isColour(page.background) ? page.background : "",
+      art: cleanArt(page.art),
     },
     defaults: {
       fontFamily: pick(defaults.fontFamily, FONTS, "theme"),

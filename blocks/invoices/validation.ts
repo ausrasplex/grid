@@ -50,6 +50,8 @@ export const updateSchema = z
     dueDate: day.nullable(),
     notes: optText(5000),
     internalNotes: optText(5000),
+    /** The document template; null = the business's default. */
+    templateId: uuid.nullable().optional(),
     lines: z.array(lineSchema).max(1000),
   })
   .strict();

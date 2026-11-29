@@ -79,6 +79,7 @@ export function InvoicePage({ initial, canEdit, canSend }: { initial: InvoiceJso
     pricesIncludeTax: from.pricesIncludeTax,
     notes: from.notes ?? "",
     internalNotes: from.internalNotes ?? "",
+    templateId: from.templateId ?? "",
     lines: from.lines.map(
       (line): LineForm => ({ key: line.id, section: line.section ?? "", description: line.description, qty: String(line.qty), unit: line.unit, unitPrice: line.unitPrice.toFixed(2), taxCodeId: line.taxCodeId ?? "" }),
     ),
@@ -111,6 +112,7 @@ export function InvoicePage({ initial, canEdit, canSend }: { initial: InvoiceJso
         dueDate: form.dueDate || null,
         notes: form.notes,
         internalNotes: form.internalNotes,
+        templateId: form.templateId || null,
         lines: form.lines.map((line) => ({
           section: line.section || null,
           description: line.description,
@@ -209,6 +211,15 @@ export function InvoicePage({ initial, canEdit, canSend }: { initial: InvoiceJso
               <div className="flex flex-col gap-4">
                 <Field label="What's it for?" value={form.title} onChange={(event) => change({ title: event.target.value })} required />
                 <ClientPicker value={form.client} onChange={(client) => change({ client: client ? { id: client.id, name: client.label } : null, clientEmail: client?.email ?? client?.business?.email ?? null })} />
+                {invoice.templates.length > 0 && (
+                  <SelectField
+                    label="Template"
+                    value={form.templateId}
+                    onChange={(event) => change({ templateId: event.target.value })}
+                    options={[{ value: "", label: "The default" }, ...invoice.templates.map((template) => ({ value: template.id, label: template.isDefault ? `${template.name} (default)` : template.name }))]}
+                    hint="How the PDF looks. Design your own in Settings › Document templates."
+                  />
+                )}
                 <Field label="Due" type="date" value={form.dueDate} onChange={(event) => change({ dueDate: event.target.value })} hint="Left empty, it's the days to pay in Settings › Invoicing from the day it's approved." />
                 <label className="flex min-h-touch items-center justify-between gap-3 lg:max-w-2xl">
                   <span>

@@ -5,6 +5,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { FONT_SIZE_PT, FONT_STACKS, MARGINS_MM, resolveColour, styleFieldsFor, cleanFields } from "./content";
+import { artImages, marginsWithArt, pageSizeMm, type DrawnArt } from "./art";
 import { fillText, hasValue } from "./placeholders";
 import type { ElementDef, ElementNode, FieldValues, PlaceholderValues, RenderTheme, RichDoc, RichNode, TemplateContent } from "./types";
 
@@ -79,14 +80,17 @@ export function baseCss(content: TemplateContent, palette: Palette): string {
   const size = FONT_SIZE_PT[content.defaults.fontSize] ?? 10.5;
   const background = resolveColour(content.page.background, palette) ?? "#ffffff";
   const width = content.defaults.contentWidth === "full" ? "100%" : `${content.defaults.contentWidth}%`;
-  const [marginTop, marginRight, marginBottom, marginLeft] = MARGINS_MM[content.page.margins] ?? MARGINS_MM.normal!;
+  const [marginTop, marginRight, marginBottom, marginLeft] = marginsFor(content);
   return `
   :root { --accent: ${palette.accent}; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body { font-family: ${font}; font-size: ${size}pt; line-height: 1.45; color: ${palette.text}; background: ${background}; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .doc { width: ${width}; margin: 0 auto; }
-  .doc-preview { padding: ${marginTop}mm ${marginRight}mm ${marginBottom}mm ${marginLeft}mm; }
+  .doc-preview { padding: ${marginTop}mm ${marginRight}mm ${marginBottom}mm ${marginLeft}mm; position: relative; }
+  .doc-preview > .doc-body { position: relative; z-index: 1; }
+  .doc-preview > .art-behind { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .doc-preview > .art-front { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
   .el { position: relative; }
   .el a { color: var(--link-colour, ${palette.accent}); text-decoration: var(--link-line, underline); }
   .el p { margin: 0 0 0.5em; }
@@ -182,6 +186,8 @@ export interface DrawInput<Data> {
   after?: ReactNode;
   title: string;
   watermark?: string | null;
+  /** Page art with its pictures ready (drawn into the HTML; the PDF gets it from render.ts). */
+  art?: DrawnArt[];
 }
 
 /** The template's body, without the page around it (also used inside columns). */
@@ -237,16 +243,42 @@ export function TemplateDocument<Data>(input: DrawInput<Data>) {
       </head>
       <body>
         {input.watermark && <div className="watermark">{input.watermark}</div>}
-        <div className={input.format === "html" ? "doc doc-preview" : "doc"}>
-          <DrawNodes nodes={input.content.body} input={input} palette={palette} />
-          {input.after}
-        </div>
+        {input.format === "html" ? (
+          // Page art drawn into the page here; on the PDF it's laid under or over each page instead (render.ts).
+          <div className="doc doc-preview">
+            {!!input.art?.some((art) => art.layer !== "front") && <div className="art-behind" dangerouslySetInnerHTML={{ __html: artImages(input.art.filter((art) => art.layer !== "front")) }} />}
+            <div className="doc-body">
+              <DrawNodes nodes={input.content.body} input={input} palette={palette} />
+              {input.after}
+            </div>
+            {!!input.art?.some((art) => art.layer === "front") && <div className="art-front" dangerouslySetInnerHTML={{ __html: artImages(input.art.filter((art) => art.layer === "front")) }} />}
+          </div>
+        ) : (
+          <div className="doc">
+            <DrawNodes nodes={input.content.body} input={input} palette={palette} />
+            {input.after}
+          </div>
+        )}
       </body>
     </html>
   );
 }
 
-/** Puppeteer page settings for a template: size, margins and the footer. */
-export function pdfPageFor(content: TemplateContent, footerText: string) {
-  return { format: content.page.size, landscape: content.page.orientation === "landscape", marginsMm: MARGINS_MM[content.page.margins] ?? MARGINS_MM.normal!, footer: footerText, pageNumbers: content.footer.pageNumbers };
+/** The page margins, made deeper where page art keeps text clear of it. */
+export function marginsFor(content: TemplateContent): [number, number, number, number] {
+  return marginsWithArt(MARGINS_MM[content.page.margins] ?? MARGINS_MM.normal!, content.page.art ?? []);
+}
+
+/** Puppeteer page settings for a template: size, margins, the footer and its page art. */
+export function pdfPageFor(content: TemplateContent, footerText: string, art: DrawnArt[] = [], palette?: Palette) {
+  return {
+    format: content.page.size,
+    landscape: content.page.orientation === "landscape",
+    marginsMm: marginsFor(content),
+    footer: footerText,
+    pageNumbers: content.footer.pageNumbers,
+    ...(art.length
+      ? { art: { page: pageSizeMm(content.page.size, content.page.orientation), background: (palette && resolveColour(content.page.background, palette)) || "#ffffff", items: art } }
+      : {}),
+  };
 }

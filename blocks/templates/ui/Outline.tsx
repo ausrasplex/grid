@@ -29,6 +29,7 @@ import {
   GripVertical,
   Heading,
   Image,
+  Landmark,
   ListPlus,
   MessageSquareText,
   Minus,
@@ -44,6 +45,7 @@ import {
   Sigma,
   Signature,
   Square,
+  StickyNote,
   Table,
   UserRound,
   type LucideIcon,
@@ -54,6 +56,8 @@ import { ROOT, flatten } from "./tree";
 
 const ICONS: Record<string, LucideIcon> = {
   Briefcase,
+  Landmark,
+  StickyNote,
   Building2,
   Columns3,
   Heading,
