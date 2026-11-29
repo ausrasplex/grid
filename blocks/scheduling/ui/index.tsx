@@ -1,11 +1,11 @@
 // Scheduling pages and panels (docs/scheduling-block.md):
 //   /schedule            the agenda and "To be booked"
 //   /schedule/settings   Settings › Scheduling & time off
-// Panels: the job page's Visits (job.top), and Home's "Today" card (home.top).
+// Panels: the job page's Visits (job.top) and rows in Home's Needs attention; the Today widget on Home.
 import { can, notFound } from "@grid/core";
 import { myTimeOff } from "@grid/block-companies";
 import type { JobTopPanelProps } from "@grid/block-projects";
-import { AttentionRow, Section, cn, type BlockPages, type BlockPanels, rowLines } from "@grid/ui";
+import { AttentionRow, WidgetCard, cn, type BlockHomeWidgets, type BlockPages, type BlockPanels, rowLines } from "@grid/ui";
 import { agenda, businessSettings, getSettings, jobVisits, toBeBooked, today as todaysVisits } from "../service";
 import { addDays, localDay } from "../times";
 import { timeWords } from "../words";
@@ -53,31 +53,7 @@ export const panels: BlockPanels = {
       />
     );
   },
-  // Home (Grid look): today's visits, when there are any.
-  "home.top": async ({ ctx }) => {
-    if (!ctx.companyId || !can(ctx, "scheduling.view")) return null;
-    const today = await todaysVisits(ctx);
-    const open = today.visits.filter((visit) => visit.status === "BOOKED");
-    if (!open.length) return null;
-    return (
-      <Section title="Today" description={`${open.length} visit${open.length === 1 ? "" : "s"} booked`} flush>
-        <ul className={rowLines}>
-          {open.map((visit) => (
-            <li key={visit.id}>
-              <a href={`/jobs/${visit.job.id}`} className={cn("flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted sm:px-6", visit.isTentative && "opacity-70")}>
-                <span className="w-16 shrink-0 text-sm font-semibold tabular-nums">{visit.isAllDay ? "All day" : timeWords(visit.startTime)}</span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-semibold">{visit.job.name}</span>
-                  <span className="truncate text-sm text-muted-foreground">{[visit.label, visit.job.suburb, visit.isTentative ? "Tentative" : null].filter(Boolean).join(" · ") || "Visit"}</span>
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </Section>
-    );
-  },
-  // Home (Soft look's Needs attention): visits still tentative this week, and won jobs with nothing booked.
+  // Home's Needs attention widget: visits still tentative this week, and won jobs with nothing booked.
   // (Its three tiles are already taken by jobs, quotes and tickets.)
   "home.attention": async ({ ctx }) => {
     if (!ctx.companyId || !can(ctx, "scheduling.view")) return null;
@@ -107,6 +83,39 @@ export const panels: BlockPanels = {
           />
         )}
       </>
+    );
+  },
+};
+
+// Home widgets (docs/home-widgets.md).
+export const homeWidgets: BlockHomeWidgets = {
+  // Today's visits still to do.
+  "scheduling.today": async ({ ctx, look, title }) => {
+    const today = await todaysVisits(ctx);
+    const open = today.visits.filter((visit) => visit.status === "BOOKED");
+    return (
+      <WidgetCard
+        look={look}
+        title={title}
+        subtitle={open.length ? `${open.length} visit${open.length === 1 ? "" : "s"} booked` : undefined}
+        href="/schedule"
+        linkLabel="Schedule"
+        empty={open.length ? null : "No visits today."}
+      >
+        <ul className={rowLines}>
+          {open.map((visit) => (
+            <li key={visit.id}>
+              <a href={`/jobs/${visit.job.id}`} className={cn("flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted sm:px-6", visit.isTentative && "opacity-70")}>
+                <span className="w-16 shrink-0 text-sm font-semibold tabular-nums">{visit.isAllDay ? "All day" : timeWords(visit.startTime)}</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate font-semibold">{visit.job.name}</span>
+                  <span className="truncate text-sm text-muted-foreground">{[visit.label, visit.job.suburb, visit.isTentative ? "Tentative" : null].filter(Boolean).join(" · ") || "Visit"}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </WidgetCard>
     );
   },
 };

@@ -9,8 +9,9 @@
  * follow the device. Built for site conditions: strong contrast in
  * sunlight, 44px+ touch targets, 16px+ inputs (stops iOS zooming).
  *
- * Soft (data-theme="soft" | "soft-dark" | "soft-system", data-look="soft")
- * is a trial look: see packages/ui/src/lib/themes.ts.
+ * Every built-in theme now uses the Soft look (data-look="soft": shapes,
+ * font, sidebar and Home); Grid and Grid light are the Soft look in Grid's
+ * colours. See packages/ui/src/lib/themes.ts.
  *
  * Never hardcode colours in blocks: use the tokens, so every theme works.
  */
@@ -49,13 +50,15 @@
   --nav-active: var(--primary);
   --dock: var(--card); /* phone bottom bar */
 
-  /* Soft look's Home hero card and its three tiles (unused by the Grid look). */
-  --hero: var(--card);
+  /* Home's hero card and its three tiles (the Grid themes use the Soft look,
+     Nov 2026): the hero is the yellow-tinted highlight, the tiles are
+     hi-vis yellow, Grid's done green and Grid's info blue. */
+  --hero: oklch(0.31 0.06 95);
   --hero-foreground: var(--foreground);
-  --tile-1: var(--muted);
-  --tile-2: var(--muted);
-  --tile-3: var(--muted);
-  --tile-foreground: var(--foreground);
+  --tile-1: oklch(0.87 0.17 95);
+  --tile-2: oklch(0.8 0.15 150);
+  --tile-3: oklch(0.8 0.1 240);
+  --tile-foreground: oklch(0.18 0.03 95);
   --radius-button: calc(var(--radius) - 4px);
 
   /* Corner sizes (rounded-sm … rounded-2xl). Worked out from --radius here;
@@ -95,6 +98,16 @@
   --warning: oklch(0.7 0.15 75);
   --info: oklch(0.55 0.15 250);
   --nav-foreground: oklch(0.42 0.015 260);
+}
+/* Grid light's Home: a graphite hero card (Grid dark's cards) with the
+   same yellow, green and blue tiles. Not on paper. */
+:root[data-theme="light"] {
+  --hero: oklch(0.21 0.006 250);
+  --hero-foreground: oklch(0.96 0.003 90);
+  --tile-1: oklch(0.87 0.17 95);
+  --tile-2: oklch(0.8 0.15 150);
+  --tile-3: oklch(0.8 0.1 240);
+  --tile-foreground: oklch(0.18 0.03 95);
 }
 /* ---------- Soft look (Settings › Profile › Appearance) ----------
  * Folio's "Lilac" theme, values copied from Folio's docs/SPEC.md
@@ -263,6 +276,8 @@
     --warning: oklch(0.7 0.15 75);
     --info: oklch(0.55 0.15 250);
     --nav-foreground: oklch(0.42 0.015 260);
+    --hero: oklch(0.21 0.006 250);
+    --hero-foreground: oklch(0.96 0.003 90);
   }
 }
 

@@ -4,9 +4,10 @@
 
 import "server-only";
 import { BlockRegistry, configureApp, type AppServices } from "@grid/core";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { RequestContext } from "@grid/core";
-import type { BlockPages, BlockPanels, PublicPages } from "@grid/ui";
+import type { BlockHomeWidgets, BlockPages, BlockPanels, HomeWidgetProps, PublicPages } from "@grid/ui";
+import type { HomeWidgetToDraw } from "@grid/block-home";
 import { db, setAuditOrigin } from "@grid/db";
 import { requestOrigin } from "@/lib/request-origin";
 
@@ -29,10 +30,11 @@ import documents from "@grid/block-documents/block";
 import signoffs from "@grid/block-signoffs/block";
 import checklists from "@grid/block-checklists/block";
 import scheduling from "@grid/block-scheduling/block";
+import home from "@grid/block-home/block";
 import handover from "@grid/block-handover/block";
 import assets from "@grid/block-assets/block";
 
-const definitions = [users, companies, themes, clients, materials, credentials, sites, projects, plans, markups, photos, templates, signatures, quotes, kits, documents, signoffs, checklists, handover, assets, scheduling];
+const definitions = [users, companies, themes, clients, materials, credentials, sites, projects, plans, markups, photos, templates, signatures, quotes, kits, documents, signoffs, checklists, handover, assets, scheduling, home];
 
 /** Lazy page loaders, keyed by block id. */
 export const blockPages: Record<string, () => Promise<BlockPages>> = {
@@ -81,6 +83,47 @@ export const blockPanels: Record<string, () => Promise<BlockPanels>> = {
   handover: async () => (await import("@grid/block-handover/ui")).panels,
   assets: async () => (await import("@grid/block-assets/ui")).panels,
 };
+
+/** Lazy Home widget loaders (docs/home-widgets.md), keyed by block id. */
+export const blockHomeWidgets: Record<string, () => Promise<BlockHomeWidgets>> = {
+  home: async () => (await import("@grid/block-home/ui")).homeWidgets,
+  projects: async () => (await import("@grid/block-projects/ui")).homeWidgets,
+  scheduling: async () => (await import("@grid/block-scheduling/ui")).homeWidgets,
+  quotes: async () => (await import("@grid/block-quotes/ui")).homeWidgets,
+  credentials: async () => (await import("@grid/block-credentials/ui")).homeWidgets,
+  assets: async () => (await import("@grid/block-assets/ui")).homeWidgets,
+};
+
+/**
+ * Draws Home's widgets, in order. Each runs on its own: one failing shows
+ * "Couldn't load this widget" and goes in the log, and the rest of Home
+ * still works. Who may see what was already checked (homeLayout).
+ */
+export async function drawHomeWidgets(
+  ctx: RequestContext,
+  widgets: HomeWidgetToDraw[],
+  look: HomeWidgetProps["look"],
+): Promise<{ widget: HomeWidgetToDraw; node: ReactNode | null }[]> {
+  const widgetKeysOnHome = new Set(widgets.map((widget) => widget.widgetKey));
+  const panels = async (slot: string) => (await resolvePanels(ctx, slot, {})).map((panel) => <Fragment key={panel.blockId}>{panel.node}</Fragment>);
+  return Promise.all(
+    widgets.map(async (widget) => {
+      const load = blockHomeWidgets[widget.blockId];
+      const Widget = load ? (await load())[widget.widgetKey] : undefined;
+      if (!Widget) {
+        console.error(`[home] no drawing for widget "${widget.widgetKey}" (add it to the Block's ui homeWidgets and blockHomeWidgets)`);
+        return { widget, node: null };
+      }
+      const node = await Promise.resolve(
+        Widget({ ctx, placementId: widget.placementId, title: widget.title, settings: widget.settings, companySettings: widget.companySettings, size: widget.size, look, widgetKeysOnHome, panels }),
+      ).catch((error: unknown) => {
+        console.error(`[home] widget "${widget.widgetKey}" failed`, error);
+        return null;
+      });
+      return { widget, node };
+    }),
+  );
+}
 
 /** Renders the panels every switched-on block offers for a slot, in block order. */
 export async function renderPanels(ctx: RequestContext, slot: string, props: Record<string, unknown>): Promise<ReactNode[]> {

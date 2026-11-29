@@ -1,0 +1,25 @@
+{
+  "name": "@grid/block-home",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./block": "./block.ts",
+    "./layout": "./layout.ts",
+    "./ui": "./ui/index.tsx"
+  },
+  "dependencies": {
+    "@grid/core": "workspace:*",
+    "@grid/db": "workspace:*",
+    "@grid/ui": "workspace:*",
+    "zod": "^4"
+  },
+  "peerDependencies": {
+    "react": "^19",
+    "next": "^16"
+  },
+  "devDependencies": {
+    "next": "^16"
+  }
+}

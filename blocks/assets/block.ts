@@ -33,6 +33,17 @@ export default defineBlock({
     { id: "assets.categories", slot: "settings.company", label: "Asset categories", icon: "wrench", href: "/assets/categories", permission: "assets.manage", order: 58 },
   ],
   routes: async () => (await import("./routes")).routes,
+  homeWidgets: [
+    {
+      id: "assets.attention",
+      name: "Tools and gear",
+      description: "Gear that needs something done: faults, lost, tests due and things not seen lately. (Needs attention shows these too.)",
+      icon: "wrench",
+      permission: "assets.view",
+      sizes: ["normal", "wide"],
+      defaultSize: "normal",
+    },
+  ],
   fileAccess: async () => (await import("./service")).canReadAssetFile,
   // A scanned barcode linked to an asset, or a tag code typed in (the one scanner, docs/navigation.md §7a).
   scanLookup: async () => (await import("./service")).scanLookup,
