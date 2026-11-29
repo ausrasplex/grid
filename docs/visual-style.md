@@ -77,13 +77,15 @@ Each person picks a theme in **Settings › Profile › Appearance** (`User.sett
 
 | Theme | Colours | Look |
 |---|---|---|
-| Grid (default) | concept C: dark graphite, hi-vis yellow | grid |
-| Grid light | concept A palette (light, safety orange) | grid |
+| Grid (default) | concept C: dark graphite, hi-vis yellow; Home card in the yellow-tinted highlight, tiles hi-vis yellow, done green and info blue | soft |
+| Grid light | concept A palette (light, safety orange); graphite Home card with the same yellow, green and blue tiles | soft |
 | Soft | light grey page, white cards, dark navy buttons and hero card, pastel lavender, peach and lime tiles | soft |
 | Soft dark | the same on deep navy, lavender buttons | soft |
 | Soft, match my device | Soft by day, Soft dark when the device is dark | soft |
 
-**The Soft look is a trial (decided Nov 2026, modelled on the owner's Folio app).** Same screens and structure; what changes with `data-look="soft"`:
+**Grid on the Soft look (decided Nov 2026):** Grid and Grid light were recreated on the Soft look: same shapes, font, sidebar, phone bar and Home as Soft, only the colours are Grid's (`styles.css`: `:root` and `data-theme="light"`). The older Grid look stays only for themes people make with look "grid".
+
+**The Soft look (decided Nov 2026, modelled on the owner's Folio app).** Same screens and structure; what changes with `data-look="soft"`:
 
 **Matched to Docket (Nov 2026):** the Soft shell and shapes are copied from the owner's Docket app (`docket/app/globals.css`, `docket/components/shell`). Where this list and Docket differ, Docket wins.
 

@@ -153,8 +153,8 @@ export function ShareMyContact() {
 
 /** Small colour samples for each theme's card: page, card, main colour, tiles. */
 const SWATCHES: Record<ThemeId, string[]> = {
-  grid: ["#15171b", "#1f2228", "#f5d90a"],
-  "grid-light": ["#f6f7f9", "#ffffff", "#c2410c"],
+  grid: ["#15171b", "#3a3004", "#f7d22a", "#6ed889", "#80c7f8"],
+  "grid-light": ["#f6f7f9", "#16191b", "#f7d22a", "#6ed889", "#80c7f8"],
   soft: ["#f5f5f8", "#2b2a4c", "#b9a8f5", "#fbd8ae", "#e6f548"],
   "soft-dark": ["#14131f", "#2d2b52", "#b9a8f5", "#fbd8ae", "#e6f548"],
   "soft-system": ["#f5f5f8", "#14131f", "#b9a8f5", "#fbd8ae", "#e6f548"],
