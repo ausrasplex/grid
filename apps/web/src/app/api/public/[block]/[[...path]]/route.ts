@@ -54,6 +54,7 @@ async function handle(request: NextRequest, { params }: Params) {
       bytes,
       ip: requestIp(request),
       userAgent: (request.headers.get("user-agent") ?? "").slice(0, 400),
+      cookie: (name) => request.cookies.get(name)?.value,
     });
     if (result instanceof Response) return result;
     return NextResponse.json(result ?? null, { headers: { "cache-control": "no-store" } });

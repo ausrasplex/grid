@@ -4,8 +4,8 @@
 // Expired and expiring ones come first. Tap one for its photos and details.
 
 import { useRef, useState } from "react";
-import { Camera, Plus, Trash2 } from "lucide-react";
-import { ActionButton, Alert, Badge, Button, EmptyState, Field, FormActions, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, api, cn, useAction } from "@grid/ui";
+import { Camera, Link2, Plus, Trash2 } from "lucide-react";
+import { ActionButton, Alert, Badge, Button, buttonVariants, EmptyState, Field, FormActions, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, api, cn, useAction } from "@grid/ui";
 import { TICKET_TYPES, expiryWords, type TicketStatus } from "../types";
 
 export interface TicketJson {
@@ -56,8 +56,17 @@ export function Tickets({ initial }: { initial: TicketJson[] }) {
       <PageHeader
         title="Wallet"
         meta={tickets.length ? [`${tickets.length} saved`, expired ? `${expired} expired` : null, soon ? `${soon} expiring soon` : null].filter(Boolean).join(" · ") : undefined}
-        subtitle="Your tickets, licences and cards. Yours, not the business's: only you can see them. Grid emails you before one runs out."
-        actions={<ActionButton icon={<Plus />} label="Add" onClick={() => setEditing("new")} />}
+        subtitle="Your tickets, licences and cards. Yours, not the business's: only you can see them, unless you share a link. Grid emails you before one runs out."
+        actions={
+          <>
+            {tickets.length > 0 && (
+              <a href="/wallet/share" className={cn(buttonVariants({ variant: "outline" }), "size-touch px-0 sm:w-auto sm:px-4")} aria-label="Share">
+                <Link2 /> <span className="hidden sm:inline">Share</span>
+              </a>
+            )}
+            <ActionButton icon={<Plus />} label="Add" onClick={() => setEditing("new")} />
+          </>
+        }
       />
       <Stack>
         {tickets.length === 0 ? (

@@ -38,6 +38,7 @@ const config: NextConfig = {
       { source: "/q/:token", destination: "/p/quotes/q/:token" },
       { source: "/s/:token", destination: "/p/plans/s/:token" },
       { source: "/h/:token", destination: "/p/handover/h/:token" },
+      { source: "/w/:token", destination: "/p/credentials/w/:token" },
       { source: "/verify", destination: "/p/signatures/verify" },
       // Settings › Brands is drawn by the Materials Block (docs/materials-block.md "Brands page").
       { source: "/brands", destination: "/materials/brands" },
@@ -71,6 +72,7 @@ const config: NextConfig = {
       { source: "/q/:path*", headers: privateHeaders },
       { source: "/s/:path*", headers: privateHeaders },
       { source: "/h/:path*", headers: privateHeaders },
+      { source: "/w/:path*", headers: privateHeaders },
       { source: "/p/:path*", headers: privateHeaders },
       { source: "/verify/:path*", headers: privateHeaders },
       { source: "/api/public/:path*", headers: privateHeaders },
