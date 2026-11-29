@@ -1,6 +1,7 @@
 // The quote templates every business starts with (docs/quotations-block.md
 // §6a "Starter templates"). Quick quote is the layout quotes always had.
 
+import { newArt } from "@grid/block-templates/art";
 import { richFromText } from "@grid/block-templates/content";
 import type { ElementNode, Starter, TemplateContent } from "@grid/block-templates/types";
 
@@ -9,8 +10,8 @@ const element = (id: string, type: string, options: ElementNode["options"] = {},
 
 const box = { borderWidth: 0.75, borderColor: "#e5e7eb", borderRadius: 6, paddingTop: 8, paddingRight: 10, paddingBottom: 8, paddingLeft: 10, spaceBelow: 0 };
 
-const page = (body: Draft[], overrides: Partial<TemplateContent["defaults"]> = {}): TemplateContent => ({
-  page: { size: "A4", orientation: "portrait", margins: "normal", background: "" },
+const page = (body: Draft[], overrides: Partial<TemplateContent["defaults"]> = {}, art: TemplateContent["page"]["art"] = []): TemplateContent => ({
+  page: { size: "A4", orientation: "portrait", margins: "normal", background: "", art },
   defaults: { fontFamily: "theme", fontSize: "base", textColor: "", accentColor: "", contentWidth: "full", ...overrides },
   footer: { text: "", pageNumbers: true },
   body: body as ElementNode[],
@@ -90,6 +91,29 @@ export const quoteStarters: Starter[] = [
         element("sign", "signature", { people: "2", firstLabel: "For {client_business_name|the client}", secondLabel: "For {company_name}", lines: ["name", "position", "signature", "date"] }, { spaceAbove: 16 }),
       ],
       { fontFamily: "sans", fontSize: "sm" },
+    ),
+  },
+  {
+    key: "waves",
+    name: "Waves",
+    description: "Modern, with waves across the top and bottom in your colour. Change them under Page › Page art.",
+    content: page(
+      [
+        element("header", "header", { meta: META }, { spaceBelow: 18 }),
+        element("boxes", "columns", { count: "2", gap: 16 }, { spaceBelow: 0 }, [
+          [element("client", "quotes.preparedFor", {}, { ...box, backgroundColor: "theme:light", borderWidth: 0 })],
+          [element("job", "quotes.job", {}, { ...box, backgroundColor: "theme:light", borderWidth: 0 })],
+        ]),
+        element("intro", "quotes.intro", {}, { spaceAbove: 16, spaceBelow: 0 }),
+        element("lines", "quotes.lineItems", { rows: "striped" }, { spaceBelow: 0 }),
+        element("extras", "quotes.options", { rows: "striped" }, { spaceBelow: 0 }),
+        element("totals", "quotes.totals", { highlight: "band" }, { spaceBelow: 0 }),
+        element("terms", "quotes.terms", {}, { spaceBelow: 0 }),
+        element("termsFile", "quotes.termsFile", {}, { spaceAbove: 8, spaceBelow: 0 }),
+        element("accept", "quotes.acceptance", {}, { ...box, spaceAbove: 20 }),
+      ],
+      {},
+      [newArt("art-top", { kind: "waves", size: 30 }), newArt("art-bottom", { place: "bottom", size: 16, flip: "horizontal", opacity: 30 })],
     ),
   },
 ];

@@ -83,6 +83,8 @@ export interface TemplateContent {
     margins: "narrow" | "normal" | "wide";
     /** "" = white. */
     background: string;
+    /** Pictures and shapes pinned to the page's edges or behind it: waves, bands (art.ts). */
+    art: PageArt[];
   };
   defaults: {
     /** "theme" = the business's font (Sans for now). */
@@ -101,6 +103,38 @@ export interface TemplateContent {
     pageNumbers: boolean;
   };
   body: ElementNode[];
+}
+
+// ---------------------------------------------------------------------
+// Page art (docs/templates-block.md "Page art"): pictures and shapes on the
+// page itself, out to the edge of the paper, behind or in front of the content.
+// ---------------------------------------------------------------------
+
+export interface PageArt {
+  id: string;
+  /** "picture" (an upload or the logo) or one of the shapes drawn in code: "wave", "waves", "curve", "slant". */
+  kind: string;
+  /** A picture's StoredFile id or "logo". */
+  image: string;
+  /** The shape's colours ("theme:accent", "#0ea5e9"); the second is the back wave of "waves". */
+  colour: string;
+  colour2: string;
+  /** "top" | "bottom" | "left" | "right" | "full" (the whole page). */
+  place: string;
+  /** "all" | "first" | "notFirst" | "last". */
+  pages: string;
+  /** How far it reaches in from its edge, mm (ignored for the whole page). */
+  size: number;
+  /** "stretch" | "cover" | "contain". */
+  fit: string;
+  /** "none" | "horizontal" | "vertical" | "both". */
+  flip: string;
+  /** 10–100 %. */
+  opacity: number;
+  /** "behind" the content, or "front" (over it). */
+  layer: string;
+  /** Make the page's margin at least this deep, so text doesn't run under it. */
+  keepClear: boolean;
 }
 
 // ---------------------------------------------------------------------

@@ -9,6 +9,7 @@ import { mkdir, readdir, rename, stat, unlink, writeFile } from "node:fs/promise
 import path from "node:path";
 import sharp from "sharp";
 import type { Tx } from "./client";
+import { isSvg, svgProblem } from "./svg.ts";
 import type { Prisma } from "./generated/client";
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
@@ -120,14 +121,20 @@ export async function saveImageUpload(
   input: { companyId: string; userId: string; data: Buffer; name?: string | null },
 ) {
   if (input.data.length > MAX_UPLOAD_BYTES) throw new UploadError("That file is too big (25 MB at most)");
+  // SVG drawings (template art): only plain ones (svg.ts).
+  const svg = isSvg(input.data);
+  if (svg) {
+    const problem = svgProblem(input.data.toString("utf8"));
+    if (problem) throw new UploadError(`That SVG can't be used: ${problem}. Export it again as a plain SVG, or as a PNG.`);
+  }
   let meta: sharp.Metadata;
   try {
     meta = await sharp(input.data).metadata();
   } catch {
     throw new UploadError("That doesn't look like a photo");
   }
-  const mime = meta.format ? IMAGE_TYPES[meta.format] : undefined;
-  if (!mime) throw new UploadError("Photos need to be JPEG, PNG or WebP");
+  const mime = svg && meta.format === "svg" ? "image/svg+xml" : meta.format ? IMAGE_TYPES[meta.format] : undefined;
+  if (!mime) throw new UploadError("Pictures need to be JPEG, PNG, WebP or SVG");
 
   const id = randomUUID();
   const now = new Date();
@@ -139,7 +146,8 @@ export async function saveImageUpload(
   // .rotate() applies the camera's orientation, so copies are upright.
   const variants: Record<string, VariantInfo> = {};
   for (const [name, edge, quality] of [["thumb", 480, 70], ["display", 2048, 82]] as const) {
-    const { data, info } = await sharp(input.data)
+    // An SVG's see-through parts go white in its JPEG copies (not black).
+    const { data, info } = await (svg ? sharp(input.data, { density: 150 }).flatten({ background: "#ffffff" }) : sharp(input.data))
       .rotate()
       .resize({ width: edge, height: edge, fit: "inside", withoutEnlargement: true })
       .jpeg({ quality, mozjpeg: true })

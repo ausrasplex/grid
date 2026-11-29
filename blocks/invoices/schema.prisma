@@ -62,6 +62,8 @@ model Invoice {
   notes            String?
   /// Never on the PDF.
   internalNotes    String?
+  /// The document template (templates Block) to draw it with; empty = the business's default.
+  templateId       String?
   /// Everything the PDF shows, frozen when approved (InvoiceSnapshot, snapshot.ts).
   snapshot         Json?
   pdfFileId        String?

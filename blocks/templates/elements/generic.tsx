@@ -165,7 +165,7 @@ export const genericElements: ElementDef[] = [
     type: "image",
     label: "Picture",
     group: "Media",
-    description: "Your logo or a picture you upload",
+    description: "Your logo or a picture you upload (PNG, JPEG, WebP or SVG)",
     icon: "Image",
     styleGroups: [...BOX_STYLE],
     fields: [

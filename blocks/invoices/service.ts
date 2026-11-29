@@ -11,8 +11,10 @@ import { getClient, quoteDetails } from "@grid/block-clients";
 import { acceptedQuotesForJob, formatMoney, taxSettings } from "@grid/block-quotes";
 import { formatNumber, invoiceTotals, isoDay, isOverdue, paymentStatus, type InvoiceSnapshot } from "./maths";
 import type { ApproveInput, LineInput, PaymentInput, SettingsInput, UpdateInput } from "./validation";
+import type { InvoiceDocData } from "./doc/values";
 
 const MOD = "invoices";
+const DOC_TYPE = "invoices.invoice";
 const DAY = 86_400_000;
 const cents = (amount: Prisma.Decimal | number | null | undefined) => (amount == null ? 0 : Math.round(Number(amount) * 100));
 const dollars = (value: number) => Math.round(value) / 100;
@@ -259,12 +261,14 @@ export async function invoicesForJob(ctx: RequestContext, projectId: string) {
 export async function getInvoice(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);
   const invoice = await ownInvoice(db, companyId, id);
-  const [{ settings: tax, codes }, settings, events, client, job] = await Promise.all([
+  const { templateChoices } = await import("@grid/block-templates/documents");
+  const [{ settings: tax, codes }, settings, events, client, job, templates] = await Promise.all([
     taxCodesFor(companyId),
     settingsFor(companyId),
     db.invoiceEvent.findMany({ where: { invoiceId: id }, orderBy: { at: "desc" }, take: 50 }),
     invoice.clientId ? getClient(ctx, invoice.clientId) : null,
     invoice.projectId ? db.project.findUnique({ where: { id: invoice.projectId }, select: { id: true, name: true, references: true } }) : null,
+    invoice.status === "DRAFT" ? templateChoices(companyId, DOC_TYPE).catch(() => []) : [],
   ]);
   const people = await db.user.findMany({ where: { id: { in: [...new Set(events.map((event) => event.byUserId).filter((value): value is string => !!value))] } }, select: { id: true, name: true } });
   const personName = new Map(people.map((person) => [person.id, person.name]));
@@ -285,6 +289,10 @@ export async function getInvoice(ctx: RequestContext, id: string) {
     overdue: isOverdue(invoice.dueDate, invoice.status),
     notes: invoice.notes,
     internalNotes: invoice.internalNotes,
+    templateId: invoice.templateId,
+    /** Templates to pick from (drafts only); the default first. */
+    templates,
+    templateName: (invoice.snapshot as unknown as InvoiceSnapshot | null)?.templateName ?? null,
     client: client ? { id: client.id, name: client.label, email: client.email ?? client.business?.email ?? null } : null,
     job: job ? { id: job.id, name: job.name, number: (job.references as { label: string; value: string }[] | null)?.find((reference) => reference.label === "Job no.")?.value ?? null } : null,
     lines: invoice.lines.map((line) => ({
@@ -329,6 +337,7 @@ export async function updateDraft(ctx: RequestContext, id: string, input: Update
   const companyId = requireCompany(ctx);
   const { codes } = await taxCodesFor(companyId);
   if (input.clientId && !(await getClient(ctx, input.clientId))) throw badRequest("That client isn't on your list");
+  if (input.templateId && !(await db.docTemplate.count({ where: { id: input.templateId, companyId, docType: DOC_TYPE, deletedAt: null } }))) throw badRequest("That template isn't there any more: pick another");
   const lines = input.lines.map((line: LineInput, index) => {
     const code = line.taxCodeId ? codes.find((candidate) => candidate.id === line.taxCodeId) : null;
     if (line.taxCodeId && !code) throw badRequest("That tax rate has been removed: pick another");
@@ -342,7 +351,16 @@ export async function updateDraft(ctx: RequestContext, id: string, input: Update
     const total = invoiceTotals(lines.map((line) => ({ qty: line.qty, unitCents: Math.round(line.unitPrice * 100), taxLabel: line.taxLabel, taxRate: line.taxRate })), input.pricesIncludeTax).totalCents;
     await tx.invoice.update({
       where: { id },
-      data: { title: input.title, clientId: input.clientId, pricesIncludeTax: input.pricesIncludeTax, dueDate: input.dueDate ? dayStart(input.dueDate) : null, notes: input.notes, internalNotes: input.internalNotes, totalCents: total },
+      data: {
+        title: input.title,
+        clientId: input.clientId,
+        pricesIncludeTax: input.pricesIncludeTax,
+        dueDate: input.dueDate ? dayStart(input.dueDate) : null,
+        notes: input.notes,
+        internalNotes: input.internalNotes,
+        ...(input.templateId !== undefined ? { templateId: input.templateId } : {}),
+        totalCents: total,
+      },
     });
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: invoice.projectId, entityType: "Invoice", entityId: id, action: "updated", diff: { title: input.title, lines: lines.length, totalCents: total } });
   });
@@ -376,6 +394,7 @@ async function buildSnapshot(companyId: string, invoice: InvoiceRow, userId: str
     invoice.projectId ? getProject(ctx, invoice.projectId).catch(() => null) : null,
   ]);
   const quotes = invoice.quoteIds.length ? await db.quote.findMany({ where: { companyId, id: { in: invoice.quoteIds } }, select: { number: true } }) : [];
+  const template = await templateFor(companyId, invoice.templateId);
   const lines = mathLines(invoice.lines);
   const totals = invoiceTotals(lines, invoice.pricesIncludeTax);
   return {
@@ -409,16 +428,47 @@ async function buildSnapshot(companyId: string, invoice: InvoiceRow, userId: str
     paymentDetails: settings.paymentDetails,
     footerNote: settings.footerNote,
     preparedBy: { name: user?.name ?? "", email: user?.email ?? "" },
+    templateVersionId: template?.versionId ?? null,
+    templateName: template?.name ?? null,
   };
 }
 
-/** The PDF, drawn with the built-in layout (document.tsx; lazily, it pulls in react-dom/server). */
+/** The template an invoice is drawn with: its own choice, else the business's default (null if templates can't be read). */
+async function templateFor(companyId: string, templateId: string | null) {
+  const { chooseTemplate } = await import("@grid/block-templates/documents");
+  return chooseTemplate(companyId, DOC_TYPE, [templateId]).catch((error: unknown) => (console.error("[invoices] no template", error), null));
+}
+
+/**
+ * The PDF: drawn with the template version it was approved with (Settings ›
+ * Document templates), or the built-in layout for invoices from before
+ * templates (document.tsx). Both load lazily: they pull in react-dom/server.
+ */
 export async function renderInvoicePdf(companyId: string, snapshot: InvoiceSnapshot, draft: boolean): Promise<Buffer> {
-  const [{ themeFor, renderPdf, toHtml }, { createElement }, { InvoiceDocument }] = await Promise.all([import("@grid/block-templates"), import("react"), import("./document")]);
+  const [{ themeFor, renderPdf, toHtml }, { createElement }] = await Promise.all([import("@grid/block-templates"), import("react")]);
   const theme = await themeFor(companyId);
+  if (snapshot.templateVersionId) {
+    const { renderDocumentPdf, templateVersion } = await import("@grid/block-templates/documents");
+    if (await templateVersion(companyId, snapshot.templateVersionId)) {
+      const data: InvoiceDocData = { snapshot, draft, businessEmail: theme.email, businessPhone: theme.phone };
+      return renderDocumentPdf({ companyId, docType: DOC_TYPE, template: { versionId: snapshot.templateVersionId }, data, generatedBy: snapshot.preparedBy.name || null });
+    }
+  }
+  const { InvoiceDocument } = await import("./document");
   return renderPdf(await toHtml(createElement(InvoiceDocument, { theme, snapshot, draft })), {
     footer: theme.footerText ?? `${snapshot.documentTitle}${snapshot.number ? ` ${snapshot.number}` : ""}`,
   });
+}
+
+/** An invoice for the template editor's preview: as approved, or the draft as it stands. */
+export async function previewData(ctx: RequestContext, id: string): Promise<InvoiceDocData> {
+  const companyId = requireCompany(ctx);
+  const invoice = await ownInvoice(db, companyId, id);
+  const { themeFor } = await import("@grid/block-templates");
+  const theme = await themeFor(companyId);
+  const frozen = invoice.snapshot as unknown as InvoiceSnapshot | null;
+  const snapshot = frozen ?? (await buildSnapshot(companyId, invoice, ctx.userId, null, new Date()));
+  return { snapshot, draft: invoice.status === "DRAFT", businessEmail: theme.email, businessPhone: theme.phone };
 }
 
 /**
@@ -652,6 +702,7 @@ export async function voidInvoice(ctx: RequestContext, id: string, input: { reas
         dueDate: invoice.dueDate,
         notes: invoice.notes,
         internalNotes: invoice.internalNotes,
+        templateId: invoice.templateId,
         redoOfId: invoice.id,
         totalCents: invoice.totalCents,
         createdById: ctx.userId,

@@ -232,7 +232,7 @@ export function ImageField({ label, value, onChange, hasLogo }: { label: string;
       <input
         ref={fileInput}
         type="file"
-        accept="image/png,image/jpeg,image/webp"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg"
         hidden
         onChange={async (event) => {
           const file = event.target.files?.[0];

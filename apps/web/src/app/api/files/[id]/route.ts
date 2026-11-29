@@ -2,7 +2,7 @@
 // The block that owns the file decides who may see it.
 import { Readable } from "node:stream";
 import { NextResponse, type NextRequest } from "next/server";
-import { db, openStoredFile, type FileVariant } from "@grid/db";
+import { SVG_HEADERS, db, openStoredFile, type FileVariant } from "@grid/db";
 import { registry } from "@/blocks";
 import { getContext } from "@/lib/context";
 
@@ -42,6 +42,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         "content-length": String(size),
         // A file never changes once stored, so the phone can keep it.
         "cache-control": "private, max-age=31536000, immutable",
+        // An SVG never runs anything, even opened on its own.
+        ...(mime === "image/svg+xml" ? SVG_HEADERS : {}),
         ...(variant === "original" && request.nextUrl.searchParams.get("download") ? { "content-disposition": `attachment; filename="${(file.originalName ?? "photo.jpg").replace(/"/g, "")}"` } : {}),
       },
     });

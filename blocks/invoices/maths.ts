@@ -72,4 +72,11 @@ export interface InvoiceSnapshot {
   paymentDetails: string | null;
   footerNote: string | null;
   preparedBy: { name: string; email: string };
+  /**
+   * The document template version it's drawn with (Settings › Document
+   * templates). Invoices approved before templates have none and keep the
+   * built-in layout (document.tsx).
+   */
+  templateVersionId?: string | null;
+  templateName?: string | null;
 }

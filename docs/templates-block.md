@@ -140,6 +140,19 @@ Elements registered by a Block declare which common options they support plus th
 - API for blocks: `render({ docType, recordId, templateId?, format: "pdf" | "html", snapshot? })`.
 - The same theme and placeholders drive **email templates** (see Email templates below).
 
+### Page art (decided Nov 2026)
+
+Waves, bands and pictures on the page itself, out to the edge of the paper, so quotes and invoices can match the business's website. Set under the template's **Page › Page art** (up to 8 pieces), and kept in `TemplateContent.page.art` (`art.ts`).
+
+- **What:** a shape Grid draws in code, in the template's colours (**Wave**, **Two waves**, **Curve**, **Slant**), or **Your picture** (an upload or the logo). Shapes need no design files; a picture can be a PNG, JPEG, WebP or **SVG**.
+- **Where:** Top, Bottom, Left side, Right side, or Whole page (behind). A shape always hangs off its own edge (turned for the sides and the bottom).
+- **Pages:** every page, the first, every page but the first, or the last.
+- **Size** (how far in from its edge, mm), **Fit** for pictures (stretch, fill and crop, whole picture), **Flip**, **Strength** (see-through, 10–100 %), **Layer** (behind the content, or in front), and **Keep the text clear of it**: makes that margin at least the art's size + 4 mm, on every page (Chromium has one set of margins for a document). Pieces are drawn in list order, so later ones go over earlier ones.
+- **How the PDF gets it:** Chromium clips a document to the inside of its margins, so the art can't be part of the document. The document is drawn see-through, the art is drawn on its own see-through page the size of the paper (one for each mix the pages need), and `render.ts` lays them together with pdf-lib: the page colour, the art behind, the page as it was (its text can still be picked and links still work), then the art in front. Any `renderPdf()` of a template's `Rendered.pdf` gets this.
+- **Preview:** the live preview draws the art into the page roughly where it lands; **PDF preview** shows each page exactly.
+- **SVG uploads** (`packages/db/src/svg.ts`): only plain drawings are taken. One with a script, event handlers, `foreignObject`, a DOCTYPE or entities, `@import`, or a link to anything outside itself (only `#id` and embedded `data:image/…` pictures) is turned away with the reason. SVGs are only ever shown as pictures, and `/api/files` serves them with a Content-Security-Policy (`sandbox`) so nothing in one can run even when opened on its own. Their JPEG copies are drawn on white.
+- Starters: Quotes and Invoices each have a **Waves** starter (two waves across the top, one along the bottom, in the accent colour).
+
 ### Safety
 
 - No raw HTML, CSS or scripts from users: elements and style options only; rich text sanitised to an allow-list.

@@ -14,6 +14,7 @@ import { FONTS, FONT_SIZES, PAGE_FIELDS, STYLE_FIELDS, STYLE_GROUP_LABELS, newEl
 import type { ElementMeta, ElementNode, FieldDef, FieldValues, PlaceholderDef, TemplateContent } from "../types";
 import { ColourField, ContrastWarning, FieldControl, TextWithPlaceholders, visibleFields, type Palette } from "./fields";
 import { ElementIcon, Outline, type DropTarget } from "./Outline";
+import { PageArtOptions } from "./PageArt";
 import { ROOT, cloneNode, findNode, insertNode, locate, moveNode, removeNode, resizeSlots, updateNode } from "./tree";
 
 export interface TemplateJson {
@@ -288,6 +289,7 @@ function PageOptions({
         </div>
         <ColourField label="Page background" value={content.page.background} onChange={(value) => page("background", value)} palette={palette} inheritLabel="White" />
       </section>
+      <PageArtOptions art={content.page.art ?? []} onChange={(art) => onContent({ ...content, page: { ...content.page, art } })} palette={palette} hasLogo={hasLogo} />
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold">Text</h3>
         <div className="grid grid-cols-2 gap-2">
