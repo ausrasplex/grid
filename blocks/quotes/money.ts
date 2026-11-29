@@ -22,6 +22,13 @@ export interface LineInput {
   chosen?: boolean;
   /** A material line: priced by the quote's materials markup when that's on. */
   material?: boolean;
+  /**
+   * The line's own markup % (typed on the line, or from its Kit). It wins
+   * over the quote's materials markup and prices the line even when that's off.
+   */
+  markupPct?: number | null;
+  /** Part of a fixed-price Kit: its price is set, so no markup touches it. */
+  fixedPrice?: boolean;
 }
 
 export interface Settings {
@@ -70,14 +77,24 @@ const milli = (quantity: number) => Math.round(quantity * 1000);
 const lineAmount = (qty: number, unitCents: number) => Math.round((milli(qty) * unitCents) / 1000);
 
 /**
+ * The markup % that prices a line, most specific first: the line's own (or
+ * its Kit's), then the quote's materials markup. None for a fixed-price Kit.
+ */
+export function markupFor(line: Pick<LineInput, "markupPct" | "fixedPrice">, quoteMarkupPct: number | null | undefined): number | null {
+  if (line.fixedPrice) return null;
+  return line.markupPct ?? quoteMarkupPct ?? null;
+}
+
+/**
  * The price per unit for a material line under the materials markup, in
  * cents, or null when the markup doesn't price it (off, not a material, or
  * no cost to mark up). Costs are ex tax; tax is added when the quote's
  * prices include it.
  */
-export function markedUpUnitCents(line: Pick<LineInput, "material" | "unitCostCents">, markupPct: number | null | undefined, taxRate: number, pricesIncludeTax: boolean): number | null {
-  if (markupPct == null || !line.material || line.unitCostCents == null) return null;
-  const exTax = sellFromMarkup(line.unitCostCents, markupPct);
+export function markedUpUnitCents(line: Pick<LineInput, "material" | "unitCostCents" | "markupPct" | "fixedPrice">, markupPct: number | null | undefined, taxRate: number, pricesIncludeTax: boolean): number | null {
+  const percent = markupFor(line, markupPct);
+  if (percent == null || !line.material || line.unitCostCents == null) return null;
+  const exTax = sellFromMarkup(line.unitCostCents, percent);
   return pricesIncludeTax ? Math.round(exTax * (1 + taxRate)) : exTax;
 }
 
@@ -176,4 +193,37 @@ export function groupBySection<T extends { section: string | null }>(lines: T[])
   const out = [...groups.values()].filter((value) => value.items.length);
   if (out.length > 1 && out[0]!.section === null) out[0]!.section = "Other";
   return out;
+}
+
+/** A quote line that may belong to a Kit added to the quote (docs/kits-block.md). */
+export interface KitPart {
+  /** Shared by every line one "Add Kit" made; null for an ordinary line. */
+  kitGroup?: string | null;
+}
+
+/** One entry in a section: an ordinary line, or a Kit's lines together. */
+export type KitEntry<T> = { kind: "line"; item: { line: T; index: number } } | { kind: "kit"; kitGroup: string; items: { line: T; index: number }[] };
+
+/**
+ * A section's lines with each Kit's lines gathered where its first line is,
+ * so a Kit stays together on screen and on the PDF even if a line was moved.
+ */
+export function withKits<T extends KitPart>(items: { line: T; index: number }[]): KitEntry<T>[] {
+  const entries: KitEntry<T>[] = [];
+  const kits = new Map<string, Extract<KitEntry<T>, { kind: "kit" }>>();
+  for (const item of items) {
+    const group = item.line.kitGroup;
+    if (!group) {
+      entries.push({ kind: "line", item });
+      continue;
+    }
+    const existing = kits.get(group);
+    if (existing) existing.items.push(item);
+    else {
+      const entry = { kind: "kit" as const, kitGroup: group, items: [item] };
+      kits.set(group, entry);
+      entries.push(entry);
+    }
+  }
+  return entries;
 }

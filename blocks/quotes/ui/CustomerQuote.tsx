@@ -7,7 +7,7 @@ import { CheckCircle2, Download, FileText, Mail, Phone, XCircle } from "lucide-r
 import { Alert, Button, Checkbox, Field, Label } from "@grid/ui";
 import { SignaturePad, type SignMethod } from "@grid/block-signatures/pad";
 import { formatMoney, groupBySection } from "../money";
-import { totalsFor, type QuoteSnapshot } from "../snapshot";
+import { displayRows, totalsFor, type DisplayRow, type QuoteSnapshot } from "../snapshot";
 
 export interface CustomerViewJson {
   token: string;
@@ -40,7 +40,8 @@ export function CustomerQuote({ view }: { view: CustomerViewJson }) {
   const totals = useMemo(() => totalsFor(snapshot, chosen), [snapshot, chosen]);
   const [mode, setMode] = useState<"idle" | "accept" | "decline">("idle");
   const panel = useRef<HTMLDivElement>(null);
-  const indexed = snapshot.lines.map((line, index) => ({ ...line, index }));
+  // A Kit shown as one line is one row (docs/kits-block.md).
+  const indexed = displayRows(snapshot.lines);
   const main = indexed.filter((line) => !line.optional);
   const options = indexed.filter((line) => line.optional);
   const pdfHref = `/api/public/quotes/q/${view.token}/pdf`;
@@ -212,7 +213,7 @@ export function CustomerQuote({ view }: { view: CustomerViewJson }) {
   );
 }
 
-function Lines({ rows, money }: { rows: (QuoteSnapshot["lines"][number] & { index: number })[]; money: (cents: number) => string }) {
+function Lines({ rows, money }: { rows: DisplayRow[]; money: (cents: number) => string }) {
   return (
     <ul>
       {groupBySection(rows).map((group, index) => (
@@ -223,6 +224,7 @@ function Lines({ rows, money }: { rows: (QuoteSnapshot["lines"][number] & { inde
               <li key={line.index} className="flex items-start justify-between gap-3 px-4 py-3">
                 <span className="min-w-0">
                   <span className="block font-medium whitespace-pre-line">{line.description}</span>
+                  {line.detail && <span className="block text-sm whitespace-pre-line text-muted-foreground">{line.detail}</span>}
                   <span className="block text-sm text-muted-foreground tabular-nums">
                     {line.qty} {line.unit} × {money(line.unitCents)}
                   </span>

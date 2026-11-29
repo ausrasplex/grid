@@ -18,9 +18,11 @@ import {
   badRequest,
   conflict,
   emptyAddress,
+  forbidden,
   notFound,
   requireCompany,
   type Address,
+  type KitSettingsInfo,
   type RequestContext,
 } from "@grid/core";
 import { attachFile, audit, cacheRoot, db, getRenderingSettings, pageDpi, pdfLongestSideInches, readStoredFile, renderPdfPages, saveGeneratedFile, type Prisma, type Tx } from "@grid/db";
@@ -46,6 +48,7 @@ import type {
   TaxSettingsInput,
   UpdateQuoteInput,
   UserSettingsInput,
+  LineInputData,
 } from "./validation";
 
 const MOD = "quotes";
@@ -335,7 +338,9 @@ async function event(tx: Tx, quoteId: string, type: string, byUserId: string | n
   await tx.quoteEvent.create({ data: { quoteId, type, byUserId, note: note ?? null } });
 }
 
-function linesForMaths(lines: { qty: Prisma.Decimal | number; sell: Prisma.Decimal | number; cost: Prisma.Decimal | number | null; taxCodeId: string | null; optional: boolean; kind: string | null }[]): LineInput[] {
+function linesForMaths(
+  lines: { qty: Prisma.Decimal | number; sell: Prisma.Decimal | number; cost: Prisma.Decimal | number | null; taxCodeId: string | null; optional: boolean; kind: string | null; markupPct?: Prisma.Decimal | number | null; kitFixed?: boolean }[],
+): LineInput[] {
   return lines.map((line) => ({
     qty: Number(line.qty),
     unitCents: cents(line.sell)!,
@@ -343,7 +348,38 @@ function linesForMaths(lines: { qty: Prisma.Decimal | number; sell: Prisma.Decim
     taxCodeId: line.taxCodeId,
     optional: line.optional,
     material: line.kind === "MATERIAL",
+    markupPct: line.markupPct == null ? null : Number(line.markupPct),
+    fixedPrice: line.kitFixed ?? false,
   }));
+}
+
+const NO_KIT_SETTINGS: KitSettingsInfo = { display: "PER_KIT", marginTargetPct: null };
+
+/**
+ * Settings › Kits, from the kits Block when the business has it on
+ * (its kitSettings hook): how Kits show on the PDF and the margin to warn
+ * under. Without it, each Kit line keeps its own display.
+ */
+export async function kitSettingsFor(companyId: string): Promise<KitSettingsInfo> {
+  const registry = app().registry;
+  const providers = registry.blocks.filter((block) => block.kitSettings);
+  if (!providers.length) return NO_KIT_SETTINGS;
+  const rows = await db.companyBlock.findMany({ where: { companyId, enabled: true }, select: { blockId: true } });
+  const enabled = registry.effectiveEnabled(rows.map((row) => row.blockId));
+  const provider = providers.find((block) => block.required || enabled.has(block.id));
+  return provider ? (await provider.kitSettings!())(companyId) : NO_KIT_SETTINGS;
+}
+
+/** The Kit a line was added from, as it goes in the snapshot (display as Settings › Kits says). */
+function kitOf(line: { kitGroup: string | null; kitName: string | null; kitDetail: string | null; kitQty: Prisma.Decimal | null; kitDisplay: string | null }, kitSettings: KitSettingsInfo) {
+  if (!line.kitGroup) return null;
+  return {
+    group: line.kitGroup,
+    name: line.kitName ?? "Kit",
+    detail: line.kitDetail,
+    qty: line.kitQty == null ? 1 : Number(line.kitQty),
+    display: kitSettings.display === "ALWAYS_LINE" ? ("LINE" as const) : line.kitDisplay === "LINE" ? ("LINE" as const) : ("ITEMISED" as const),
+  };
 }
 
 /** The quote's maths settings: its tax mode, the company's rounding and rates, and its materials markup. */
@@ -459,6 +495,7 @@ export async function getQuote(ctx: RequestContext, id: string) {
   const settings = await taxSettings(companyId);
   const showCost = ctx.permissions.has("quotes.costs.view");
   const totals = calculate(linesForMaths(quote.lines), mathSettings(quote, settings));
+  const kitSettings = await kitSettingsFor(companyId);
   const names = new Map(
     (await db.user.findMany({ where: { id: { in: [...quote.events.map((event) => event.byUserId ?? ""), ...quote.revisions.map((revision) => revision.sentById)] } }, select: { id: true, name: true } })).map((user) => [user.id, user.name]),
   );
@@ -517,8 +554,21 @@ export async function getQuote(ctx: RequestContext, id: string) {
       taxCodeId: line.taxCodeId,
       optional: line.optional,
       takeoffKey: line.takeoffKey,
+      /** The line's own markup (typed or from its Kit): only for people who see costs. */
+      markupPct: showCost && line.markupPct != null ? Number(line.markupPct) : null,
+      markupFrom: showCost ? (line.markupFrom as "LINE" | "KIT" | null) : null,
+      customRate: line.customRate,
+      kitGroup: line.kitGroup,
+      kitId: line.kitId,
+      kitName: line.kitName,
+      kitDetail: line.kitDetail,
+      kitQty: line.kitQty == null ? null : Number(line.kitQty),
+      kitDisplay: line.kitDisplay as "LINE" | "ITEMISED" | null,
+      kitFixed: line.kitFixed,
     })),
     totals: { ...totals, costCents: showCost ? totals.costCents : 0, margin: showCost ? totals.margin : null },
+    /** Settings › Kits: how Kits show on the PDF, and the margin to warn under (only with costs). */
+    kits: { ...kitSettings, marginTargetPct: showCost ? kitSettings.marginTargetPct : null },
     revisions: quote.revisions.map((revision) => ({ id: revision.id, label: revision.label, sentAt: revision.sentAt, sentTo: revision.sentTo, hasPdf: !!revision.pdfFileId, sentBy: names.get(revision.sentById) ?? "Someone" })),
     events: quote.events.map((event) => ({ type: event.type, at: event.at, by: event.byUserId ? (names.get(event.byUserId) ?? "Someone") : null, note: event.note })),
     settings: { currency: settings.currency, locale: settings.locale, taxName: settings.taxName, rounding: settings.rounding, defaultTaxCodeId: settings.defaultTaxCodeId, codes: settings.codes, ...(await userSettings(ctx)) },
@@ -572,6 +622,8 @@ export async function updateQuote(ctx: RequestContext, id: string, input: Update
       // take a new price list line's cost from its item (the markup needs it).
       const keepCosts = !showCost;
       const oldCost = new Map(quote.lines.map((line) => [line.priceItemId ?? line.description, line.cost]));
+      // Their own markups are kept the same way (they can't see or change them).
+      const oldMarkup = new Map(quote.lines.map((line) => [`${line.kitGroup ?? ""}|${line.priceItemId ?? line.description}`, { markupPct: line.markupPct, markupFrom: line.markupFrom }]));
       const newItemIds = keepCosts ? lines.flatMap((line) => (line.priceItemId && !oldCost.has(line.priceItemId) ? [line.priceItemId] : [])) : [];
       const itemCost = new Map(
         newItemIds.length ? (await tx.priceItem.findMany({ where: { companyId, id: { in: newItemIds } }, select: { id: true, cost: true } })).map((item) => [item.id, item.cost]) : [],
@@ -593,12 +645,73 @@ export async function updateQuote(ctx: RequestContext, id: string, input: Update
             taxCodeId: line.taxCodeId,
             optional: line.optional,
             takeoffKey: line.takeoffKey ?? null,
+            ...(keepCosts
+              ? (oldMarkup.get(`${line.kitGroup ?? ""}|${line.priceItemId ?? line.description}`) ?? { markupPct: null, markupFrom: null })
+              : { markupPct: line.markupPct ?? null, markupFrom: line.markupPct == null ? null : (line.markupFrom ?? "LINE") }),
+            customRate: line.kind === "LABOUR" ? (line.customRate ?? false) : false,
+            ...kitColumns(line),
           })),
         });
       }
     }
   });
   return getQuote(ctx, id);
+}
+
+/** A line's Kit columns, from what the editor or the kits Block sent. */
+function kitColumns(line: LineInputData) {
+  if (!line.kitGroup) return { kitGroup: null, kitId: null, kitName: null, kitDetail: null, kitQty: null, kitDisplay: null, kitFixed: false };
+  return {
+    kitGroup: line.kitGroup,
+    kitId: line.kitId ?? null,
+    kitName: line.kitName ?? null,
+    kitDetail: line.kitDetail ?? null,
+    kitQty: line.kitQty ?? 1,
+    kitDisplay: line.kitDisplay ?? "ITEMISED",
+    kitFixed: line.kitFixed ?? false,
+  };
+}
+
+/** A line another Block puts on a quote (the kits Block's Add Kit), with its cost and markup worked out there. */
+export type NewQuoteLine = LineInputData;
+
+/**
+ * Adds lines to the end of a draft (the kits Block's Add Kit, docs/kits-block.md).
+ * Costs and markups come from the server side, so people who can't see
+ * costs still get Kits priced properly. Written to the activity log.
+ */
+export async function appendQuoteLines(ctx: RequestContext, quoteId: string, lines: NewQuoteLine[], note: { kitName: string; qty: number }) {
+  const companyId = requireCompany(ctx);
+  if (!ctx.permissions.has("quotes.create")) throw forbidden("You can't change quotes");
+  await db.$transaction(async (tx) => {
+    const quote = await ownQuote(tx, companyId, quoteId);
+    if (quote.status !== "DRAFT") throw conflict("This quote has been sent. Tap Edit to make a new revision.");
+    if (quote.uploadedFileId) throw conflict("This quote was made outside Grid, so it has no lines");
+    const start = quote.lines.reduce((highest, line) => Math.max(highest, line.sort + 1), 0);
+    if (quote.lines.length + lines.length > 500) throw badRequest("A quote can have up to 500 lines");
+    await tx.quoteLine.createMany({
+      data: lines.map((line, index) => ({
+        quoteId,
+        sort: start + index,
+        section: line.section ?? null,
+        priceItemId: line.priceItemId ?? null,
+        kind: line.kind,
+        description: line.description,
+        qty: line.qty,
+        unit: line.unit,
+        cost: line.cost ?? null,
+        sell: line.sell,
+        taxCodeId: line.taxCodeId,
+        optional: line.optional,
+        takeoffKey: null,
+        markupPct: line.markupPct ?? null,
+        markupFrom: line.markupPct == null ? null : (line.markupFrom ?? "KIT"),
+        customRate: line.kind === "LABOUR" ? (line.customRate ?? false) : false,
+        ...kitColumns(line),
+      })),
+    });
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Quote", entityId: quoteId, action: "kit_added", diff: { number: quote.number, kit: note.kitName, qty: note.qty, lines: lines.length } });
+  });
 }
 
 // ---------------------------------------------------------------------
@@ -630,6 +743,7 @@ async function buildSnapshot(companyId: string, quoteId: string, userId: string,
     db.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, email: true } }),
   ]);
   const totals = calculate(linesForMaths(quote.lines), mathSettings(quote, settings));
+  const kitSettings = await kitSettingsFor(companyId);
   const codeFor = (id: string | null) => settings.codes.find((code) => code.id === id);
   return {
     number: quote.number,
@@ -653,6 +767,7 @@ async function buildSnapshot(companyId: string, quoteId: string, userId: string,
       taxLabel: codeFor(line.taxCodeId)?.label ?? "",
       taxRate: codeFor(line.taxCodeId)?.rate ?? 0,
       optional: line.optional,
+      kit: kitOf(line, kitSettings),
     })),
     totals: {
       subtotalExCents: totals.subtotalExCents,
@@ -1148,4 +1263,25 @@ export async function quoteForJob(ctx: RequestContext, projectId: string) {
   const agreed = (await acceptedTotals([quote])).get(quote.currentRevisionId ?? "");
   const total = quote.uploadedTotal != null ? cents(quote.uploadedTotal)! : (agreed ?? totals.totalCents);
   return { id: quote.id, number: quote.number, status: quote.status, total: formatMoney(total, settings.currency, settings.locale) };
+}
+
+/** Price list items by id, removed ones too (marked), for the kits Block's prices and warnings. */
+export async function priceItemsByIds(companyId: string, ids: string[]) {
+  const unique = [...new Set(ids)].filter(Boolean);
+  if (!unique.length) return new Map<string, PriceItemPrice>();
+  const rows = await db.priceItem.findMany({ where: { companyId, id: { in: unique } }, select: { id: true, kind: true, name: true, unit: true, cost: true, sell: true, taxCodeId: true, deletedAt: true } });
+  return new Map(rows.map((row) => [row.id, { id: row.id, kind: row.kind, name: row.name, unit: row.unit, costCents: cents(row.cost), sellCents: cents(row.sell)!, taxCodeId: row.taxCodeId, removed: !!row.deletedAt }]));
+}
+
+export interface PriceItemPrice {
+  id: string;
+  kind: "LABOUR" | "MATERIAL";
+  name: string;
+  unit: string;
+  /** Ex tax, cents. */
+  costCents: number | null;
+  sellCents: number;
+  taxCodeId: string | null;
+  /** Taken off the price list: a Kit using it needs another item. */
+  removed: boolean;
 }

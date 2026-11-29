@@ -205,6 +205,29 @@ model QuoteLine {
   /// Made by the take-off from plans (phase 4c): which icon and number it
   /// counts ("electrical.gpo-double#2"), so a changed count can update it.
   takeoffKey  String?
+  /// The line's own materials markup % (docs/kits-block.md "Markup"): typed
+  /// on the line ("LINE") or copied from its Kit ("KIT"). It wins over the
+  /// quote's materials markup and prices the line even when that's off.
+  markupPct   Decimal? @db.Decimal(7, 2)
+  /// "LINE" | "KIT"
+  markupFrom  String?
+  /// A labour line with a rate typed in, instead of a named labour rate from
+  /// the price list. Shown as "Custom".
+  customRate  Boolean  @default(false)
+  /// Added as part of a Kit (the kits Block, docs/kits-block.md). Every line
+  /// one "Add Kit" made shares kitGroup; the rest is copied onto each line so
+  /// the lines stay a plain list. Changing the saved Kit never changes these.
+  kitGroup    String?
+  kitId       String?
+  kitName     String?
+  /// The Kit's client-facing description, under its line on the PDF.
+  kitDetail   String?
+  /// How many of the Kit ("Replace downlight × 6").
+  kitQty      Decimal? @db.Decimal(12, 3)
+  /// "LINE" (one line on the PDF) | "ITEMISED" (every line).
+  kitDisplay  String?
+  /// From a fixed-price Kit: its prices are set, so no markup touches them.
+  kitFixed    Boolean  @default(false)
 
   quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
 

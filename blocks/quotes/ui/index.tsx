@@ -9,6 +9,7 @@
 //   /quotes/settings        tax & currency
 //   /quotes/terms           Settings › Terms & conditions (T&C PDFs)
 //   /q/<token>                the customer's page (public; rewrites to /p/quotes/q/<token>)
+//   slots this page offers: "quote.takeoff" (Markups' Take-off), "quote.add" (Kits' Add a Kit)
 //   panel "job.area"          "Quote Q-1001 · $4,180" link on the job it became
 
 import { headers } from "next/headers";
@@ -50,6 +51,8 @@ export const pages: BlockPages = {
       // The Take-off section, from the Markups Block when it's on (phase 4c).
       const takeoffProps: QuoteTakeoffPanelProps = { quote: { id: quote.id, number: quote.number, title: quote.title, projectId: quote.projectId } };
       const takeoffPanels = await panels("quote.takeoff", { ...takeoffProps });
+      // More choices in the Add sheet, like Add a Kit (the kits Block, docs/kits-block.md).
+      const addPanels = quote.status === "DRAFT" && can(ctx, "quotes.create") ? await panels("quote.add", { ...takeoffProps }) : [];
       return (
         <QuoteEditor
           key={quote.id}
@@ -57,6 +60,7 @@ export const pages: BlockPages = {
           permissions={{ edit: can(ctx, "quotes.create"), send: can(ctx, "quotes.send") }}
           emailReady={emailReady}
           takeoffPanels={takeoffPanels}
+          addPanels={addPanels}
         />
       );
     }

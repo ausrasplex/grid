@@ -17,6 +17,7 @@
     "@grid/block-credentials": "workspace:*",
     "@grid/block-documents": "workspace:*",
     "@grid/block-handover": "workspace:*",
+    "@grid/block-kits": "workspace:*",
     "@grid/block-materials": "workspace:*",
     "@grid/block-markups": "workspace:*",
     "@grid/block-photos": "workspace:*",

@@ -29,6 +29,7 @@ Read the relevant doc before building. They are agreed designs, not suggestions.
 | `docs/unraid.md` | Installing on Unraid with the templates; every setting |
 | `docs/materials-block.md` | Materials (core) and the Handover Block: job materials by trade and room, the landscape handover PDF |
 | `docs/scheduling-block.md` | Visits on jobs, the Schedule, To be booked, warnings, time off (shared with Leave) |
+| `docs/kits-block.md` | Kits: saved bundles of quote lines, Add a Kit, one line or itemised on the PDF, custom labour rates, line/Kit/quote markups |
 | `docs/quotations-block.md`, `templates-block.md`, `documents-block.md`, `assets-block.md`, `inductions-credentials.md`, `deployment-modes.md` | Later Blocks |
 
 If something isn't covered, ask rather than invent. When a decision is made, write it into the matching doc in the same change.
@@ -59,7 +60,7 @@ apps/web/      Next.js app: shell, sign-in, API dispatcher (/api/<block>/…), p
 packages/core/ Block system: defineBlock, registry, permissions, menus, events, routing (tested)
 packages/db/   Prisma client, audit(), secret encryption
 packages/ui/   Shared components, icons, styles (concept C tokens)
-blocks/        users, companies, themes, clients, materials, credentials, sites, projects, signatures, templates, scheduling (core); photos, quotes, plans, markups, documents, signoffs, checklists, handover, assets (optional)
+blocks/        users, companies, themes, clients, materials, credentials, sites, projects, signatures, templates, scheduling (core); photos, quotes, kits, plans, markups, documents, signoffs, checklists, handover, assets (optional)
 prisma/        base, core and auth schemas; migrations
 ```
 
@@ -116,6 +117,7 @@ prisma/        base, core and auth schemas; migrations
   **Phase 5c part 5** (scans count as seen, Not seen after 30 days, "Do you still have it?" after 14 days with Yes/No on Home, test & tag reminder emails 14 days before, Assets on site on the job page, Settings › Asset categories › Reminders, the Grid look's Needs attention card) is done too; see "What part 5 built" in `docs/assets-block.md`. Formatting helpers a server page calls live in a file without "use client" (`blocks/assets/ui/format.ts`).
   **Phase 5c part 4b** (Docket's layout for Assets: cards by where the gear is with chips, category pictures, the ⋯ menu and summary line, warranty and value, brands with support details shared through Materials, kit pieces, manuals and documents shown inside Grid, Duplicate with shared manuals, the asset register PDF) is done too; see "What part 4b built" in `docs/assets-block.md`.
   **Document templates** (the editor at Settings › Document templates: drag-and-drop elements, live preview, placeholders, versions; quotes drawn from a template chosen per quote or client; starters Quick quote, Homeowner quote, Builder tender) and **T&C files** (Settings › Terms & conditions, each template's default, on the end of the quote's PDF or a separate file, per quote) are done too; see "What the editor build made" in `docs/templates-block.md` and "Terms & conditions files" in `docs/quotations-block.md`. Blocks register `documentTypes` to get templates.
+  **Kits part 1** (the `kits` Block: Settings › Kits with how Kits show on PDFs and a margin target, Kits that add up or have a fixed price, Add a Kit on quotes through the `quote.add` slot, Kits on the quote screen and PDF with one line or itemised, custom labour rates, markups per line, Kit and quote) is done too; see "What part 1 built" in `docs/kits-block.md`. Quotes asks for Settings › Kits through the core `kitSettings` hook.
 - Next: **Scheduling part 2** (week view with drag, the phone calendar feed), then **Phase 5c vehicles** (`docs/assets-block.md` §11, build order 6–10), then the public tag page (§10). OCR, product scanning and the product catalogue are later.
 - Background work: a block declares `jobs` in its manifest (`"plans.render": { handler }`) and queues with `app().jobs.send(name, data)` (pg-boss, or inline when JOBS=off).
 - Things Grid can rebuild go in `cacheRoot()` (`<files>/.cache`): backups and the stray-file sweep skip it.

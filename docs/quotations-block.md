@@ -105,17 +105,18 @@ Called the "price book" until November 2026. The screens say **Price list** (Set
 - **Labour rates:** standard, overtime, apprentice, after-hours call-out; per hour.
 - **Materials:** cost price, supplier, unit, sell price or markup %, supplier code, brand. (Decided Nov 2026: a material item will point at a material in the core Materials list, which holds its name, brand, photo and finish; the price list keeps the money side. See `materials-block.md`.)
 - **Brands** (built November 2026, moved to Materials the same month): each business keeps its own list of makes (Clipsal, HPM, Schneider…). They now belong to materials, not price list items: see `materials-block.md` "What part 1 built". The price list still filters by brand (through each item's material) but brands are added, renamed and removed in Settings › Materials.
-- **Assemblies (kits):** priced bundles of materials + labour, e.g. "Double GPO installed" = GPO + mounting block + 3 m cable allowance + 0.5 h labour. Nested assemblies allowed.
+- **Assemblies (kits):** built as the **Kits Block** (Nov 2026, `docs/kits-block.md`), which also added custom labour rates and markups per line and per Kit. Originally: priced bundles of materials + labour, e.g. "Double GPO installed" = GPO + mounting block + 3 m cable allowance + 0.5 h labour. Nested assemblies allowed.
 - **Supplier price list import (CSV):** map columns once per supplier; bulk-update costs. Assemblies recalculate; quotes in Draft can opt to refresh prices, sent quotes keep their prices.
 - **Price history** per item, so you can see when and how costs changed.
 - **Markup icons link to assemblies:** e.g. the "Double GPO" markup icon maps to the "Double GPO installed" assembly (used for take-offs, §3).
 
 ## 3. Building a quote
 
-### Two creation modes
+### One quote screen for every job (decided Nov 2026)
 
-- **Quick quote (mobile, small jobs):** pick client → add assemblies/items from favourites or search → photos and notes → total. Built for a phone on site in a few minutes. Optional "good / better / best" options for homeowners.
-- **Estimate (desktop/tablet, larger jobs):** sections, take-offs from plans, detailed margins.
+- **No separate modes by job size.** The planned split (Quick quote for small jobs on the phone, Estimate for larger jobs on desktop) was never built as two modes: the one quote screen already has sections, take-offs from plans, Kits and margins for every quote, small or large, on any screen.
+- **"Estimate" now means a rough, non-binding price** for any size of job (the Kits Block's part 2, `kits-block.md` "Estimates"), not a quote mode. A **Quote** is a firm price the client accepts.
+- Optional "good / better / best" options for homeowners stay a later idea.
 
 ### Structure
 
