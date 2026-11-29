@@ -1,0 +1,54 @@
+/// One widget someone put on their Home in one business (docs/home-widgets.md).
+/// A widget can be on Home more than once with different settings, so rows
+/// are keyed by id, not widgetKey. No rows: the business's default Home, else
+/// Grid's built-in one.
+model HomeWidgetPlacement {
+  id             String   @id @default(uuid())
+  userId         String
+  companyId      String
+  /// The widget's id from its Block's manifest, e.g. "scheduling.today".
+  widgetKey      String
+  /// A name the person gave this copy. Null: the widget's own title.
+  customTitle    String?
+  /// Order on Home, lowest first.
+  position       Int
+  /// "normal" or "wide".
+  size           String   @default("normal")
+  /// This copy's settings, checked against the widget's own list when read.
+  widgetSettings Json     @default("{}")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId, companyId])
+  @@index([companyId])
+}
+
+/// The business's default Home, set by the Owner (Settings → Widgets). New
+/// members start with it; Reset to default brings it back.
+model CompanyHomeDefaultPlacement {
+  id              String   @id @default(uuid())
+  companyId       String
+  widgetKey       String
+  customTitle     String?
+  position        Int
+  size            String   @default("normal")
+  widgetSettings  Json     @default("{}")
+  updatedByUserId String
+  updatedAt       DateTime @updatedAt
+
+  @@index([companyId])
+}
+
+/// The Owner's choices for one widget in the whole business: switched off
+/// for everyone, and its business-wide settings (e.g. the weekly earnings goal).
+/// No row: on, with default settings.
+model CompanyHomeWidgetSetting {
+  companyId             String
+  widgetKey             String
+  isEnabled             Boolean  @default(true)
+  companyWidgetSettings Json     @default("{}")
+  updatedByUserId       String
+  updatedAt             DateTime @updatedAt
+
+  @@id([companyId, widgetKey])
+}

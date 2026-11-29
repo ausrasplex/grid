@@ -7,13 +7,13 @@
 //   /assets/<id>/file/<fileId>   a manual, certificate or photo shown inside Grid
 //   /assets/faults               every open fault
 //   /assets/categories           Settings › Asset categories (and Reminders, part 5)
-// Panels: Needs attention (Soft look's home.attention, and a card in the
-// Grid look's home.top), and the job page's Assets on site (job.top).
+// Panels: rows in Home's Needs attention (home.attention) and the job page's
+// Assets on site (job.top). Widget on Home: Tools and gear.
 
 import type { ReactNode } from "react";
 import { ChevronLeft, ExternalLink, LifeBuoy, Phone } from "lucide-react";
 import { can, notFound, type RequestContext } from "@grid/core";
-import { Alert, AttentionList, AttentionRow, PageViewer, Section, Stack, buttonVariants, cn, type BlockPages, type BlockPanels, rowLines } from "@grid/ui";
+import { Alert, AttentionRow, PageViewer, Section, Stack, WidgetCard, buttonVariants, cn, type BlockHomeWidgets, type BlockPages, type BlockPanels, rowLines } from "@grid/ui";
 import type { JobTopPanelProps } from "@grid/block-projects";
 import { brandsById } from "@grid/block-materials";
 import { getAsset, listAssets, listCategories } from "../service";
@@ -368,13 +368,8 @@ async function attentionRows(ctx: RequestContext) {
 }
 
 export const panels: BlockPanels = {
-  // Soft look: rows in Home's Needs attention list.
+  // Rows in Home's Needs attention widget.
   "home.attention": async ({ ctx }) => attentionRows(ctx),
-  // Grid look: the same rows as a card at the top of Home. (home.top isn't shown in the Soft look.)
-  "home.top": async ({ ctx }) => {
-    const rows = await attentionRows(ctx);
-    return rows ? <AttentionList subtitle="Tools and gear">{rows}</AttentionList> : null;
-  },
   // The job page: gear left on the job, or with someone who took it there.
   "job.top": async (props) => {
     const { ctx, job } = props as typeof props & JobTopPanelProps;
@@ -401,6 +396,19 @@ export const panels: BlockPanels = {
           ))}
         </ul>
       </Section>
+    );
+  },
+};
+
+// Home widgets (docs/home-widgets.md).
+export const homeWidgets: BlockHomeWidgets = {
+  // Gear that needs something done: faults, lost, overdue tests, not seen.
+  "assets.attention": async ({ ctx, look, title }) => {
+    const rows = await attentionRows(ctx);
+    return (
+      <WidgetCard look={look} title={title} subtitle="Tools and gear" href="/assets" linkLabel="Assets" empty={rows ? null : "Nothing needs doing on your gear."}>
+        <ul className={`${rowLines} pb-2`}>{rows}</ul>
+      </WidgetCard>
     );
   },
 };

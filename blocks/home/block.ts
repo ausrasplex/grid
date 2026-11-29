@@ -1,0 +1,37 @@
+import { defineBlock } from "@grid/core";
+
+// Home's widgets (docs/home-widgets.md): each person's own Home, the
+// business's default Home and the Owner's on/off switches. Every Block can
+// offer widgets (its manifest's `homeWidgets`); this Block keeps the layouts
+// and offers the two that gather from other Blocks: Needs attention and
+// Shortcuts. Part of the core, so it's always there.
+export default defineBlock({
+  id: "home",
+  name: "Home",
+  version: "1.0.0",
+  description: "Your Home page's widgets: pick, arrange and size them. Part of the core.",
+  required: true,
+  dependsOn: ["users", "companies"],
+  routes: async () => (await import("./routes")).routes,
+  homeWidgets: [
+    {
+      id: "home.needsAttention",
+      name: "Needs attention",
+      description: "Tickets running out, quotes to follow up, gear not seen and anything else waiting on you.",
+      icon: "bell",
+      sizes: ["normal", "wide"],
+      defaultSize: "normal",
+      defaultOrder: 40,
+    },
+    {
+      id: "home.shortcuts",
+      name: "Shortcuts",
+      description: "Quick links Blocks add, like My work.",
+      icon: "link",
+      sizes: ["normal"],
+      defaultSize: "normal",
+      defaultOrder: 80,
+    },
+  ],
+  cleanup: async () => ({ purgeCompany: (await import("./service")).purgeCompanyHome }),
+});

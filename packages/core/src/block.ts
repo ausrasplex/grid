@@ -1,6 +1,8 @@
 // The contract every block fills in. A block is a folder with a
 // block.ts that default-exports defineBlock({...}).
 
+import type { HomeWidgetDef } from "./home-widgets.ts";
+
 /** Permission keys are "<block>.<thing>[.<action>]", e.g. "rfis.create". */
 export type Permission = string;
 
@@ -12,7 +14,8 @@ export type SystemRole = (typeof SYSTEM_ROLES)[number];
 export const MENU_SLOTS = [
   "sidebar.main",
   "header.actions",
-  "home.widgets",
+  /** Links in the Shortcuts widget on Home (docs/home-widgets.md). */
+  "home.shortcuts",
   "project.tabs",
   "plan.toolbar",
   "settings.company",
@@ -251,6 +254,12 @@ export interface BlockDefinition {
    * the quote PDF, a photo report… Ids start with the block id ("quotes.quote").
    */
   documentTypes?: DocumentTypeDef[];
+  /**
+   * Widgets this Block offers on Home (docs/home-widgets.md). Ids start with
+   * the block id ("quotes.earnings"). The drawing is the Block's ui export
+   * `homeWidgets`, keyed by the same ids.
+   */
+  homeWidgets?: HomeWidgetDef[];
 }
 
 /**

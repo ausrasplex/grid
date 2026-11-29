@@ -49,7 +49,7 @@ Rules:
 - A block may import from blocks it **depends on** (their `index.ts` only), never the other way round.
 - Blocks that don't depend on each other talk through **events** (`app().events.emit(...)` / `on: {...}`).
 - **Permissions** are `"<block>.<thing>.<action>"`. Each block says which built-in roles get them by default (`grants`). Owners get everything. Built-in roles are re-synced at server start, so a new block's permissions reach existing companies automatically.
-- **Menus** go into slots: `sidebar.main`, `header.actions`, `home.widgets`, `project.tabs`, `plan.toolbar`, `settings.company`, `settings.user`. Items only show when the block is on for the active company and the user has the item's permission.
+- **Menus** go into slots: `sidebar.main`, `header.actions`, `home.shortcuts`, `project.tabs`, `plan.toolbar`, `settings.company`, `settings.user`. Items only show when the block is on for the active company and the user has the item's permission.
 - **Enforcement is on the server.** The dispatcher refuses calls to switched-off blocks and routes the user lacks permission for. Menus hiding things is just convenience.
 - Companies switch optional blocks on/off; a block turns off automatically if something it depends on is off. Core blocks (`required: true`) are always on.
 

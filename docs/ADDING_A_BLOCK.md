@@ -45,7 +45,7 @@ export default defineBlock({
     // prominence: "primary" = phone bar + tablet rail + desktop sidebar (the phone bar fits two),
     // "main" = desktop sidebar top list, omitted = under More (docs/navigation.md §5)
     { id: "sites.list", slot: "sidebar.main", label: "Sites", icon: "building", href: "/sites", permission: "projects.view", order: 10, prominence: "primary" },
-    { id: "projects.mywork", slot: "home.widgets", label: "My work", href: "/jobs/my-work", permission: "projects.view" },
+    { id: "projects.mywork", slot: "home.shortcuts", label: "My work", href: "/jobs/my-work", permission: "projects.view" },
   ],
   routes: async () => (await import("./routes")).routes,
   emits: ["projects.created", "projects.company.invited"],
@@ -132,13 +132,52 @@ fileAccess: async () => (await import("./service")).canReadMyFile, // (ctx, file
 
 A block job can also run on a timetable: add `schedule` (a cron line in the server's time zone) to it in `jobs`, e.g. `"credentials.remind": { handler, schedule: "0 7 * * *" }` for 7 am daily. It still runs when queued with `app().jobs.send()`.
 
-## A card on Home
+## Widgets on Home
 
-Put a panel in the `home.top` slot (`panels: { "home.top": async ({ ctx }) => … }`): it shows at the top of Home. Return null when there's nothing to say.
+Home is made of widgets each person picks and arranges (`docs/home-widgets.md`). To offer one:
 
-## Tiles and "Needs attention" on Home (Soft look)
+1. List it in the manifest's `homeWidgets` (types from `@grid/core`):
 
-In the Soft theme Home has a hero card with up to three numbered tiles and a "Needs attention" list. Put a `<HomeTile label value foot progress href />` (from `@grid/ui`) in the `home.tiles` slot, and `<AttentionRow title badge tone description href />`s in `home.attention`. Home colours and numbers the tiles; return null when you have nothing. These panels are run straight away (`resolvePanels`), so they can't use hooks.
+   ```ts
+   homeWidgets: [
+     {
+       id: "quotes.quotesOut",          // "<block>.<name>", never renamed once shipped
+       name: "Quotes out",
+       description: "One line for the Add sheet.",
+       icon: "dollar",
+       permission: "quotes.view",       // not shown, and never worked out, without it
+       sizes: ["normal"],               // "normal" and/or "wide" (spans two columns from tablet up)
+       defaultSize: "normal",
+       // allowsMultipleCopies: true,    // each copy with its own settings
+       // settings: [dateRangeSetting, topListLimitSetting],   // per copy, checked by core
+       // companySettings: [{ key: "weeklyEarningsGoal", label: "Weekly goal", type: "money", minimum: 0, defaultValue: null }],
+       // titleFor: (settings) => `Top suburbs · ${...}`,
+       // defaultOrder: 70,              // in Grid's built-in Home, lowest first; leave out to only offer it
+     },
+   ],
+   ```
+
+2. Draw it in the Block's `ui/index.tsx`, keyed by the same id:
+
+   ```tsx
+   export const homeWidgets: BlockHomeWidgets = {
+     "quotes.quotesOut": async ({ ctx, look, title, settings, companySettings, size }) => <NumberWidget look={look} colour={2}>…</NumberWidget>,
+   };
+   ```
+
+   Lists go in `<WidgetCard look title subtitle href empty>`; one big number goes in `<NumberWidget look colour>` with a `<HomeTile>` inside. Both come from `@grid/ui` and draw the Grid and Soft looks. A widget always draws something: pass `empty="No visits today."` rather than returning null, because the person chose to put it there. Widgets run straight away, so they can't use hooks.
+
+3. Add the Block to `blockHomeWidgets` in `apps/web/src/blocks.tsx`.
+
+Core checks the Block is on, the Owner hasn't switched the widget off and the person has its permission before it's drawn. One widget failing shows "Couldn't load this widget" and the rest of Home still works.
+
+## Rows in "Needs attention"
+
+Put `<AttentionRow title badge tone description href />`s (from `@grid/ui`) in the `home.attention` panel slot. Home's Needs attention widget gathers every Block's rows. Return null when there's nothing to say. These panels are run straight away (`resolvePanels`), so they can't use hooks.
+
+## A shortcut on Home
+
+A menu item in the `home.shortcuts` slot shows in the Shortcuts widget.
 
 ## A second status on jobs
 

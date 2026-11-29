@@ -1,7 +1,9 @@
-// Pieces Blocks put on Home in the Soft look (docs/visual-style.md "Themes").
-//   panel slot "home.tiles"      <HomeTile>: one numbered tile in the hero card
-//   panel slot "home.attention"  <AttentionRow>s: the "Needs attention" list
-// Home numbers and colours the tiles itself; a Block only says what's in one.
+// Pieces for Home's widgets (docs/home-widgets.md) and the Soft look.
+//   <WidgetCard>   the card every list widget sits in, in either look
+//   <NumberWidget> a single number with a line under it (Active jobs, Quotes out)
+//   <HomeTile>     what's inside a number widget
+//   <AttentionRow> one row in "Needs attention" (panel slot "home.attention")
+// Widgets say what's in them; Home places and sizes them.
 
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
@@ -95,5 +97,75 @@ export function AttentionList({ children, subtitle }: { children: ReactNode; sub
       </div>
       <ul className={`${rowLines} pb-2`}>{children}</ul>
     </section>
+  );
+}
+
+/**
+ * The card a widget sits in. Grid look: a flat card like every Section.
+ * Soft look: the rounded card with the outline button. When `empty` is set,
+ * it's shown instead of the children (a widget never just disappears).
+ */
+export function WidgetCard({
+  look,
+  title,
+  subtitle,
+  href,
+  linkLabel = "View all",
+  empty,
+  children,
+}: {
+  look: "grid" | "soft";
+  title: string;
+  subtitle?: string;
+  href?: string;
+  linkLabel?: string;
+  /** Words to show when there's nothing in it ("No visits today"). */
+  empty?: string | null;
+  children?: ReactNode;
+}) {
+  const body = empty ? <p className={cn("text-muted-foreground", look === "soft" ? "px-5 pb-5" : "px-4 pb-4 sm:px-6")}>{empty}</p> : children;
+  return (
+    <section data-slot="widget" className={cn("h-full overflow-hidden bg-card", look === "soft" ? "rounded-[24px]" : "rounded-xl")}>
+      <div className={cn("flex items-center justify-between gap-3", look === "soft" ? "px-5 pt-4 pb-2" : "px-4 pt-3 pb-2 sm:px-6")}>
+        <div className="min-w-0">
+          <h2 className={cn("font-semibold tracking-tight", look === "soft" ? "text-xl" : "text-lg")}>{title}</h2>
+          {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
+        </div>
+        {href && (
+          <a
+            href={href}
+            className={cn(
+              "-my-1 inline-flex min-h-touch shrink-0 items-center gap-1 text-sm font-semibold",
+              look === "soft" ? "rounded-full border border-border px-4 hover:bg-muted" : "text-primary hover:underline",
+            )}
+          >
+            {linkLabel}
+            {look === "grid" && <Icon name="chevron-right" className="size-4" />}
+          </a>
+        )}
+      </div>
+      {/* Lists that bring their own card (JobRows) sit flat inside a widget. */}
+      <div className="[&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:bg-transparent">{body}</div>
+    </section>
+  );
+}
+
+const TILE_COLOURS = ["bg-tile-1", "bg-tile-2", "bg-tile-3"] as const;
+
+/**
+ * A number widget: a HomeTile in its own card. In the Soft look it takes one
+ * of the three tile colours (`colour` 1–3), as the hero's tiles did.
+ */
+export function NumberWidget({ look, colour = 1, children }: { look: "grid" | "soft"; colour?: 1 | 2 | 3; children: ReactNode }) {
+  return (
+    <div
+      data-slot="widget"
+      className={cn(
+        "flex h-full min-h-44 flex-col p-4 sm:p-5",
+        look === "soft" ? cn("rounded-[16px] text-tile-foreground", TILE_COLOURS[colour - 1]) : "rounded-xl bg-card",
+      )}
+    >
+      {children}
+    </div>
   );
 }
