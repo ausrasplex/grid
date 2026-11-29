@@ -32,9 +32,11 @@ async function handle(request: NextRequest, { params }: Params) {
   if (declared > max) return errorResponse(413, "too_large", "That's too big to send");
   let body: unknown = null;
   let bytes: Uint8Array | null = null;
+  let raw: Uint8Array | null = null;
   if (request.method !== "GET" && request.method !== "DELETE") {
     const buffer = new Uint8Array(await request.arrayBuffer());
     if (buffer.byteLength > max) return errorResponse(413, "too_large", "That's too big to send");
+    raw = buffer;
     if ((request.headers.get("content-type") ?? "").includes("application/json")) {
       try {
         body = buffer.byteLength ? JSON.parse(new TextDecoder().decode(buffer)) : null;
@@ -52,6 +54,8 @@ async function handle(request: NextRequest, { params }: Params) {
       query: request.nextUrl.searchParams,
       body,
       bytes,
+      raw,
+      header: (name) => request.headers.get(name) ?? undefined,
       ip: requestIp(request),
       userAgent: (request.headers.get("user-agent") ?? "").slice(0, 400),
       cookie: (name) => request.cookies.get(name)?.value,

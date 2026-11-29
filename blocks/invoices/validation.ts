@@ -1,0 +1,82 @@
+import { z } from "zod";
+
+const uuid = z.string().uuid();
+const optText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((value) => (value ? value : null));
+/** Dollars as a number with up to 2 decimals (the form sends numbers). */
+const money = z.number().min(-1_000_000_000).max(1_000_000_000);
+/** "2026-11-30". */
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date");
+
+export const SEND_WITH = ["GRID", "XERO", "GRID_COPY_XERO"] as const;
+
+export const settingsSchema = z
+  .object({
+    prefix: z.string().trim().max(12),
+    nextNumber: z.number().int().min(1).max(99_999_999),
+    dueDays: z.number().int().min(0).max(365),
+    draftOnComplete: z.boolean(),
+    documentTitle: z.string().trim().min(1).max(40),
+    paymentDetails: optText(2000),
+    footerNote: optText(500),
+    sendWith: z.enum(SEND_WITH),
+  })
+  .strict();
+export type SettingsInput = z.infer<typeof settingsSchema>;
+
+export const lineSchema = z
+  .object({
+    section: optText(120),
+    description: z.string().trim().min(1, "Every line needs a description").max(2000),
+    qty: z.number().min(-1_000_000).max(1_000_000),
+    unit: z.string().trim().min(1).max(20).default("each"),
+    unitPrice: money,
+    taxCodeId: uuid.nullable(),
+  })
+  .strict();
+export type LineInput = z.infer<typeof lineSchema>;
+
+export const updateSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    clientId: uuid.nullable(),
+    pricesIncludeTax: z.boolean(),
+    dueDate: day.nullable(),
+    notes: optText(5000),
+    internalNotes: optText(5000),
+    lines: z.array(lineSchema).max(1000),
+  })
+  .strict();
+export type UpdateInput = z.infer<typeof updateSchema>;
+
+export const createSchema = z.object({ projectId: uuid, fromQuotes: z.boolean().default(true) }).strict();
+
+export const approveSchema = z
+  .object({
+    how: z.enum(["email", "manual"]),
+    to: z.string().trim().email("That email address doesn't look right").optional(),
+    message: optText(5000),
+  })
+  .strict()
+  .refine((value) => value.how !== "email" || !!value.to, { message: "Who should it go to?", path: ["to"] });
+export type ApproveInput = z.infer<typeof approveSchema>;
+
+export const paymentSchema = z
+  .object({
+    amount: money.refine((value) => value > 0, "How much was paid?"),
+    paidOn: day,
+    method: optText(60),
+    reference: optText(120),
+  })
+  .strict();
+export type PaymentInput = z.infer<typeof paymentSchema>;
+
+export const voidSchema = z.object({ reason: optText(500), redo: z.boolean().default(false) }).strict();
+
+export type ListTabInput = "drafts" | "waiting" | "unpaid" | "overdue" | "paid" | "all";

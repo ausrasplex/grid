@@ -1,0 +1,835 @@
+// Invoices (docs/invoices-block.md). Grid is always the master record:
+// every invoice is made and approved here. Settings › Invoicing › Send with
+// decides who numbers it, sends it and tracks payment (Grid, Xero, or Grid
+// with a copy in Xero). The xero Block does its part through the events
+// this emits and the functions at the end of this file (index.ts).
+
+import { app, badRequest, conflict, notFound, requireCompany, type RequestContext } from "@grid/core";
+import { audit, db, saveGeneratedFile, type Prisma, type Tx } from "@grid/db";
+import { getProject } from "@grid/block-projects";
+import { getClient, quoteDetails } from "@grid/block-clients";
+import { acceptedQuotesForJob, formatMoney, taxSettings } from "@grid/block-quotes";
+import { formatNumber, invoiceTotals, isoDay, isOverdue, paymentStatus, type InvoiceSnapshot } from "./maths";
+import type { ApproveInput, LineInput, PaymentInput, SettingsInput, UpdateInput } from "./validation";
+
+const MOD = "invoices";
+const DAY = 86_400_000;
+const cents = (amount: Prisma.Decimal | number | null | undefined) => (amount == null ? 0 : Math.round(Number(amount) * 100));
+const dollars = (value: number) => Math.round(value) / 100;
+const shortDay = (date: Date) => date.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
+/** Midnight at the start of a "YYYY-MM-DD" day, in the server's time zone. */
+const dayStart = (text: string) => {
+  const [year, month, dayOfMonth] = text.split("-").map(Number);
+  return new Date(year!, month! - 1, dayOfMonth!);
+};
+const today = () => dayStart(isoDay(new Date()));
+
+/** Payment details always come with an invoice, so the totals, client and job read the same everywhere. */
+const withLines = { lines: { orderBy: { sort: "asc" } }, payments: { orderBy: { paidOn: "asc" } } } as const;
+type InvoiceRow = Prisma.InvoiceGetPayload<{ include: typeof withLines }>;
+
+/** A request context for work done without a person on a screen (a finished job, Xero). */
+export function systemContext(companyId: string, userId: string | null): RequestContext {
+  return { userId: userId ?? "", companyId, permissions: new Set(), enabledBlocks: new Set(app().registry.blocks.map((block) => block.id)), solo: true } as unknown as RequestContext;
+}
+
+async function emit(event: string, payload: Record<string, unknown>, companyId: string, actorId: string | null) {
+  await app().events.emit(event, payload, { emittedBy: MOD, companyId, actorId });
+}
+
+async function logEvent(tx: Tx, invoiceId: string, type: string, byUserId: string | null, note?: string | null) {
+  await tx.invoiceEvent.create({ data: { invoiceId, type, byUserId, note: note ?? null } });
+}
+
+async function ownInvoice(tx: Tx, companyId: string, id: string): Promise<InvoiceRow> {
+  const invoice = await tx.invoice.findFirst({ where: { id, companyId }, include: withLines });
+  if (!invoice) throw notFound("Invoice not found");
+  return invoice;
+}
+
+/** A draft's lines as the maths wants them. */
+const mathLines = (lines: InvoiceRow["lines"]) => lines.map((line) => ({ qty: Number(line.qty), unitCents: cents(line.unitPrice), taxLabel: line.taxLabel, taxRate: Number(line.taxRate) }));
+
+/** The total an invoice adds up to: frozen once approved, else from its lines. */
+function totalOf(invoice: InvoiceRow) {
+  const snapshot = invoice.snapshot as unknown as InvoiceSnapshot | null;
+  return snapshot ? snapshot.totals.totalCents : invoiceTotals(mathLines(invoice.lines), invoice.pricesIncludeTax).totalCents;
+}
+
+// ---------------------------------------------------------------------
+// Settings › Invoicing
+// ---------------------------------------------------------------------
+
+export async function settingsFor(companyId: string, tx: Tx = db) {
+  return (await tx.invoiceSettings.findUnique({ where: { companyId } })) ?? tx.invoiceSettings.upsert({ where: { companyId }, create: { companyId }, update: {} });
+}
+
+/** Xero is "Xero's own default prefix": a copy in Xero with it could clash with invoices made in Xero. */
+const XERO_DEFAULT_PREFIX = "INV-";
+
+export async function getSettings(ctx: RequestContext) {
+  const companyId = requireCompany(ctx);
+  const settings = await settingsFor(companyId);
+  return {
+    prefix: settings.prefix,
+    nextNumber: settings.nextNumber,
+    dueDays: settings.dueDays,
+    draftOnComplete: settings.draftOnComplete,
+    documentTitle: settings.documentTitle,
+    paymentDetails: settings.paymentDetails,
+    footerNote: settings.footerNote,
+    sendWith: settings.sendWith,
+    /** The Xero choices only show while the Xero Block is on. */
+    xeroAvailable: ctx.enabledBlocks.has("xero"),
+    xeroDefaultPrefix: XERO_DEFAULT_PREFIX,
+    nextNumberLooksLike: formatNumber(settings.prefix, settings.nextNumber),
+  };
+}
+export type SettingsView = Awaited<ReturnType<typeof getSettings>>;
+
+export async function saveSettings(ctx: RequestContext, input: SettingsInput) {
+  const companyId = requireCompany(ctx);
+  if (input.sendWith !== "GRID" && !ctx.enabledBlocks.has("xero")) throw badRequest("Turn the Xero Block on in the Store first, then connect Xero in Settings › Xero.");
+  await db.$transaction(async (tx) => {
+    const before = await settingsFor(companyId, tx);
+    // Never go back to a number already used: that would clash.
+    const used = await tx.invoice.findMany({ where: { companyId, number: { startsWith: input.prefix } }, select: { number: true } });
+    const highest = used.reduce((top, row) => {
+      const tail = Number(row.number!.slice(input.prefix.length));
+      return Number.isInteger(tail) && tail > top ? tail : top;
+    }, 0);
+    if (input.nextNumber <= highest) throw badRequest(`${formatNumber(input.prefix, highest)} has already been used. Start at ${highest + 1} or higher.`);
+    await tx.invoiceSettings.update({ where: { companyId }, data: input });
+    const changed = Object.fromEntries(Object.entries(input).filter(([key, value]) => (before as Record<string, unknown>)[key] !== value));
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "InvoiceSettings", entityId: companyId, action: "updated", diff: changed });
+  });
+  return getSettings(ctx);
+}
+
+// ---------------------------------------------------------------------
+// Making drafts
+// ---------------------------------------------------------------------
+
+/** Tax codes as the editor offers them (from Quotes' Settings › Tax & currency). */
+async function taxCodesFor(companyId: string) {
+  const settings = await taxSettings(companyId);
+  return { settings, codes: settings.codes.filter((code) => !code.deleted).map((code) => ({ id: code.id, label: code.label, name: code.name, rate: code.rate, active: code.active })) };
+}
+
+/**
+ * A draft for a job: what its accepted quotes agreed (docs/invoices-block.md
+ * §1), or no lines when nothing's been accepted yet.
+ */
+async function makeDraft(companyId: string, userId: string | null, projectId: string, options: { fromQuotes: boolean; auto: boolean }) {
+  const job = await getProject(systemContext(companyId, userId), projectId);
+  const quotes = options.fromQuotes ? await acceptedQuotesForJob(companyId, projectId) : [];
+  // Prices with or without tax: the quotes', or (quotes that differ) without, worked out per line.
+  const includeTax = quotes.length > 0 && quotes.every((quote) => quote.pricesIncludeTax);
+  const lines = quotes.flatMap((quote) =>
+    quote.lines.map((line) => {
+      const unitCents = quote.pricesIncludeTax && !includeTax ? Math.round(line.unitCents / (1 + line.taxRate)) : line.unitCents;
+      return { ...line, section: quotes.length > 1 ? (line.section ? `${quote.number} · ${line.section}` : quote.number) : line.section, unitCents };
+    }),
+  );
+  const settings = await settingsFor(companyId);
+  return db.$transaction(async (tx) => {
+    const invoice = await tx.invoice.create({
+      data: {
+        companyId,
+        title: job.name,
+        projectId,
+        quoteIds: quotes.map((quote) => quote.quoteId),
+        clientId: job.clientId ?? quotes.find((quote) => quote.clientId)?.clientId ?? null,
+        pricesIncludeTax: includeTax,
+        dueDate: new Date(today().getTime() + settings.dueDays * DAY),
+        autoMade: options.auto,
+        createdById: userId,
+        lines: {
+          create: lines.map((line, index) => ({
+            sort: index,
+            section: line.section,
+            description: line.description,
+            qty: line.qty,
+            unit: line.unit,
+            unitPrice: dollars(line.unitCents),
+            taxCodeId: line.taxCodeId,
+            taxLabel: line.taxLabel,
+            taxRate: line.taxRate,
+          })),
+        },
+      },
+    });
+    const total = invoiceTotals(lines, includeTax).totalCents;
+    await tx.invoice.update({ where: { id: invoice.id }, data: { totalCents: total } });
+    const from = quotes.length ? `from ${quotes.map((quote) => quote.number).join(", ")}` : "with no lines (no accepted quote)";
+    await logEvent(tx, invoice.id, "CREATED", userId, options.auto ? `Made when the job was finished, ${from}` : `Made ${from}`);
+    await audit(tx, { blockId: MOD, actorId: userId, companyId, projectId, entityType: "Invoice", entityId: invoice.id, action: "created", diff: { auto: options.auto, quotes: quotes.map((quote) => quote.number), lines: lines.length } });
+    return invoice;
+  });
+}
+
+/** New invoice on a job page or the list. */
+export async function createForJob(ctx: RequestContext, input: { projectId: string; fromQuotes: boolean }) {
+  const companyId = requireCompany(ctx);
+  const invoice = await makeDraft(companyId, ctx.userId, input.projectId, { fromQuotes: input.fromQuotes, auto: false });
+  await emit("invoices.created", { invoiceId: invoice.id, projectId: input.projectId }, companyId, ctx.userId);
+  return { id: invoice.id };
+}
+
+/** "projects.completed": a draft for the finished job, when the business wants one and it hasn't got one. */
+export async function jobCompleted(payload: { projectId: string }, meta: { companyId: string | null; actorId: string | null }) {
+  const companyId = meta.companyId;
+  if (!companyId) return;
+  const settings = await settingsFor(companyId);
+  if (!settings.draftOnComplete) return;
+  const existing = await db.invoice.count({ where: { companyId, projectId: payload.projectId, status: { not: "VOID" } } });
+  if (existing) return;
+  const invoice = await makeDraft(companyId, meta.actorId, payload.projectId, { fromQuotes: true, auto: true });
+  await emit("invoices.created", { invoiceId: invoice.id, projectId: payload.projectId, auto: true }, companyId, meta.actorId);
+}
+
+// ---------------------------------------------------------------------
+// Lists and one invoice
+// ---------------------------------------------------------------------
+
+export type ListTab = "drafts" | "waiting" | "unpaid" | "overdue" | "paid" | "all";
+
+export async function listInvoices(ctx: RequestContext, options: { tab?: ListTab; q?: string; projectId?: string } = {}) {
+  const companyId = requireCompany(ctx);
+  const tab = options.tab ?? "all";
+  const status: Prisma.InvoiceWhereInput["status"] =
+    tab === "drafts" ? "DRAFT" : tab === "waiting" ? "WAITING" : tab === "unpaid" || tab === "overdue" ? { in: ["SENT", "PART_PAID"] } : tab === "paid" ? "PAID" : undefined;
+  const words = (options.q ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 5);
+  const rows = await db.invoice.findMany({
+    where: {
+      companyId,
+      ...(status ? { status } : {}),
+      ...(tab === "overdue" ? { dueDate: { lt: today() } } : {}),
+      ...(options.projectId ? { projectId: options.projectId } : {}),
+      AND: words.map((word) => ({ OR: [{ number: { contains: word, mode: "insensitive" as const } }, { title: { contains: word, mode: "insensitive" as const } }] })),
+    },
+    orderBy: [{ updatedAt: "desc" }],
+    take: 300,
+  });
+  // Copies waiting for Xero show on the Waiting tab too: Grid sent them, Xero hasn't got them yet.
+  const copiesWaiting =
+    tab === "waiting"
+      ? await db.invoice.findMany({ where: { companyId, sendWith: "GRID_COPY_XERO", externalId: null, status: { in: ["SENT", "PART_PAID", "PAID"] } }, orderBy: { updatedAt: "desc" }, take: 100 })
+      : [];
+  const all = [...rows, ...copiesWaiting];
+  const clientIds = [...new Set(all.map((row) => row.clientId).filter((id): id is string => !!id))];
+  const projectIds = [...new Set(all.map((row) => row.projectId).filter((id): id is string => !!id))];
+  const [clients, projects, tax] = await Promise.all([
+    db.client.findMany({ where: { companyId, id: { in: clientIds } }, select: { id: true, name: true } }),
+    db.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, name: true } }),
+    taxSettings(companyId),
+  ]);
+  const clientName = new Map(clients.map((client) => [client.id, client.name]));
+  const jobName = new Map(projects.map((project) => [project.id, project.name]));
+  return {
+    currency: tax.currency,
+    locale: tax.locale,
+    rows: all.map((row) => ({
+      id: row.id,
+      number: row.number,
+      title: row.title,
+      clientName: row.clientId ? (clientName.get(row.clientId) ?? null) : null,
+      jobName: row.projectId ? (jobName.get(row.projectId) ?? null) : null,
+      projectId: row.projectId,
+      status: row.status,
+      sendWith: row.sendWith,
+      totalCents: row.totalCents,
+      paidCents: row.paidCents,
+      dueDate: row.dueDate,
+      issueDate: row.issueDate,
+      overdue: isOverdue(row.dueDate, row.status),
+      copyWaiting: row.sendWith === "GRID_COPY_XERO" && !row.externalId && row.status !== "VOID" && row.status !== "DRAFT",
+      externalError: row.externalError,
+      updatedAt: row.updatedAt,
+    })),
+  };
+}
+export type InvoiceListView = Awaited<ReturnType<typeof listInvoices>>;
+
+/** A job's invoices, for the card at the top of the job page. */
+export async function invoicesForJob(ctx: RequestContext, projectId: string) {
+  return listInvoices(ctx, { projectId });
+}
+
+export async function getInvoice(ctx: RequestContext, id: string) {
+  const companyId = requireCompany(ctx);
+  const invoice = await ownInvoice(db, companyId, id);
+  const [{ settings: tax, codes }, settings, events, client, job] = await Promise.all([
+    taxCodesFor(companyId),
+    settingsFor(companyId),
+    db.invoiceEvent.findMany({ where: { invoiceId: id }, orderBy: { at: "desc" }, take: 50 }),
+    invoice.clientId ? getClient(ctx, invoice.clientId) : null,
+    invoice.projectId ? db.project.findUnique({ where: { id: invoice.projectId }, select: { id: true, name: true, references: true } }) : null,
+  ]);
+  const people = await db.user.findMany({ where: { id: { in: [...new Set(events.map((event) => event.byUserId).filter((value): value is string => !!value))] } }, select: { id: true, name: true } });
+  const personName = new Map(people.map((person) => [person.id, person.name]));
+  const snapshot = invoice.snapshot as unknown as InvoiceSnapshot | null;
+  const totals = snapshot?.totals ?? invoiceTotals(mathLines(invoice.lines), invoice.pricesIncludeTax);
+  return {
+    id: invoice.id,
+    number: invoice.number,
+    title: invoice.title,
+    status: invoice.status,
+    sendWith: invoice.sendWith,
+    /** What Approve will do now (Settings › Invoicing): drafts only. */
+    sendWithNow: settings.sendWith,
+    xeroOn: ctx.enabledBlocks.has("xero"),
+    pricesIncludeTax: invoice.pricesIncludeTax,
+    issueDate: invoice.issueDate ? isoDay(invoice.issueDate) : null,
+    dueDate: invoice.dueDate ? isoDay(invoice.dueDate) : null,
+    overdue: isOverdue(invoice.dueDate, invoice.status),
+    notes: invoice.notes,
+    internalNotes: invoice.internalNotes,
+    client: client ? { id: client.id, name: client.label, email: client.email ?? client.business?.email ?? null } : null,
+    job: job ? { id: job.id, name: job.name, number: (job.references as { label: string; value: string }[] | null)?.find((reference) => reference.label === "Job no.")?.value ?? null } : null,
+    lines: invoice.lines.map((line) => ({
+      id: line.id,
+      section: line.section,
+      description: line.description,
+      qty: Number(line.qty),
+      unit: line.unit,
+      unitPrice: Number(line.unitPrice),
+      taxCodeId: line.taxCodeId,
+      taxLabel: line.taxLabel,
+      taxRate: Number(line.taxRate),
+    })),
+    frozenLines: snapshot?.lines ?? null,
+    totals: { subtotalExCents: totals.subtotalExCents, taxCents: totals.taxCents, totalCents: totals.totalCents },
+    paidCents: invoice.paidCents,
+    owingCents: Math.max(0, totals.totalCents - invoice.paidCents),
+    payments: invoice.payments.map((payment) => ({ id: payment.id, amountCents: cents(payment.amount), paidOn: isoDay(payment.paidOn), method: payment.method, reference: payment.reference, source: payment.source })),
+    sentAt: invoice.sentAt,
+    sentTo: invoice.sentTo,
+    voidedAt: invoice.voidedAt,
+    voidReason: invoice.voidReason,
+    hasPdf: !!invoice.pdfFileId,
+    external: invoice.externalProvider || invoice.sendWith === "XERO" || invoice.sendWith === "GRID_COPY_XERO"
+      ? { provider: invoice.externalProvider ?? "xero", id: invoice.externalId, number: invoice.externalNumber, url: invoice.externalUrl, status: invoice.externalStatus, error: invoice.externalError, syncedAt: invoice.externalSyncedAt }
+      : null,
+    events: events.map((event) => ({ id: event.id, type: event.type, note: event.note, at: event.at, by: event.byUserId ? (personName.get(event.byUserId) ?? null) : null })),
+    taxCodes: codes,
+    currency: tax.currency,
+    locale: tax.locale,
+    taxName: tax.taxName,
+    defaultTaxCodeId: tax.defaultTaxCodeId,
+  };
+}
+export type InvoiceView = Awaited<ReturnType<typeof getInvoice>>;
+
+// ---------------------------------------------------------------------
+// Changing a draft
+// ---------------------------------------------------------------------
+
+export async function updateDraft(ctx: RequestContext, id: string, input: UpdateInput) {
+  const companyId = requireCompany(ctx);
+  const { codes } = await taxCodesFor(companyId);
+  if (input.clientId && !(await getClient(ctx, input.clientId))) throw badRequest("That client isn't on your list");
+  const lines = input.lines.map((line: LineInput, index) => {
+    const code = line.taxCodeId ? codes.find((candidate) => candidate.id === line.taxCodeId) : null;
+    if (line.taxCodeId && !code) throw badRequest("That tax rate has been removed: pick another");
+    return { sort: index, section: line.section, description: line.description, qty: line.qty, unit: line.unit, unitPrice: line.unitPrice, taxCodeId: code?.id ?? null, taxLabel: code?.label ?? "", taxRate: code?.rate ?? 0 };
+  });
+  await db.$transaction(async (tx) => {
+    const invoice = await ownInvoice(tx, companyId, id);
+    if (invoice.status !== "DRAFT") throw conflict("This invoice has been approved. Void it and redo it to change it.");
+    await tx.invoiceLine.deleteMany({ where: { invoiceId: id } });
+    await tx.invoiceLine.createMany({ data: lines.map((line) => ({ ...line, invoiceId: id })) });
+    const total = invoiceTotals(lines.map((line) => ({ qty: line.qty, unitCents: Math.round(line.unitPrice * 100), taxLabel: line.taxLabel, taxRate: line.taxRate })), input.pricesIncludeTax).totalCents;
+    await tx.invoice.update({
+      where: { id },
+      data: { title: input.title, clientId: input.clientId, pricesIncludeTax: input.pricesIncludeTax, dueDate: input.dueDate ? dayStart(input.dueDate) : null, notes: input.notes, internalNotes: input.internalNotes, totalCents: total },
+    });
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: invoice.projectId, entityType: "Invoice", entityId: id, action: "updated", diff: { title: input.title, lines: lines.length, totalCents: total } });
+  });
+  return getInvoice(ctx, id);
+}
+
+export async function deleteDraft(ctx: RequestContext, id: string) {
+  const companyId = requireCompany(ctx);
+  await db.$transaction(async (tx) => {
+    const invoice = await ownInvoice(tx, companyId, id);
+    if (invoice.status !== "DRAFT") throw conflict("Only a draft can be deleted. Void an approved invoice instead.");
+    await tx.invoice.delete({ where: { id } });
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: invoice.projectId, entityType: "Invoice", entityId: id, action: "deleted", diff: { title: invoice.title } });
+  });
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------
+// The document: snapshot and PDF
+// ---------------------------------------------------------------------
+
+/** Everything the PDF shows, frozen at Approve (or as the draft stands, for a preview). */
+async function buildSnapshot(companyId: string, invoice: InvoiceRow, userId: string | null, number: string | null, issueDate: Date): Promise<InvoiceSnapshot> {
+  const ctx = systemContext(companyId, userId);
+  const [tax, settings, company, user, client, job] = await Promise.all([
+    taxSettings(companyId),
+    settingsFor(companyId),
+    db.company.findUniqueOrThrow({ where: { id: companyId }, select: { abn: true } }),
+    userId ? db.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }) : null,
+    invoice.clientId ? getClient(ctx, invoice.clientId) : null,
+    invoice.projectId ? getProject(ctx, invoice.projectId).catch(() => null) : null,
+  ]);
+  const quotes = invoice.quoteIds.length ? await db.quote.findMany({ where: { companyId, id: { in: invoice.quoteIds } }, select: { number: true } }) : [];
+  const lines = mathLines(invoice.lines);
+  const totals = invoiceTotals(lines, invoice.pricesIncludeTax);
+  return {
+    number,
+    title: invoice.title,
+    documentTitle: settings.documentTitle,
+    issueDate: shortDay(issueDate),
+    dueDate: invoice.dueDate ? shortDay(invoice.dueDate) : null,
+    client: client ? quoteDetails(client) : null,
+    siteAddress: job?.site?.address ?? null,
+    jobNumber: job?.jobNumber ?? null,
+    quoteNumbers: quotes.map((quote) => quote.number),
+    lines: invoice.lines.map((line, index) => ({
+      section: line.section,
+      description: line.description,
+      qty: Number(line.qty),
+      unit: line.unit,
+      unitCents: totals.lines[index]!.unitCents,
+      amountCents: totals.lines[index]!.amountCents,
+      taxLabel: line.taxLabel,
+      taxRate: Number(line.taxRate),
+    })),
+    totals: {
+      subtotalExCents: totals.subtotalExCents,
+      taxCents: totals.taxCents,
+      totalCents: totals.totalCents,
+      taxByCode: totals.taxByCode.map((code) => ({ label: code.label, rate: code.rate, taxCents: code.taxCents })),
+    },
+    tax: { taxName: tax.taxName, pricesIncludeTax: invoice.pricesIncludeTax, currency: tax.currency, locale: tax.locale, registrationLabel: tax.registrationLabel, registrationNumber: company.abn },
+    notes: invoice.notes,
+    paymentDetails: settings.paymentDetails,
+    footerNote: settings.footerNote,
+    preparedBy: { name: user?.name ?? "", email: user?.email ?? "" },
+  };
+}
+
+/** The PDF, drawn with the built-in layout (document.tsx; lazily, it pulls in react-dom/server). */
+export async function renderInvoicePdf(companyId: string, snapshot: InvoiceSnapshot, draft: boolean): Promise<Buffer> {
+  const [{ themeFor, renderPdf, toHtml }, { createElement }, { InvoiceDocument }] = await Promise.all([import("@grid/block-templates"), import("react"), import("./document")]);
+  const theme = await themeFor(companyId);
+  return renderPdf(await toHtml(createElement(InvoiceDocument, { theme, snapshot, draft })), {
+    footer: theme.footerText ?? `${snapshot.documentTitle}${snapshot.number ? ` ${snapshot.number}` : ""}`,
+  });
+}
+
+/**
+ * Makes the approved invoice's PDF and keeps it (once it has its number).
+ * Drawn outside any transaction: Chromium takes a few seconds. If it fails,
+ * the invoice is still approved and its PDF is drawn from the snapshot
+ * when someone asks for it.
+ */
+async function keepPdf(companyId: string, invoiceId: string, snapshot: InvoiceSnapshot, userId: string | null) {
+  const pdf = await renderInvoicePdf(companyId, snapshot, false);
+  await db.$transaction(async (tx) => {
+    const file = await saveGeneratedFile(tx, { companyId, userId, blockId: MOD, data: pdf, mime: "application/pdf", name: `${snapshot.number ?? "Invoice"}.pdf`, ext: "pdf" });
+    await tx.invoice.update({ where: { id: invoiceId }, data: { pdfFileId: file.id } });
+  });
+  return pdf;
+}
+
+/** The PDF bytes: the kept copy, or a preview of the draft marked DRAFT. */
+export async function invoicePdfFile(ctx: RequestContext, id: string) {
+  const companyId = requireCompany(ctx);
+  const invoice = await ownInvoice(db, companyId, id);
+  if (invoice.pdfFileId) {
+    const { readStoredFile } = await import("@grid/db");
+    const file = await db.storedFile.findUniqueOrThrow({ where: { id: invoice.pdfFileId } });
+    return { pdf: await readStoredFile(file), filename: `${invoice.number ?? "Invoice"}.pdf`, invoice };
+  }
+  const frozen = invoice.snapshot as unknown as InvoiceSnapshot | null;
+  const snapshot = frozen ?? (await buildSnapshot(companyId, invoice, ctx.userId, null, new Date()));
+  return { pdf: await renderInvoicePdf(companyId, snapshot, invoice.status === "DRAFT"), filename: `${invoice.number ?? "Invoice draft"}.pdf`, invoice };
+}
+
+/** Who may download a file this Block made: someone who can see invoices in that business. */
+export async function canReadInvoiceFile(ctx: RequestContext, fileId: string) {
+  if (!ctx.companyId || !ctx.permissions.has("invoices.view")) return false;
+  return !!(await db.invoice.findFirst({ where: { companyId: ctx.companyId, pdfFileId: fileId }, select: { id: true } }));
+}
+
+// ---------------------------------------------------------------------
+// Approve and send
+// ---------------------------------------------------------------------
+
+/** The email Grid sends with the PDF attached (Send with Grid, and with a copy in Xero). */
+export function invoiceEmail(snapshot: InvoiceSnapshot, options: { message: string | null; payLink: string | null }) {
+  const money = (amount: number) => formatMoney(amount, snapshot.tax.currency, snapshot.tax.locale);
+  const greeting = snapshot.client?.contactName || snapshot.client?.name || "there";
+  const lines = [
+    `Hi ${greeting},`,
+    "",
+    options.message || `Please find attached ${snapshot.documentTitle.toLowerCase()} ${snapshot.number ?? ""} for ${snapshot.title}.`.replace("  ", " "),
+    "",
+    `Total: ${money(snapshot.totals.totalCents)} incl. ${snapshot.tax.taxName}`,
+    ...(snapshot.dueDate ? [`Due: ${snapshot.dueDate}`] : []),
+    ...(options.payLink ? ["", `Pay online:`, options.payLink] : []),
+    ...(snapshot.paymentDetails ? ["", "How to pay:", snapshot.paymentDetails] : []),
+    "",
+    "Reply to this email with any questions.",
+    "",
+    snapshot.preparedBy.name,
+  ];
+  return { subject: `${snapshot.documentTitle} ${snapshot.number ?? ""}: ${snapshot.title}`.replace("  ", " "), text: lines.join("\n") };
+}
+
+/**
+ * Approve: freeze it, number it (unless Xero numbers it), keep its PDF,
+ * then send it, the way Settings › Invoicing › Send with says
+ * (docs/invoices-block.md §2–§3).
+ */
+export async function approveInvoice(ctx: RequestContext, id: string, input: ApproveInput) {
+  const companyId = requireCompany(ctx);
+  const settings = await settingsFor(companyId);
+  const sendWith = settings.sendWith;
+  if (sendWith !== "GRID" && !ctx.enabledBlocks.has("xero")) {
+    throw conflict("Settings › Invoicing says to use Xero, but the Xero Block is off. Turn it on, or change Send with to Grid.");
+  }
+  const gridEmails = input.how === "email" && sendWith !== "XERO";
+  if (gridEmails && !(await app().mail.configured())) {
+    throw badRequest("Email isn't set up on this server yet (Settings › Email). Choose \"I'll send it myself\" and send the PDF yourself.");
+  }
+  const draft = await ownInvoice(db, companyId, id);
+  if (draft.status !== "DRAFT") throw conflict("This invoice has already been approved");
+  if (!draft.lines.length) throw badRequest("Add at least one line before approving");
+  if (!draft.clientId) throw badRequest("Pick who the invoice is for");
+  const issueDate = today();
+  const dueDate = draft.dueDate ?? new Date(issueDate.getTime() + settings.dueDays * DAY);
+  const unnumbered = await buildSnapshot(companyId, { ...draft, dueDate }, ctx.userId, null, issueDate);
+  const sentNow = sendWith !== "XERO";
+
+  const snapshot = await db.$transaction(async (tx) => {
+    const invoice = await ownInvoice(tx, companyId, id);
+    if (invoice.status !== "DRAFT") throw conflict("This invoice has already been approved");
+    if (invoice.updatedAt.getTime() !== draft.updatedAt.getTime()) throw conflict("This invoice was changed just now. Have a look, then approve it again.");
+    // Grid's number, unless Xero gives it one (Send with Xero): one atomic step, so two at once never share.
+    let number: string | null = null;
+    if (sendWith !== "XERO") {
+      const after = await tx.invoiceSettings.update({ where: { companyId }, data: { nextNumber: { increment: 1 } } });
+      number = formatNumber(after.prefix, after.nextNumber - 1);
+      if (await tx.invoice.findFirst({ where: { companyId, number }, select: { id: true } })) {
+        throw conflict(`${number} has already been used. Change the next number in Settings › Invoicing.`);
+      }
+    }
+    const snapshot: InvoiceSnapshot = { ...unnumbered, number };
+    await tx.invoice.update({
+      where: { id },
+      data: {
+        number,
+        status: sentNow ? "SENT" : "WAITING",
+        sendWith,
+        issueDate,
+        dueDate,
+        snapshot: snapshot as unknown as Prisma.InputJsonValue,
+        totalCents: snapshot.totals.totalCents,
+        approvedAt: new Date(),
+        approvedById: ctx.userId,
+        sendHow: input.how === "email" ? "EMAIL" : "MANUAL",
+        sentTo: input.how === "email" ? input.to! : null,
+        sendMessage: input.message,
+        sentAt: sentNow ? new Date() : null,
+        externalProvider: sendWith === "GRID" ? null : "xero",
+        externalError: null,
+      },
+    });
+    await logEvent(tx, id, "APPROVED", ctx.userId, sendWith === "XERO" ? "Handing it to Xero" : `Approved as ${number}`);
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: invoice.projectId, entityType: "Invoice", entityId: id, action: "approved", diff: { number, sendWith, how: input.how, to: input.to ?? null, totalCents: snapshot.totals.totalCents } });
+    return snapshot;
+  });
+  // Xero numbers it: the PDF is made once its number comes back (externalSent).
+  const pdf = sentNow ? await keepPdf(companyId, id, snapshot, ctx.userId).catch((error: unknown) => (console.error(`[invoices] PDF for ${id} failed`, error), null)) : null;
+
+  // Xero does its part now (the xero Block): pushes it, numbers and emails
+  // it for Send with Xero, or saves the copy's Pay now link. Failing leaves
+  // the reason on the invoice and it's tried again in the background.
+  await emit("invoices.approved", { invoiceId: id, sendWith, how: input.how }, companyId, ctx.userId);
+
+  if (gridEmails) {
+    // The kept PDF, or (if keeping it failed) one drawn again now: the email always goes with it.
+    const attachment = pdf ?? (await renderInvoicePdf(companyId, snapshot, false));
+    const after = await db.invoice.findUniqueOrThrow({ where: { id }, select: { externalUrl: true } });
+    const email = invoiceEmail(snapshot, { message: input.message, payLink: after.externalUrl });
+    await app().mail.send({
+      to: input.to!,
+      replyTo: snapshot.preparedBy.email || undefined,
+      subject: email.subject,
+      text: email.text,
+      attachments: [{ filename: `${snapshot.number}.pdf`, content: new Uint8Array(attachment), contentType: "application/pdf" }],
+    });
+    await db.$transaction((tx) => logEvent(tx, id, "SENT", ctx.userId, `Emailed to ${input.to}`));
+  } else if (sendWith !== "XERO") {
+    await db.$transaction((tx) => logEvent(tx, id, "SENT", ctx.userId, "Marked sent (you're sending it yourself)"));
+  }
+  return getInvoice(ctx, id);
+}
+
+/** Try Xero again now (the invoice page's Try again). */
+export async function retryExternal(ctx: RequestContext, id: string) {
+  const companyId = requireCompany(ctx);
+  const invoice = await ownInvoice(db, companyId, id);
+  if (!invoice.sendWith || invoice.sendWith === "GRID" || invoice.status === "DRAFT") throw conflict("This invoice doesn't go to Xero");
+  if (!ctx.enabledBlocks.has("xero")) throw conflict("The Xero Block is off. Turn it on in the Store first.");
+  await emit("invoices.retry", { invoiceId: id }, companyId, ctx.userId);
+  return getInvoice(ctx, id);
+}
+
+// ---------------------------------------------------------------------
+// Payments (Send with Grid) and voiding
+// ---------------------------------------------------------------------
+
+async function settlePayments(tx: Tx, invoiceId: string) {
+  const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: withLines });
+  const paid = invoice.payments.reduce((total, payment) => total + cents(payment.amount), 0);
+  const status = invoice.status === "VOID" || invoice.status === "WAITING" ? invoice.status : paymentStatus(totalOf(invoice), paid);
+  await tx.invoice.update({ where: { id: invoiceId }, data: { paidCents: paid, status } });
+  return { before: invoice.status, status, paid };
+}
+
+export async function addPayment(ctx: RequestContext, id: string, input: PaymentInput) {
+  const companyId = requireCompany(ctx);
+  const result = await db.$transaction(async (tx) => {
+    const invoice = await ownInvoice(tx, companyId, id);
+    if (invoice.sendWith !== "GRID") throw conflict("Payments for this invoice come from Xero. Reconcile it in Xero and Grid will catch up.");
+    if (invoice.status !== "SENT" && invoice.status !== "PART_PAID") throw conflict(invoice.status === "PAID" ? "This invoice is already paid" : "Payments go on approved invoices");
+    const payment = await tx.invoicePayment.create({
+      data: { invoiceId: id, companyId, amount: input.amount, paidOn: dayStart(input.paidOn), method: input.method, reference: input.reference, source: "GRID", createdById: ctx.userId },
+    });
+    const settled = await settlePayments(tx, id);
+    await logEvent(tx, id, settled.status === "PAID" ? "PAID" : "PAYMENT", ctx.userId, `${formatMoney(Math.round(input.amount * 100))} on ${shortDay(dayStart(input.paidOn))}`);
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: invoice.projectId, entityType: "InvoicePayment", entityId: payment.id, action: "created", diff: { invoice: invoice.number, amount: input.amount } });
+    return settled;
+  });
+  if (result.status === "PAID") await emit("invoices.paid", { invoiceId: id }, companyId, ctx.userId);
+  return getInvoice(ctx, id);
+}
+
+export async function deletePayment(ctx: RequestContext, id: string, paymentId: string) {
+  const companyId = requireCompany(ctx);
+  await db.$transaction(async (tx) => {
+    const invoice = await ownInvoice(tx, companyId, id);
+    const payment = invoice.payments.find((candidate) => candidate.id === paymentId);
+    if (!payment) throw notFound("Payment not found");
+    if (payment.source !== "GRID") throw conflict("This payment came from Xero. Remove it in Xero.");
+    await tx.invoicePayment.delete({ where: { id: paymentId } });
+    await settlePayments(tx, id);
+    await logEvent(tx, id, "PAYMENT", ctx.userId, `Removed a payment of ${formatMoney(cents(payment.amount))}`);
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: invoice.projectId, entityType: "InvoicePayment", entityId: paymentId, action: "deleted", diff: { invoice: invoice.number, amount: Number(payment.amount) } });
+  });
+  return getInvoice(ctx, id);
+}
+
+/**
+ * Void (and its Xero copy). An invoice with payments is locked, in Grid and
+ * Xero. "Void and redo" opens a new draft with the same lines.
+ */
+export async function voidInvoice(ctx: RequestContext, id: string, input: { reason: string | null; redo: boolean }) {
+  const companyId = requireCompany(ctx);
+  const redoId = await db.$transaction(async (tx) => {
+    const invoice = await ownInvoice(tx, companyId, id);
+    if (invoice.status === "DRAFT") throw conflict("A draft can just be deleted");
+    if (invoice.status === "VOID") throw conflict("This invoice is already voided");
+    if (invoice.payments.length || invoice.paidCents > 0) throw conflict("This invoice has payments, so it's locked. Take the payments off first (in Xero, for a Xero invoice).");
+    await tx.invoice.update({ where: { id }, data: { status: "VOID", voidedAt: new Date(), voidReason: input.reason } });
+    await logEvent(tx, id, "VOIDED", ctx.userId, input.reason);
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: invoice.projectId, entityType: "Invoice", entityId: id, action: "voided", diff: { number: invoice.number, reason: input.reason } });
+    if (!input.redo) return null;
+    const redo = await tx.invoice.create({
+      data: {
+        companyId,
+        title: invoice.title,
+        projectId: invoice.projectId,
+        quoteIds: invoice.quoteIds,
+        clientId: invoice.clientId,
+        pricesIncludeTax: invoice.pricesIncludeTax,
+        dueDate: invoice.dueDate,
+        notes: invoice.notes,
+        internalNotes: invoice.internalNotes,
+        redoOfId: invoice.id,
+        totalCents: invoice.totalCents,
+        createdById: ctx.userId,
+        lines: { create: invoice.lines.map(({ id: _id, invoiceId: _invoiceId, ...line }) => line) },
+      },
+    });
+    await logEvent(tx, redo.id, "REDO", ctx.userId, `Redoing ${invoice.number ?? "a voided invoice"}`);
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: invoice.projectId, entityType: "Invoice", entityId: redo.id, action: "created", diff: { redoOf: invoice.number } });
+    return redo.id;
+  });
+  await emit("invoices.voided", { invoiceId: id }, companyId, ctx.userId);
+  return { id, redoId };
+}
+
+// ---------------------------------------------------------------------
+// For the xero Block (index.ts): what to send, and what came back.
+// No person on a screen here, so these take the business's id.
+// ---------------------------------------------------------------------
+
+export interface InvoiceToSend {
+  id: string;
+  companyId: string;
+  number: string | null;
+  title: string;
+  status: string;
+  sendWith: "GRID" | "XERO" | "GRID_COPY_XERO";
+  sendHow: "EMAIL" | "MANUAL";
+  sentTo: string | null;
+  issueDate: string;
+  dueDate: string | null;
+  pricesIncludeTax: boolean;
+  /** The job number or the quote numbers, for Xero's Reference. */
+  reference: string | null;
+  client: { id: string; name: string; email: string | null; phone: string | null; abn: string | null } | null;
+  lines: { description: string; qty: number; unitCents: number; taxCodeId: string | null; taxLabel: string; taxRate: number }[];
+  totalCents: number;
+  externalId: string | null;
+}
+
+/** An approved invoice, as an accounting system needs it. Null when it's a draft or doesn't go there. */
+export async function invoiceToSend(companyId: string, invoiceId: string): Promise<InvoiceToSend | null> {
+  const invoice = await db.invoice.findFirst({ where: { id: invoiceId, companyId }, include: withLines });
+  if (!invoice || !invoice.sendWith || invoice.sendWith === "GRID" || invoice.status === "DRAFT") return null;
+  const snapshot = invoice.snapshot as unknown as InvoiceSnapshot;
+  const client = invoice.clientId ? await getClient(systemContext(companyId, null), invoice.clientId) : null;
+  const details = client ? quoteDetails(client) : null;
+  return {
+    id: invoice.id,
+    companyId,
+    number: invoice.number,
+    title: invoice.title,
+    status: invoice.status,
+    sendWith: invoice.sendWith,
+    sendHow: invoice.sendHow === "EMAIL" ? "EMAIL" : "MANUAL",
+    sentTo: invoice.sentTo,
+    issueDate: isoDay(invoice.issueDate ?? new Date()),
+    dueDate: invoice.dueDate ? isoDay(invoice.dueDate) : null,
+    pricesIncludeTax: invoice.pricesIncludeTax,
+    reference: [snapshot.jobNumber ? `Job ${snapshot.jobNumber}` : null, snapshot.title].filter(Boolean).join(" · ").slice(0, 255) || null,
+    client: client && details ? { id: client.id, name: details.businessName && !client.business ? details.businessName : client.business ? client.business.name : client.name, email: details.email, phone: details.phone, abn: details.abn } : null,
+    lines: invoice.lines.map((line) => ({ description: line.description, qty: Number(line.qty), unitCents: cents(line.unitPrice), taxCodeId: line.taxCodeId, taxLabel: line.taxLabel, taxRate: Number(line.taxRate) })),
+    totalCents: snapshot.totals.totalCents,
+    externalId: invoice.externalId,
+  };
+}
+
+/** Why it isn't in Xero yet (or null once it is), shown on the invoice. */
+export async function setExternalError(companyId: string, invoiceId: string, message: string | null) {
+  await db.$transaction(async (tx) => {
+    const invoice = await tx.invoice.findFirst({ where: { id: invoiceId, companyId }, select: { externalError: true } });
+    if (!invoice || invoice.externalError === message) return;
+    await tx.invoice.update({ where: { id: invoiceId }, data: { externalError: message } });
+    if (message) await logEvent(tx, invoiceId, "WAITING", null, message);
+  });
+}
+
+/** It's in Xero now: keep the link (and, Send with Xero, the number Xero gave it). */
+export async function externalCreated(companyId: string, invoiceId: string, input: { provider: string; externalId: string; externalNumber: string | null; externalStatus: string | null; externalUrl?: string | null }) {
+  await db.$transaction(async (tx) => {
+    const invoice = await ownInvoice(tx, companyId, invoiceId);
+    let number = invoice.number;
+    if (invoice.sendWith === "XERO" && !invoice.number && input.externalNumber) {
+      const clash = await tx.invoice.findFirst({ where: { companyId, number: input.externalNumber, id: { not: invoiceId } }, select: { id: true } });
+      if (clash) throw conflict(`Xero numbered it ${input.externalNumber}, which another invoice in Grid already has`);
+      number = input.externalNumber;
+    }
+    await tx.invoice.update({
+      where: { id: invoiceId },
+      data: { externalProvider: input.provider, externalId: input.externalId, externalNumber: input.externalNumber, externalStatus: input.externalStatus, externalUrl: input.externalUrl ?? invoice.externalUrl, externalError: null, externalSyncedAt: new Date(), number },
+    });
+    await logEvent(tx, invoiceId, "EXTERNAL", null, invoice.sendWith === "XERO" ? `In Xero as ${input.externalNumber ?? "an invoice"}` : "Copy made in Xero");
+  });
+}
+
+/** Xero has the invoice's Pay now link (the copy mode puts it in Grid's email). */
+export async function setExternalUrl(companyId: string, invoiceId: string, url: string | null) {
+  await db.invoice.updateMany({ where: { id: invoiceId, companyId }, data: { externalUrl: url } });
+}
+
+/** Send with Xero: Xero has emailed it (or it's marked sent there). It's sent now, with its number on Grid's PDF. */
+export async function externalSent(companyId: string, invoiceId: string, note: string) {
+  const sent = await db.$transaction(async (tx) => {
+    const invoice = await ownInvoice(tx, companyId, invoiceId);
+    if (invoice.status !== "WAITING") return null;
+    const snapshot = { ...(invoice.snapshot as unknown as InvoiceSnapshot), number: invoice.number };
+    await tx.invoice.update({ where: { id: invoiceId }, data: { status: "SENT", sentAt: new Date(), snapshot: snapshot as unknown as Prisma.InputJsonValue, externalError: null } });
+    await logEvent(tx, invoiceId, "SENT", null, note);
+    return { snapshot, approvedById: invoice.approvedById };
+  });
+  if (sent) await keepPdf(companyId, invoiceId, sent.snapshot, sent.approvedById).catch((error: unknown) => console.error(`[invoices] PDF for ${invoiceId} failed`, error));
+}
+
+/**
+ * What Xero says about it now: its status, and its payments (Grid shows
+ * them and works out Part paid and Paid). Voided in Xero, voided in Grid.
+ */
+export async function applyExternalState(
+  companyId: string,
+  invoiceId: string,
+  input: { externalStatus: string; voided: boolean; paidInFull?: boolean; payments: { externalId: string; amountCents: number; paidOn: string; reference: string | null }[] },
+) {
+  const result = await db.$transaction(async (tx) => {
+    const invoice = await ownInvoice(tx, companyId, invoiceId);
+    if (invoice.status === "DRAFT") return null;
+    const seen = new Set(input.payments.map((payment) => payment.externalId));
+    for (const payment of input.payments) {
+      await tx.invoicePayment.upsert({
+        where: { invoiceId_externalId: { invoiceId, externalId: payment.externalId } },
+        create: { invoiceId, companyId, amount: dollars(payment.amountCents), paidOn: dayStart(payment.paidOn), reference: payment.reference, method: "Xero", source: "XERO", externalId: payment.externalId },
+        update: { amount: dollars(payment.amountCents), paidOn: dayStart(payment.paidOn), reference: payment.reference },
+      });
+    }
+    // Payments taken off in Xero come off in Grid.
+    await tx.invoicePayment.deleteMany({ where: { invoiceId, source: "XERO", externalId: { notIn: [...seen] } } });
+    const added = input.payments.filter((payment) => !invoice.payments.some((existing) => existing.externalId === payment.externalId));
+    await tx.invoice.update({ where: { id: invoiceId }, data: { externalStatus: input.externalStatus, externalSyncedAt: new Date() } });
+    let settled = await settlePayments(tx, invoiceId);
+    // Xero says paid: it is, even if its rounding of the tax differs from Grid's by a cent.
+    if (input.paidInFull && settled.status !== "PAID" && settled.status !== "VOID" && settled.status !== "WAITING") {
+      await tx.invoice.update({ where: { id: invoiceId }, data: { status: "PAID" } });
+      settled = { ...settled, status: "PAID" };
+    }
+    if (input.voided && invoice.status !== "VOID") {
+      await tx.invoice.update({ where: { id: invoiceId }, data: { status: "VOID", voidedAt: new Date(), voidReason: "Voided in Xero" } });
+      await logEvent(tx, invoiceId, "VOIDED", null, "Voided in Xero");
+      return { ...settled, status: "VOID" as const };
+    }
+    for (const payment of added) await logEvent(tx, invoiceId, "PAYMENT", null, `${formatMoney(payment.amountCents)} paid (from Xero)`);
+    if (settled.status === "PAID" && settled.before !== "PAID") await logEvent(tx, invoiceId, "PAID", null, "Paid in full (from Xero)");
+    if (added.length || settled.status !== settled.before) {
+      await audit(tx, { blockId: MOD, actorId: null, companyId, projectId: invoice.projectId, entityType: "Invoice", entityId: invoiceId, action: "synced", diff: { from: "xero", status: settled.status, paidCents: settled.paid } });
+    }
+    return settled;
+  });
+  if (result?.status === "PAID" && result.before !== "PAID") await emit("invoices.paid", { invoiceId }, companyId, null);
+}
+
+/** Invoices whose state Xero should be asked about: in Xero and not yet paid or voided, plus ones still waiting to get there. */
+export async function invoicesToCheck(companyId: string) {
+  const rows = await db.invoice.findMany({
+    where: {
+      companyId,
+      sendWith: { in: ["XERO", "GRID_COPY_XERO"] },
+      OR: [{ externalId: { not: null }, status: { in: ["SENT", "PART_PAID", "WAITING"] } }, { externalId: null, status: { notIn: ["DRAFT", "VOID"] } }],
+    },
+    select: { id: true, externalId: true, status: true },
+    take: 1000,
+  });
+  // Waiting: not in Xero yet, or in Xero but not sent from there yet (Send with Xero).
+  return { inXero: rows.filter((row) => row.externalId).map((row) => ({ id: row.id, externalId: row.externalId! })), waiting: rows.filter((row) => !row.externalId || row.status === "WAITING").map((row) => row.id) };
+}
+
+/** The invoice behind an id in Xero (webhooks). */
+export async function invoiceByExternalId(provider: string, externalId: string) {
+  return db.invoice.findFirst({ where: { externalProvider: provider, externalId }, select: { id: true, companyId: true } });
+}
+
+/** A voided invoice's copy to void too. */
+export async function voidedInvoice(companyId: string, invoiceId: string) {
+  return db.invoice.findFirst({ where: { id: invoiceId, companyId, status: "VOID" }, select: { id: true, externalId: true, externalProvider: true } });
+}

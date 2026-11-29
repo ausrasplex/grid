@@ -116,6 +116,13 @@ export interface PublicRequest {
   body: unknown;
   /** The raw bytes when the body isn't JSON (an uploaded file), else null. */
   bytes: Uint8Array | null;
+  /**
+   * The exact bytes sent, JSON or not (null for GET), for checking a
+   * webhook's signature, which is worked out over these bytes.
+   */
+  raw: Uint8Array | null;
+  /** A request header, e.g. a webhook's signature ("x-xero-signature"). */
+  header: (name: string) => string | undefined;
   /** Best guess at the caller's address (X-Forwarded-For when behind a proxy). */
   ip: string;
   userAgent: string;
