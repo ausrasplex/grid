@@ -46,7 +46,11 @@ A **Kit** is a saved bundle of quote lines for a job done over and over: "Replac
 
 ## Still to come
 
-- **Rough estimates** (part 2): a non-binding price, marked "Estimate: not a fixed price", optionally as a ± range, turned into a quote keeping or updating prices, and switchable on its own. *To decide:* its name on screen, because "Estimate" is already the planned detailed quote mode for bigger jobs in `quotations-block.md` §3 (e.g. "Ballpark" or "Rough quote").
+- **Estimates** (part 2, decided Nov 2026): a rough, non-binding price for **any size of job**, from "about $700 for six downlights" to a ballpark for a whole house. The name **Estimate** is kept: the old "Estimate mode for larger jobs" was dropped (`quotations-block.md` "One quote screen for every job").
+  - Built on the same quote screen (lines, Kits, price list, take-offs, markups). Its PDF says **"Estimate: not a fixed price"**, with an optional ± range (default in Settings › Kits).
+  - Statuses *Draft*, *Sent*, *Turned into Quote*; no acceptance or signature. **Turn into Quote** copies every line, keeping the Estimate's prices (default) or updating to today's.
+  - It sits on a job like a quote: one with no job yet starts a Quoting job. **A job whose only quotes are Estimates shows as "Estimating"** (a label on the Quoting status, not a new job status); it shows "Quoting" once a Quote is on it, then Won as now. One job keeps the whole story: Estimate → Quote → Won.
+  - A part the Owner can switch off for businesses that only ever quote.
 - Kits in take-offs: a markup icon linked to a Kit (`quotations-block.md` §2 "Markup icons link to assemblies").
 - Kit choices (pick the downlight model when adding), Kits inside Kits, starter Kit packs per trade from the Store, a Kit's labour hours suggesting a visit length, a default markup per client, and for teams a default rate per worker and who may use custom rates and markups.
 - Analytics: most-used Kits and Kit revenue (`timesUsed` and `lastUsedAt` are kept now).

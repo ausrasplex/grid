@@ -112,10 +112,11 @@ Called the "price book" until November 2026. The screens say **Price list** (Set
 
 ## 3. Building a quote
 
-### Two creation modes
+### One quote screen for every job (decided Nov 2026)
 
-- **Quick quote (mobile, small jobs):** pick client → add assemblies/items from favourites or search → photos and notes → total. Built for a phone on site in a few minutes. Optional "good / better / best" options for homeowners.
-- **Estimate (desktop/tablet, larger jobs):** sections, take-offs from plans, detailed margins.
+- **No separate modes by job size.** The planned split (Quick quote for small jobs on the phone, Estimate for larger jobs on desktop) was never built as two modes: the one quote screen already has sections, take-offs from plans, Kits and margins for every quote, small or large, on any screen.
+- **"Estimate" now means a rough, non-binding price** for any size of job (the Kits Block's part 2, `kits-block.md` "Estimates"), not a quote mode. A **Quote** is a firm price the client accepts.
+- Optional "good / better / best" options for homeowners stay a later idea.
 
 ### Structure
 
