@@ -66,6 +66,18 @@ export interface QuoteJson {
   validUntil: string;
   intro: string | null;
   terms: string | null;
+  /** The document template chosen on this quote; null = automatic (the client's, else the default). */
+  templateId: string | null;
+  /** The template it's drawn with now, with its settings (its T&C file). */
+  template: { id: string; name: string; settings?: { termsDocId?: string; termsPlacement?: "END" | "SEPARATE" } };
+  templates: { id: string; name: string; isDefault: boolean }[];
+  /** The client's own template, when they have one. */
+  clientTemplateId: string | null;
+  /** The T&C file: the template's, one picked here, or none (docs/quotations-block.md "Terms & conditions files"). */
+  termsChoice: "TEMPLATE" | "CHOSEN" | "NONE";
+  termsDocId: string | null;
+  termsPlacement: "END" | "SEPARATE" | null;
+  termsDocs: { id: string; name: string }[];
   internalNotes: string | null;
   projectId: string | null;
   acceptedAt: string | null;
@@ -153,10 +165,17 @@ export function QuoteEditor({
     validUntil: dateInput(initial.validUntil),
     intro: initial.intro ?? "",
     terms: initial.terms ?? "",
+    templateId: initial.templateId ?? "",
+    termsChoice: initial.termsChoice,
+    termsDocId: initial.termsDocId,
+    termsPlacement: initial.termsPlacement,
     internalNotes: initial.internalNotes ?? "",
     materialsMarkup: initial.materialsMarkup,
     materialsMarkupPct: initial.materialsMarkupPct == null ? "" : String(initial.materialsMarkupPct),
   });
+  // "Use for this client from now on": null until the switch is touched.
+  const [templateForClient, setTemplateForClient] = useState<boolean | null>(null);
+  const [template, setTemplate] = useState({ current: initial.template, clientTemplateId: initial.clientTemplateId });
   const [save, setSave] = useState<"saved" | "pending" | "saving" | "error">("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [editing, setEditing] = useState<LineJson | null>(null);
@@ -198,6 +217,11 @@ export function QuoteEditor({
       validUntil: form.validUntil,
       intro: form.intro,
       terms: form.terms,
+      templateId: form.templateId || null,
+      termsChoice: form.termsChoice,
+      termsDocId: form.termsChoice === "CHOSEN" ? form.termsDocId : null,
+      termsPlacement: form.termsPlacement,
+      ...(templateForClient !== null ? { templateForClient } : {}),
       internalNotes: form.internalNotes,
       ...(quote.canSeeCosts ? { materialsMarkup: form.materialsMarkup, materialsMarkupPct: form.materialsMarkupPct.trim() === "" ? null : toNum(form.materialsMarkupPct) } : {}),
       lines: lines
@@ -217,7 +241,7 @@ export function QuoteEditor({
           ...(quote.canSeeCosts ? { cost: line.cost } : {}),
         })),
     }),
-    [form, lines, quote.title, quote.canSeeCosts],
+    [form, lines, quote.title, quote.canSeeCosts, templateForClient],
   );
   const json = JSON.stringify(body);
   const lastSaved = useRef(json);
@@ -235,6 +259,7 @@ export function QuoteEditor({
           let position = 0;
           setLines((currentLines) => currentLines.map((line) => (line.description.trim() ? { ...line, markupSell: saved.lines[position++]?.markupSell ?? null } : line)));
         }
+        setTemplate({ current: saved.template, clientTemplateId: saved.clientTemplateId });
         lastSaved.current = json;
         setSave("saved");
         setSaveError(null);
@@ -535,6 +560,58 @@ export function QuoteEditor({
                     ]}
                   />
                 </div>
+                <SelectField
+                  label="Template"
+                  hint="How the PDF looks. Change templates in Settings › Document templates."
+                  value={form.templateId}
+                  onChange={(event) => setForm({ ...form, templateId: event.target.value })}
+                  options={[
+                    { value: "", label: `Automatic: ${form.templateId ? (quote.templates.find((choice) => choice.id === (template.clientTemplateId ?? "")) ?? quote.templates.find((choice) => choice.isDefault))?.name ?? "the default" : template.current.name}` },
+                    ...quote.templates.map((choice) => ({ value: choice.id, label: choice.isDefault ? `${choice.name} (default)` : choice.name })),
+                  ]}
+                />
+                {form.client && form.templateId && (
+                  <label className="flex items-center justify-between gap-3">
+                    <span>
+                      <span className="block font-medium">Use this template for {form.client.name} from now on</span>
+                      <span className="block text-sm text-muted-foreground">Their new quotes start with it</span>
+                    </span>
+                    <Switch
+                      checked={templateForClient ?? template.clientTemplateId === form.templateId}
+                      onCheckedChange={(checked) => setTemplateForClient(checked)}
+                    />
+                  </label>
+                )}
+                <SelectField
+                  label="Terms & conditions file"
+                  hint="Your T&C PDFs are in Settings › Terms & conditions."
+                  value={form.termsChoice === "CHOSEN" ? (form.termsDocId ?? "") : form.termsChoice}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (value === "TEMPLATE" || value === "NONE") setForm({ ...form, termsChoice: value, termsDocId: null });
+                    else setForm({ ...form, termsChoice: "CHOSEN", termsDocId: value });
+                  }}
+                  options={[
+                    { value: "TEMPLATE", label: `From the template: ${quote.termsDocs.find((doc) => doc.id === template.current.settings?.termsDocId)?.name ?? "none"}` },
+                    { value: "NONE", label: "None" },
+                    ...quote.termsDocs.map((doc) => ({ value: doc.id, label: doc.name })),
+                  ]}
+                />
+                {(form.termsChoice === "CHOSEN" || (form.termsChoice === "TEMPLATE" && template.current.settings?.termsDocId)) && (
+                  <div className="flex flex-col gap-2">
+                    <Label>How the T&amp;C go with the quote</Label>
+                    <Segmented
+                      label="How the T&C go with the quote"
+                      value={form.termsPlacement ?? "TEMPLATE"}
+                      onChange={(value) => setForm({ ...form, termsPlacement: value === "TEMPLATE" ? null : value })}
+                      items={[
+                        { value: "TEMPLATE", label: `As the template says (${template.current.settings?.termsPlacement === "SEPARATE" ? "separate" : "on the end"})` },
+                        { value: "END", label: "On the end of the PDF" },
+                        { value: "SEPARATE", label: "Separate file" },
+                      ]}
+                    />
+                  </div>
+                )}
                 <label className="flex items-center justify-between gap-3">
                   <span>
                     <span className="block font-medium">Prices include {settings.taxName}</span>

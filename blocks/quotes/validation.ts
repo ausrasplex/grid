@@ -129,6 +129,15 @@ export const updateQuoteSchema = z
     validUntil: z.coerce.date(),
     intro: optText(10000),
     terms: optText(20000),
+    /** The document template; null = the client's preferred, then the default. */
+    templateId: uuid.nullable(),
+    /** Also make it this client's template from now on. */
+    templateForClient: z.boolean(),
+    /** The T&C file: the template's, one picked here (termsDocId) or none. */
+    termsChoice: z.enum(["TEMPLATE", "CHOSEN", "NONE"]),
+    termsDocId: uuid.nullable(),
+    /** On the end of the PDF or separate; null = the template's. */
+    termsPlacement: z.enum(["END", "SEPARATE"]).nullable(),
     internalNotes: optText(10000),
     /** Materials markup: on or off, and the % (kept when switched off). Needs quotes.costs.view. */
     materialsMarkup: z.boolean(),
@@ -192,3 +201,8 @@ export const userSettingsSchema = z
   })
   .strict();
 export type UserSettingsInput = z.infer<typeof userSettingsSchema>;
+
+/** Settings › Terms & conditions. */
+export const termsCreateSchema = z.object({ name: z.string().trim().min(1, "Give them a name").max(120), fileId: uuid }).strict();
+export const termsVersionSchema = z.object({ fileId: uuid }).strict();
+export const termsUpdateSchema = z.object({ name: z.string().trim().min(1).max(120), archived: z.boolean() }).partial().strict();

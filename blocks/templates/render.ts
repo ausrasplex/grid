@@ -50,6 +50,18 @@ export interface PdfOptions {
    * white: label sheets (asset tags), where each sticker must land exactly.
    */
   sheet?: { widthIn: number; heightIn: number };
+  /** Paper size for normal documents (A4 unless a template says Letter). */
+  format?: "A4" | "Letter";
+  /** Page margins in mm: top, right, bottom, left (templates). */
+  marginsMm?: [number, number, number, number];
+  /** "Page x of y" on the right of the footer (on unless a template turns it off). */
+  pageNumbers?: boolean;
+}
+
+/** The footer's text, escaped, with {page} and {pages} as Chromium's page counters. */
+function footerHtml(text: string): string {
+  const escaped = text.replace(/[&<>"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[character]!);
+  return escaped.replace(/\{page\}/g, '<span class="pageNumber"></span>').replace(/\{pages\}/g, '<span class="totalPages"></span>');
 }
 
 export async function renderPdf(html: string, options: PdfOptions = {}): Promise<Buffer> {
@@ -61,7 +73,7 @@ export async function renderPdf(html: string, options: PdfOptions = {}): Promise
     await page.setRequestInterception(true);
     page.on("request", (event) => (event.url().startsWith("data:") ? event.continue() : event.abort()));
     await page.setContent(html, { waitUntil: "load" });
-    const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[character]!);
+    const [marginTop, marginRight, marginBottom, marginLeft] = options.marginsMm ?? [16, 14, 18, 14];
     const pdf = options.page
       ? await page.pdf({
           width: `${options.page.widthIn}in`,
@@ -79,13 +91,13 @@ export async function renderPdf(html: string, options: PdfOptions = {}): Promise
             margin: { top: 0, bottom: 0, left: 0, right: 0 },
           })
         : await page.pdf({
-      format: "A4",
+      format: options.format ?? "A4",
       landscape: !!options.landscape,
       printBackground: true,
-      margin: { top: "16mm", bottom: "18mm", left: "14mm", right: "14mm" },
+      margin: { top: `${marginTop}mm`, bottom: `${marginBottom}mm`, left: `${marginLeft}mm`, right: `${marginRight}mm` },
       displayHeaderFooter: true,
       headerTemplate: "<span></span>",
-      footerTemplate: `<div style="width:100%;font-size:8px;color:#6b7280;padding:0 14mm;display:flex;justify-content:space-between;font-family:sans-serif"><span>${escapeHtml(options.footer ?? "")}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+      footerTemplate: `<div style="width:100%;font-size:8px;color:#6b7280;padding:0 ${marginRight}mm 0 ${marginLeft}mm;display:flex;justify-content:space-between;gap:12px;font-family:sans-serif"><span>${footerHtml(options.footer ?? "")}</span>${options.pageNumbers === false ? "" : '<span style="white-space:nowrap">Page <span class="pageNumber"></span> of <span class="totalPages"></span></span>'}</div>`,
     });
     return Buffer.from(pdf);
   } finally {

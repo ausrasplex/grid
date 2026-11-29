@@ -3,7 +3,7 @@
 // The customer's quote page (/q/<token>): read it on a phone, tick any
 // extras, then accept and sign (after a code emailed to them) or decline.
 import { useMemo, useRef, useState } from "react";
-import { CheckCircle2, Download, Mail, Phone, XCircle } from "lucide-react";
+import { CheckCircle2, Download, FileText, Mail, Phone, XCircle } from "lucide-react";
 import { Alert, Button, Checkbox, Field, Label } from "@grid/ui";
 import { SignaturePad, type SignMethod } from "@grid/block-signatures/pad";
 import { formatMoney, groupBySection } from "../money";
@@ -90,6 +90,19 @@ export function CustomerQuote({ view }: { view: CustomerViewJson }) {
         </div>
 
         <StateBanner view={view} />
+
+        {snapshot.termsFile && (
+          <a href={`/api/public/quotes/q/${view.token}/terms`} target="_blank" rel="noopener" className="inline-flex min-h-touch items-center gap-2 self-start rounded-lg border bg-card px-3 text-sm font-semibold hover:bg-muted">
+            <FileText className="size-4" /> Terms &amp; conditions: {snapshot.termsFile.name} (PDF)
+          </a>
+        )}
+
+        {view.snapshot.templateVersionId && (
+          <details className="group rounded-xl border bg-card">
+            <summary className="flex min-h-touch cursor-pointer items-center px-4 text-sm font-semibold">View as document</summary>
+            <iframe title={`${snapshot.tax.documentTitle} ${snapshot.number}`} sandbox="" src={`/api/public/quotes/q/${view.token}/document`} className="h-[75vh] w-full rounded-b-xl border-t bg-white" />
+          </details>
+        )}
 
         {snapshot.intro && <p className="whitespace-pre-line">{snapshot.intro}</p>}
 
@@ -372,10 +385,16 @@ function AcceptPanel({ view, chosen, total, onCancel }: { view: CustomerViewJson
               <Checkbox className="mt-0.5" checked={agreeE} onCheckedChange={(checked) => setAgreeE(checked === true)} />
               <span>I agree to sign this {doc} electronically.</span>
             </label>
+            {view.snapshot.termsFile && (
+              <a href={`/api/public/quotes/q/${view.token}/terms`} target="_blank" rel="noopener" className="inline-flex min-h-touch items-center gap-2 self-start rounded-lg border px-3 text-sm font-semibold hover:bg-muted">
+                <FileText className="size-4" /> Read the Terms &amp; conditions ({view.snapshot.termsFile.name}, PDF)
+              </a>
+            )}
             <label className="flex items-start gap-3">
               <Checkbox className="mt-0.5" checked={agreeQ} onCheckedChange={(checked) => setAgreeQ(checked === true)} />
               <span>
-                I accept this {doc}, including its terms{chosen.length ? " and the extras I ticked" : ""}, for <strong>{total}</strong> incl. {view.snapshot.tax.taxName}.
+                I accept this {doc}, including its terms{view.snapshot.termsFile ? ` and the Terms & conditions (${view.snapshot.termsFile.name})` : ""}
+                {chosen.length ? " and the extras I ticked" : ""}, for <strong>{total}</strong> incl. {view.snapshot.tax.taxName}.
               </span>
             </label>
           </div>

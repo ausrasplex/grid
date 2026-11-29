@@ -109,7 +109,7 @@ async function sign(token: string, body: unknown, caller: Caller) {
   const docLabel = `${snapshot.tax.documentTitle} ${snapshot.number} Rev ${revision.label}`;
   const consents = [
     "I agree to sign this document electronically.",
-    `I accept this ${snapshot.tax.documentTitle.toLowerCase()}, including its terms and the options I selected, for ${formatMoney(totals.totalCents, snapshot.tax.currency, snapshot.tax.locale)} incl. ${snapshot.tax.taxName}.`,
+    `I accept this ${snapshot.tax.documentTitle.toLowerCase()}, including its terms${snapshot.termsFile ? ` and the Terms & conditions (${snapshot.termsFile.name})` : ""} and the options I selected, for ${formatMoney(totals.totalCents, snapshot.tax.currency, snapshot.tax.locale)} incl. ${snapshot.tax.taxName}.`,
   ];
   const signed = await completeSignature(
     signRequest,
@@ -121,6 +121,8 @@ async function sign(token: string, body: unknown, caller: Caller) {
       png: Buffer.from(input.signature.slice("data:image/png;base64,".length), "base64"),
       consents,
       details: { chosen, totalCents: totals.totalCents, revision: revision.label },
+      // T&C sent as their own file: named with their fingerprint on the certificate (on the end, they're inside the signed PDF).
+      attachments: snapshot.termsFile?.placement === "SEPARATE" ? [{ name: `Terms & conditions: ${snapshot.termsFile.name} (version ${snapshot.termsFile.version})`, sha256: snapshot.termsFile.sha256 }] : [],
     },
     caller,
     docLabel,
@@ -222,6 +224,41 @@ export const publicRoutes: PublicRoutes = {
       if (!revision.pdfFileId) throw notFound();
       const file = await db.storedFile.findUniqueOrThrow({ where: { id: revision.pdfFileId } });
       return pdf(await readStoredFile(file), `${snapshot.number} Rev ${revision.label}.pdf`);
+    },
+  },
+  // The quote drawn with its template, for "View as document" (docs/templates-block.md: the same HTML as the PDF).
+  "GET /q/:token/document": {
+    handler: async (request) => {
+      const { signRequest, snapshot } = await load(request.params.token!);
+      if (!snapshot.templateVersionId) throw notFound();
+      const [{ renderDocument }, { themeFor }] = await Promise.all([import("@grid/block-templates/documents"), import("@grid/block-templates")]);
+      const theme = await themeFor(signRequest.companyId);
+      const rendered = await renderDocument({
+        companyId: signRequest.companyId,
+        docType: "quotes.quote",
+        template: { versionId: snapshot.templateVersionId },
+        data: { snapshot, draft: false, businessEmail: theme.email, businessPhone: theme.phone },
+        format: "html",
+        generatedBy: snapshot.preparedBy.name,
+      });
+      return new Response(rendered.html, {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          // Grid's own markup only: no scripts, nothing fetched, shown only inside the client's page.
+          "content-security-policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'self'",
+          "cache-control": "private, no-store",
+          "referrer-policy": "no-referrer",
+        },
+      });
+    },
+  },
+  // The Terms & conditions PDF the quote went with.
+  "GET /q/:token/terms": {
+    handler: async (request) => {
+      const { snapshot } = await load(request.params.token!);
+      if (!snapshot.termsFile) throw notFound();
+      const { termsBytes } = await import("./terms");
+      return pdf(await termsBytes(snapshot.termsFile), `${snapshot.termsFile.name}.pdf`);
     },
   },
   "POST /q/:token/code": {

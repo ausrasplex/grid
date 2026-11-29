@@ -7,6 +7,7 @@
 //   /quotes/price-list      labour and materials (/quotes/price-book forwards here)
 //   /quotes/clients         → /clients (one list for jobs and quotes)
 //   /quotes/settings        tax & currency
+//   /quotes/terms           Settings › Terms & conditions (T&C PDFs)
 //   /q/<token>                the customer's page (public; rewrites to /p/quotes/q/<token>)
 //   panel "job.area"          "Quote Q-1001 · $4,180" link on the job it became
 
@@ -30,6 +31,8 @@ import { QuoteScreenSettings, type QuoteScreenSettingsJson } from "./QuoteScreen
 import { QuotesList, type QuoteRowJson } from "./QuotesList";
 import { StatusBadge } from "./StatusBadge";
 import { TaxSettingsForm, type TaxSettingsJson } from "./TaxSettingsForm";
+import { TermsSettings, type TermsJson } from "./TermsSettings";
+import { listTerms } from "../terms";
 import { UploadQuote } from "./UploadQuote";
 import { UploadedQuote, type UploadedQuoteJson } from "./UploadedQuote";
 
@@ -120,6 +123,10 @@ export const pages: BlockPages = {
 
   clients: async () => redirect("/clients"),
 
+  terms: async ({ ctx }) => {
+    if (!can(ctx, "quotes.view")) return <p>You can&apos;t see quote settings in this business.</p>;
+    return <TermsSettings initial={json<TermsJson[]>(await listTerms(ctx))} canManage={can(ctx, "quotes.settings.manage")} />;
+  },
   settings: async ({ ctx }) => {
     if (!can(ctx, "quotes.settings.manage")) return <p>Only the Owner can change tax and currency.</p>;
     return <TaxSettingsForm initial={json<TaxSettingsJson>(await getTaxSettings(ctx))} />;

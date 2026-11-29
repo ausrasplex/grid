@@ -226,6 +226,8 @@ export interface SignInput {
   consents: string[];
   /** What the signer chose (options, total), kept with the record. */
   details: Record<string, unknown>;
+  /** Separate files agreed to with the document (a T&C PDF): their names and SHA-256, put on the certificate. */
+  attachments?: { name: string; sha256: string }[];
 }
 
 export interface CertificateInfo {
@@ -238,6 +240,8 @@ export interface CertificateInfo {
   method: "DRAWN" | "TYPED";
   verifiedEmail: string;
   docSha256: string;
+  /** Separate files agreed to along with it (a T&C PDF). */
+  attachments?: { name: string; sha256: string }[];
   seal: { subject: string; fingerprint: string };
   events: { type: string; at: Date; ip: string | null; userAgent: string | null }[];
   signedAt: Date;
@@ -274,6 +278,7 @@ export async function completeSignature(
     method: input.method,
     verifiedEmail: signRequest.recipientEmail,
     docSha256: signRequest.docSha256,
+    attachments: input.attachments ?? [],
     seal: await sealInfo(),
     events: [...prior, { type: "SIGNED", at: signedAt, ip: who.ip, userAgent: who.userAgent }],
     signedAt,
@@ -303,7 +308,7 @@ export async function completeSignature(
       },
     });
     if (!claimed.count) throw gone("This has already been answered.");
-    await logEvent(signRequest.id, "SIGNED", who, { signer: input.signerName, method: input.method, docSha256: signRequest.docSha256, signedSha256, ...input.details }, tx);
+    await logEvent(signRequest.id, "SIGNED", who, { signer: input.signerName, method: input.method, docSha256: signRequest.docSha256, signedSha256, ...(input.attachments?.length ? { attachments: input.attachments } : {}), ...input.details }, tx);
     return { signedPdf: sealed, signedPdfFileId: pdfFile.id, verifyCode, signedAt };
   });
 }
