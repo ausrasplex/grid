@@ -43,7 +43,7 @@ export * from "./blocks";
 export { Field, SelectField } from "./fields";
 export { AddressField, type SiteMatch } from "./address-field";
 export { Crumbs, type Crumb } from "./crumbs";
-export { HomeTile, AttentionRow, AttentionList } from "./home";
+export { HomeTile, AttentionRow, AttentionList, WidgetCard, NumberWidget } from "./home";
 export { Icon, ICONS } from "./icons";
 export { Scroller, useOverflow } from "./scroller";
 export { PageViewer, type FindMatch, type ViewerPage } from "./page-viewer";
@@ -83,7 +83,7 @@ export {
 } from "./sheet-slot";
 
 // The quote editor's take-off slot (Quotes provides it; Markups fills it)
-export { QuoteTakeoffProvider, useQuoteTakeoff, type QuoteTakeoffPanelProps, type QuoteTakeoffValue, type TakeoffLine } from "./quote-slot";
+export { QuoteAddProvider, QuoteTakeoffProvider, useQuoteAdd, useQuoteTakeoff, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffPanelProps, type QuoteTakeoffValue, type TakeoffLine } from "./quote-slot";
 
 // Picking a picture for a business, a client or a client business
 export { EditablePicture, PicturePicker, sendPicture } from "./picture-picker";

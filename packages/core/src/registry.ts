@@ -14,6 +14,7 @@ import {
   type SystemRole,
 } from "./block.ts";
 import { EventBus, type EnabledCheck } from "./events.ts";
+import { WIDGET_SIZES, canSeeWidget, cleanWidgetSettings, isAllowedSetting, type HomeWidgetDef } from "./home-widgets.ts";
 
 /**
  * First words of addresses the app itself uses, so no block can take them
@@ -93,6 +94,29 @@ export class BlockRegistry {
           throw new Error(`Document type "${documentType.id}" needs undeclared permission "${documentType.permission}"`);
         }
         documentTypes.add(documentType.id);
+      }
+    }
+    const widgets = new Set<string>();
+    for (const block of this.blocks) {
+      for (const widget of block.homeWidgets ?? []) {
+        if (!widget.id.startsWith(`${block.id}.`)) throw new Error(`Home widget "${widget.id}" must start with "${block.id}."`);
+        if (widgets.has(widget.id)) throw new Error(`Home widget "${widget.id}" registered twice`);
+        if (widget.permission && !permissionKeys.has(widget.permission)) {
+          throw new Error(`Home widget "${widget.id}" needs undeclared permission "${widget.permission}"`);
+        }
+        if (!widget.sizes.length || widget.sizes.some((size) => !WIDGET_SIZES.includes(size))) throw new Error(`Home widget "${widget.id}" has odd sizes`);
+        if (!widget.sizes.includes(widget.defaultSize)) throw new Error(`Home widget "${widget.id}": default size "${widget.defaultSize}" isn't one of its sizes`);
+        for (const settingList of [widget.settings ?? [], widget.companySettings ?? []]) {
+          const keys = new Set<string>();
+          for (const setting of settingList) {
+            if (keys.has(setting.key)) throw new Error(`Home widget "${widget.id}" has the setting "${setting.key}" twice`);
+            keys.add(setting.key);
+            if (setting.defaultValue !== null && !isAllowedSetting(setting, setting.defaultValue)) {
+              throw new Error(`Home widget "${widget.id}": the default for "${setting.key}" isn't allowed by its own options`);
+            }
+          }
+        }
+        widgets.add(widget.id);
       }
     }
     const menus = new Set<string>();
@@ -189,6 +213,32 @@ export class BlockRegistry {
       if (found) return { ...found, blockId: block.id };
     }
     return undefined;
+  }
+
+  /** Every Home widget in the app, with the Block it belongs to, whether or not the Block is on (the Add sheet shows those as locked). */
+  allHomeWidgets(): (HomeWidgetDef & { blockId: string; blockName: string })[] {
+    return this.blocks.flatMap((block) => (block.homeWidgets ?? []).map((widget) => ({ ...widget, blockId: block.id, blockName: block.name })));
+  }
+
+  /** One Home widget, whether or not its Block is on (saved layouts keep it while it's off). */
+  homeWidget(id: string): (HomeWidgetDef & { blockId: string }) | undefined {
+    for (const block of this.blocks) {
+      const found = block.homeWidgets?.find((widget) => widget.id === id);
+      if (found) return { ...found, blockId: block.id };
+    }
+    return undefined;
+  }
+
+  /**
+   * Grid's own Home for someone with no layout of their own and no company
+   * default: every widget with a `defaultOrder` they can see, in that order,
+   * at its default size and settings.
+   */
+  builtInHomeLayout(ctx: Pick<RequestContext, "permissions" | "enabledBlocks" | "solo">): { widgetKey: string; size: HomeWidgetDef["defaultSize"]; settings: Record<string, unknown> }[] {
+    return this.allHomeWidgets()
+      .filter((widget) => widget.defaultOrder !== undefined && canSeeWidget(widget, ctx))
+      .sort((first, second) => first.defaultOrder! - second.defaultOrder! || first.id.localeCompare(second.id))
+      .map((widget) => ({ widgetKey: widget.id, size: widget.defaultSize, settings: cleanWidgetSettings(widget.settings, {}) }));
   }
 
   /** Where a route code's target opens, or null if no block claims that entity type. */

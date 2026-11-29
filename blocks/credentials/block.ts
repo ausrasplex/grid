@@ -15,6 +15,24 @@ export default defineBlock({
   dependsOn: ["users"],
   menus: [{ id: "credentials.mine", slot: "settings.user", label: "Wallet", icon: "wallet", href: "/wallet", order: 20 }],
   routes: async () => (await import("./routes")).routes,
+  homeWidgets: [
+    {
+      id: "credentials.wallet",
+      name: "Wallet",
+      description: "Your tickets and licences at a glance: all current, or how many need renewing.",
+      icon: "wallet",
+      sizes: ["normal"],
+      defaultSize: "normal",
+    },
+    {
+      id: "credentials.expiring",
+      name: "Tickets running out",
+      description: "A warning when a ticket or licence has run out or is about to. (Needs attention shows these too.)",
+      icon: "ticket",
+      sizes: ["normal", "wide"],
+      defaultSize: "wide",
+    },
+  ],
   fileAccess: async () => (await import("./service")).canReadTicketFile,
   cleanup: async () => ({ purgeDeleted: (await import("./service")).purgeDeleted }),
   jobs: async () => ({

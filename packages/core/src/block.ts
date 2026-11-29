@@ -1,6 +1,8 @@
 // The contract every block fills in. A block is a folder with a
 // block.ts that default-exports defineBlock({...}).
 
+import type { HomeWidgetDef } from "./home-widgets.ts";
+
 /** Permission keys are "<block>.<thing>[.<action>]", e.g. "rfis.create". */
 export type Permission = string;
 
@@ -12,7 +14,8 @@ export type SystemRole = (typeof SYSTEM_ROLES)[number];
 export const MENU_SLOTS = [
   "sidebar.main",
   "header.actions",
-  "home.widgets",
+  /** Links in the Shortcuts widget on Home (docs/home-widgets.md). */
+  "home.shortcuts",
   "project.tabs",
   "plan.toolbar",
   "settings.company",
@@ -234,6 +237,13 @@ export interface BlockDefinition {
    */
   jobSecondStatus?: () => Promise<(ctx: RequestContext, projectIds: string[]) => Promise<Record<string, JobSecondStatus>>>;
   /**
+   * How Kits show on quotes and the margin to warn under (kits, Settings ›
+   * Kits). Quotes asks for it when drawing a quote, so it works without
+   * importing the kits Block. Asked only when the business has the block
+   * on. Lazy. docs/kits-block.md.
+   */
+  kitSettings?: () => Promise<(companyId: string) => Promise<KitSettingsInfo>>;
+  /**
    * Background work this block does, keyed by queue name, which must start
    * with the block id ("plans.render"). Lazy. Queue with app().jobs.send().
    */
@@ -244,6 +254,12 @@ export interface BlockDefinition {
    * the quote PDF, a photo report… Ids start with the block id ("quotes.quote").
    */
   documentTypes?: DocumentTypeDef[];
+  /**
+   * Widgets this Block offers on Home (docs/home-widgets.md). Ids start with
+   * the block id ("quotes.earnings"). The drawing is the Block's ui export
+   * `homeWidgets`, keyed by the same ids.
+   */
+  homeWidgets?: HomeWidgetDef[];
 }
 
 /**
@@ -261,6 +277,14 @@ export interface DocumentTypeDef {
   permission?: Permission;
   /** Lazy: the document type's parts. */
   load: () => Promise<unknown>;
+}
+
+/** Settings › Kits, as Quotes needs them (kitSettings hook). */
+export interface KitSettingsInfo {
+  /** "PER_KIT": each Kit (or quote) says one line or itemised. "ALWAYS_LINE": every Kit is one line on the PDF. */
+  display: "PER_KIT" | "ALWAYS_LINE";
+  /** Warn when a quote's margin is under this % (null: no warning). */
+  marginTargetPct: number | null;
 }
 
 /** A job's second status ("Active • Scheduled"), from a block's jobSecondStatus hook. */

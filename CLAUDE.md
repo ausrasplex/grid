@@ -7,7 +7,7 @@ The owner is a worker electrician, not a full-time developer. Explain changes in
 ## Words
 
 - **Grid**: the app. **Block**: a feature package in `blocks/` (was "module"; never use that word). **Store**: where a business adds/removes Blocks (`/business/store`).
-- **Core** (`required: true`, can't be switched off): sign-in and accounts, business/team/roles, **Clients**, **Sites & Jobs**, **Materials** (`docs/materials-block.md`), **Scheduling** (`docs/scheduling-block.md`), and the app frame (Home, Settings, Store, centre button, Jump to search, notifications). Everything else is an optional Block.
+- **Core** (`required: true`, can't be switched off): sign-in and accounts, business/team/roles, **Clients**, **Sites & Jobs**, **Materials** (`docs/materials-block.md`), **Scheduling** (`docs/scheduling-block.md`), and the app frame (Home and its widgets, Settings, Store, centre button, Jump to search, notifications). Everything else is an optional Block.
 
 ## Naming (project rule)
 
@@ -29,6 +29,8 @@ Read the relevant doc before building. They are agreed designs, not suggestions.
 | `docs/unraid.md` | Installing on Unraid with the templates; every setting |
 | `docs/materials-block.md` | Materials (core) and the Handover Block: job materials by trade and room, the landscape handover PDF |
 | `docs/scheduling-block.md` | Visits on jobs, the Schedule, To be booked, warnings, time off (shared with Leave) |
+| `docs/home-widgets.md` | Home's widgets: who sees what, the built-in Home, how a Block offers a widget, the `home` Block, what's still to build |
+| `docs/kits-block.md` | Kits: saved bundles of quote lines, Add a Kit, one line or itemised on the PDF, custom labour rates, line/Kit/quote markups |
 | `docs/quotations-block.md`, `templates-block.md`, `documents-block.md`, `assets-block.md`, `inductions-credentials.md`, `deployment-modes.md` | Later Blocks |
 
 If something isn't covered, ask rather than invent. When a decision is made, write it into the matching doc in the same change.
@@ -59,7 +61,7 @@ apps/web/      Next.js app: shell, sign-in, API dispatcher (/api/<block>/…), p
 packages/core/ Block system: defineBlock, registry, permissions, menus, events, routing (tested)
 packages/db/   Prisma client, audit(), secret encryption
 packages/ui/   Shared components, icons, styles (concept C tokens)
-blocks/        users, companies, themes, clients, materials, credentials, sites, projects, signatures, templates, scheduling (core); photos, quotes, plans, markups, documents, signoffs, checklists, handover, assets (optional)
+blocks/        users, companies, themes, clients, materials, credentials, sites, projects, signatures, templates, scheduling, home (core); photos, quotes, kits, plans, markups, documents, signoffs, checklists, handover, assets (optional)
 prisma/        base, core and auth schemas; migrations
 ```
 
@@ -87,7 +89,7 @@ prisma/        base, core and auth schemas; migrations
   **Phase 3b** (customer signing: `signatures` core block, public pages/API at `/p/<block>` and `/api/public/<block>`, `/q/<token>`, `/verify`) is done too; see "What 3b built" in `docs/quotations-block.md`.
   **Phase 4a** (Plans block: PDF/image upload with a review of guessed sheet numbers and revisions, deep-zoom tiles rendered in the background, OpenSeadragon viewer, revisions) is done too; see `docs/plans-block.md`.
   **Phase 4b** (`markups` Block: pen, highlighter, text, shapes, arrows, clouds, Undo, length and area with a per-revision scale; photo pins in `photos`; the plan overlay in `@grid/ui` that Blocks draw on through the `plans.viewer` slot) is done too; see "What 4b built" in `docs/plans-block.md`.
-  **Phase 5a** (`credentials` Block, core: **Wallet** (was My tickets & licences) at `/wallet`, photos, encrypted numbers, expiry badges, the Home card and 7 am reminder emails) is done too; see "Phase 5a" in `docs/roadmap.md`. Block jobs can have a `schedule`; Home has a `home.top` panel slot.
+  **Phase 5a** (`credentials` Block, core: **Wallet** (was My tickets & licences) at `/wallet`, photos, encrypted numbers, expiry badges, the Home card and 7 am reminder emails) is done too; see "Phase 5a" in `docs/roadmap.md`. Block jobs can have a `schedule`. (Home's `home.top` slot became widgets in Home widgets part 1.)
   **Phase 5b part 1** (`documents` Block: libraries, job documents and folders, versions, the PDF page viewer, pin to a job, Recently deleted; Office and CSV uploads in `/api/files`) is done too; see "What 5b part 1 built" in `docs/documents-block.md`.
   **Phase 5b part 2** (spreadsheet viewer: Excel, ODS and CSV read once by SheetJS into per-sheet JSON in the cache; tabs, frozen header row and first column, search, filter and sort, row cards, header row per version) is done too; see "What 5b part 2 built" in `docs/documents-block.md`.
   **Sharpness levels** (Settings › Plans & PDFs, server admin: Low/Medium/High/Extreme for plans, Low/Medium/High for documents and quote PDFs; a plan sheet can have its own level; Redraw existing) are done too; see "Sharpness" in `docs/plans-block.md`.
@@ -116,6 +118,8 @@ prisma/        base, core and auth schemas; migrations
   **Phase 5c part 5** (scans count as seen, Not seen after 30 days, "Do you still have it?" after 14 days with Yes/No on Home, test & tag reminder emails 14 days before, Assets on site on the job page, Settings › Asset categories › Reminders, the Grid look's Needs attention card) is done too; see "What part 5 built" in `docs/assets-block.md`. Formatting helpers a server page calls live in a file without "use client" (`blocks/assets/ui/format.ts`).
   **Phase 5c part 4b** (Docket's layout for Assets: cards by where the gear is with chips, category pictures, the ⋯ menu and summary line, warranty and value, brands with support details shared through Materials, kit pieces, manuals and documents shown inside Grid, Duplicate with shared manuals, the asset register PDF) is done too; see "What part 4b built" in `docs/assets-block.md`.
   **Document templates** (the editor at Settings › Document templates: drag-and-drop elements, live preview, placeholders, versions; quotes drawn from a template chosen per quote or client; starters Quick quote, Homeowner quote, Builder tender) and **T&C files** (Settings › Terms & conditions, each template's default, on the end of the quote's PDF or a separate file, per quote) are done too; see "What the editor build made" in `docs/templates-block.md` and "Terms & conditions files" in `docs/quotations-block.md`. Blocks register `documentTypes` to get templates.
+  **Kits part 1** (the `kits` Block: Settings › Kits with how Kits show on PDFs and a margin target, Kits that add up or have a fixed price, Add a Kit on quotes through the `quote.add` slot, Kits on the quote screen and PDF with one line or itemised, custom labour rates, markups per line, Kit and quote) is done too; see "What part 1 built" in `docs/kits-block.md`. Quotes asks for Settings › Kits through the core `kitSettings` hook.
+  **Home widgets part 1** (the core `home` Block: Home is each person's widgets per business, else the business default, else Grid's built-in Home; Blocks offer widgets with `homeWidgets` in the manifest and draw them from their ui `homeWidgets`; Overview, On site now, Today, Needs attention, Active jobs, Shortcuts and number widgets; `home.top` and `home.tiles` became widgets and `home.widgets` became `home.shortcuts`) is done too; see `docs/home-widgets.md`. Edit mode, Settings › Widgets, This week and Earnings are next for Home.
 - Next: **Scheduling part 2** (week view with drag, the phone calendar feed), then **Phase 5c vehicles** (`docs/assets-block.md` §11, build order 6–10), then the public tag page (§10). OCR, product scanning and the product catalogue are later.
 - Background work: a block declares `jobs` in its manifest (`"plans.render": { handler }`) and queues with `app().jobs.send(name, data)` (pg-boss, or inline when JOBS=off).
 - Things Grid can rebuild go in `cacheRoot()` (`<files>/.cache`): backups and the stray-file sweep skip it.

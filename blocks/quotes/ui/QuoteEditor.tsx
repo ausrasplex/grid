@@ -6,7 +6,7 @@
 
 import { addressOf, isEmptyAddress, type Address } from "@grid/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Copy, FileText, FolderInput, ListPlus, Plus, Send, Star, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, FileText, FolderInput, ListPlus, Package, Plus, Send, Star, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
 import { AddressField, Alert,
   Badge,
   Button,
@@ -25,12 +25,13 @@ import { AddressField, Alert,
   Switch,
   api,
   cn,
-  useAction, QuoteTakeoffProvider, type QuoteTakeoffValue,
+  useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue,
   rowLines,
 } from "@grid/ui";
-import { calculate, formatMoney, groupBySection, markedUpUnitCents } from "../money";
+import { calculate, formatMoney, groupBySection, markedUpUnitCents, markupFor, withKits } from "../money";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
 import { StatusBadge } from "./StatusBadge";
+import { KitHeader, KitSheet, useLabourRates } from "./QuoteKit";
 import { isSwipeAction, type SwipeAction } from "../swipe";
 
 export interface LineJson {
@@ -50,6 +51,19 @@ export interface LineJson {
   optional: boolean;
   /** Made by the take-off from plans: "<icon key>#<number>" (phase 4c). */
   takeoffKey?: string | null;
+  /** The line's own markup % (typed here, or from its Kit); only people who see costs get it. */
+  markupPct?: number | null;
+  markupFrom?: "LINE" | "KIT" | null;
+  /** A labour line with a typed-in rate instead of a named one. */
+  customRate?: boolean;
+  /** Added as part of a Kit (docs/kits-block.md): every line of one Kit shares kitGroup. */
+  kitGroup?: string | null;
+  kitId?: string | null;
+  kitName?: string | null;
+  kitDetail?: string | null;
+  kitQty?: number | null;
+  kitDisplay?: "LINE" | "ITEMISED" | null;
+  kitFixed?: boolean;
 }
 
 export interface QuoteJson {
@@ -118,6 +132,8 @@ export interface QuoteJson {
     swipeRight: string;
   };
   canSeeCosts: boolean;
+  /** Settings › Kits: how Kits show on the PDF, and the margin to warn under (only with costs). */
+  kits: { display: "PER_KIT" | "ALWAYS_LINE"; marginTargetPct: number | null };
 }
 
 interface PriceItemJson {
@@ -146,12 +162,15 @@ export function QuoteEditor({
   permissions,
   emailReady,
   takeoffPanels,
+  addPanels,
 }: {
   initial: QuoteJson;
   permissions: { edit: boolean; send: boolean };
   emailReady: boolean;
   /** Other Blocks' "quote.takeoff" panels (the Take-off section from Markups). */
   takeoffPanels?: ReactNode[];
+  /** Other Blocks' "quote.add" panels: more choices in the Add sheet (Kits). */
+  addPanels?: ReactNode[];
 }) {
   const [quote, setQuote] = useState(initial);
   // Saved lines come with their database id; the editor keys them itself and never sends the id back.
@@ -186,6 +205,10 @@ export function QuoteEditor({
   const [sectionFor, setSectionFor] = useState<LineJson | null>(null);
   const [sending, setSending] = useState(false);
   const [answer, setAnswer] = useState<"accept" | "decline" | null>(null);
+  /** The Kit on the quote being changed (its group). */
+  const [kitFor, setKitFor] = useState<string | null>(null);
+  /** More choices for the Add sheet, from other Blocks' "quote.add" panels. */
+  const [addChoices, setAddChoices] = useState<QuoteAddChoice[]>([]);
   const draft = quote.status === "DRAFT" && permissions.edit;
   const settings = quote.settings;
   const money = useCallback((cents: number) => formatMoney(cents, settings.currency, settings.locale), [settings.currency, settings.locale]);
@@ -197,7 +220,16 @@ export function QuoteEditor({
       calculate(
         lines.map((line) =>
           quote.canSeeCosts
-            ? { qty: line.qty, unitCents: Math.round(line.sell * 100), unitCostCents: line.cost == null ? null : Math.round(line.cost * 100), taxCodeId: line.taxCodeId, optional: line.optional, material: line.kind === "MATERIAL" }
+            ? {
+                qty: line.qty,
+                unitCents: Math.round(line.sell * 100),
+                unitCostCents: line.cost == null ? null : Math.round(line.cost * 100),
+                taxCodeId: line.taxCodeId,
+                optional: line.optional,
+                material: line.kind === "MATERIAL",
+                markupPct: line.markupPct ?? null,
+                fixedPrice: line.kitFixed ?? false,
+              }
             : // Without costs the markup can't be worked out here: use the price the server set.
               { qty: line.qty, unitCents: Math.round((line.markupSell ?? line.sell) * 100), unitCostCents: null, taxCodeId: line.taxCodeId, optional: line.optional },
         ),
@@ -238,7 +270,15 @@ export function QuoteEditor({
           taxCodeId: line.taxCodeId,
           optional: line.optional,
           takeoffKey: line.takeoffKey ?? null,
-          ...(quote.canSeeCosts ? { cost: line.cost } : {}),
+          ...(quote.canSeeCosts ? { cost: line.cost, markupPct: line.markupPct ?? null, markupFrom: line.markupPct == null ? null : (line.markupFrom ?? "LINE") } : {}),
+          customRate: line.customRate ?? false,
+          kitGroup: line.kitGroup ?? null,
+          kitId: line.kitId ?? null,
+          kitName: line.kitName ?? null,
+          kitDetail: line.kitDetail ?? null,
+          kitQty: line.kitQty ?? null,
+          kitDisplay: line.kitDisplay ?? null,
+          kitFixed: line.kitFixed ?? false,
         })),
     }),
     [form, lines, quote.title, quote.canSeeCosts, templateForClient],
@@ -410,8 +450,65 @@ export function QuoteEditor({
     },
   };
 
+  // --- the Add sheet's other choices (the "quote.add" slot: Kits) ------------
+  const addValue: QuoteAddValue = {
+    quoteId: quote.id,
+    editable: draft,
+    pricesIncludeTax: form.pricesIncludeTax,
+    sections,
+    save: async () => {
+      if (saving.current || json !== lastSaved.current) await flush();
+    },
+    reload: async () => reload(),
+    register: (choice) => {
+      setAddChoices((current) => [...current.filter((existing) => existing.id !== choice.id), choice]);
+      return () => setAddChoices((current) => current.filter((existing) => existing.id !== choice.id));
+    },
+  };
+
+  // --- Kits on the quote (docs/kits-block.md) -------------------------------
+  const kitLines = (group: string) => lines.filter((line) => line.kitGroup === group);
+  /** Changes every line of one Kit on the quote (the saved Kit never changes). */
+  const changeKit = (group: string, change: (line: LineJson) => LineJson | null) =>
+    setLines((currentLines) => currentLines.flatMap((line) => (line.kitGroup === group ? (change(line) ?? []) : [line])));
+
   const codeLabel = (id: string | null) => settings.codes.find((code) => code.id === id)?.label ?? "";
   const lineAmount = (index: number) => totals.lines[index]?.amountCents ?? 0;
+
+  /** One line on the quote screen (a Kit's lines too). */
+  const renderLine = (line: LineJson, index: number) => (
+    <SwipeRow key={line.key} left={draft ? swipeLeft : "OFF"} right={draft ? swipeRight : "OFF"} line={line} onSwipe={(action) => runSwipe(action, line)}>
+      <button
+        type="button"
+        disabled={!draft}
+        onClick={() => setEditing(line)}
+        className="flex w-full items-start gap-3 bg-card px-4 py-3 text-left enabled:hover:bg-muted enabled:active:bg-muted sm:px-5"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium whitespace-pre-line">{line.description || <em className="text-muted-foreground">No description</em>}</span>
+          <span className="block text-sm text-muted-foreground tabular-nums">
+            {line.qty} {line.unit} × {money(totals.lines[index]?.unitCents ?? Math.round(line.sell * 100))}
+            {codeLabel(line.taxCodeId) && ` · ${codeLabel(line.taxCodeId)}`}
+            {line.kind === "MATERIAL" && " · Material"}
+            {line.kind === "LABOUR" && " · Labour"}
+            {line.optional && " · Optional extra"}
+          </span>
+          {(line.customRate || (quote.canSeeCosts && line.markupPct != null && line.kind === "MATERIAL")) && (
+            <span className="mt-1 flex flex-wrap gap-1">
+              {line.customRate && line.kind === "LABOUR" && <Badge>Custom rate</Badge>}
+              {quote.canSeeCosts && line.markupPct != null && line.kind === "MATERIAL" && !line.kitFixed && (
+                <Badge>{line.markupFrom === "KIT" ? `Kit markup ${line.markupPct}%` : `Custom markup ${line.markupPct}%`}</Badge>
+              )}
+            </span>
+          )}
+          {quote.canSeeCosts && markupFor(line, markupPct) != null && !line.kitFixed && line.kind === "MATERIAL" && line.cost == null && (
+            <span className="block text-sm text-warning">No cost, so not marked up</span>
+          )}
+        </span>
+        <span className={cn("shrink-0 font-semibold tabular-nums", line.optional && "text-muted-foreground")}>{money(lineAmount(index))}</span>
+      </button>
+    </SwipeRow>
+  );
 
   // --- render -------------------------------------------------------------
   const expired = quote.status === "SENT" && new Date(quote.validUntil) < new Date();
@@ -479,31 +576,23 @@ export function QuoteEditor({
               <li key={group.section ?? ""}>
                 {group.section && <div className="bg-muted/50 px-4 pt-3 pb-1 text-xs font-bold tracking-wide text-muted-foreground uppercase sm:px-5">{group.section}</div>}
                 <ul className="divide-y">
-                  {group.items.map(({ line, index }) => (
-                    <SwipeRow key={line.key} left={draft ? swipeLeft : "OFF"} right={draft ? swipeRight : "OFF"} line={line} onSwipe={(action) => runSwipe(action, line)}>
-                      <button
-                        type="button"
-                        disabled={!draft}
-                        onClick={() => setEditing(line)}
-                        className="flex w-full items-start gap-3 bg-card px-4 py-3 text-left enabled:hover:bg-muted enabled:active:bg-muted sm:px-5"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-medium whitespace-pre-line">{line.description || <em className="text-muted-foreground">No description</em>}</span>
-                          <span className="block text-sm text-muted-foreground tabular-nums">
-                            {line.qty} {line.unit} × {money(totals.lines[index]?.unitCents ?? Math.round(line.sell * 100))}
-                            {codeLabel(line.taxCodeId) && ` · ${codeLabel(line.taxCodeId)}`}
-                            {line.kind === "MATERIAL" && " · Material"}
-                            {line.kind === "LABOUR" && " · Labour"}
-                            {line.optional && " · Optional extra"}
-                          </span>
-                          {quote.canSeeCosts && markupPct != null && line.kind === "MATERIAL" && line.cost == null && (
-                            <span className="block text-sm text-warning">No cost, so not marked up</span>
-                          )}
-                        </span>
-                        <span className={cn("shrink-0 font-semibold tabular-nums", line.optional && "text-muted-foreground")}>{money(lineAmount(index))}</span>
-                      </button>
-                    </SwipeRow>
-                  ))}
+                  {withKits(group.items).map((entry) =>
+                    entry.kind === "line" ? (
+                      renderLine(entry.item.line, entry.item.index)
+                    ) : (
+                      <li key={entry.kitGroup}>
+                        <KitHeader
+                          lines={entry.items.map((item) => item.line)}
+                          amountCents={entry.items.reduce((total, item) => total + (item.line.optional ? 0 : lineAmount(item.index)), 0)}
+                          money={money}
+                          display={quote.kits.display === "ALWAYS_LINE" ? "LINE" : (entry.items[0]!.line.kitDisplay ?? "ITEMISED")}
+                          disabled={!draft}
+                          onOpen={() => setKitFor(entry.kitGroup)}
+                        />
+                        <ul className="divide-y border-l-4 border-primary/40">{entry.items.map((item) => renderLine(item.line, item.index))}</ul>
+                      </li>
+                    ),
+                  )}
                 </ul>
               </li>
             ))}
@@ -532,12 +621,24 @@ export function QuoteEditor({
                   />
                 </div>
               )}
+              {form.materialsMarkup && lines.some((line) => line.kind === "MATERIAL" && line.markupPct != null) && (
+                <div className="flex flex-col gap-2 rounded-md bg-muted/60 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                  <span>
+                    {lines.filter((line) => line.kind === "MATERIAL" && line.markupPct != null).length} material lines have their own or their Kit&apos;s markup, which wins over this one.
+                  </span>
+                  <Button variant="outline" size="sm" onClick={() => setLines((currentLines) => currentLines.map((line) => (line.markupPct != null ? { ...line, markupPct: null, markupFrom: null } : line)))}>
+                    Use this % for all
+                  </Button>
+                </div>
+              )}
             </div>
           )}
-          <Totals totals={totals} money={money} includesTax={form.pricesIncludeTax} taxName={settings.taxName} canSeeCosts={quote.canSeeCosts} markupPct={markupPct} />
+          <Totals totals={totals} money={money} includesTax={form.pricesIncludeTax} taxName={settings.taxName} canSeeCosts={quote.canSeeCosts} markupPct={markupPct} marginTargetPct={quote.kits.marginTargetPct} />
         </Section>
 
         {takeoffPanels && takeoffPanels.length > 0 && <QuoteTakeoffProvider value={takeoff}>{takeoffPanels}</QuoteTakeoffProvider>}
+        {/* Other Blocks' Add choices (Kits): they register themselves and open their own sheets. */}
+        {draft && addPanels && addPanels.length > 0 && <QuoteAddProvider value={addValue}>{addPanels}</QuoteAddProvider>}
 
         {draft ? (
           <>
@@ -687,7 +788,25 @@ export function QuoteEditor({
         onOpenChange={setAdding}
         onPriceBook={() => (setAdding(false), setPicking(true))}
         onCustom={() => (setAdding(false), setEditing(blank()))}
+        choices={addChoices}
       />
+      {kitFor && kitLines(kitFor).length > 0 && (
+        <KitSheet
+          lines={kitLines(kitFor)}
+          sections={sections}
+          canSeeCosts={quote.canSeeCosts}
+          includesTax={form.pricesIncludeTax}
+          codes={settings.codes}
+          money={money}
+          displayLocked={quote.kits.display === "ALWAYS_LINE"}
+          onClose={() => setKitFor(null)}
+          onChange={(change) => changeKit(kitFor, change)}
+          onRemove={() => {
+            changeKit(kitFor, () => null);
+            setKitFor(null);
+          }}
+        />
+      )}
       <PriceBookPicker
         open={picking}
         choosing={!!chooser.current}
@@ -741,6 +860,7 @@ function Totals({
   taxName,
   canSeeCosts,
   markupPct,
+  marginTargetPct,
 }: {
   totals: ReturnType<typeof calculate>;
   money: (cents: number) => string;
@@ -748,7 +868,10 @@ function Totals({
   taxName: string;
   canSeeCosts: boolean;
   markupPct: number | null;
+  /** Settings › Kits: warn when the margin is under this %. */
+  marginTargetPct: number | null;
 }) {
+  const marginPct = totals.margin == null ? null : Math.round(totals.margin * 1000) / 10;
   return (
     <dl className="flex flex-col gap-1 border-t px-4 py-3 text-sm tabular-nums sm:px-5">
       {!includesTax && (
@@ -783,8 +906,13 @@ function Totals({
           <dt>Cost · margin (only you see this)</dt>
           <dd>
             {money(totals.costCents)}
-            {totals.margin != null && ` · ${Math.round(totals.margin * 1000) / 10}% margin`}
+            {marginPct != null && ` · ${marginPct}% margin`}
           </dd>
+        </div>
+      )}
+      {canSeeCosts && marginPct != null && marginTargetPct != null && marginPct < marginTargetPct && (
+        <div className="flex justify-end">
+          <Badge variant="warning">Margin low: under your {marginTargetPct}% target</Badge>
         </div>
       )}
       {canSeeCosts && markupPct != null && (
@@ -855,17 +983,39 @@ function LineSheet({
     section: line.section ?? "",
     optional: line.optional,
     kind: (line.kind ?? "OTHER") as "LABOUR" | "MATERIAL" | "OTHER",
+    /** A labour line's rate: a named rate's price list item, or "CUSTOM". */
+    rate: line.customRate ? "CUSTOM" : (line.priceItemId ?? "CUSTOM"),
+    /** The line's own markup %; blank uses its Kit's, then the quote's. */
+    markup: line.markupFrom === "LINE" && line.markupPct != null ? String(line.markupPct) : "",
   });
+  const rates = useLabourRates(draft.kind === "LABOUR");
   const taxRate = codes.find((code) => code.id === draft.taxCodeId)?.rate ?? 0;
+  // The markup that prices this line: its own, then its Kit's, then the quote's.
+  const kitMarkup = line.markupFrom === "KIT" ? (line.markupPct ?? null) : null;
+  const ownMarkup = draft.markup.trim() === "" ? kitMarkup : toNum(draft.markup);
+  const effectiveMarkup = line.kitFixed ? null : (ownMarkup ?? markupPct);
   // The price the materials markup sets on this line, when it does. Without
   // costs, it's the server's price (for a line it already priced).
   const hasCost = canSeeCosts ? draft.cost.trim() !== "" : line.markupSell != null;
   const markedUp =
-    draft.kind === "MATERIAL" && markupOn && hasCost
-      ? canSeeCosts && markupPct != null
-        ? (markedUpUnitCents({ material: true, unitCostCents: Math.round(toNum(draft.cost) * 100) }, markupPct, taxRate, includesTax) ?? 0) / 100
+    draft.kind === "MATERIAL" && hasCost && (canSeeCosts ? effectiveMarkup != null : markupOn || line.markupSell != null)
+      ? canSeeCosts
+        ? (markedUpUnitCents({ material: true, unitCostCents: Math.round(toNum(draft.cost) * 100) }, effectiveMarkup, taxRate, includesTax) ?? 0) / 100
         : (line.markupSell ?? null)
       : null;
+  const pickRate = (value: string) => {
+    const rate = rates?.find((candidate) => candidate.id === value);
+    if (!rate) return setDraft({ ...draft, rate: "CUSTOM" });
+    const rateTax = codes.find((code) => code.id === rate.taxCodeId)?.rate ?? 0;
+    setDraft({
+      ...draft,
+      rate: value,
+      sell: String(includesTax ? Math.round(rate.sell * (1 + rateTax) * 100) / 100 : rate.sell),
+      cost: canSeeCosts && rate.cost != null ? String(rate.cost) : draft.cost,
+      unit: rate.unit,
+      taxCodeId: rate.taxCodeId ?? draft.taxCodeId,
+    });
+  };
   const amount = toNum(draft.qty) * (markedUp ?? toNum(draft.sell));
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -886,6 +1036,15 @@ function LineSheet({
               optional: draft.optional,
               kind: draft.kind === "OTHER" ? null : draft.kind,
               markupSell: draft.kind === "MATERIAL" ? line.markupSell : null,
+              // A labour line on a named rate keeps its item; a typed rate is "Custom".
+              ...(draft.kind === "LABOUR" ? { customRate: draft.rate === "CUSTOM", priceItemId: draft.rate === "CUSTOM" ? line.priceItemId : draft.rate } : { customRate: false }),
+              ...(canSeeCosts && draft.kind === "MATERIAL"
+                ? draft.markup.trim() !== ""
+                  ? { markupPct: toNum(draft.markup), markupFrom: "LINE" as const }
+                  : kitMarkup != null
+                    ? { markupPct: kitMarkup, markupFrom: "KIT" as const }
+                    : { markupPct: null, markupFrom: null }
+                : {}),
             });
           }}
         >
@@ -914,6 +1073,18 @@ function LineSheet({
               ]}
             />
           </div>
+          {draft.kind === "LABOUR" && (
+            <SelectField
+              label="Labour rate"
+              value={draft.rate}
+              onChange={(event) => pickRate(event.target.value)}
+              options={[
+                ...(rates ?? []).map((rate) => ({ value: rate.id, label: `${rate.name} · ${rate.sell.toFixed(2)}/${rate.unit}` })),
+                { value: "CUSTOM", label: "Custom rate (type it below)" },
+              ]}
+              hint={draft.rate === "CUSTOM" ? "Shown as Custom rate on the quote" : "From the price list. Pick Custom rate to type your own."}
+            />
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Field label="Qty" inputMode="decimal" value={draft.qty} onChange={(event) => setDraft({ ...draft, qty: event.target.value })} required />
             <Field label="Unit" placeholder="each, hr, m" value={draft.unit} onChange={(event) => setDraft({ ...draft, unit: event.target.value })} />
@@ -923,17 +1094,39 @@ function LineSheet({
                 value={markedUp.toFixed(2)}
                 readOnly
                 disabled
-                hint={canSeeCosts && markupPct != null ? `Cost + ${markupPct}% materials markup` : "Set by the materials markup"}
+                hint={canSeeCosts && effectiveMarkup != null ? `Cost + ${effectiveMarkup}% markup` : "Set by the markup"}
               />
             ) : (
-              <Field label={`Price ${includesTax ? "incl." : "ex"} ${taxName}`} inputMode="decimal" placeholder="0.00" value={draft.sell} onChange={(event) => setDraft({ ...draft, sell: event.target.value })} required />
+              <Field
+                label={`Price ${includesTax ? "incl." : "ex"} ${taxName}`}
+                inputMode="decimal"
+                placeholder="0.00"
+                value={draft.sell}
+                // Typing a labour price makes it a custom rate.
+                onChange={(event) => setDraft({ ...draft, sell: event.target.value, ...(draft.kind === "LABOUR" ? { rate: "CUSTOM" } : {}) })}
+                required
+              />
             )}
             {canSeeCosts && <Field label="Cost (each)" hint="Only you see this" inputMode="decimal" value={draft.cost} onChange={(event) => setDraft({ ...draft, cost: event.target.value })} />}
           </div>
-          {canSeeCosts && markupPct != null && draft.kind === "MATERIAL" && !hasCost && <p className="text-sm text-warning">Add a cost to mark this material up. Until then it uses the price above.</p>}
+          {canSeeCosts && draft.kind === "MATERIAL" && !line.kitFixed && (
+            <Field
+              label="Markup % for this line"
+              inputMode="decimal"
+              placeholder={kitMarkup != null ? `Kit's: ${kitMarkup}%` : markupPct != null ? `Quote's: ${markupPct}%` : "None: uses the price"}
+              value={draft.markup}
+              onChange={(event) => setDraft({ ...draft, markup: event.target.value })}
+              hint="Wins over the Kit's and the quote's markup. Only you see it."
+            />
+          )}
+          {canSeeCosts && effectiveMarkup != null && draft.kind === "MATERIAL" && !hasCost && <p className="text-sm text-warning">Add a cost to mark this material up. Until then it uses the price above.</p>}
           <p className="text-sm text-muted-foreground tabular-nums">Line amount: {amount.toFixed(2)}</p>
           <SelectField label="Tax" value={draft.taxCodeId} onChange={(event) => setDraft({ ...draft, taxCodeId: event.target.value })} options={[{ value: "", label: "No tax" }, ...codes.filter((code) => code.active || code.id === line.taxCodeId).map((code) => ({ value: code.id, label: code.name }))]} />
-          <Field label="Section" hint="Optional, e.g. Kitchen, Switchboard. Groups lines on the quote." value={draft.section} onChange={(event) => setDraft({ ...draft, section: event.target.value })} />
+          {line.kitGroup ? (
+            <p className="text-sm text-muted-foreground">Part of the Kit “{line.kitName}”. Its section is set on the Kit (tap the Kit&apos;s heading).</p>
+          ) : (
+            <Field label="Section" hint="Optional, e.g. Kitchen, Switchboard. Groups lines on the quote." value={draft.section} onChange={(event) => setDraft({ ...draft, section: event.target.value })} />
+          )}
           <label className="flex items-center gap-3">
             <Checkbox checked={draft.optional} onCheckedChange={(checked) => setDraft({ ...draft, optional: checked === true })} />
             <span>Optional extra (not in the total)</span>
@@ -1130,23 +1323,46 @@ function SectionSheet({ line, sections, onPick, onClose }: { line: LineJson; sec
 }
 
 /** The + on Prices: add from the price list, or type a custom line. */
-function AddLineSheet({ open, onOpenChange, onPriceBook, onCustom }: { open: boolean; onOpenChange: (open: boolean) => void; onPriceBook: () => void; onCustom: () => void }) {
-  const choices = [
-    { label: "Price list", description: "Labour and materials you've saved, at your prices", icon: Star, onClick: onPriceBook },
-    { label: "Custom line", description: "Type in anything that isn't in the price list", icon: Plus, onClick: onCustom },
+function AddLineSheet({
+  open,
+  onOpenChange,
+  onPriceBook,
+  onCustom,
+  choices: extraChoices,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPriceBook: () => void;
+  onCustom: () => void;
+  /** Other Blocks' choices (Kits), after the price list. */
+  choices: QuoteAddChoice[];
+}) {
+  const choices: { id: string; label: string; description: string; icon: ReactNode; onClick: () => void }[] = [
+    { id: "price-list", label: "Price list", description: "Labour and materials you've saved, at your prices", icon: <Star className="size-5 shrink-0 text-primary" aria-hidden />, onClick: onPriceBook },
+    ...extraChoices.map((choice) => ({
+      id: choice.id,
+      label: choice.label,
+      description: choice.description,
+      icon: choice.icon ?? <Package className="size-5 shrink-0 text-primary" aria-hidden />,
+      onClick: () => {
+        onOpenChange(false);
+        choice.open();
+      },
+    })),
+    { id: "custom", label: "Custom line", description: "Type in anything that isn't in the price list", icon: <Plus className="size-5 shrink-0 text-primary" aria-hidden />, onClick: onCustom },
   ];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent desktop="dialog" title="Add a line">
         <ul className="flex flex-col gap-2 px-2 pb-2">
           {choices.map((choice) => (
-            <li key={choice.label}>
+            <li key={choice.id}>
               <button
                 type="button"
                 onClick={choice.onClick}
                 className="flex min-h-touch w-full items-center gap-3 rounded-md bg-muted/50 px-4 py-3 text-left hover:bg-muted active:bg-muted"
               >
-                <choice.icon className="size-5 shrink-0 text-primary" aria-hidden />
+                {choice.icon}
                 <span className="min-w-0">
                   <span className="block font-medium">{choice.label}</span>
                   <span className="block text-sm text-muted-foreground">{choice.description}</span>

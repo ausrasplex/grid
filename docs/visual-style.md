@@ -77,13 +77,15 @@ Each person picks a theme in **Settings › Profile › Appearance** (`User.sett
 
 | Theme | Colours | Look |
 |---|---|---|
-| Grid (default) | concept C: dark graphite, hi-vis yellow | grid |
-| Grid light | concept A palette (light, safety orange) | grid |
+| Grid (default) | concept C: dark graphite, hi-vis yellow; Home card in the yellow-tinted highlight, tiles hi-vis yellow, done green and info blue | soft |
+| Grid light | concept A palette (light, safety orange); graphite Home card with the same yellow, green and blue tiles | soft |
 | Soft | light grey page, white cards, dark navy buttons and hero card, pastel lavender, peach and lime tiles | soft |
 | Soft dark | the same on deep navy, lavender buttons | soft |
 | Soft, match my device | Soft by day, Soft dark when the device is dark | soft |
 
-**The Soft look is a trial (decided Nov 2026, modelled on the owner's Folio app).** Same screens and structure; what changes with `data-look="soft"`:
+**Grid on the Soft look (decided Nov 2026):** Grid and Grid light were recreated on the Soft look: same shapes, font, sidebar, phone bar and Home as Soft, only the colours are Grid's (`styles.css`: `:root` and `data-theme="light"`). The older Grid look stays only for themes people make with look "grid".
+
+**The Soft look (decided Nov 2026, modelled on the owner's Folio app).** Same screens and structure; what changes with `data-look="soft"`:
 
 **Matched to Docket (Nov 2026):** the Soft shell and shapes are copied from the owner's Docket app (`docket/app/globals.css`, `docket/components/shell`). Where this list and Docket differ, Docket wins.
 
@@ -95,7 +97,7 @@ Each person picks a theme in **Settings › Profile › Appearance** (`User.sett
 - **Desktop sidebar:** 224px with a line beside it, 18px in from the sides and 28px from the top. Grid's mark (32px) and name, then the list: the centre button (Scan, or Take a photo) first as a 44px navy pill with a shadow, then the menu items 6px apart: 44px tall, 12px corners, 14px semibold, grey; the current page is a white tile with a hairline shadow. Items that are under More on smaller screens follow after a line. No Log out here: it's in the sheet your picture opens.
 - **Tablet rail:** keeps Grid's rail (Docket has none), with a line beside it; the current item's icon sits on a white tile with 12px corners, the others get the 7% ink hover; the centre button is round.
 - **Phone bar:** white with a line above it (Docket's tab bar); 11px semibold labels; the current item is a whole lilac-tinted tile (12px corners); the round centre button (56px) sits raised 12px above the bar with a shadow.
-- **Home:** "Good morning, Jesse" with the full date; a navy **hero card** ("3 active jobs on 2 sites.", On site now) with up to three numbered pastel tiles from the `home.tiles` panel slot (on phones the tiles scroll sideways and snap, at least 192px each, as in Folio) (Active jobs, Quotes out, Wallet); a **Needs attention** list from `home.attention` (tickets expired or due, sent quotes past their date); then Your jobs and Shortcuts side by side.
+- **Home:** "Good morning, Jesse" with the full date and New job, then the person's widgets (`docs/home-widgets.md`). The Soft look draws them as rounded cards: **Overview** is the navy **hero card** ("3 active jobs on 2 sites."), number widgets (Active jobs, Quotes out, Wallet) take the three pastel tile colours, and **Needs attention** lists rows from `home.attention`. The Grid look draws the same widgets as flat cards. Phones: one column; tablets: two; computers: three (Wide widgets span two).
 
 **Exact Folio values (Nov 2026):** the colours are Folio's Lilac theme (light and dark) from Folio's `docs/SPEC.md` "Design system": page `#f1f1f4`, cards white, text `#1f1c3b`, hero and buttons `#2b2849`, tiles lilac `#b8a5fa`, peach `#fddcb4`, lime `#e8fb4f`, focus `#7b5cf5`; dark: page `#14122a`, cards `#1f1d3a`, hero `#34306a`, lilac buttons. Font **Plus Jakarta Sans** (400 to 700, self-hosted with `next/font`, only in the Soft look). Corners as Folio: page cards 24px, hero card 18px, tiles 16px, inputs 12px, pills for buttons; page title 26px bold. All in `styles.css` under "Soft look".
 

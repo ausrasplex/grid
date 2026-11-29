@@ -9,12 +9,13 @@
 //   /quotes/settings        tax & currency
 //   /quotes/terms           Settings › Terms & conditions (T&C PDFs)
 //   /q/<token>                the customer's page (public; rewrites to /p/quotes/q/<token>)
+//   slots this page offers: "quote.takeoff" (Markups' Take-off), "quote.add" (Kits' Add a Kit)
 //   panel "job.area"          "Quote Q-1001 · $4,180" link on the job it became
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { app, can } from "@grid/core";
-import { AttentionRow, Badge, HomeTile, Icon, List, Section, buttonVariants, cn, type BlockPages, type BlockPanels, type PublicPages, type QuoteTakeoffPanelProps } from "@grid/ui";
+import { AttentionRow, Badge, HomeTile, Icon, List, Section, buttonVariants, cn, NumberWidget, type BlockHomeWidgets, type BlockPages, type BlockPanels, type PublicPages, type QuoteTakeoffPanelProps } from "@grid/ui";
 import { getProject, type JobAreaPanelProps, type PlaceStartPanelProps } from "@grid/block-projects";
 import { getSite } from "@grid/block-sites";
 import type { PlaceSite } from "@grid/block-sites/components";
@@ -50,6 +51,8 @@ export const pages: BlockPages = {
       // The Take-off section, from the Markups Block when it's on (phase 4c).
       const takeoffProps: QuoteTakeoffPanelProps = { quote: { id: quote.id, number: quote.number, title: quote.title, projectId: quote.projectId } };
       const takeoffPanels = await panels("quote.takeoff", { ...takeoffProps });
+      // More choices in the Add sheet, like Add a Kit (the kits Block, docs/kits-block.md).
+      const addPanels = quote.status === "DRAFT" && can(ctx, "quotes.create") ? await panels("quote.add", { ...takeoffProps }) : [];
       return (
         <QuoteEditor
           key={quote.id}
@@ -57,6 +60,7 @@ export const pages: BlockPages = {
           permissions={{ edit: can(ctx, "quotes.create"), send: can(ctx, "quotes.send") }}
           emailReady={emailReady}
           takeoffPanels={takeoffPanels}
+          addPanels={addPanels}
         />
       );
     }
@@ -134,24 +138,7 @@ export const pages: BlockPages = {
 };
 
 export const panels: BlockPanels = {
-  // Home (Soft look): what's waiting for an answer.
-  "home.tiles": async ({ ctx }) => {
-    if (!can(ctx, "quotes.view")) return null;
-    const [rows, settings] = await Promise.all([listQuotes(ctx, { tab: "open" }), getTaxSettings(ctx)]);
-    const sent = rows.filter((row) => row.status === "SENT");
-    const total = sent.reduce((sum, row) => sum + row.totalCents, 0);
-    const drafts = rows.length - sent.length;
-    return (
-      <HomeTile
-        label="Quotes out"
-        value={formatMoney(total, settings.currency, settings.locale).replace(/\.00$/, "")}
-        foot={rows.length ? [`${sent.length} waiting for an answer`, drafts ? `${drafts} draft${drafts === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ") : "No open quotes"}
-        progress={rows.length ? sent.length / rows.length : 0}
-        href="/quotes"
-      />
-    );
-  },
-  // Home (Soft look): sent quotes past their valid date.
+  // Home's Needs attention widget: sent quotes past their valid date.
   "home.attention": async ({ ctx }) => {
     if (!can(ctx, "quotes.view")) return null;
     const rows = (await listQuotes(ctx, { tab: "sent" })).filter((row) => row.validUntil < new Date());
@@ -249,5 +236,27 @@ export const publicPages: PublicPages = {
     const ip = requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() || requestHeaders.get("x-real-ip") || "unknown";
     const view = await customerView(token ?? "", { ip, userAgent: (requestHeaders.get("user-agent") ?? "").slice(0, 400) });
     return <CustomerQuote view={json<CustomerViewJson>(view)} />;
+  },
+};
+
+// Home widgets (docs/home-widgets.md).
+export const homeWidgets: BlockHomeWidgets = {
+  // What's waiting for an answer.
+  "quotes.quotesOut": async ({ ctx, look, title }) => {
+    const [rows, settings] = await Promise.all([listQuotes(ctx, { tab: "open" }), getTaxSettings(ctx)]);
+    const sent = rows.filter((row) => row.status === "SENT");
+    const total = sent.reduce((sum, row) => sum + row.totalCents, 0);
+    const drafts = rows.length - sent.length;
+    return (
+      <NumberWidget look={look} colour={2}>
+        <HomeTile
+          label={title}
+          value={formatMoney(total, settings.currency, settings.locale).replace(/\.00$/, "")}
+          foot={rows.length ? [`${sent.length} waiting for an answer`, drafts ? `${drafts} draft${drafts === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ") : "No open quotes"}
+          progress={rows.length ? sent.length / rows.length : 0}
+          href="/quotes"
+        />
+      </NumberWidget>
+    );
   },
 };

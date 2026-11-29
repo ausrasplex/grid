@@ -2,17 +2,21 @@
 // (User.settings.theme). docs/visual-style.md "Themes".
 //
 //   Grid (concept C)  dark graphite, hi-vis yellow. The default.
-//   Grid light        the concept A palette on the same layout
-//   Soft              Folio's Lilac theme: light grey page, white cards, navy and pastel tiles,
-//                     Plus Jakarta Sans, pill buttons; its own sidebar
-//                     and Home. Light, dark, or following the device.
+//   Grid light        the concept A palette (safety orange)
+//   Soft              Folio's Lilac theme: light grey page, white cards, navy and pastel tiles.
+//                     Light, dark, or following the device.
+//
+// Every built-in theme uses the Soft look (Nov 2026): Plus Jakarta Sans,
+// rounded corners, pill buttons, the Soft sidebar and Home. Grid and Grid
+// light are the Soft look in Grid's colours. The older Grid look is still
+// there for themes people make themselves (look "grid").
 //
 // <html data-theme="…"> picks the colours (styles.css); data-look="soft"
 // switches the rounder shapes and the Soft sidebar and Home.
 
 export const THEMES = [
-  { id: "grid", label: "Grid", description: "Dark graphite with hi-vis yellow", look: "grid" },
-  { id: "grid-light", label: "Grid light", description: "Light, with safety orange", look: "grid" },
+  { id: "grid", label: "Grid", description: "Dark graphite with hi-vis yellow", look: "soft" },
+  { id: "grid-light", label: "Grid light", description: "Light, with safety orange", look: "soft" },
   { id: "soft", label: "Soft", description: "Light grey, navy and pastel, rounded", look: "soft" },
   { id: "soft-dark", label: "Soft dark", description: "The Soft shapes on dark navy", look: "soft" },
   { id: "soft-system", label: "Soft, match my device", description: "Soft light by day, Soft dark when your device is dark", look: "soft" },
@@ -26,7 +30,7 @@ export function themeOf(value: unknown): ThemeId {
 }
 
 export function lookOf(theme: ThemeId): Look {
-  return THEMES.find((entry) => entry.id === theme)?.look ?? "grid";
+  return THEMES.find((entry) => entry.id === theme)?.look ?? "soft";
 }
 
 /** The attributes for <html>. Grid (dark) has no data-theme: it's the :root default. */

@@ -116,6 +116,19 @@ export const lineSchema = z
     optional: z.boolean().default(false),
     /** From the take-off (phase 4c): "<icon key>#<number>". */
     takeoffKey: z.string().max(100).nullable().optional(),
+    /** The line's own markup % and where it came from (needs quotes.costs.view; ignored otherwise). */
+    markupPct: z.number().min(0).max(10000).nullable().optional(),
+    markupFrom: z.enum(["LINE", "KIT"]).nullable().optional(),
+    /** A labour line with a typed-in rate. */
+    customRate: z.boolean().optional(),
+    /** Part of a Kit (docs/kits-block.md). */
+    kitGroup: z.string().max(60).nullable().optional(),
+    kitId: uuid.nullable().optional(),
+    kitName: z.string().trim().max(200).nullable().optional(),
+    kitDetail: z.string().trim().max(2000).nullable().optional(),
+    kitQty: z.number().min(0).max(1_000_000).nullable().optional(),
+    kitDisplay: z.enum(["LINE", "ITEMISED"]).nullable().optional(),
+    kitFixed: z.boolean().optional(),
   })
   .strict();
 

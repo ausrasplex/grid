@@ -87,14 +87,14 @@ export const STARTERS: { id: string; label: string; look: Look; keyColours: KeyC
   {
     id: "grid",
     label: "Grid",
-    look: "grid",
-    keyColours: { page: "#0c0d0f", card: "#16191b", text: "#f2f2ef", main: "#f7d22a", hero: "#16191b", tile1: "#24272a", tile2: "#24272a", tile3: "#24272a" },
+    look: "soft",
+    keyColours: { page: "#0c0d0f", card: "#16191b", text: "#f2f2ef", main: "#f7d22a", hero: "#3a3004", tile1: "#f7d22a", tile2: "#6ed889", tile3: "#80c7f8" },
   },
   {
     id: "grid-light",
     label: "Grid light",
-    look: "grid",
-    keyColours: { page: "#f5f7f9", card: "#ffffff", text: "#13161b", main: "#ca3500", hero: "#ffffff", tile1: "#eceff2", tile2: "#eceff2", tile3: "#eceff2" },
+    look: "soft",
+    keyColours: { page: "#f5f7f9", card: "#ffffff", text: "#13161b", main: "#ca3500", hero: "#16191b", tile1: "#f7d22a", tile2: "#6ed889", tile3: "#80c7f8" },
   },
   {
     id: "soft",

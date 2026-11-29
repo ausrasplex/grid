@@ -8,3 +8,4 @@ export * from "./dispatch.ts";
 export * from "./app.ts";
 export * from "./address.ts";
 export * from "./capitals.ts";
+export * from "./home-widgets.ts";
