@@ -227,6 +227,24 @@ The first part of the credentials wallet (`inductions-credentials.md` §2), move
 - **Data:** `Credential` (`userId`, `type`, `name`, `numberEnc`, `issuer`, `issuedOn`, `expiresOn`, `frontFileId`, `backFileId`, `notes`, `remindedAt`, timestamps, soft delete). Files are `StoredFile`s only the owner can open. Built so phase 9 adds inductions, `CredentialShare` and the access log without moving anything.
 - **Offline:** viewing your tickets offline (e.g. at a gate with no signal) comes with phase 6's offline sync; until then the page needs a connection.
 
+## Wallet links (decided Nov 2026; part 1 built)
+
+A private link to some of your own Wallet, for someone without Grid: a builder's site office checking tickets before an induction, a head contractor's compliance check. `/w/<token>`. Separate from phase 9's sharing with a business (`CredentialShare`), which is for people inside Grid.
+
+- **Made at Wallet › Share** (`/wallet/share`, the Share button on the Wallet). Your own Wallet, so no permission beyond being signed in, and no business needed (like the tickets, links belong to `userId`).
+- **Each link has:** who it's for ("Smith Builders induction"), the **tickets you pick** from your Wallet (Tick all to share everything), **how long it works** (24 hours, 7 days, 30 days, or to 11:59 pm on a day you pick, in the server's `TZ`; there's no "no end"), and **Allow downloads** (off by default: they see the card photos but there's no Download button; a screenshot can't be stopped either way, and the screen says so).
+- **Always live:** each ticket shows as it is now, so a renewed licence shows the new card and date. Expired tickets still show, marked **Expired**. A ticket deleted from the Wallet drops off the link. Notes are never shown (they're yours).
+- **What they see:** your name, who it's for, when the link stops, and each ticket: title and class, number, issued by, issued and expiry dates, status badge, and the card photos (Download on each photo when allowed).
+- **Managing:** each link shows its tickets, end date, View only or downloads, the link with **Copy link** and **Share** (the phone's Share menu), and **Turn off** (for good, straight away; make a new one to share again). Ended and turned-off links stay listed (folded away) for 90 days.
+- **View log:** every opening is recorded (`WalletShareView`, date and time only). Each link shows "Opened 3 times, last 2 Dec 2026, 7:42 am" and the latest 20 openings. Your proof you supplied your tickets.
+- **It stops working** when it runs out, when it's turned off, or when your account is deleted. Anything wrong shows the same "This link isn't working" page.
+- **Security:** the token is 32 random bytes, stored hashed (to find it) and encrypted (to show the link again), like plan and handover links. Every request checks the token, the end date, and that the photo belongs to a ticket on the link. Photos come through `/api/public/credentials/w/<token>/photo/<fileId>` (`?v=view` the screen-sized copy, `?v=download` the original as a file, only when allowed), never cached by the browser. `/w/` pages are `noindex` and send no referrer. Making and turning off a link go in the activity log.
+- **Data:** `WalletShare` (`userId`, `name`, `tokenHash`, `tokenEnc`, `credentialIds`, `allowDownload`, `expiresAt`, `revokedAt`, `lastOpenedAt`, `openCount`, and `pinHash`, `failedPinCount`, `pinLockedUntil` stored for part 2) and `WalletShareView` (`shareId`, `openedAt`).
+
+**Part 2 (next):** an optional PIN per link (4–6 digits, sent separately, never in the link; 5 wrong tries locks the link for 15 minutes), a QR code to show someone on site, editing a link (tickets, end date, downloads, PIN), and Clear ended links.
+
+**Later:** an Owner sharing a crew's tickets in one link (teams); a reminder when a shared ticket is about to run out.
+
 ## Deleting a business (built Nov 2026)
 
 - **Who:** an Owner (permission `companies.business.delete`, Owners only by default), from the bottom of **Business details**; or the server admin, for any business, from **Settings › Accounts & devices**. Anyone but the last Owner can **Leave this business** there instead (hidden while solo).

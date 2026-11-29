@@ -106,6 +106,7 @@ Inductions and tickets **belong to the person, not the employer**. The wallet fo
 
 ### Sharing
 
+- **Wallet links** (built ahead, Nov 2026; `docs/roadmap.md` "Wallet links"): the person can already send a time-limited private link to chosen tickets to someone without Grid. That stays alongside the sharing below, which is for businesses and projects inside Grid.
 - **Joining a project:** a clear notice lists what the site requires and who will see the **status** of each ("Host and builder will see whether each is valid"). Sharing status is a condition of working on site (the agreed safety override), and the person sees exactly what's shared before accepting.
 - **Requests for details:** "Request to view" on a specific credential, with a **required reason**. The person approves or declines. Approvals are **time-limited**: one view, 7 days, or until the project ends.
 - **Employer:** on joining a company the person chooses what it can see (e.g. status for all, details for licences). Changeable anytime.

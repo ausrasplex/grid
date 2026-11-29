@@ -62,6 +62,7 @@ export const blockPublicPages: Record<string, () => Promise<PublicPages>> = {
   quotes: async () => (await import("@grid/block-quotes/ui")).publicPages,
   plans: async () => (await import("@grid/block-plans/ui")).publicPages,
   handover: async () => (await import("@grid/block-handover/ui")).publicPages,
+  credentials: async () => (await import("@grid/block-credentials/ui")).publicPages,
 };
 
 /** Lazy panel loaders (pieces a block shows on other blocks' pages), keyed by block id. */
