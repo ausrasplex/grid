@@ -15,7 +15,7 @@ import { Alert, Badge, Icon, LinkRow, List, PageHeader, Section, Stack, buttonVa
 import { SiteDetails, SiteNotes } from "@grid/block-sites/components";
 import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/block-clients";
 import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
-import { getProject, secondStatuses, jobsAt, jobsForClient, recordArea, resumeOnSite, type Area } from "../service";
+import { getProject, previewNextJobNumber, secondStatuses, jobsAt, jobsForClient, recordArea, resumeOnSite, type Area } from "../service";
 import type { PlaceStartPanelProps } from "../index";
 import { CopyLink, FinishJob } from "./JobActions";
 import { DeleteJob, DeletedJobs, type DeletedJobJson } from "./DeleteJob";
@@ -497,7 +497,7 @@ export const pages: BlockPages = {
     const building = buildingId ? site?.buildings.find((candidate) => candidate.id === buildingId) : undefined;
     const level = levelId ? building?.levels.find((candidate) => candidate.id === levelId) : undefined;
     const cover = building ? { buildingId: building.id, levelId: level?.id ?? null } : undefined;
-    return <NewJobForm site={site} cover={cover} clients={clientAccess(ctx)} />;
+    return <NewJobForm site={site} cover={cover} clients={clientAccess(ctx)} nextJobNumber={await previewNextJobNumber(ctx)} />;
   },
 
   search: () => <JumpTo />,

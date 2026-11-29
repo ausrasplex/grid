@@ -103,6 +103,12 @@ async function nextJobNumber(tx: Tx, companyId: string): Promise<string> {
   return `J-${max + 1}`;
 }
 
+/** The number the next job would get, for the New job form (it's worked out again when saved). */
+export async function previewNextJobNumber(ctx: RequestContext): Promise<string> {
+  const companyId = requireCompany(ctx);
+  return db.$transaction((tx) => nextJobNumber(tx, companyId));
+}
+
 async function assertJobNumberFree(tx: Tx, companyId: string, value: string, exceptProjectId?: string) {
   const clash = await tx.projectReference.findFirst({
     where: {

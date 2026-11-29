@@ -36,8 +36,11 @@ export function NewJobForm({
   site: startSite,
   cover,
   clients,
+  nextJobNumber,
 }: {
   site: Site | null;
+  /** What the job will get if no number is typed (Settings › Job numbers). */
+  nextJobNumber: string;
   /** Already picked (from an empty floor's "Add job"). */
   cover?: Cover;
   clients: { canPick: boolean; canAdd: boolean };
@@ -45,6 +48,7 @@ export function NewJobForm({
   const [name, setName] = useState("");
   const [client, setClient] = useState<ClientJson | null>(null);
   const [jobNumber, setJobNumber] = useState("");
+  const [ownNumber, setOwnNumber] = useState(false);
   const [address, setAddress] = useState(emptyAddress);
   // The site: from the page, or picked from "Your sites" in the address box.
   const [site, setSite] = useState<Site | null>(startSite);
@@ -85,7 +89,7 @@ export function NewJobForm({
           const body = {
             name,
             ...(client ? { clientId: client.id } : {}),
-            ...(jobNumber.trim() ? { jobNumber } : {}),
+            ...(ownNumber && jobNumber.trim() ? { jobNumber } : {}),
             ...(site ? { siteId: site.id, covers } : { address }),
           };
           const created = await action.run(() => api<{ id: string }>("/projects", { body }));
@@ -138,7 +142,32 @@ export function NewJobForm({
                   }}
                 />
               )}
-              <Field label="Job number" hint="Leave blank for the next number (J-1001, J-1002…)." autoComplete="off" value={jobNumber} onChange={(event) => setJobNumber(event.target.value)} />
+              {ownNumber ? (
+                <div className="flex flex-col gap-2">
+                  <Field label="Job number" hint={`Leave it empty to use ${nextJobNumber}.`} autoComplete="off" autoFocus value={jobNumber} onChange={(event) => setJobNumber(event.target.value)} />
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="min-h-touch self-start"
+                    onClick={() => {
+                      setOwnNumber(false);
+                      setJobNumber("");
+                    }}
+                  >
+                    Use {nextJobNumber} instead
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex min-h-touch flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-col">
+                    <span className="text-sm text-muted-foreground">Job number</span>
+                    <span className="font-semibold tabular-nums">{nextJobNumber}</span>
+                  </div>
+                  <Button type="button" variant="outline" onClick={() => setOwnNumber(true)}>
+                    Use my own number
+                  </Button>
+                </div>
+              )}
             </div>
           </Section>
 
