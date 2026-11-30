@@ -4,6 +4,8 @@
 // copy its link (a quick-route code).
 
 import { useState } from "react";
+import type { JobLeftover } from "@grid/core";
+import { CalendarDays, ListChecks } from "lucide-react";
 import { Alert, Button, FormActions, Icon, Sheet, SheetContent, api, formatBytes, useAction } from "@grid/ui";
 
 export function FinishJob({
@@ -24,13 +26,24 @@ export function FinishJob({
 }) {
   const [open, setOpen] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  /** What's still open on the job (null while asking). */
+  const [leftovers, setLeftovers] = useState<JobLeftover[] | null>(null);
   const action = useAction();
-  const set = (next: "ACTIVE" | "COMPLETED") =>
+  const set = (next: "ACTIVE" | "COMPLETED", tidy?: "done" | "leave") =>
     action.run(async () => {
-      await api(`/projects/${jobId}/status`, { body: { status: next } });
+      await api(`/projects/${jobId}/status`, { body: { status: next, ...(tidy ? { tidy } : {}) } });
       window.location.reload();
       return true;
     });
+
+  // Finish job: ask what's still open first (unticked items, visits still booked).
+  const startFinishing = () => {
+    setLeftovers(null);
+    setOpen(true);
+    api<JobLeftover[]>(`/projects/${jobId}/leftovers`)
+      .then(setLeftovers)
+      .catch(() => setLeftovers([]));
+  };
 
   const post = (what: "archive" | "restore") =>
     action.run(async () => {
@@ -78,33 +91,82 @@ export function FinishJob({
       </div>
     );
   }
+  const finishedNote = lastActiveHere
+    ? `It moves to "Earlier jobs" at ${siteName}, and the site is archived because it's your last active job there. Start a new job at the address and it all comes back.`
+    : `It moves to "Earlier jobs" at ${siteName}. You can reopen it any time.`;
+  const somethingLeft = !!leftovers?.length;
+  // "Mark all done and finish" says what it does: "Ticks the 2 items and cancels the visit on Fri 4 Dec".
+  const doneNote = sentence((leftovers ?? []).flatMap((leftover) => leftover.doneNotes));
+  // Finishing without marking them: only says something when it changes anything (visits still to come).
+  const leaveNotes = (leftovers ?? []).flatMap((leftover) => leftover.leaveNotes);
   return (
     <>
-      <Button variant="outline" size="lg" block onClick={() => setOpen(true)}>
+      <Button variant="outline" size="lg" block onClick={startFinishing}>
         <Icon name="done" /> Finish job
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent desktop="dialog"
-          title="Finish this job?"
-          description={
-            lastActiveHere
-              ? `It moves to "Earlier jobs" at ${siteName}, and the site is archived because it's your last active job there. Start a new job at the address and it all comes back.`
-              : `It moves to "Earlier jobs" at ${siteName}. You can reopen it any time.`
-          }
-        >
+        <SheetContent desktop="dialog" title="Finish this job?" description={somethingLeft ? undefined : finishedNote}>
           <div className="flex flex-col gap-3 px-2 pt-2">
-            <Alert variant="error">{action.error}</Alert>
-            <FormActions>
-              <Button variant="outline" size="lg" onClick={() => setOpen(false)}>Not yet</Button>
-              <Button size="lg" disabled={action.busy} onClick={() => set("COMPLETED")}>
-                {action.busy ? "Finishing…" : "Finish job"}
-              </Button>
-            </FormActions>
+            {leftovers === null ? (
+              <p className="px-2 text-sm text-muted-foreground">Checking what's left on the job…</p>
+            ) : somethingLeft ? (
+              <>
+                {/* What's still open, then three ways out (docs/stage-2-projects.md "Finishing with things left"). */}
+                <ul className="flex flex-col gap-3 rounded-xl bg-warning/15 px-4 py-3">
+                  {leftovers.map((leftover) => (
+                    <li key={leftover.key} className="flex gap-3">
+                      {leftover.key.startsWith("scheduling") ? (
+                        <CalendarDays className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
+                      ) : (
+                        <ListChecks className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
+                      )}
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{leftover.title}</span>
+                        {leftover.detail && <span className="block text-sm text-muted-foreground">{leftover.detail}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <Alert variant="error">{action.error}</Alert>
+                <div className="flex flex-col gap-2">
+                  <Button size="lg" block disabled={action.busy} onClick={() => set("COMPLETED", "done")}>
+                    {action.busy ? "Finishing…" : "Mark all done and finish"}
+                  </Button>
+                  <p className="text-center text-sm text-muted-foreground">{doneNote}</p>
+                  <Button variant="outline" size="lg" block className="mt-1" disabled={action.busy} onClick={() => set("COMPLETED", "leave")}>
+                    {leaveNotes.length ? "Cancel schedule and mark as completed" : "Finish anyway"}
+                  </Button>
+                  <p className="text-center text-sm text-muted-foreground">
+                    {sentence([...leaveNotes, "leaves the rest as it is"])}
+                  </p>
+                  <Button variant="ghost" size="lg" block onClick={() => setOpen(false)}>
+                    Go back
+                  </Button>
+                </div>
+                <p className="px-2 pb-1 text-xs text-muted-foreground">{finishedNote}</p>
+              </>
+            ) : (
+              <>
+                <Alert variant="error">{action.error}</Alert>
+                <FormActions>
+                  <Button variant="outline" size="lg" onClick={() => setOpen(false)}>Not yet</Button>
+                  <Button size="lg" disabled={action.busy} onClick={() => set("COMPLETED")}>
+                    {action.busy ? "Finishing…" : "Finish job"}
+                  </Button>
+                </FormActions>
+              </>
+            )}
           </div>
         </SheetContent>
       </Sheet>
     </>
   );
+}
+
+/** ["ticks the 2 items", "cancels the visit on Fri 4 Dec"] → "Ticks the 2 items and cancels the visit on Fri 4 Dec." */
+function sentence(parts: string[]): string {
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? "");
+  return text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}.` : "";
 }
 
 /** Copies the job's or site's short link. Links only route; they never grant access. */

@@ -20,6 +20,8 @@ export default defineBlock({
     VIEWER: ["checklists.items.tick"],
   },
   routes: async () => (await import("./routes")).routes,
+  // Finish job's warning: items not ticked yet (docs/stage-2-projects.md "Finishing with things left").
+  jobLeftovers: async () => (await import("./service")).leftovers,
   // Rows only (no files): they go with a deleted job or business.
   cleanup: async () => {
     const purge = await import("./purge");

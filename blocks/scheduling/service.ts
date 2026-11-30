@@ -4,7 +4,7 @@
 // a day over your daily limit, and your time off. "Book anyway" saves.
 
 import "server-only";
-import { badRequest, conflict, notFound, requireCompany, type JobSecondStatus, type RequestContext } from "@grid/core";
+import { badRequest, can, conflict, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type JobSecondStatus, type RequestContext } from "@grid/core";
 import { audit, db, type Tx } from "@grid/db";
 import { LEAVE_TYPE_WORDS, approvedLeave, type LeaveRow } from "@grid/block-companies";
 import { scheduleJobs, type ScheduleJob } from "@grid/block-projects";
@@ -438,3 +438,49 @@ export async function secondStatusFor(ctx: RequestContext, projectIds: string[])
   }
   return result;
 }
+
+// ─── Finishing a job with visits still booked (core jobLeftovers hook) ──
+
+/** A job's visits still booked: those on or before today, and those still to come. */
+async function bookedVisits(ctx: RequestContext, projectId: string) {
+  const today = localDay(new Date());
+  const booked = (await jobVisits(ctx, projectId)).filter((visit) => visit.status === "BOOKED");
+  return { past: booked.filter((visit) => visit.day <= today), future: booked.filter((visit) => visit.day > today) };
+}
+
+const visitsWord = (count: number) => (count === 1 ? "the visit" : `the ${count} visits`);
+
+/**
+ * Finish job's warning: visits still booked. A finished job keeps nothing on
+ * the Schedule, so visits still to come are cancelled either way. "Mark all
+ * done and finish" also marks the ones on or before today done; finishing
+ * without leaves those as they were.
+ */
+export const leftovers: JobLeftoversHook = {
+  async list(ctx, projectId): Promise<JobLeftover[]> {
+    if (!can(ctx, "scheduling.view")) return [];
+    const { past, future } = await bookedVisits(ctx, projectId);
+    const all = [...past, ...future];
+    if (!all.length) return [];
+    const first = all[0]!;
+    const today = localDay(new Date());
+    const cancelFuture = future.length ? `cancels ${future.length === 1 ? `the visit on ${dayWords(future[0]!.day)}` : `the ${future.length} visits still to come`}` : null;
+    const onlyPast = past.length === 1 ? past[0]! : null;
+    const markPast = !past.length ? null : onlyPast ? `marks ${onlyPast.day === today ? "today's visit" : `the visit on ${dayWords(onlyPast.day)}`} done` : `marks ${visitsWord(past.length)} up to today done`;
+    return [
+      {
+        key: "scheduling.visits",
+        title: `${all.length} visit${all.length === 1 ? "" : "s"} still booked`,
+        detail: [first.when, first.label].filter(Boolean).join(" · ") + (all.length > 1 ? ` and ${all.length - 1} more` : ""),
+        doneNotes: [markPast, cancelFuture].filter((note): note is string => !!note),
+        leaveNotes: cancelFuture ? [cancelFuture] : [],
+      },
+    ];
+  },
+  async tidy(ctx, projectId, how) {
+    if (!can(ctx, "scheduling.visits.book")) return;
+    const { past, future } = await bookedVisits(ctx, projectId);
+    for (const visit of future) await setVisitStatus(ctx, visit.id, "CANCELLED");
+    if (how === "done") for (const visit of past) await setVisitStatus(ctx, visit.id, "DONE");
+  },
+};

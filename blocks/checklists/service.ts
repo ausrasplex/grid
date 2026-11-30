@@ -3,7 +3,7 @@
 // the job, ticking needs checklists.items.tick, changing the list needs
 // checklists.items.manage. An archived job's list is kept as it was.
 
-import { badRequest, notFound, requireCompany, type RequestContext } from "@grid/core";
+import { badRequest, can, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type RequestContext } from "@grid/core";
 import { audit, db } from "@grid/db";
 import { getProject } from "@grid/block-projects";
 import { itemsFromText } from "./lines";
@@ -126,3 +126,37 @@ export async function removeItem(ctx: RequestContext, itemId: string): Promise<{
   });
   return { removed: true };
 }
+
+// ─── Finishing a job with things left (core jobLeftovers hook) ──────────
+
+/** Up to three names, then "and N more". */
+function namesOf(texts: string[]): string {
+  const shown = texts.slice(0, 3).join(" · ");
+  return texts.length > 3 ? `${shown} and ${texts.length - 3} more` : shown;
+}
+
+/**
+ * Finish job's warning: the items not ticked yet. "Mark all done and finish"
+ * ticks them (as the person finishing, so the history says who); finishing
+ * without leaves them as they are.
+ */
+export const leftovers: JobLeftoversHook = {
+  async list(ctx, projectId): Promise<JobLeftover[]> {
+    const open = (await listItems(ctx, projectId)).filter((item) => !item.doneAt);
+    if (!open.length) return [];
+    const many = open.length !== 1;
+    return [
+      {
+        key: "checklists.items",
+        title: `${open.length} checklist item${many ? "s" : ""} not done`,
+        detail: namesOf(open.map((item) => item.text)),
+        doneNotes: [many ? `ticks the ${open.length} items` : "ticks the item"],
+        leaveNotes: [],
+      },
+    ];
+  },
+  async tidy(ctx, projectId, how) {
+    if (how !== "done" || !can(ctx, "checklists.items.tick")) return;
+    for (const item of (await listItems(ctx, projectId)).filter((entry) => !entry.doneAt)) await tickItem(ctx, item.id, true);
+  },
+};

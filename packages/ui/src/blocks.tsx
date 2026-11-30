@@ -5,7 +5,7 @@
 //   - sm (640px+): header actions show their labels, row actions sit inline
 //   - md (768px+, tablets): two-column grids where useful
 import type { ReactNode } from "react";
-import { ChevronRight, Inbox } from "lucide-react";
+import { ChevronRight, Inbox, Plus } from "lucide-react";
 import { titleCase } from "@grid/core";
 import { cn } from "./lib/utils";
 import { Button, type ButtonProps } from "./components/button";
@@ -331,6 +331,36 @@ export function CardLink({ href, icon, title, description }: { href: string; ico
         <span className="font-semibold">{title}</span>
       </span>
       {description && <span className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground">{description}</span>}
+    </a>
+  );
+}
+
+/**
+ * One of the job page's quick buttons (Call, Directions, Photo, Note): an
+ * icon over a short label, in a row of equal tiles under the header.
+ */
+export function QuickTile({ href, icon, label, newTab = false }: { href: string; icon: ReactNode; label: string; newTab?: boolean }) {
+  return (
+    <a
+      href={href}
+      className="flex h-18 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl bg-card px-1 text-[0.8125rem] font-semibold hover:bg-muted [&_svg]:size-5.5 [&_svg]:text-primary"
+      {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+    >
+      {icon}
+      <span className="max-w-full truncate">{label}</span>
+    </a>
+  );
+}
+
+/**
+ * A "+ Plans" chip in the job page's Add more card: a Block with nothing on
+ * the job yet offers this instead of an empty card.
+ */
+export function AddMoreChip({ href, label }: { href: string; label: string }) {
+  return (
+    <a href={href} className="inline-flex h-touch items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold hover:bg-muted/70">
+      <Plus className="size-4 text-primary" aria-hidden />
+      {label}
     </a>
   );
 }
