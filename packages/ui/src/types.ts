@@ -54,7 +54,9 @@ export interface HomeWidgetProps {
 /**
  * A widget on Home (server component). It always draws something: when
  * there's nothing to show, it says so ("No visits today"), because the person
- * chose to put it there. Run straight away, so it can't use hooks.
+ * chose to put it there. The one exception: return `false` when another
+ * widget on this Home already shows it (On site now's greeting heads Today).
+ * Run straight away, so it can't use hooks.
  */
 export type HomeWidget = (props: HomeWidgetProps) => ReactNode | Promise<ReactNode>;
 

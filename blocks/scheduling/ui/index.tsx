@@ -4,8 +4,8 @@
 //   /schedule/defaults   the business's Settings › Scheduling (Booking defaults)
 // Panels: the job page's Visits (job.visits, under the Details) and rows in Home's Needs attention; the Today widget on Home.
 import { can, forbidden, notFound } from "@grid/core";
-import { myTimeOff } from "@grid/block-companies";
-import type { JobVisitsPanelProps } from "@grid/block-projects";
+import { listMembers, myTimeOff } from "@grid/block-companies";
+import { onSiteNow, type JobVisitsPanelProps } from "@grid/block-projects";
 import { AttentionRow, WidgetCard, cn, type BlockHomeWidgets, type BlockPages, type BlockPanels, rowLines } from "@grid/ui";
 import { agenda, businessSettings, getSettings, jobVisits, toBeBooked, today as todaysVisits } from "../service";
 import { addDays, localDay } from "../times";
@@ -94,32 +94,48 @@ export const panels: BlockPanels = {
 
 // Home widgets (docs/home-widgets.md).
 export const homeWidgets: BlockHomeWidgets = {
-  // Today's visits still to do.
-  "scheduling.today": async ({ ctx, look, title }) => {
-    const today = await todaysVisits(ctx);
-    const open = today.visits.filter((visit) => visit.status === "BOOKED");
+  // Today's visits still to do: your own, or everyone's (with who each is for) for people who may see the
+  // whole business's day (Owner, Foreman). With nothing on right now and On site now on this Home, the
+  // day's greeting is the heading instead of "Today" (docs/stage-2-projects.md "On site now").
+  "scheduling.today": async ({ ctx, look, title, widgetKeysOnHome }) => {
+    const seesEveryone = can(ctx, "scheduling.everyone.view");
+    const [today, now] = await Promise.all([todaysVisits(ctx), widgetKeysOnHome.has("projects.onSiteNow") ? onSiteNow(ctx) : Promise.resolve(null)]);
+    const open = today.visits.filter((visit) => visit.status === "BOOKED" && (seesEveryone || !visit.assignedUserId || visit.assignedUserId === ctx.userId));
+    // Who each visit is for, when it's not all yours (never while solo: they're all yours).
+    const showWho = seesEveryone && !ctx.solo;
+    const firstNames = showWho ? new Map((await listMembers(ctx)).map((member) => [member.user.id, member.user.name.split(" ")[0] ?? member.user.name])) : null;
+    const whoFor = (assignedUserId: string | null) => (!firstNames || !assignedUserId ? null : assignedUserId === ctx.userId ? "You" : (firstNames.get(assignedUserId) ?? "Someone else"));
+    const greeting = now?.state === "free" ? now.greeting : null;
+    const count = open.length ? `${open.length} visit${open.length === 1 ? "" : "s"} booked` : undefined;
     return (
       <WidgetCard
         look={look}
-        title={title}
-        subtitle={open.length ? `${open.length} visit${open.length === 1 ? "" : "s"} booked` : undefined}
+        title={greeting?.title ?? title}
+        subtitle={greeting?.message ?? count}
         href="/schedule"
         linkLabel="Schedule"
-        empty={open.length ? null : "No visits today."}
+        empty={open.length || greeting ? null : "No visits today."}
       >
-        <ul className={rowLines}>
-          {open.map((visit) => (
-            <li key={visit.id}>
-              <a href={`/jobs/${visit.job.id}`} className={cn("flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted sm:px-6", visit.isTentative && "opacity-70")}>
-                <span className="w-16 shrink-0 text-sm font-semibold tabular-nums">{visit.isAllDay ? "All day" : timeWords(visit.startTime)}</span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-semibold">{visit.job.name}</span>
-                  <span className="truncate text-sm text-muted-foreground">{[visit.label, visit.job.suburb, visit.isTentative ? "Tentative" : null].filter(Boolean).join(" · ") || "Visit"}</span>
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        {open.length ? (
+          <ul className={rowLines}>
+            {open.map((visit) => (
+              <li key={visit.id}>
+                <a href={`/jobs/${visit.job.id}`} className={cn("flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted sm:px-6", visit.isTentative && "opacity-70")}>
+                  <span className="w-16 shrink-0 text-sm font-semibold tabular-nums">{visit.isAllDay ? "All day" : timeWords(visit.startTime)}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-semibold">{visit.job.name}</span>
+                    <span className="truncate text-sm text-muted-foreground">{[visit.label, visit.job.suburb, visit.isTentative ? "Tentative" : null].filter(Boolean).join(" · ") || "Visit"}</span>
+                  </span>
+                  {whoFor(visit.assignedUserId) && (
+                    <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold">{whoFor(visit.assignedUserId)}</span>
+                  )}
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="pb-2" />
+        )}
       </WidgetCard>
     );
   },

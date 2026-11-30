@@ -62,6 +62,7 @@ Checked when a visit is booked or moved (not when it's renamed or confirmed). Th
 ## Home
 
 - **Grid look:** a **Today** card at the top with today's booked visits (time, job, label, suburb), when there are any.
+- **Whose visits on Today** (decided Dec 2026): your own; people with **See everyone's visits on Home** (`scheduling.everyone.view`: Owner, Foreman) see the whole business's day, each visit labelled with who it's for (their first name, or "You"; no labels while solo). When nothing's on for you right now and On site now is on the same Home, Today's heading is the day's greeting ("Smoko?" / "Got a gap in the day!") instead of "Today · 2 visits booked", and On site now draws nothing, so there's one card (`docs/stage-2-projects.md` "On site now").
 - **Soft look:** Needs attention gets **Not confirmed** rows for tentative visits in the next 7 days, and "**3 jobs to be booked**". (Its three tiles are already jobs, quotes and tickets.)
 
 ## Settings
@@ -77,6 +78,7 @@ Checked when a visit is booked or moved (not when it's renamed or confirmed). Th
 | `scheduling.view` | everyone | See visits on jobs and the Schedule; their own time off and busy day warning |
 | `scheduling.visits.book` | Owner, Foreman, Employee | Book, change, confirm, cancel and mark visits done |
 | `scheduling.settings` | Owner, Foreman | Booking defaults |
+| `scheduling.everyone.view` | Owner, Foreman | Home's Today shows everyone's visits, with who each is for |
 
 Finishing a job from "Mark job complete?" also needs `projects.complete`.
 
