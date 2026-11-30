@@ -7,14 +7,15 @@
 // one, emails are printed to the server log, which is fine in development
 // and for a sole trader who signs in with a password.
 //
-// A business's email goes out through the server's email as
-// "<Business> via Grid", with replies going to the business. Its own email
-// server comes in part 2 of the business email & web address plan; this is
-// the one place that will pick it.
+// A business's email goes through its own email server once it's set up and
+// working (the `sending` Block, Settings › Business email). Until then it
+// goes through the server's email as "<Business> via Grid", with replies
+// going to the business.
 
 import "server-only";
-import nodemailer, { type Transporter } from "nodemailer";
-import { db, decryptSecret, getEmailSettings, type EmailSettings } from "@grid/db";
+import type { Transporter } from "nodemailer";
+import { db, getEmailSettings, type EmailSettings } from "@grid/db";
+import { businessEmailInUse, sendThroughBusiness, smtpTransport } from "@grid/block-sending";
 import { fromHeader, serverSenderHeaders, type BusinessFrom, type MailSender, type OutgoingMail } from "@grid/core";
 
 export type Mail = OutgoingMail;
@@ -23,14 +24,7 @@ export type Mail = OutgoingMail;
 let cached: { stamp: number; transport: Transporter; settings: EmailSettings } | null = null;
 
 export function transportFor(settings: EmailSettings): Transporter {
-  return nodemailer.createTransport({
-    host: settings.host,
-    port: settings.port,
-    secure: settings.security === "ssl",
-    requireTLS: settings.security === "starttls",
-    auth: settings.username ? { user: settings.username, pass: settings.passwordEnc ? decryptSecret(settings.passwordEnc) : "" } : undefined,
-    connectionTimeout: 15_000,
-  });
+  return smtpTransport(settings);
 }
 
 /** The server's From header, e.g. "Grid" <grid@example.com>. */
@@ -56,8 +50,8 @@ async function businessFrom(companyId: string): Promise<BusinessFrom | null> {
 }
 
 /** True when emails from this sender actually leave the server. */
-export async function emailConfigured(_sender: MailSender = "server"): Promise<boolean> {
-  // Part 2: a business with its own email server counts here too.
+export async function emailConfigured(sender: MailSender = "server"): Promise<boolean> {
+  if (sender !== "server" && (await businessEmailInUse(sender.companyId))) return true;
   return !!(await serverEmail());
 }
 
@@ -67,6 +61,9 @@ export async function signInLinksAvailable(): Promise<boolean> {
 }
 
 export async function sendMail(mail: Mail, sender: MailSender): Promise<void> {
+  // The business's own email server, when it's working. If it refuses, that
+  // throws: no quiet switch to the server's address (docs/business-email.md).
+  if (sender !== "server" && (await sendThroughBusiness(sender.companyId, mail))) return;
   const active = await serverEmail();
   if (!active) {
     const attachmentsNote = mail.attachments?.length ? `\n  Attachments: ${mail.attachments.map((attachment) => attachment.filename).join(", ")}` : "";

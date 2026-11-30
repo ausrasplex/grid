@@ -31,6 +31,7 @@ const config: NextConfig = {
     "@grid/block-assets",
     "@grid/block-workerassets",
     "@grid/block-scheduling",
+    "@grid/block-sending",
     "@grid/block-home",
   ],
   // Loaded from node_modules at run time rather than bundled.

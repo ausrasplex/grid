@@ -1,12 +1,12 @@
 # Business email & web address: agreed design
 
-Status: **agreed 30 Nov 2026. Part 1 built.**
+Status: **agreed 30 Nov 2026. Parts 1 and 2 built.**
 
 One Grid server should be able to serve several businesses properly. Each business sends quotes, invoices and alerts **from its own email** and shares links **on its own web address**, while the server admin keeps the things that belong to the machine.
 
 ## Server vs business
 
-| Server (server admin) | Business (Owner, Settings › Email & web address) |
+| Server (server admin) | Business (Owner, Settings › Business email) |
 |---|---|
 | Storage and clean-up, Backups, Plans & PDFs sharpness (they depend on the hardware), sign-up mode, security | Email server (SMTP host, login, From name and address) |
 | **Server email** (Settings › Email): sign-in links, password resets, Wallet reminders, and the fallback for businesses without their own | Public link domain, e.g. `quotes.sparkyco.com.au` |
@@ -21,11 +21,13 @@ One Grid server should be able to serve several businesses properly. Each busine
 - **One place builds links** (`packages/db/src/links.ts`):
   - `appUrl(path)`: the app address (`BETTER_AUTH_URL`) for people who sign in, e.g. "Open the quote" and Xero's sign-in return.
   - `publicUrl(path)`: `PUBLIC_LINK_BASE`, else the app address, for people without Grid: `/q/`, `/h/`, `/verify`, `/go` codes, Xero webhooks.
-- **A new core Block** (working id `sending`, screen **Settings › Email & web address**) holds the business's settings from part 2. It's core because Quotes, Invoices, Handover, Assets and Signatures all send. **Own email** and **Own domain** each switch on or off per business.
+- **The core `sending` Block** holds the business's settings: **Settings › Business email** at `/sending` (permission `sending.email.manage`, Owners by default). It's core because Quotes, Invoices, Handover, Assets and Signatures all send. **Own email** and **Own domain** each switch on or off per business. Part 3 adds the web address to the same Block (the screen becomes **Email & web address** then).
 - **Tables, not `Company.settings`:**
-  - `CompanyEmail`: the same fields as the server's `EmailSettings`, password stored with `encryptSecret()`, plus `verifiedAt`, set by a successful **Send test**.
+  - `CompanyEmail` (built): the same fields as the server's `EmailSettings`, password stored with `encryptSecret()`, plus `verifiedAt` and the email server's last answer (`lastError`, `lastErrorAt`).
   - `CompanyDomain`: `hostname` (unique, so Grid can find which business owns the address a request came in on), `companyId`, `verifyToken`, `verifiedAt`.
 - **Business domains serve public pages only:** `/q/`, `/h/`, `/s/`, `/w/`, `/verify`, `/p/…` and `/api/public/…`. Anything else redirects to the app address, so signing in always happens in one place (Better Auth cookies and trusted origins stay simple).
+- **When the business's own email is used:** only when it's switched on, filled in and **has worked** with the saved details (`verifiedAt`). **Save** logs in to the email server (nothing is sent); **Send test** sends a real email through the saved details. Either working sets `verifiedAt`. Changing the server, port, security, login, password or From address clears it until it works again; the From name can change freely. Until then, emails go "via Grid".
+- **No quiet fallback once it's in use.** If the business's email server refuses an email, sending fails with its answer ("Your business's email server didn't send it: …") and the answer shows on Settings › Business email until an email goes through. A client never gets an email from a different address without anyone knowing.
 - **A domain only shows its own business's links.** Each public page checks that the token's business is the domain's business, otherwise it shows a 404.
 - **QR stickers and `/go` codes stay on the server or tag address,** never a business domain: printed stickers must outlive name and domain changes (`deployment-modes.md`).
 - **The document seal stays the server's.** Its certificate is made once per server, so it keeps naming the server's public address.
@@ -45,7 +47,7 @@ One Grid server should be able to serve several businesses properly. Each busine
 ## Build order
 
 1. **Part 1 (built):** company-aware mail with the "via Grid" fallback and Reply-To; every send says who it's from; one `appUrl`/`publicUrl`.
-2. **Part 2:** `CompanyEmail`, the Settings › Email & web address form, Send test, Activity entries; `lib/mail.ts` picks the business's own server when it's verified (one cached connection per business).
+2. **Part 2 (built):** `CompanyEmail`, Settings › Business email, Save's login check, Send test, Activity entries; `lib/mail.ts` uses the business's own server when it's working (one connection per business).
 3. **Part 3:** `CompanyDomain`, TXT check, the proxy rule allowing only public pages, the business-matches-domain check, `publicUrl(path, companyId)` using the domain.
 4. **Part 4:** the server admin's settings grouped under **Settings › Server**; the optional business Maps key.
 
@@ -56,6 +58,15 @@ One Grid server should be able to serve several businesses properly. Each busine
 - `apps/web/src/lib/mail.ts` reads the business's name and Branding email for business mail; the log line in development says who it was from.
 - "Do you still have it?" is now one email per person **per business**, each from the business that owns the gear.
 - `appUrl`, `publicUrl`, `appAddress`, `publicAddress` in `@grid/db` (tested) replace the copies in quotes, credentials, signatures (which re-exports `publicUrl` for Handover), Xero, route codes and the seal.
+
+### What part 2 built
+
+- The core `sending` Block (`blocks/sending`): `CompanyEmail` (migration `20261130120000_business_email`), Settings › Business email at `/sending` with the same provider picker as the server's Settings › Email, and `/api/sending/email` (GET, PUT, `POST /test`).
+- The screen says where emails go from right now: **Working** (from their own address), **Not working yet** (with the email server's answer; emails go "via Grid" meanwhile) or **Off**. A failed real email shows under Working until one goes through.
+- Rules in `blocks/sending/rules.ts` (tested): what needs checking again, when it's in use, the From name (blank = the business's name), the email server's answer kept short.
+- `smtpTransport()` in the Block is now the one way Grid logs in to an email server; the server's own email (`apps/web/src/lib/mail.ts`) uses it too.
+- Activity: "business email" updated, turned off and tested (never the password; only whether it changed).
+- Deleting a business removes its email settings.
 
 ## Future (not v1)
 

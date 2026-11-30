@@ -1,0 +1,30 @@
+/// A business's own email server (Settings › Business email,
+/// docs/business-email.md). Only used once Grid has logged in to it with
+/// these details (verifiedAt); until then the business's emails go through
+/// the server's email as "<Business> via Grid".
+model CompanyEmail {
+  companyId   String    @id
+  /// Switched on by the Owner. Off: the server's email is used.
+  enabled     Boolean   @default(false)
+  host        String    @default("")
+  port        Int       @default(465)
+  /// "ssl" | "starttls" | "none"
+  security    String    @default("ssl")
+  username    String    @default("")
+  /// Encrypted with encryptSecret(). Never sent to the browser.
+  passwordEnc String?
+  /// Blank: the business's name.
+  fromName    String    @default("")
+  fromAddress String    @default("")
+  /// When Grid last logged in to the email server (Save) or sent through it
+  /// (Send test) with these details. Cleared when the server, port,
+  /// security, login or From address change.
+  verifiedAt  DateTime?
+  /// What the email server said the last time it didn't work (Save, Send
+  /// test or a real email). Cleared when it works again.
+  lastError   String?
+  lastErrorAt DateTime?
+  updatedById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
