@@ -14,7 +14,6 @@ import { can, notFound, type RequestContext } from "@grid/core";
 import { ArrowLeft, Navigation, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 import { AddMoreChip, Alert, Badge, CardLink, Icon, QuickTile, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
-import { SiteDetails, SiteNotes } from "@grid/block-sites/components";
 import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/block-clients";
 import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
 import { getProject, previewNextJobNumber, secondStatuses, jobsAt, jobsForClient, recordArea, resumeOnSite, type Area } from "../service";
@@ -74,43 +73,84 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
   const { site, active, earlier, counts } = await jobsAt(ctx, { siteId });
   await recordLocation(ctx, { siteId });
   const canStructure = site.ownedByMe && can(ctx, "sites.structure.edit");
+  const canEditNotes = can(ctx, "sites.notes.edit");
   const plain = isHouse(site);
+  const levelCount = site.buildings.reduce((total, building) => total + building.levels.length, 0);
+
+  // Laid out like the job page (docs/stage-2-projects.md "Site page layout"): Details and Site notes beside the jobs on wide screens.
+  const details = (
+    <section className="overflow-hidden rounded-xl bg-card" aria-label="Details">
+      <ul className={rowLines}>
+        {/* A new tab, so the installed app stays where it was. */}
+        <DetailLine icon="pin" label="Address" href={mapsHref(site.address)} newTab hint="Open in Maps">
+          {site.address}
+        </DetailLine>
+        {!plain && (
+          <DetailLine icon="layers" label="Buildings">
+            {site.buildings.length} building{site.buildings.length === 1 ? "" : "s"}
+            {levelCount > 0 && ` · ${levelCount} level${levelCount === 1 ? "" : "s"}`}
+          </DetailLine>
+        )}
+        {site.kind === "MANAGED" && (
+          <DetailLine icon="building" label="Kind">
+            Managed site
+          </DetailLine>
+        )}
+      </ul>
+    </section>
+  );
+  // The site's notes: a small card with the count, the list on its own page; none yet → "+ Site notes" in Add more.
+  const notes =
+    site.notes.length > 0 ? (
+      <section className="overflow-hidden rounded-xl bg-card" aria-label="Site notes">
+        <CardLink
+          href={`/sites/${site.id}/notes`}
+          icon={<Icon name="note" className="size-5 text-primary" />}
+          title="Site notes"
+          description={`${site.notes.length} note${site.notes.length === 1 ? "" : "s"}`}
+        />
+      </section>
+    ) : canEditNotes ? (
+      <section aria-label="Add more" className="overflow-hidden rounded-xl bg-card">
+        <h2 className="px-4 pt-4 pb-3 text-lg font-semibold sm:px-5">Add more</h2>
+        <div className="flex flex-wrap gap-2 px-4 pb-4 sm:px-5">
+          <AddMoreChip href={`/sites/${site.id}/notes`} label="Site notes" />
+        </div>
+      </section>
+    ) : null;
 
   return (
     <>
       <LocationBar site={site} buildings={locBuildings(site, counts)} />
       <PageHeader
         title={site.name}
-        meta={[site.address !== site.name ? site.address : null, site.kind === "MANAGED" ? "Managed site" : null].filter(Boolean).join(" · ") || undefined}
+        // The address (and Managed site) are in Details now; the name is enough up here.
         actions={
           <>
             <CopyLink codePath={`/sites/${site.id}/code`} />
+            {canStructure && <ActionLink href={`/sites/${site.id}/settings`} icon="settings" label="Settings" />}
             {can(ctx, "projects.create") && <ActionLink href={`/jobs/new/${site.id}`} icon="plus" label="New job here" primary />}
           </>
         }
       />
-      <Stack>
-        {site.archivedAt && (
-          <Alert>Archived on {date(site.archivedAt)}, when its last job finished. Start a new job here to bring it back.</Alert>
-        )}
-        {!plain && <BuildingsSection site={site} counts={counts} />}
-        <JobRows ctx={ctx} title="Current jobs" jobs={active} empty="No active jobs here" />
-        {earlier.length > 0 && <JobRows ctx={ctx} title={plain ? "Earlier jobs at this address" : "Earlier jobs at this site"} jobs={earlier} />}
-        <SiteNotes siteId={site.id} initial={site.notes} canEdit={can(ctx, "sites.notes.edit")} />
-        {canStructure && <SiteDetails site={{ id: site.id, name: site.name, address: site.address, addressParts: site.addressParts }} />}
-        {canStructure && (
-          <Section flush>
-            <List>
-              <LinkRow
-                href={`/sites/${site.id}/structure`}
-                icon={<Icon name="layers" />}
-                label="Buildings & levels"
-                description={plain ? "Add a granny flat, shed or second storey" : `${site.buildings.length} building${site.buildings.length === 1 ? "" : "s"}`}
-              />
-            </List>
-          </Section>
-        )}
-      </Stack>
+      <div className="flex flex-col gap-4 sm:gap-6 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_26rem] [&_[data-slot=card]]:rounded-xl">
+        <Stack>
+          {site.archivedAt && (
+            <Alert>Archived on {date(site.archivedAt)}, when its last job finished. Start a new job here to bring it back.</Alert>
+          )}
+          {/* Phones and tablets: the address first, for when you pull up. */}
+          <div className="xl:hidden">{details}</div>
+          {!plain && <BuildingsSection site={site} counts={counts} />}
+          <JobRows ctx={ctx} title="Current jobs" jobs={active} empty="No active jobs here" />
+          {earlier.length > 0 && <JobRows ctx={ctx} title={plain ? "Earlier jobs at this address" : "Earlier jobs at this site"} jobs={earlier} />}
+          <div className="xl:hidden">{notes}</div>
+        </Stack>
+        {/* Wide screens: the side column stays in view while the left one scrolls, just under the top bar. */}
+        <Stack className="hidden xl:sticky xl:top-[calc(var(--spacing-topbar)+env(safe-area-inset-top)+1.75rem)] xl:flex soft:xl:top-[calc(4.5rem+1px+env(safe-area-inset-top)+1.25rem)]">
+          {details}
+          {notes}
+        </Stack>
+      </div>
     </>
   );
 }
