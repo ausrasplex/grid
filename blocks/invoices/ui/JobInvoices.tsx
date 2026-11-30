@@ -20,8 +20,8 @@ export function JobInvoices({ jobId, initial, canCreate, finished }: { jobId: st
 
   return (
     <section className="overflow-hidden rounded-xl bg-card" aria-label="Invoices">
-      {/* Same 52px row as the other small cards: a 44px button with 4px above and below. */}
-      <div className={cn("flex min-h-touch-lg items-center gap-3 px-4 sm:px-5", canCreate ? "py-1" : "py-3")}>
+      {/* Same 60px row as the other small cards: the 44px button with 8px above and below. */}
+      <div className={cn("flex min-h-15 items-center gap-3 px-4 sm:px-5", canCreate ? "py-2" : "py-3")}>
         <Receipt className="size-5 text-primary" />
         <span className="flex-1 font-semibold">Invoices</span>
         {canCreate && (

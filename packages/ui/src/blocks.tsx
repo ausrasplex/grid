@@ -306,7 +306,8 @@ export function LinkRow({ href, icon, label, description }: { href: string; icon
  */
 export function CardLink({ href, icon, title, description }: { href: string; icon: ReactNode; title: string; description?: string }) {
   return (
-    <a href={href} className="flex min-h-touch-lg items-center gap-8 px-4 py-3 hover:bg-muted">
+    // 60px tall: room for a 44px button with 8px around it (Invoices' New invoice), so every small card matches.
+    <a href={href} className="flex min-h-15 items-center gap-8 px-4 py-3 hover:bg-muted">
       <span className="flex shrink-0 items-center gap-3">
         {icon}
         <span className="font-semibold">{title}</span>
