@@ -184,6 +184,8 @@ export async function sendCode(signRequest: SignRequestRow, who: Caller, wording
     text:
       `Your code to sign ${wording.what} from ${wording.from} is:\n\n    ${code}\n\n` +
       `It works for ${CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
+    // Shows on the document it's for, e.g. the quote (docs/business-email.md "Email tracking").
+    track: { blockId: signRequest.blockId, recordId: signRequest.refId, kind: "Signing code", sentById: null },
   }, { companyId: signRequest.companyId });
   await logEvent(signRequest.id, "CODE_SENT", who, { to: signRequest.recipientEmail });
   return { sentTo: maskEmail(signRequest.recipientEmail), minutes: CODE_MINUTES };

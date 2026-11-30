@@ -13,6 +13,7 @@
     "@grid/block-clients": "workspace:*",
     "@grid/block-projects": "workspace:*",
     "@grid/block-quotes": "workspace:*",
+    "@grid/block-sending": "workspace:*",
     "@grid/block-templates": "workspace:*",
     "@grid/core": "workspace:*",
     "@grid/db": "workspace:*",

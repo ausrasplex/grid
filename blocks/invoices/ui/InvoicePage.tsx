@@ -28,6 +28,7 @@ import { formatMoney } from "@grid/block-quotes/money";
 import { invoiceTotals } from "../maths";
 import { StatusBadge } from "./StatusBadge";
 import { SEND_WITH_WORDS, dayText, todayIso, type InvoiceJson } from "./shared";
+import { EmailTrail } from "@grid/block-sending/trail";
 
 interface LineForm {
   key: string;
@@ -415,6 +416,8 @@ export function InvoicePage({ initial, canEdit, canSend }: { initial: InvoiceJso
             <p className="text-sm whitespace-pre-line">{invoice.internalNotes}</p>
           </Section>
         )}
+
+        <EmailTrail emails={invoice.emails} />
 
         <Section title="History">
           <ul className="flex flex-col gap-2 text-sm">

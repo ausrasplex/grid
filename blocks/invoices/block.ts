@@ -9,7 +9,7 @@ export default defineBlock({
   version: "1.0.0",
   description: "Tax invoices from your finished jobs and accepted quotes: a draft is ready when you finish the job, you check it and send it with your logo on the PDF, and track what's been paid. Works with Xero if you use it.",
   // Quotes: tax settings, tax codes, the money maths and what each job's quotes agreed.
-  dependsOn: ["projects", "clients", "quotes", "templates"],
+  dependsOn: ["projects", "clients", "quotes", "templates", "sending"],
   permissions: [
     { key: "invoices.view", label: "See invoices" },
     { key: "invoices.create", label: "Make and change draft invoices" },

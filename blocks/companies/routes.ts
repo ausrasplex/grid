@@ -35,11 +35,15 @@ export const routes: Routes = {
   "GET /current": { handler: (ctx) => svc.getCurrentCompany(ctx) },
   // Settings › Business details: the business picture (changed through /api/pictures/company).
   "GET /current/picture": { handler: (ctx) => businessPicture(requireCompany(ctx)) },
-  // Settings › Activity: the audit log, a page at a time (?before=<last id>&person=<user id>).
+  // Settings › Activity: the audit log, a page at a time (?before=<last id>&person=<user id>&search=<words>).
   "GET /current/activity": {
     permission: "companies.activity.view",
     handler: (ctx, request) =>
-      listActivity(ctx, { before: request.query.get("before") || undefined, person: request.query.get("person") || undefined }),
+      listActivity(ctx, {
+        before: request.query.get("before") || undefined,
+        person: request.query.get("person") || undefined,
+        search: request.query.get("search")?.slice(0, 200) || undefined,
+      }),
   },
   // Deleting the business (docs/roadmap.md "Deleting a business"): what goes with it, then delete (type its name).
   "GET /current/delete": { permission: "companies.business.delete", handler: (ctx) => deleteSummary(ctx) },

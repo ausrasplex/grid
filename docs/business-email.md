@@ -68,8 +68,23 @@ One Grid server should be able to serve several businesses properly. Each busine
 - Activity: "business email" updated, turned off and tested (never the password; only whether it changed).
 - Deleting a business removes its email settings.
 
+## Email tracking (built, Dec 2026)
+
+Agreed 1 Dec 2026: Grid records when a client opens an email from the business, and when they open a link in it.
+
+- **Both signs, shown differently.** **Opened** = the invisible picture loaded. Handy but not proof: Apple Mail loads pictures by itself when the email arrives, Gmail loads them through its own servers, and Outlook often doesn't load them at all. **Link opened** = someone opened a link in the email, the surer sign; the screens say **Viewed** for it. The quote's own "The client opened it" (`Quote.viewedAt`, set when the `/q/` page loads) is unchanged.
+- **Which emails:** every business email to a client. Quotes (each revision), signed copies, signing codes, invoices (Send with Grid) and handover links. Team alerts and Grid's own emails (`"server"`) are never tracked.
+- **How a Block asks for it:** add `track: { blockId, recordId, kind, projectId?, sentById? }` to the mail. `kind` is plain words ("Quote Q-1040 Rev A", "Signing code"). Signing codes are tracked against the signing request's `blockId` and `refId`, so they show on the quote.
+- **The email itself:** the plain text goes exactly as the Block wrote it. Tracked emails also get an HTML version made from that text (`htmlFromText()` in `blocks/sending/tracking-rules.ts`, tested): the same words and spacing, each link going through `/api/public/sending/l/<token>/<n>` first, and a 1×1 GIF from `/api/public/sending/o/<token>` on the end. Links only ever go to the web links stored when it was sent (no open redirect); the picture always answers with the GIF, known token or not.
+- **Recorded:** `SentEmail` (one per email: to, subject, kind, the record, its links, first/last opened, counts) and `SentEmailView` (each open, with IP and device). The same device again within 10 minutes counts once. The row is made just before sending and removed if sending fails, so a record never shows an email the client didn't get. Nothing is tracked when no email server is set up (nothing leaves).
+- **Where it shows:** an **Emails** card on the quote and the invoice (`EmailTrail` from `@grid/block-sending/trail`, data from `emailTrail()` added to each Block's own GET, so it follows that record's permissions). Tap an email for each open.
+- **Settings › Activity:** the first open and the first link opened of each email are entries ("Client email: opened", "Client email: link opened"), with the client's email address as who did it (`client` in the details). Later opens are kept on the email only, so the log isn't flooded.
+- **Activity is searchable** (Dec 2026): a search box finds rows where every word matches the details (names, numbers, email addresses), the plain words the log shows ("photo", "returned"), the part of Grid, the person or the IP address. Still only that business's activity (plus your own account changes).
+- **Clean-up:** a deleted job takes its tracked emails (`purgeProject`); a deleted business takes them all.
+
 ## Future (not v1)
 
 - Sign-in with Microsoft or Google for sending, or an email API provider.
 - Bounce and delivery tracking per business.
+- A business setting to turn email tracking off, and tracking on reminder emails once there are any.
 - A business-branded sign-in page on its own domain (hosted site).

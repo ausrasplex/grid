@@ -15,7 +15,7 @@
 import "server-only";
 import type { Transporter } from "nodemailer";
 import { db, getEmailSettings, type EmailSettings } from "@grid/db";
-import { businessEmailInUse, sendThroughBusiness, smtpTransport } from "@grid/block-sending";
+import { businessEmailInUse, prepareTrackedEmail, sendThroughBusiness, smtpTransport } from "@grid/block-sending";
 import { fromHeader, serverSenderHeaders, type BusinessFrom, type MailSender, type OutgoingMail } from "@grid/core";
 
 export type Mail = OutgoingMail;
@@ -60,11 +60,27 @@ export async function signInLinksAvailable(): Promise<boolean> {
   return (await emailConfigured()) || process.env.NODE_ENV !== "production";
 }
 
-export async function sendMail(mail: Mail, sender: MailSender): Promise<void> {
+export async function sendMail(original: Mail, sender: MailSender): Promise<void> {
+  // Grid's own emails are never tracked; only a business's emails to clients
+  // (docs/business-email.md "Email tracking").
+  if (sender === "server" && original.track) original = { ...original, track: undefined };
+  const active = await serverEmail();
+  // Nothing leaves the server without an email server: nothing to track either.
+  const leaves = active || (sender !== "server" && (await businessEmailInUse(sender.companyId)));
+  const { mail, forget } = leaves && sender !== "server" ? await prepareTrackedEmail(sender.companyId, original) : { mail: original, forget: async () => undefined };
+  try {
+    await deliver(mail, sender, active);
+  } catch (error) {
+    // Not sent: the record mustn't show an email the client never got.
+    await forget().catch(() => undefined);
+    throw error;
+  }
+}
+
+async function deliver(mail: Mail, sender: MailSender, active: Awaited<ReturnType<typeof serverEmail>>): Promise<void> {
   // The business's own email server, when it's working. If it refuses, that
   // throws: no quiet switch to the server's address (docs/business-email.md).
   if (sender !== "server" && (await sendThroughBusiness(sender.companyId, mail))) return;
-  const active = await serverEmail();
   if (!active) {
     const attachmentsNote = mail.attachments?.length ? `\n  Attachments: ${mail.attachments.map((attachment) => attachment.filename).join(", ")}` : "";
     const fromNote = sender === "server" ? "Grid" : `business ${sender.companyId}`;
@@ -79,6 +95,7 @@ export async function sendMail(mail: Mail, sender: MailSender): Promise<void> {
     replyTo: headers.replyTo,
     subject: mail.subject,
     text: mail.text,
+    html: mail.html,
     attachments: mail.attachments?.map((attachment) => ({ filename: attachment.filename, content: Buffer.from(attachment.content), contentType: attachment.contentType })),
   });
 }

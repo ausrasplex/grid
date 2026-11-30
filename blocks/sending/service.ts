@@ -166,6 +166,7 @@ export async function sendThroughBusiness(companyId: string, mail: OutgoingMail)
       replyTo: mail.replyTo,
       subject: mail.subject,
       text: mail.text,
+      html: mail.html,
       attachments: mail.attachments?.map((attachment) => ({ filename: attachment.filename, content: Buffer.from(attachment.content), contentType: attachment.contentType })),
     });
   } catch (error) {
@@ -184,4 +185,6 @@ export async function sendThroughBusiness(companyId: string, mail: OutgoingMail)
 export async function purgeCompanyEmail(companyId: string) {
   forgetConnection(companyId);
   await db.companyEmail.deleteMany({ where: { companyId } });
+  // Tracked client emails and their opens (docs/business-email.md "Email tracking").
+  await db.sentEmail.deleteMany({ where: { companyId } });
 }

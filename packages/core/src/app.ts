@@ -12,6 +12,31 @@ export interface OutgoingMail {
   text: string;
   replyTo?: string;
   attachments?: { filename: string; content: Uint8Array; contentType?: string }[];
+  /**
+   * The HTML version. Blocks leave it out: Grid makes it from `text` when
+   * the email is tracked (docs/business-email.md "Email tracking").
+   */
+  html?: string;
+  /**
+   * An email to a client, tracked: Grid records when it's opened and when
+   * its links are opened, and shows it on the record it's about (a quote,
+   * an invoice). Only for business emails, never `"server"` ones.
+   */
+  track?: EmailTracking;
+}
+
+/** What a tracked email is about (docs/business-email.md "Email tracking"). */
+export interface EmailTracking {
+  /** The Block the record belongs to, e.g. "quotes". */
+  blockId: string;
+  /** The record's id, e.g. the quote's. The email shows on its screen. */
+  recordId: string;
+  /** What kind of email, in plain words: "Quote", "Signing code", "Invoice". */
+  kind: string;
+  /** The job it's for, so it goes when the job is deleted. */
+  projectId?: string | null;
+  /** Who sent it (null when Grid sent it for the client, like a signing code). */
+  sentById?: string | null;
 }
 
 /**

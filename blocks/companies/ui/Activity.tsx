@@ -1,10 +1,11 @@
 "use client";
 
 // Settings › Activity: who changed what, when, and from which device and IP
-// address, newest first, a day at a time. Tap a row for the details.
+// address, newest first, a day at a time. Tap a row for the details. Search
+// finds names, numbers, email addresses and the words each line shows.
 
-import { useEffect, useState } from "react";
-import { Alert, Button, EmptyState, Loading, PageHeader, Section, SelectField, Stack, api, describeDevice, rowLines } from "@grid/ui";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Button, EmptyState, Loading, PageHeader, SearchInput, Section, SelectField, Stack, api, describeDevice, rowLines } from "@grid/ui";
 
 export interface ActivityJson {
   id: string;
@@ -24,18 +25,25 @@ const time = (value: string) => new Date(value).toLocaleTimeString("en-AU", { ho
 
 export function Activity({ people }: { people: { id: string; name: string }[] }) {
   const [person, setPerson] = useState("");
+  // What's typed, and what's searched for (a moment after typing stops).
+  const [typed, setTyped] = useState("");
+  const [search, setSearch] = useState("");
   const [rows, setRows] = useState<ActivityJson[] | null>(null);
   const [more, setMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
 
+  // Only the newest request's answer is shown (an older search can come back later).
+  const latestRequest = useRef(0);
   const load = async (before?: string) => {
+    const request = ++latestRequest.current;
     setLoading(true);
     setError(null);
     try {
-      const query = new URLSearchParams({ ...(person ? { person } : {}), ...(before ? { before } : {}) });
+      const query = new URLSearchParams({ ...(person ? { person } : {}), ...(search ? { search } : {}), ...(before ? { before } : {}) });
       const page = await api<{ rows: ActivityJson[]; more: boolean }>(`/companies/current/activity?${query}`);
+      if (request !== latestRequest.current) return;
       setRows((current) => (before && current ? [...current, ...page.rows] : page.rows));
       setMore(page.more);
     } catch (failure) {
@@ -45,10 +53,14 @@ export function Activity({ people }: { people: { id: string; name: string }[] })
     }
   };
   useEffect(() => {
+    const timer = setTimeout(() => setSearch(typed.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [typed]);
+  useEffect(() => {
     setRows(null);
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [person]);
+  }, [person, search]);
 
   // Group by day, newest first.
   const days: { label: string; rows: ActivityJson[] }[] = [];
@@ -61,24 +73,37 @@ export function Activity({ people }: { people: { id: string; name: string }[] })
 
   return (
     <>
-      <PageHeader title="Activity" subtitle="Who changed what, when, and from which device and IP address." />
+      <PageHeader title="Activity" subtitle="Who changed what, when, and from which device and IP address. Clients opening your emails show here too." />
       <Stack>
-        {people.length > 1 && (
-          <div className="lg:max-w-sm">
-            <SelectField
-              label="Who"
-              value={person}
-              onChange={(event) => setPerson(event.target.value)}
-              options={[{ value: "", label: "Everyone" }, ...people.map((member) => ({ value: member.id, label: member.name }))]}
-            />
-          </div>
-        )}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+          <SearchInput
+            label="Search the activity"
+            placeholder="Search: a name, number, email address…"
+            value={typed}
+            onChange={(event) => setTyped(event.target.value)}
+            className="lg:max-w-md lg:flex-1"
+          />
+          {people.length > 1 && (
+            <div className="lg:max-w-sm lg:flex-1">
+              <SelectField
+                label="Who"
+                value={person}
+                onChange={(event) => setPerson(event.target.value)}
+                options={[{ value: "", label: "Everyone" }, ...people.map((member) => ({ value: member.id, label: member.name }))]}
+              />
+            </div>
+          )}
+        </div>
         <Alert variant="error">{error}</Alert>
         {rows === null ? (
           <Loading rows={6} />
         ) : rows.length === 0 ? (
           <Section flush>
-            <EmptyState title="Nothing yet">Changes show here as people use Grid.</EmptyState>
+            {search ? (
+              <EmptyState title="Nothing found">Nothing matches &ldquo;{search}&rdquo;. Try fewer or different words.</EmptyState>
+            ) : (
+              <EmptyState title="Nothing yet">Changes show here as people use Grid.</EmptyState>
+            )}
           </Section>
         ) : (
           days.map((group) => (

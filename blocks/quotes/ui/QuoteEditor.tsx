@@ -33,6 +33,7 @@ import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
 import { StatusBadge } from "./StatusBadge";
 import { KitHeader, KitSheet, useLabourRates } from "./QuoteKit";
 import { isSwipeAction, type SwipeAction } from "../swipe";
+import { EmailTrail, type TrackedEmailJson } from "@grid/block-sending/trail";
 
 export interface LineJson {
   key: string;
@@ -113,6 +114,8 @@ export interface QuoteJson {
     verifyCode: string | null;
   } | null;
   declineReason: string | null;
+  /** Emails to the client about it, and when they were opened. */
+  emails: TrackedEmailJson[];
   /** Materials markup on this quote; the % only for people who can see costs. */
   materialsMarkup: boolean;
   materialsMarkupPct: number | null;
@@ -557,6 +560,7 @@ export function QuoteEditor({
         <Alert variant="error">{saveError && `Couldn't save: ${saveError}`}</Alert>
 
         {!draft && <Outcome quote={quote} permissions={permissions} onAnswer={setAnswer} reload={reload} />}
+        <EmailTrail emails={quote.emails} />
 
         {/* Lines */}
         <Section
