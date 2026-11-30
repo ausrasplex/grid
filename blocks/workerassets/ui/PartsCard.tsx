@@ -7,6 +7,7 @@ import { useState } from "react";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Alert, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Field, Section, Sheet, SheetContent, api, useAction } from "@grid/ui";
 import { PhotoPicker } from "./AssetForm";
+import { MakeField } from "./MakeField";
 import { AssetTile, Chip, TextArea, WARRANTY_TONE, type WarrantyJson } from "./shared";
 
 export interface PartJson {
@@ -33,6 +34,7 @@ export function PartForm({ assetId, part, defaultMake = "", onClose }: { assetId
     notes: part?.notes ?? "",
   });
   const [photo, setPhoto] = useState<string | null>(part?.photoFileId ?? null);
+  const [uploading, setUploading] = useState(false);
   const action = useAction();
   const set = (changes: Partial<typeof form>) => setForm((current) => ({ ...current, ...changes }));
   const save = () =>
@@ -51,8 +53,8 @@ export function PartForm({ assetId, part, defaultMake = "", onClose }: { assetId
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button disabled={action.busy || !form.name.trim()} onClick={save}>
-              {action.busy ? "Saving…" : part ? "Save" : "Add part"}
+            <Button disabled={action.busy || uploading || !form.name.trim()} onClick={save}>
+              {uploading ? "Uploading…" : action.busy ? "Saving…" : part ? "Save" : "Add part"}
             </Button>
           </>
         }
@@ -61,7 +63,7 @@ export function PartForm({ assetId, part, defaultMake = "", onClose }: { assetId
           className="flex flex-col gap-4 px-2"
           onSubmit={(event) => {
             event.preventDefault();
-            save();
+            if (!uploading) save();
           }}
         >
           <Field label="Name" placeholder="e.g. Battery" list="worker-part-names" value={form.name} onChange={(event) => set({ name: event.target.value })} required autoFocus />
@@ -70,13 +72,13 @@ export function PartForm({ assetId, part, defaultMake = "", onClose }: { assetId
               <option key={name} value={name} />
             ))}
           </datalist>
-          <Field label="Make" value={form.make} onChange={(event) => set({ make: event.target.value })} />
+          <MakeField value={form.make} onChange={(make) => set({ make })} />
           <div className="grid grid-cols-2 gap-3">
             <Field label="Model" placeholder="e.g. BL1850B" value={form.model} onChange={(event) => set({ model: event.target.value })} />
             <Field label="Serial" value={form.serial} onChange={(event) => set({ serial: event.target.value })} />
           </div>
           <Field label="Warranty ends" type="date" value={form.warrantyEndsOn} onChange={(event) => set({ warrantyEndsOn: event.target.value })} />
-          <PhotoPicker fileId={photo} onChange={setPhoto} onError={action.setError} />
+          <PhotoPicker fileId={photo} onChange={setPhoto} onError={action.setError} onBusy={setUploading} />
           <TextArea id="worker-part-notes" label="Notes (optional)" rows={2} value={form.notes} onChange={(notes) => set({ notes })} />
           <Alert variant="error">{action.error}</Alert>
         </form>

@@ -49,11 +49,15 @@ model RouteCode {
 /// and that block decides who may read it.
 model StoredFile {
   id           String    @id @default(uuid())
-  companyId    String
+  /// The business it belongs to. Null for a person's own file (My Assets),
+  /// which belongs to ownerUserId instead and is never on a business.
+  companyId    String?
+  /// The person a personal file belongs to (companyId null). Path: people/<userId>/<yyyy>/<mm>/<id>.<ext>
+  ownerUserId  String?
   /// The block that owns it once attached, e.g. "photos". Null until then
   /// (only the uploader can read it, and unattached files are cleaned up).
   blockId      String?
-  /// Path under FILES_ROOT: <companyId>/<yyyy>/<mm>/<id>.<ext>
+  /// Path under FILES_ROOT: <companyId>/<yyyy>/<mm>/<id>.<ext>, or people/<userId>/… for a personal file
   key          String
   mime         String
   size         Int
@@ -71,6 +75,7 @@ model StoredFile {
   purgedAt     DateTime?
 
   @@index([companyId, createdAt])
+  @@index([ownerUserId])
   @@index([blockId, deletedAt, createdAt])
 }
 

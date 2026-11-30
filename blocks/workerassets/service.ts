@@ -13,7 +13,7 @@
 import "server-only";
 import { badRequest, notFound, type CleanupItem, type RequestContext } from "@grid/core";
 import { attachFile, audit, db, ensureRouteCode, findRouteCode, purgeStoredFile, storedBytes, type Tx } from "@grid/db";
-import { categoryOf } from "./categories";
+import { categoryOf, COMMON_MAKES } from "./categories";
 import { loanText, serviceChip, today, warrantyState, type Due, type WarrantyState } from "./dates";
 import type { AssetInput, DocumentInput, LendInput, PartInput, SettingsInput } from "./validation";
 
@@ -111,10 +111,12 @@ export async function ownAsset(tx: Tx, ctx: RequestContext, id: string) {
   return row;
 }
 
-/** Files are stored against the business you're working in when you add them (as the Wallet's are). */
+/**
+ * Photos and files are the worker's own (uploaded with /api/files?for=me):
+ * kept with the person, never on a business, whichever one they're working in.
+ */
 async function attachToBlock(tx: Tx, ctx: RequestContext, fileId: string) {
-  if (!ctx.companyId) throw badRequest("Pick a business first, then add the file");
-  await attachFile(tx, fileId, { companyId: ctx.companyId, userId: ctx.userId, blockId: BLOCK_ID });
+  await attachFile(tx, fileId, { companyId: null, userId: ctx.userId, blockId: BLOCK_ID });
 }
 
 // ─── The list and one tool ──────────────────────────────────────────────
@@ -293,6 +295,28 @@ export async function duplicate(ctx: RequestContext, id: string, copies: number)
     return numbers;
   });
   return { numbers: made };
+}
+
+/**
+ * The makes to suggest as you type (Docket's brand chips): the ones on your
+ * own tools and parts first, most used first, then common tool brands. Each
+ * once, whatever its case.
+ */
+export async function myMakes(ctx: RequestContext): Promise<string[]> {
+  const [tools, parts] = await Promise.all([
+    db.workerAsset.groupBy({ by: ["make"], where: { ownerUserId: ctx.userId, deletedAt: null, make: { not: null } }, _count: { make: true } }),
+    db.workerAssetPart.groupBy({ by: ["make"], where: { deletedAt: null, make: { not: null }, asset: { ownerUserId: ctx.userId, deletedAt: null } }, _count: { make: true } }),
+  ]);
+  const uses = new Map<string, { name: string; count: number }>();
+  for (const row of [...tools, ...parts]) {
+    const name = row.make!.trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    const before = uses.get(key);
+    uses.set(key, { name: before?.name ?? name, count: (before?.count ?? 0) + row._count.make });
+  }
+  const yours = [...uses.values()].sort((first, second) => second.count - first.count || first.name.localeCompare(second.name)).map((entry) => entry.name);
+  return [...yours, ...COMMON_MAKES.filter((make) => !uses.has(make.toLowerCase()))];
 }
 
 // ─── Parts ──────────────────────────────────────────────────────────────

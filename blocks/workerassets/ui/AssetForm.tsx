@@ -10,12 +10,27 @@ import { Camera, X } from "lucide-react";
 import { Alert, Button, Field, Label, SelectField, Sheet, SheetContent, Switch, api, cn, useAction } from "@grid/ui";
 import { WORKER_ASSET_CATEGORIES } from "../categories";
 import { photoUrl } from "./format";
+import { MakeField } from "./MakeField";
 import { TextArea, uploadFile, type AssetJson } from "./shared";
 
 /** One photo: take or pick one, with a cross to take it off. */
-export function PhotoPicker({ fileId, onChange, onError, label = "Photo" }: { fileId: string | null; onChange: (fileId: string | null) => void; onError: (message: string | null) => void; label?: string }) {
+export function PhotoPicker({
+  fileId,
+  onChange,
+  onError,
+  onBusy,
+  label = "Photo",
+}: {
+  fileId: string | null;
+  onChange: (fileId: string | null) => void;
+  onError: (message: string | null) => void;
+  /** Told while the photo uploads, so the form waits before saving. */
+  onBusy?: (busy: boolean) => void;
+  label?: string;
+}) {
   const picker = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusyHere] = useState(false);
+  const setBusy = (value: boolean) => (setBusyHere(value), onBusy?.(value));
   return (
     <div className="flex flex-col gap-2">
       <Label>{label}</Label>
@@ -109,6 +124,7 @@ export function AssetForm({ asset, startName = "", onClose, onSaved }: { asset: 
     serviceEnabled: asset?.serviceEnabled ?? false,
   });
   const [photo, setPhoto] = useState<string | null>(asset?.photoFileId ?? null);
+  const [uploading, setUploading] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const action = useAction();
   const set = (changes: Partial<typeof form>) => setForm((current) => ({ ...current, ...changes }));
@@ -138,8 +154,8 @@ export function AssetForm({ asset, startName = "", onClose, onSaved }: { asset: 
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button disabled={action.busy || !form.name.trim()} onClick={save}>
-              {action.busy ? "Saving…" : asset ? "Save" : "Add tool"}
+            <Button disabled={action.busy || uploading || !form.name.trim()} onClick={save}>
+              {uploading ? "Uploading…" : action.busy ? "Saving…" : asset ? "Save" : "Add tool"}
             </Button>
           </>
         }
@@ -148,15 +164,15 @@ export function AssetForm({ asset, startName = "", onClose, onSaved }: { asset: 
           className="flex flex-col gap-4 px-2"
           onSubmit={(event) => {
             event.preventDefault();
-            save();
+            if (!uploading) save();
           }}
         >
           <Field label="Name" placeholder="e.g. 18V hammer drill kit" value={form.name} onChange={(event) => set({ name: event.target.value })} required autoFocus={!asset} />
           <SelectField label="Category" value={form.category} onChange={(event) => set({ category: event.target.value })} options={WORKER_ASSET_CATEGORIES.map((category) => ({ value: category.id, label: category.name }))} />
-          <PhotoPicker fileId={photo} onChange={setPhoto} onError={action.setError} />
+          <PhotoPicker fileId={photo} onChange={setPhoto} onError={action.setError} onBusy={setUploading} />
 
           <SubHeading title="Make and model" />
-          <Field label="Make" placeholder="e.g. Makita" value={form.make} onChange={(event) => set({ make: event.target.value })} />
+          <MakeField value={form.make} onChange={(make) => set({ make })} />
           <div className="grid grid-cols-2 gap-3">
             <Field label="Model" placeholder="e.g. DHP486" value={form.model} onChange={(event) => set({ model: event.target.value })} />
             <Field label="Serial" value={form.serial} onChange={(event) => set({ serial: event.target.value })} />

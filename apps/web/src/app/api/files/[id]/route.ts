@@ -19,7 +19,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!file) return notFound();
 
   // Managers see unfiled and deleted files of their own company (Settings › Storage).
-  const manager = file.companyId === ctx.companyId && ctx.permissions.has("companies.storage.manage");
+  // (Never for a person's own file: those aren't on any business.)
+  const manager = file.companyId !== null && file.companyId === ctx.companyId && ctx.permissions.has("companies.storage.manage");
   let allowed = false;
   if (file.deletedAt) {
     allowed = manager;

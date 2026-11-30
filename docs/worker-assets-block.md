@@ -12,8 +12,9 @@ The plan agreed in the Grid project is `blocks/worker-assets-plan.md`. This doc 
 - **No faults.** The owner already knows what's wrong with their own gear.
 - **Core (`required: true`)**, like the Wallet: it's the person's, so a business can't switch it off.
 - **Simpler than Company Assets:** a fixed list of categories (`categories.ts`) instead of categories with their own fields.
-- **Make is typed, not a Materials brand.** Materials brands belong to a business (changed from the plan while building, since a worker's tool has no business).
-- **Files are stored against the business picked when they're added**, as the Wallet's card photos are (`/api/files` needs one). Only the owner can open them (`fileAccess` → `canReadMyFile`).
+- **Make is typed, not a Materials brand.** Materials brands belong to a business (changed from the plan while building, since a worker's tool has no business). The Make box works like Docket's Brand box: matching makes show as chips under it while it has focus, your own makes (from your tools and parts, most used first, `GET /api/workerassets/makes`) then common tool brands (`COMMON_MAKES`). A new make is offered next time. Parts use the same box.
+- **Photos and files belong to the worker, never a business** (decided Nov 2026). They're uploaded with `POST /api/files?for=me`: `StoredFile.companyId` is null and `ownerUserId` is the worker, kept under `people/<userId>/`. No business needs picking, and deleting or leaving a business never touches them. Only the owner can open them (`fileAccess` → `canReadMyFile`). Sharing chosen tools with a business while employed is the Future Features Idea below.
+- **Saving waits for a photo still uploading**, so a photo is never lost by tapping Save too early.
 
 ## What it has (from Docket's Fixtures)
 
@@ -39,7 +40,7 @@ The plan agreed in the Grid project is `blocks/worker-assets-plan.md`. This doc 
 
 ## Future Features Ideas (not in build scope)
 
-- **Share with a business:** a worker shows chosen tools (and their test & tag status) to a business they work for, so a Foreman can check them on site.
+- **Share with a business:** a worker shows chosen tools (and their test & tag status, photos and files) to a business they work for while employed there, so a Foreman can check them on site. The files stay the worker's; the business only gets to see them.
 - **Move to Company Assets** (or back) when a worker sells a tool to the business.
 - Spares and consumables (Docket's Spares), and an insurance export of the worker's own tools.
 - Reminder emails before a test is due (Home's Needs attention covers it for now).

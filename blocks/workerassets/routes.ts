@@ -34,6 +34,7 @@ export const routes: Routes = {
   "GET /": mine((ctx, request) => svc.myAssets(ctx, { archived: request.query.get("archived") === "1" })),
   "POST /": mine((ctx, request) => svc.saveAsset(ctx, null, assetSchema.parse(request.body))),
   "GET /stickers.pdf": mine((ctx, request) => stickers.stickerPdf(ctx, stickerQuery.parse(Object.fromEntries(request.query)))),
+  "GET /makes": mine((ctx) => svc.myMakes(ctx)),
   "GET /settings": mine((ctx) => svc.tagSettings(ctx)),
   "PUT /settings": mine((ctx, request) => svc.saveTagSettings(ctx, settingsSchema.parse(request.body))),
   "GET /:id": mine((ctx, request) => svc.getAsset(ctx, request.params.id!)),

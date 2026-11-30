@@ -158,11 +158,11 @@ export function Tick({ checked, onChange, children }: { checked: boolean; onChan
   );
 }
 
-/** Sends a photo or PDF to /api/files; returns its id. */
+/** Sends a photo or PDF to /api/files as your own file (?for=me: kept with you, not on a business); returns its id. */
 export async function uploadFile(file: File): Promise<string> {
   const form = new FormData();
   form.append("file", file);
-  const response = await fetch("/api/files", { method: "POST", body: form, credentials: "same-origin" });
+  const response = await fetch("/api/files?for=me", { method: "POST", body: form, credentials: "same-origin" });
   const body = (await response.json().catch(() => null)) as { id?: string; error?: { message?: string } } | null;
   if (!response.ok || !body?.id) throw new Error(body?.error?.message ?? "Couldn't upload the file");
   return body.id;

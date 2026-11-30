@@ -29,3 +29,37 @@ export const categoryIds = WORKER_ASSET_CATEGORIES.map((category) => category.id
 export function categoryOf(id: string): WorkerAssetCategory {
   return WORKER_ASSET_CATEGORIES.find((category) => category.id === id) ?? WORKER_ASSET_CATEGORIES[WORKER_ASSET_CATEGORIES.length - 1]!;
 }
+
+/**
+ * Tool brands offered as you type a make before you've used them yourself
+ * (Docket's brand chips; your own makes are offered first). Typing anything
+ * else is fine: it's offered next time.
+ */
+export const COMMON_MAKES = [
+  "Makita",
+  "Milwaukee",
+  "DeWalt",
+  "Bosch",
+  "Hilti",
+  "Metabo",
+  "HiKOKI",
+  "Ryobi",
+  "Festool",
+  "AEG",
+  "Fluke",
+  "Kewtech",
+  "Megger",
+  "HPM",
+  "Klein Tools",
+  "Knipex",
+  "Wera",
+  "Wiha",
+  "Kincrome",
+  "Sidchrome",
+  "Stanley",
+  "Irwin",
+  "Bahco",
+  "Ledlenser",
+  "Gorilla",
+  "Bailey",
+];
