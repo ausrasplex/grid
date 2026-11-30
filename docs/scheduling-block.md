@@ -66,8 +66,8 @@ Checked when a visit is booked or moved (not when it's renamed or confirmed). Th
 
 ## Settings
 
-- **Your own** (anyone who can see the schedule): Busy day warning, Time off.
-- **Booking defaults** (`scheduling.settings`, Owner and Foreman): a new visit's length (2 hours to start), and the working day (7:00 am – 3:30 pm to start; only for sizing the week view, never availability).
+- **Your own** (anyone who can see the schedule), at Settings › You › **Scheduling & time off** (`/schedule/settings`): Busy day warning, Time off.
+- **Booking defaults** (`scheduling.settings`, Owner and Foreman), at the business's Settings › **Scheduling** (`/schedule/defaults`, moved off the person's page Dec 2026: they're the business's, saved once for everyone): a new visit's length (2 hours to start), and the working day (7:00 am – 3:30 pm to start; only for sizing the week view, never availability).
 - The timezone is the server's `TZ` from the Unraid template. Visits are stored in UTC and shown in it; weeks start Monday.
 
 ## Permissions

@@ -28,6 +28,8 @@ export default defineBlock({
   menus: [
     { id: "scheduling.schedule", slot: "sidebar.main", label: "Schedule", icon: "calendar", href: "/schedule", permission: "scheduling.view", prominence: "main", order: 35 },
     { id: "scheduling.settings", slot: "settings.user", label: "Scheduling & time off", icon: "calendar", href: "/schedule/settings", permission: "scheduling.view", order: 30 },
+    // The business's Booking defaults (Owner, Foreman), with the business's other settings.
+    { id: "scheduling.defaults", slot: "settings.company", label: "Scheduling", icon: "calendar", href: "/schedule/defaults", permission: "scheduling.settings", order: 44 },
   ],
   routes: async () => (await import("./routes")).routes,
   homeWidgets: [

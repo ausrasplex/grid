@@ -34,26 +34,26 @@ interface Business {
   dayEndsAt: string;
 }
 
-export function SchedulingSettings({
-  business,
-  mine,
-  timeOff,
-  canChangeBusiness,
-  today,
-}: {
-  business: Business;
-  mine: { dailyVisitWarningLimit: number | null };
-  timeOff: LeaveJson[];
-  canChangeBusiness: boolean;
-  today: string;
-}) {
+/** Settings › You › Scheduling & time off: only your own things (the business's Booking defaults are under the business's settings). */
+export function SchedulingSettings({ mine, timeOff, today }: { mine: { dailyVisitWarningLimit: number | null }; timeOff: LeaveJson[]; today: string }) {
   return (
     <>
-      <PageHeader title="Scheduling & time off" subtitle="Your own warnings and time away, and how new visits start out." />
+      <PageHeader title="Scheduling & time off" subtitle="Your own warnings and time away." />
       <Stack>
         <TimeOff initial={timeOff} today={today} />
         <DailyLimit initial={mine.dailyVisitWarningLimit} />
-        {canChangeBusiness && <BookingDefaults initial={business} />}
+      </Stack>
+    </>
+  );
+}
+
+/** The business's settings › Scheduling: Booking defaults for everyone in the business (decided Dec 2026). */
+export function BusinessSchedulingSettings({ business }: { business: Business }) {
+  return (
+    <>
+      <PageHeader title="Scheduling" subtitle="How new visits start out, for everyone in the business." />
+      <Stack>
+        <BookingDefaults initial={business} />
       </Stack>
     </>
   );
@@ -257,7 +257,7 @@ function BookingDefaults({ initial }: { initial: Business }) {
     ? LENGTHS
     : [...LENGTHS, { value: form.defaultVisitLengthMinutes, label: lengthWords(Number(form.defaultVisitLengthMinutes)) }];
   return (
-    <Section title="Booking defaults" description="For the whole business. The working day only sets what the week view shows: it never stops a booking.">
+    <Section title="Booking defaults" description="The working day only sets what the week view shows: it never stops a booking.">
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
