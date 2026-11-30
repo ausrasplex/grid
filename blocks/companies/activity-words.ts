@@ -38,6 +38,7 @@ const THINGS: Record<string, string> = {
   Leave: "time off",
   Visit: "visit",
   SchedulingSettings: "scheduling settings",
+  CompanyEmail: "business email",
   SchedulingUserSettings: "scheduling settings",
   AssetFault: "asset fault",
   AssetLoss: "lost asset report",
