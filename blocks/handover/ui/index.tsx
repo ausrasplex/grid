@@ -72,7 +72,7 @@ export const panels: BlockPanels = {
     const count = await lineCount(ctx, job.id);
     if (!count && !can(ctx, "handover.edit")) return null;
     return (
-      <section className="overflow-hidden rounded-xl border bg-card" aria-label="Handover">
+      <section className="overflow-hidden rounded-xl bg-card" aria-label="Handover">
         <CardLink href={`/handover/${job.id}`} icon={<ClipboardList className="size-5 text-primary" />} title="Handover" description={count ? `${count} line${count === 1 ? "" : "s"}` : "Start the list"} />
       </section>
     );

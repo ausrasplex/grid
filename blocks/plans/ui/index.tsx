@@ -77,7 +77,7 @@ export const panels: BlockPanels = {
     if (!total && !can(ctx, "plans.upload")) return null;
     const list = here.length ? here : recent;
     return (
-      <section className="overflow-hidden rounded-xl border bg-card" aria-label="Plans">
+      <section className="overflow-hidden rounded-xl bg-card" aria-label="Plans">
         <CardLink href={`/plans/job/${job.id}`} icon={<FileStack className="size-5 text-primary" />} title="Plans" description={total ? `${total} sheet${total === 1 ? "" : "s"}` : "Upload plans"} />
         {list.length > 0 && (
           <ul className={rowLines}>

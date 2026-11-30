@@ -50,7 +50,7 @@ export const panels: BlockPanels = {
     if (!items.length && !canManage) return null;
     const done = items.filter((item) => item.doneAt).length;
     return (
-      <section className="overflow-hidden rounded-xl border bg-card" aria-label="Checklist">
+      <section className="overflow-hidden rounded-xl bg-card" aria-label="Checklist">
         <CardLink
           href={`/checklists/job/${job.id}`}
           icon={<ListChecks className="size-5 text-primary" />}

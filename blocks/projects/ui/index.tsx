@@ -406,7 +406,7 @@ async function JobPage({
 
         {/* The site's notes are shared by every job there: a small card here, the full list on their own page (and the Site page). */}
         {(site.notes.length > 0 || can(ctx, "sites.notes.edit")) && (
-          <section className="overflow-hidden rounded-xl border bg-card" aria-label="Site notes">
+          <section className="overflow-hidden rounded-xl bg-card" aria-label="Site notes">
             <CardLink
               href={`/sites/${site.id}/notes/${job.id}`}
               icon={<Icon name="note" className="size-5 text-primary" />}
@@ -439,7 +439,7 @@ const mapsHref = (address: string) => `https://www.google.com/maps/search/?api=1
  */
 function JobDetails({ address, client, started, covers }: { address: string; client: { name: string; href?: string } | null; started: string; covers: string | null }) {
   return (
-    <section className="overflow-hidden rounded-xl border bg-card" aria-label="Details">
+    <section className="overflow-hidden rounded-xl bg-card" aria-label="Details">
       <ul className={rowLines}>
         {/* A new tab, so the installed app stays where it was. */}
         <DetailLine icon="pin" label="Address" href={mapsHref(address)} newTab hint="Open in Maps">

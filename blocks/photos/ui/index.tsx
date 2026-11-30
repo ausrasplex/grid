@@ -137,7 +137,7 @@ export const panels: BlockPanels = {
     ].filter(Boolean).join(" · ");
     const areaName = area && areas.length > 1 ? areaLabel(areas, area.buildingId, area.levelId) : null;
     return (
-      <section className="overflow-hidden rounded-xl border bg-card" aria-label="Photos and notes">
+      <section className="overflow-hidden rounded-xl bg-card" aria-label="Photos and notes">
         <CardLink href={jobPhotosHref(job.id, area)} icon={<Camera className="size-5 text-primary" />} title="Photos & notes" description={counts || "Add photos"} />
         {summary.latest.length > 0 && (
           // One row only, whatever the width: 4 on a phone, 6 on a tablet, 8 on a wide screen.

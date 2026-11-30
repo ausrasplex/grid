@@ -19,7 +19,7 @@ export function JobInvoices({ jobId, initial, canCreate, finished }: { jobId: st
   const live = data.rows.filter((row) => row.status !== "VOID");
 
   return (
-    <section className="overflow-hidden rounded-xl border bg-card" aria-label="Invoices">
+    <section className="overflow-hidden rounded-xl bg-card" aria-label="Invoices">
       <div className="flex min-h-touch-lg items-center gap-3 px-4 py-3 sm:px-5">
         <Receipt className="size-5 text-primary" />
         <span className="flex-1 font-semibold">Invoices</span>

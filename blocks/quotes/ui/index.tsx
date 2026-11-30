@@ -216,7 +216,7 @@ export const panels: BlockPanels = {
       );
     }
     return (
-      <a href={`/quotes/${quote.id}`} className="flex min-h-touch items-center gap-3 rounded-xl border bg-card px-4 py-3 hover:bg-muted">
+      <a href={`/quotes/${quote.id}`} className="flex min-h-touch items-center gap-3 rounded-xl bg-card px-4 py-3 hover:bg-muted">
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-muted-foreground">Quote</span>
           <span className="flex items-center gap-2 font-semibold">
