@@ -282,7 +282,8 @@ async function JobPage({
   const plain = isHouse(site);
   const currentArea = area ? areas.find((entry) => same(entry, area)) : undefined;
   // Things for the whole job (the checklist), from whichever Blocks are on.
-  const metaText = [job.jobNumber ?? job.quoteNumber, job.clientName, job.archivedAt ? "Archived" : job.status === "COMPLETED" ? "Finished" : job.status === "QUOTING" ? "Quoting" : job.status === "NOT_WON" ? "Not won" : null].filter(Boolean).join(" · ");
+  // Job number (and Finished, Quoting…). The client is in the Details card, as a tappable line.
+  const metaText = [job.jobNumber ?? job.quoteNumber, job.archivedAt ? "Archived" : job.status === "COMPLETED" ? "Finished" : job.status === "QUOTING" ? "Quoting" : job.status === "NOT_WON" ? "Not won" : null].filter(Boolean).join(" · ");
   const secondStatus = (await secondStatuses(ctx, [{ id: job.id, status: job.status, archivedAt: job.archivedAt }]))[job.id] ?? null;
   // Visits (Scheduling, core) sit right under the Details.
   const visitPanels = await panels("job.visits", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
@@ -325,7 +326,7 @@ async function JobPage({
         title={job.name}
         // Active jobs: "Active • Scheduled · Next Thu 3 Dec", from Scheduling, on its own line under the title.
         status={secondStatus ? <SecondStatus status={secondStatus} withActive withHint /> : undefined}
-        // Job number · client (and Finished, Quoting… for jobs that aren't active).
+        // Job number (and Finished, Quoting… for jobs that aren't active).
         meta={metaText || undefined}
         actions={
           <>
@@ -398,7 +399,8 @@ async function JobPage({
         {moneyPanels}
       </Stack>
 
-      <Stack>
+      {/* Wide screens: the side column stays in view while the left one scrolls, just under the top bar. */}
+      <Stack className="xl:sticky xl:top-[calc(var(--spacing-topbar)+env(safe-area-inset-top)+1.75rem)] soft:xl:top-[calc(4.5rem+1px+env(safe-area-inset-top)+1.25rem)]">
         {/* Wide screens: Details in the side column. (Phones and tablets have it at the top.) */}
         <div className="hidden xl:block">{details}</div>
 
