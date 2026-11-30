@@ -3,7 +3,9 @@
 // The Emails card on a quote or invoice (docs/business-email.md "Email
 // tracking"): each email sent to the client, when it was opened and each
 // time a link in it was clicked. Tap an email for every click (date, time,
-// IP address and device) and the latest opens.
+// IP address and device) and the latest opens. Clicks that look like an
+// email system checking the link (Outlook's Safe Links and the like) are
+// shown greyed, with why, and don't count as Viewed.
 
 import { useState } from "react";
 import { Badge, Section, describeDevice, rowLines } from "@grid/ui";
@@ -22,7 +24,8 @@ export interface TrackedEmailJson {
   firstLinkAt: string | null;
   lastLinkAt: string | null;
   linkCount: number;
-  views: { how: "OPENED" | "LINK"; at: string; link: string | null; ip: string | null; userAgent: string | null }[];
+  checkerCount: number;
+  views: { how: "OPENED" | "LINK"; at: string; link: string | null; ip: string | null; userAgent: string | null; hostname: string | null; checkerReason: string | null }[];
 }
 
 /** "Tue 2 Dec, 9:14 am". */
@@ -48,12 +51,18 @@ function ViewList({ title, views, empty }: { title: string; views: View[]; empty
       ) : (
         <ul className="flex flex-col gap-2">
           {views.map((view, index) => (
-            <li key={`${view.at}-${index}`} className="flex flex-col text-sm">
+            <li key={`${view.at}-${index}`} className={view.checkerReason ? "flex flex-col text-sm text-muted-foreground" : "flex flex-col text-sm"}>
               <span>
                 {exactWhen(view.at)} · IP {view.ip ?? "unknown"}
               </span>
+              {view.checkerReason && (
+                <span className="flex flex-wrap items-center gap-1.5 py-0.5 text-xs">
+                  <Badge variant="outline">Probably a link checker</Badge>
+                  {view.checkerReason}
+                </span>
+              )}
               <span className="text-xs break-all text-muted-foreground">
-                {[view.userAgent ? describeDevice(view.userAgent) : "Device not known", view.link].filter(Boolean).join(" · ")}
+                {[view.userAgent ? describeDevice(view.userAgent) : "Device not known", view.hostname, view.link].filter(Boolean).join(" · ")}
               </span>
             </li>
           ))}
@@ -71,9 +80,10 @@ function statusOf(email: TrackedEmailJson): { badge: { label: string; variant: "
   if (email.firstLinkAt && email.lastLinkAt)
     lines.push(email.linkCount > 1 ? `Link clicked ${times(email.linkCount)}, last ${emailWhen(email.lastLinkAt)}` : `Link clicked ${emailWhen(email.firstLinkAt)}`);
   if (email.firstOpenedAt) lines.push(`Opened ${emailWhen(email.firstOpenedAt)}${email.openCount > 1 ? `, ${times(email.openCount)} in all` : ""}`);
+  if (email.checkerCount) lines.push(`Link checker visits: ${email.checkerCount} (not counted)`);
   if (email.firstLinkAt) return { badge: { label: "Viewed", variant: "success" }, lines };
   if (email.firstOpenedAt) return { badge: { label: "Opened", variant: "secondary" }, lines };
-  return { badge: { label: "Not opened yet", variant: "outline" }, lines: ["Not opened yet, or their mail app hides pictures."] };
+  return { badge: { label: "Not opened yet", variant: "outline" }, lines: ["Not opened yet, or their mail app hides pictures.", ...lines] };
 }
 
 export function EmailTrail({ emails, title = "Emails" }: { emails: TrackedEmailJson[]; title?: string }) {
@@ -82,7 +92,7 @@ export function EmailTrail({ emails, title = "Emails" }: { emails: TrackedEmailJ
   return (
     <Section
       title={title}
-      description="When the client opens an email, and each time they click a link in it. Some mail apps open emails by themselves, so a link clicked is the surer sign."
+      description="When the client opens an email, and each time they click a link in it. Some mail apps open emails by themselves, so a link clicked is the surer sign. Work email systems sometimes check links before the client sees them: those visits are greyed and not counted."
       flush
     >
       <ul className={rowLines}>

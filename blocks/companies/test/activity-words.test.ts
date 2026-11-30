@@ -38,3 +38,7 @@ test("the email tracking switch reads plainly", () => {
   assert.equal(summaryOf("EmailTracking", "switched_on"), "Email tracking: switched on");
   assert.equal(summaryOf("EmailTracking", "switched_off"), "Email tracking: switched off");
 });
+
+test("a link checker's visit reads plainly", () => {
+  assert.equal(summaryOf("SentEmail", "checked_by_link_checker"), "Client email: checked by link checker");
+});

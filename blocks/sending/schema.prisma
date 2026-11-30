@@ -61,10 +61,13 @@ model SentEmail {
   firstOpenedAt DateTime?
   lastOpenedAt  DateTime?
   openCount     Int             @default(0)
-  /// A link in it was opened: the surer sign someone read it.
+  /// A link in it was opened by the client: the surer sign someone read it.
+  /// Link checkers' visits (see SentEmailView.checkerReason) don't count here.
   firstLinkAt   DateTime?
   lastLinkAt    DateTime?
   linkCount     Int             @default(0)
+  /// Visits marked as an email system checking the links, not the client.
+  checkerCount  Int             @default(0)
   views         SentEmailView[]
 
   @@index([companyId, blockId, recordId])
@@ -82,6 +85,11 @@ model SentEmailView {
   linkIndex Int?
   ip        String?
   userAgent String?
+  /// The address's reverse DNS name, e.g. "…protection.outlook.com".
+  hostname      String?
+  /// Why it looks like an email system checking the link rather than the
+  /// client ("Clicked within a minute of sending"). Null: the client.
+  checkerReason String?
   at        DateTime  @default(now())
 
   @@index([emailId, at])

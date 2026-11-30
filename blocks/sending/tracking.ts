@@ -13,6 +13,11 @@
 // first open does, as mail apps load it again and again. Every open and
 // click is kept on the email itself.
 //
+// Link checkers (Outlook's Safe Links and the like open links themselves):
+// the link opens a tiny page that records the click from the browser, so
+// checkers that only fetch the address never count, and clicks that still
+// look like a checker are kept but marked with why (`checkerReason()`).
+//
 // The business's privacy switch (Settings › Business email › Email tracking,
 // `CompanyEmail.trackClientEmails`, on unless turned off): off, emails go
 // plain and nothing is recorded, not even for emails sent while it was on.
@@ -21,7 +26,8 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { requireCompany, type OutgoingMail, type PublicRequest, type RequestContext } from "@grid/core";
 import { audit, db, publicUrl, type Prisma } from "@grid/db";
-import { PICTURE, htmlFromText, isRepeat, linksIn, safeLink } from "./tracking-rules";
+import { reverse } from "node:dns/promises";
+import { PICTURE, checkerReason, htmlFromText, isRepeat, linksIn, safeLink } from "./tracking-rules";
 
 const MOD = "sending";
 
@@ -86,12 +92,24 @@ export async function prepareTrackedEmail(companyId: string, mail: OutgoingMail)
 
 type How = "OPENED" | "LINK";
 
+/** The address's reverse DNS name, or null (never waits more than a moment). */
+async function hostnameOf(ip: string | null): Promise<string | null> {
+  if (!ip) return null;
+  try {
+    const names = await Promise.race([reverse(ip), new Promise<string[]>((resolve) => setTimeout(() => resolve([]), 1500))]);
+    return names[0]?.slice(0, 255) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Records an open (the picture) or a link click. Returns the email, or null
- * when the token isn't one of Grid's. Every link click counts and goes in
- * Activity; the picture from the same device again within a few minutes
- * counts once, and only its first load goes in Activity. Nothing is recorded
- * while the business has tracking switched off.
+ * when the token isn't one of Grid's. Every link click is kept and goes in
+ * Activity; one that looks like an email system checking the link is marked
+ * with why, and doesn't count as Viewed. The picture from the same device
+ * again within a few minutes counts once, and only its first load goes in
+ * Activity. Nothing is recorded while the business has tracking switched off.
  */
 async function recordView(token: string, how: How, linkIndex: number | null, request: PublicRequest) {
   const email = await db.sentEmail.findUnique({ where: { token } });
@@ -103,18 +121,33 @@ async function recordView(token: string, how: How, linkIndex: number | null, req
     if (isRepeat(last, now)) return email;
   }
 
-  await db.$transaction(async (tx) => {
-    await tx.sentEmailView.create({ data: { emailId: email.id, how, linkIndex, ip: now.ip, userAgent: now.userAgent, at: now.at } });
-    // Only one request can be first (updateMany on the empty first time).
-    const first =
-      how === "OPENED"
-        ? (await tx.sentEmail.updateMany({ where: { id: email.id, firstOpenedAt: null }, data: { firstOpenedAt: now.at } })).count > 0
-        : (await tx.sentEmail.updateMany({ where: { id: email.id, firstLinkAt: null }, data: { firstLinkAt: now.at } })).count > 0;
-    await tx.sentEmail.update({
-      where: { id: email.id },
-      data: how === "OPENED" ? { lastOpenedAt: now.at, openCount: { increment: 1 } } : { lastLinkAt: now.at, linkCount: { increment: 1 } },
+  // A link click: is it the client, or a link checker?
+  let hostname: string | null = null;
+  let reason: string | null = null;
+  if (how === "LINK") {
+    hostname = await hostnameOf(now.ip);
+    const otherLinks = await db.sentEmailView.findMany({
+      where: { emailId: email.id, how: "LINK", linkIndex: { not: linkIndex }, at: { gt: new Date(now.at.getTime() - 5000) } },
+      select: { at: true },
     });
-    // Every link click goes in Activity; the picture only the first time.
+    reason = checkerReason({ at: now.at, sentAt: email.sentAt, userAgent: now.userAgent, hostname, otherLinkClicks: otherLinks.map((other) => other.at) });
+  }
+  const byClient = !reason;
+
+  await db.$transaction(async (tx) => {
+    await tx.sentEmailView.create({ data: { emailId: email.id, how, linkIndex, ip: now.ip, userAgent: now.userAgent, hostname, checkerReason: reason, at: now.at } });
+    let first = false;
+    if (how === "OPENED") {
+      // Only one request can be first (updateMany on the empty first time).
+      first = (await tx.sentEmail.updateMany({ where: { id: email.id, firstOpenedAt: null }, data: { firstOpenedAt: now.at } })).count > 0;
+      await tx.sentEmail.update({ where: { id: email.id }, data: { lastOpenedAt: now.at, openCount: { increment: 1 } } });
+    } else if (byClient) {
+      first = (await tx.sentEmail.updateMany({ where: { id: email.id, firstLinkAt: null }, data: { firstLinkAt: now.at } })).count > 0;
+      await tx.sentEmail.update({ where: { id: email.id }, data: { lastLinkAt: now.at, linkCount: { increment: 1 } } });
+    } else {
+      await tx.sentEmail.update({ where: { id: email.id }, data: { checkerCount: { increment: 1 } } });
+    }
+    // Every link click goes in Activity (marked when it's a checker); the picture only the first time.
     if (first || how === "LINK") {
       await audit(tx, {
         blockId: MOD,
@@ -123,15 +156,15 @@ async function recordView(token: string, how: How, linkIndex: number | null, req
         projectId: email.projectId,
         entityType: "SentEmail",
         entityId: email.id,
-        action: how === "OPENED" ? "opened" : "link_opened",
+        action: how === "OPENED" ? "opened" : byClient ? "link_opened" : "checked_by_link_checker",
         // `client` is who did it in Settings › Activity; `title` is what it was.
         diff: {
           title: email.subject,
-          client: email.to,
+          client: byClient ? email.to : `Link checker (${email.to})`,
           kind: email.kind,
           about: { block: email.blockId, id: email.recordId },
           sentAt: email.sentAt.toISOString(),
-          ...(how === "LINK" ? { link: safeLink((email.links as unknown[])[linkIndex ?? -1]) } : {}),
+          ...(how === "LINK" ? { link: safeLink((email.links as unknown[])[linkIndex ?? -1]), hostname, probablyLinkChecker: reason } : {}),
         },
       });
     }
@@ -153,21 +186,52 @@ export async function pictureOpened(request: PublicRequest): Promise<Response> {
   });
 }
 
-/** A link in a tracked email: recorded, then on to where it really goes. */
-export async function linkOpened(request: PublicRequest): Promise<Response> {
-  const index = Number(request.params.index);
+/** Where link number `index` of a tracked email really goes, or null. */
+async function destinationOf(token: string, indexText: string | undefined): Promise<string | null> {
+  const index = Number(indexText);
+  if (!Number.isInteger(index) || index < 0) return null;
+  const email = await db.sentEmail.findUnique({ where: { token }, select: { links: true } });
+  return email ? safeLink((email.links as unknown[])[index]) : null;
+}
+
+const notFoundPage = () =>
+  new Response("<!DOCTYPE html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Link not found</title><p style=\"font-family:sans-serif;padding:24px\">This link doesn't work any more. Ask whoever sent it for a new one.</p>", {
+    status: 404,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
+  });
+
+/**
+ * A link in a tracked email. Not recorded here: the page records the click
+ * from the browser, then goes straight on. Many link checkers only fetch the
+ * address and never run the page, so they never count. Without scripts it
+ * still goes on after a moment (unrecorded).
+ */
+export async function linkPage(request: PublicRequest): Promise<Response> {
   const token = request.params.token ?? "";
-  const email = Number.isInteger(index) && index >= 0 ? await db.sentEmail.findUnique({ where: { token }, select: { links: true } }) : null;
-  const destination = email ? safeLink((email.links as unknown[])[index]) : null;
-  // Only a real link in the email counts as one opened.
-  if (destination) await recordView(token, "LINK", index, request).catch((error) => console.error("[sending] couldn't record a link open", error));
-  if (!destination) {
-    return new Response("<!DOCTYPE html><meta charset=utf-8><title>Link not found</title><p style=\"font-family:sans-serif;padding:24px\">This link doesn't work any more. Ask whoever sent it for a new one.</p>", {
-      status: 404,
-      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" },
-    });
+  const destination = await destinationOf(token, request.params.index);
+  if (!destination) return notFoundPage();
+  const target = JSON.stringify(destination).replace(/</g, "\\u003c");
+  const record = JSON.stringify(`/api/public/sending/l/${encodeURIComponent(token)}/${Number(request.params.index)}`);
+  const escaped = destination.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  const html =
+    `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">` +
+    `<meta http-equiv="refresh" content="3;url=${escaped}"><title>Opening…</title></head>` +
+    `<body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:24px;color:#555">` +
+    `<p>Opening… <a href="${escaped}">Tap here if nothing happens.</a></p>` +
+    `<script>(function(){var go=function(){location.replace(${target})};` +
+    `try{if(navigator.sendBeacon&&navigator.sendBeacon(${record})){go();return}}catch(e){}` +
+    `try{fetch(${record},{method:"POST",keepalive:true}).then(go,go);setTimeout(go,800)}catch(e){go()}})();</script>` +
+    `</body></html>`;
+  return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+}
+
+/** The page's record of a click, from the browser. */
+export async function linkClicked(request: PublicRequest): Promise<Response> {
+  const token = request.params.token ?? "";
+  if (await destinationOf(token, request.params.index)) {
+    await recordView(token, "LINK", Number(request.params.index), request).catch((error) => console.error("[sending] couldn't record a link click", error));
   }
-  return new Response(null, { status: 302, headers: { location: destination, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
 }
 
 /** One tracked email, as a quote or invoice screen shows it. */
@@ -184,8 +248,10 @@ export interface TrackedEmailView {
   firstLinkAt: Date | null;
   lastLinkAt: Date | null;
   linkCount: number;
-  /** Every link click and the latest 25 opens, newest first. */
-  views: { how: How; at: Date; link: string | null; ip: string | null; userAgent: string | null }[];
+  /** Visits marked as an email system checking the links. */
+  checkerCount: number;
+  /** Every link click (checkers' too, marked) and the latest 25 opens, newest first. */
+  views: { how: How; at: Date; link: string | null; ip: string | null; userAgent: string | null; hostname: string | null; checkerReason: string | null }[];
 }
 
 const VIEWS_SHOWN = 25;
@@ -220,14 +286,17 @@ export async function emailTrail(companyId: string, blockId: string, recordIds: 
     firstLinkAt: row.firstLinkAt,
     lastLinkAt: row.lastLinkAt,
     linkCount: row.linkCount,
+    checkerCount: row.checkerCount,
     views: [...clicks.filter((click) => click.emailId === row.id), ...row.views]
       .sort((first, second) => second.at.getTime() - first.at.getTime())
       .map((view) => ({
-      how: view.how as How,
-      at: view.at,
-      link: view.how === "LINK" ? safeLink((row.links as unknown[])[view.linkIndex ?? -1]) : null,
-      ip: view.ip,
-      userAgent: view.userAgent,
+        how: view.how as How,
+        at: view.at,
+        link: view.how === "LINK" ? safeLink((row.links as unknown[])[view.linkIndex ?? -1]) : null,
+        ip: view.ip,
+        userAgent: view.userAgent,
+        hostname: view.hostname,
+        checkerReason: view.checkerReason,
       })),
   }));
 }

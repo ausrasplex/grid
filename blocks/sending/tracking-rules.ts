@@ -88,3 +88,56 @@ export function safeLink(link: unknown): string | null {
 
 /** A transparent 1×1 GIF: the picture in every tracked email. */
 export const PICTURE = Uint8Array.from(Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64"));
+
+// ── Link checkers ───────────────────────────────────────────────────────────
+// Work email systems (Microsoft's Safe Links, Mimecast, Proofpoint…) open
+// links themselves to check them, before the client ever sees the email.
+// Grid keeps those visits but marks them, so they don't count as Viewed.
+
+/** How soon after sending a click looks like a checker rather than the client. */
+export const CHECKER_SECONDS = 60;
+
+/** Devices that aren't a person's browser: scripts, crawlers, previewers. */
+const NOT_A_BROWSER = /bot|crawl|spider|slurp|preview|scan|check|python|curl|wget|java\/|go-http|okhttp|axios|node-fetch|headless|phantom|libwww|httpclient|monitor|proofpoint|mimecast|barracuda|safelinks/i;
+
+/** Networks (by the address's reverse DNS name) that belong to email checkers, not clients. */
+const CHECKER_NETWORKS: { pattern: RegExp; name: string }[] = [
+  { pattern: /(\.|^)protection\.outlook\.com$|(\.|^)outlook\.com$|(\.|^)microsoft\.com$|(\.|^)msn\.com$/i, name: "Microsoft" },
+  { pattern: /(\.|^)google\.com$|(\.|^)googlebot\.com$|(\.|^)googleusercontent\.com$/i, name: "Google" },
+  { pattern: /(\.|^)mimecast\.com$/i, name: "Mimecast" },
+  { pattern: /(\.|^)pphosted\.com$|(\.|^)proofpoint\.com$/i, name: "Proofpoint" },
+  { pattern: /(\.|^)barracudanetworks\.com$|(\.|^)barracuda\.com$/i, name: "Barracuda" },
+  { pattern: /(\.|^)messagelabs\.com$|(\.|^)symantec\.com$/i, name: "Symantec" },
+  { pattern: /(\.|^)amazonaws\.com$/i, name: "Amazon servers" },
+];
+
+/** Which checker network a reverse DNS name belongs to, if any. */
+export function checkerNetwork(hostname: string | null): string | null {
+  if (!hostname) return null;
+  const name = hostname.replace(/\.$/, "");
+  return CHECKER_NETWORKS.find((network) => network.pattern.test(name))?.name ?? null;
+}
+
+export interface ClickFacts {
+  at: Date;
+  sentAt: Date;
+  userAgent: string | null;
+  /** The address's reverse DNS name, when it has one. */
+  hostname: string | null;
+  /** When other links in the same email were last clicked (not this one). */
+  otherLinkClicks: Date[];
+}
+
+/**
+ * Why a link click looks like an email system checking it, or null when it
+ * looks like the client. The reason is shown next to the click.
+ */
+export function checkerReason(click: ClickFacts): string | null {
+  if (!click.userAgent || NOT_A_BROWSER.test(click.userAgent)) return "Not a normal phone or computer browser";
+  const network = checkerNetwork(click.hostname);
+  if (network) return `From ${network}'s network, not the client's`;
+  const secondsAfterSending = (click.at.getTime() - click.sentAt.getTime()) / 1000;
+  if (secondsAfterSending < CHECKER_SECONDS) return "Clicked within a minute of sending";
+  if (click.otherLinkClicks.some((other) => Math.abs(other.getTime() - click.at.getTime()) < 2000)) return "Every link clicked at once";
+  return null;
+}
