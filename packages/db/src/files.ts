@@ -111,13 +111,31 @@ export class UploadError extends Error {
 }
 
 /**
+ * Who an upload belongs to: a business (companyId), or, with companyId
+ * null, the person themselves (ownerUserId = userId). A person's own files
+ * (My Assets) are kept under people/<userId>/ and never on a business.
+ */
+export interface UploadOwner {
+  companyId: string | null;
+  userId: string;
+}
+
+/** The folder a new file goes in, and who it belongs to. */
+function placeFor(owner: UploadOwner, now: Date) {
+  const month = `${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  return owner.companyId
+    ? { directory: `${owner.companyId}/${month}`, companyId: owner.companyId, ownerUserId: null }
+    : { directory: `people/${owner.userId}/${month}`, companyId: null, ownerUserId: owner.userId };
+}
+
+/**
  * Stores an uploaded image (JPEG, PNG or WebP) and its smaller copies.
  * The phone already turns HEIC into JPEG and shrinks big photos before
  * upload, so this mostly sees ~1–3 MB JPEGs.
  */
 export async function saveImageUpload(
   tx: Tx,
-  input: { companyId: string; userId: string; data: Buffer; name?: string | null },
+  input: UploadOwner & { data: Buffer; name?: string | null },
 ) {
   if (input.data.length > MAX_UPLOAD_BYTES) throw new UploadError("That file is too big (25 MB at most)");
   let meta: sharp.Metadata;
@@ -130,8 +148,8 @@ export async function saveImageUpload(
   if (!mime) throw new UploadError("Photos need to be JPEG, PNG or WebP");
 
   const id = randomUUID();
-  const now = new Date();
-  const directory = `${input.companyId}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  const place = placeFor(input, new Date());
+  const directory = place.directory;
   const extension = meta.format === "jpeg" ? "jpg" : meta.format!;
   const key = `${directory}/${id}.${extension}`;
   await put(key, input.data);
@@ -154,7 +172,8 @@ export async function saveImageUpload(
   return tx.storedFile.create({
     data: {
       id,
-      companyId: input.companyId,
+      companyId: place.companyId,
+      ownerUserId: place.ownerUserId,
       key,
       mime,
       size: input.data.length,
@@ -175,17 +194,18 @@ export function isPdf(data: Buffer) {
 }
 
 /** Stores an uploaded PDF as it is (plans, documents). */
-export async function saveDocumentUpload(tx: Tx, input: { companyId: string; userId: string; data: Buffer; name?: string | null }) {
+export async function saveDocumentUpload(tx: Tx, input: UploadOwner & { data: Buffer; name?: string | null }) {
   if (input.data.length > MAX_PDF_BYTES) throw new UploadError("That file is too big (150 MB at most)");
   if (!isPdf(input.data)) throw new UploadError("That doesn't look like a PDF");
   const id = randomUUID();
-  const now = new Date();
-  const key = `${input.companyId}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${id}.pdf`;
+  const place = placeFor(input, new Date());
+  const key = `${place.directory}/${id}.pdf`;
   await put(key, input.data);
   return tx.storedFile.create({
     data: {
       id,
-      companyId: input.companyId,
+      companyId: place.companyId,
+      ownerUserId: place.ownerUserId,
       key,
       mime: "application/pdf",
       size: input.data.length,
@@ -229,18 +249,19 @@ export function officeType(data: Buffer, name: string | null | undefined): { mim
 }
 
 /** Stores an Office, CSV or text file as it is (documents). */
-export async function saveOfficeUpload(tx: Tx, input: { companyId: string; userId: string; data: Buffer; name?: string | null }) {
+export async function saveOfficeUpload(tx: Tx, input: UploadOwner & { data: Buffer; name?: string | null }) {
   if (input.data.length > MAX_PDF_BYTES) throw new UploadError("That file is too big (150 MB at most)");
   const type = officeType(input.data, input.name);
   if (!type) throw new UploadError("Grid takes PDFs, photos, Word, Excel, PowerPoint and CSV files");
   const id = randomUUID();
-  const now = new Date();
-  const key = `${input.companyId}/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, "0")}/${id}.${type.ext}`;
+  const place = placeFor(input, new Date());
+  const key = `${place.directory}/${id}.${type.ext}`;
   await put(key, input.data);
   return tx.storedFile.create({
     data: {
       id,
-      companyId: input.companyId,
+      companyId: place.companyId,
+      ownerUserId: place.ownerUserId,
       key,
       mime: type.mime,
       size: input.data.length,
@@ -255,11 +276,13 @@ export async function saveOfficeUpload(tx: Tx, input: { companyId: string; userI
 
 /**
  * Hands an uploaded file to a block's record. Only the person who uploaded
- * it, in the same company, can attach it, and only once.
+ * it, in the same company, can attach it, and only once. With companyId
+ * null it must be their own personal upload (POST /api/files?for=me).
  */
-export async function attachFile(tx: Tx, fileId: string, by: { companyId: string; userId: string; blockId: string }) {
+export async function attachFile(tx: Tx, fileId: string, by: { companyId: string | null; userId: string; blockId: string }) {
+  const owner = by.companyId ? { companyId: by.companyId } : { companyId: null, ownerUserId: by.userId };
   const result = await tx.storedFile.updateMany({
-    where: { id: fileId, companyId: by.companyId, createdById: by.userId, blockId: null, deletedAt: null },
+    where: { id: fileId, ...owner, createdById: by.userId, blockId: null, deletedAt: null },
     data: { blockId: by.blockId, attachedAt: new Date() },
   });
   if (result.count !== 1) throw new UploadError("That upload can't be used here. Try taking the photo again.");

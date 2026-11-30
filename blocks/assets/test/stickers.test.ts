@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { customLayout, isCompact, layoutById, layoutProblem, perPage, placeStickers, qrSide, STICKER_LAYOUTS } from "../sticker-layouts.ts";
+import { customLayout, isCompact, layoutById, layoutProblem, perPage, placeStickers, qrSide, STICKER_LAYOUTS } from "../../templates/sticker-layouts.ts";
 import { fieldKey, presetCategories } from "../presets.ts";
 
 test("every built-in layout fits on its page", () => {

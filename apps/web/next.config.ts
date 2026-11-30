@@ -29,6 +29,7 @@ const config: NextConfig = {
     "@grid/block-invoices",
     "@grid/block-xero",
     "@grid/block-assets",
+    "@grid/block-workerassets",
     "@grid/block-scheduling",
     "@grid/block-home",
   ],

@@ -31,6 +31,7 @@ Read the relevant doc before building. They are agreed designs, not suggestions.
 | `docs/scheduling-block.md` | Visits on jobs, the Schedule, To be booked, warnings, time off (shared with Leave) |
 | `docs/home-widgets.md` | Home's widgets: who sees what, the built-in Home, how a Block offers a widget, the `home` Block, what's still to build |
 | `docs/kits-block.md` | Kits: saved bundles of quote lines, Add a Kit, one line or itemised on the PDF, custom labour rates, line/Kit/quote markups |
+| `docs/worker-assets-block.md` | My Assets: a worker's own tools (tied to the person, not a business), parts, works with, lent to, service switch, price tracking, QR tags with the public "This belongs to…" page |
 | `docs/invoices-block.md` | Invoices (Grid is always the master record) and the Xero Block: Send with Grid / Xero / Grid with a copy in Xero, numbering, no silent fallback, payments read back |
 | `docs/quotations-block.md`, `templates-block.md`, `documents-block.md`, `assets-block.md`, `inductions-credentials.md`, `deployment-modes.md` | Later Blocks |
 
@@ -62,7 +63,7 @@ apps/web/      Next.js app: shell, sign-in, API dispatcher (/api/<block>/…), p
 packages/core/ Block system: defineBlock, registry, permissions, menus, events, routing (tested)
 packages/db/   Prisma client, audit(), secret encryption
 packages/ui/   Shared components, icons, styles (concept C tokens)
-blocks/        users, companies, themes, clients, materials, credentials, sites, projects, signatures, templates, scheduling, home (core); photos, quotes, kits, plans, markups, documents, signoffs, checklists, handover, assets, invoices, xero (optional)
+blocks/        users, companies, themes, clients, materials, credentials, workerassets, sites, projects, signatures, templates, scheduling, home (core); photos, quotes, kits, plans, markups, documents, signoffs, checklists, handover, assets, invoices, xero (optional)
 prisma/        base, core and auth schemas; migrations
 ```
 
@@ -70,7 +71,7 @@ prisma/        base, core and auth schemas; migrations
 
 - **Self-hosting is through Unraid Docker templates** (`unraid/grid.xml`, guide `docs/unraid.md`). Every environment variable Grid reads must be a field in that template and in `.env.example`, in the same change; `pnpm test` (`scripts/env.test.mjs`) fails otherwise. But only start-up and server set-up things are environment variables (database, addresses, secrets, folders). Settings an admin changes day to day live only in the app (`ServerSetting` or the company's settings), with defaults in code: never both. The email server is one of these (Settings › Email); passwords in settings are stored with `encryptSecret()`.
 
-- **Everything is company-scoped.** Services take the RequestContext and only touch `ctx.companyId`. Never trust an id from the URL to pick the company. (The one exception: a person's own tickets and licences, `credentials`, are scoped to `ctx.userId`.)
+- **Everything is company-scoped.** Services take the RequestContext and only touch `ctx.companyId`. Never trust an id from the URL to pick the company. (The exceptions: a person's own tickets and licences, `credentials`, and their own tools, `workerassets`, are scoped to `ctx.userId`.)
 - **Permissions are checked on the server** (route `permission`), as `"<block>.<thing>.<action>"`. Menus hiding things is only convenience. Each Block's `grants` set the built-in roles' defaults.
 - **Blocks import only from Blocks they depend on**, via that Block's `index.ts`. Otherwise talk through events.
 - **Every change writes the audit log** (`audit()` from `@grid/db`) inside the same transaction. It adds the request's IP and device itself; Settings › Activity shows it. Add new `entityType`s to `blocks/companies/activity-words.ts` if the camelCase split doesn't read well.
@@ -123,6 +124,7 @@ prisma/        base, core and auth schemas; migrations
   **Home widgets part 1** (the core `home` Block: Home is each person's widgets per business, else the business default, else Grid's built-in Home; Blocks offer widgets with `homeWidgets` in the manifest and draw them from their ui `homeWidgets`; Overview, On site now, Today, Needs attention, Active jobs, Shortcuts and number widgets; `home.top` and `home.tiles` became widgets and `home.widgets` became `home.shortcuts`) is done too; see `docs/home-widgets.md`. Edit mode, Settings › Widgets, This week and Earnings are next for Home.
   **Wallet links** (Wallet › Share at `/wallet/share`: private `/w/<token>` links to the tickets you pick, for 24 hours, 7 or 30 days or to a chosen day, Allow downloads per link, always the tickets as they are now with Expired marked, an optional PIN with 5 tries then a 15-minute lock, QR code, Copy and Share, Change, Turn off, Clear ended links, and a log of each opening) are done too; see "Wallet links" in `docs/roadmap.md`. Public routes can read a cookie (`PublicRequest.cookie`).
   **Invoices and Xero part 1** (the `invoices` Block: a draft when a job is finished, from its accepted quotes; New invoice on the job; Approve with Grid numbering, the kept PDF, email or "I'll send it myself"; payments, Void, Void and redo; Settings › Invoicing with Send with. The `xero` Block: Settings › Xero, Connect with OAuth and granular scopes, push on Approve for Send with Xero and the copy mode, Xero's email, void, webhooks with signature checks and the 30-minute `xero.sync`) is done too; see "What part 1 built" in `docs/invoices-block.md`. Public routes can read a header and the exact bytes (`PublicRequest.header`, `.raw`).
+  **Worker Assets** (the core `workerassets` Block at `/my-assets`: a worker's own tools tied to the person, not a business; Docket's Fixtures layout with parts, works with, lent to, a Service switch for test & tag reminders, price tracking ported from Docket, manuals and documents, Duplicate; QR tags with Tag settings and the public "This belongs to…" page) is done too; see `docs/worker-assets-block.md`. A Block can give a route code a page for people signed out (`publicRouteTargets`). The sticker layouts and drawing now live in `templates`.
 - Next: **Scheduling part 2** (week view with drag, the phone calendar feed), then **Phase 5c vehicles** (`docs/assets-block.md` §11, build order 6–10), then the public tag page (§10). OCR, product scanning and the product catalogue are later.
 - Background work: a block declares `jobs` in its manifest (`"plans.render": { handler }`) and queues with `app().jobs.send(name, data)` (pg-boss, or inline when JOBS=off).
 - Things Grid can rebuild go in `cacheRoot()` (`<files>/.cache`): backups and the stray-file sweep skip it.

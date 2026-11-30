@@ -33,10 +33,11 @@ import scheduling from "@grid/block-scheduling/block";
 import home from "@grid/block-home/block";
 import handover from "@grid/block-handover/block";
 import assets from "@grid/block-assets/block";
+import workerassets from "@grid/block-workerassets/block";
 import invoices from "@grid/block-invoices/block";
 import xero from "@grid/block-xero/block";
 
-const definitions = [users, companies, themes, clients, materials, credentials, sites, projects, plans, markups, photos, templates, signatures, quotes, kits, documents, signoffs, checklists, handover, assets, invoices, xero, scheduling, home];
+const definitions = [users, companies, themes, clients, materials, credentials, workerassets, sites, projects, plans, markups, photos, templates, signatures, quotes, kits, documents, signoffs, checklists, handover, assets, invoices, xero, scheduling, home];
 
 /** Lazy page loaders, keyed by block id. */
 export const blockPages: Record<string, () => Promise<BlockPages>> = {
@@ -45,6 +46,7 @@ export const blockPages: Record<string, () => Promise<BlockPages>> = {
   clients: async () => (await import("@grid/block-clients/ui")).pages,
   materials: async () => (await import("@grid/block-materials/ui")).pages,
   credentials: async () => (await import("@grid/block-credentials/ui")).pages,
+  workerassets: async () => (await import("@grid/block-workerassets/ui")).pages,
   themes: async () => (await import("@grid/block-themes/ui")).pages,
   sites: async () => (await import("@grid/block-sites/ui")).pages,
   projects: async () => (await import("@grid/block-projects/ui")).pages,
@@ -69,11 +71,13 @@ export const blockPublicPages: Record<string, () => Promise<PublicPages>> = {
   plans: async () => (await import("@grid/block-plans/ui")).publicPages,
   handover: async () => (await import("@grid/block-handover/ui")).publicPages,
   credentials: async () => (await import("@grid/block-credentials/ui")).publicPages,
+  workerassets: async () => (await import("@grid/block-workerassets/ui")).publicPages,
 };
 
 /** Lazy panel loaders (pieces a block shows on other blocks' pages), keyed by block id. */
 export const blockPanels: Record<string, () => Promise<BlockPanels>> = {
   credentials: async () => (await import("@grid/block-credentials/ui")).panels,
+  workerassets: async () => (await import("@grid/block-workerassets/ui")).panels,
   projects: async () => (await import("@grid/block-projects/ui")).panels,
   photos: async () => (await import("@grid/block-photos/ui")).panels,
   plans: async () => (await import("@grid/block-plans/ui")).panels,

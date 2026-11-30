@@ -147,6 +147,7 @@ Every project, quote, site and sheet gets a **route code**: random, unguessable 
 - **Where they appear:** the site QR, a small QR on printed plan sheets (opens that sheet at its current revision), a QR on quote PDFs (opens the quote or its project), and "Copy link" on any project, sheet or quote.
 - **A link only routes, it never grants access.**
   - Not signed in → sign in on the server that owns it.
+  - Not signed in, and the thing has a public page → that page instead (a worker's own tool tag: "This belongs to…", `publicRouteTargets` in the Block manifest, docs/worker-assets-block.md).
   - No access → the **request access** screen, the same flow as scanning the site QR.
 - **Phone app:**
   - The app registers the link address, so scanning a QR or tapping a link opens the app, not the browser.

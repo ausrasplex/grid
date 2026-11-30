@@ -34,11 +34,11 @@ const BADGE: Record<TicketStatus, { label: string; variant: "success" | "warning
 const longDate = (value: string | null) => (value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" }) : null);
 const photoUrl = (fileId: string, variant: "thumb" | "display" | "original" = "display") => `/api/files/${fileId}?v=${variant}`;
 
-/** Sends a photo to /api/files; returns its id. */
+/** Sends a photo to /api/files as your own file (?for=me: kept with you, not on a business); returns its id. */
 async function uploadPhoto(file: File): Promise<string> {
   const form = new FormData();
   form.append("file", file);
-  const response = await fetch("/api/files", { method: "POST", body: form, credentials: "same-origin" });
+  const response = await fetch("/api/files?for=me", { method: "POST", body: form, credentials: "same-origin" });
   const body = (await response.json().catch(() => null)) as { id?: string; error?: { message?: string } } | null;
   if (!response.ok || !body?.id) throw new Error(body?.error?.message ?? "Couldn't upload the photo");
   return body.id;

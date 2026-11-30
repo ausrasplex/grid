@@ -188,6 +188,13 @@ export interface BlockDefinition {
    */
   routeTargets?: Record<string, (entityId: string) => string>;
   /**
+   * Where a quick-route code opens for someone who isn't signed in, when
+   * the thing has a public page (a worker's tool tag: "This belongs to…").
+   * Without one, /go/<code> asks them to sign in. Keyed like routeTargets;
+   * gets the code too, since public pages are found by it.
+   */
+  publicRouteTargets?: Record<string, (entityId: string, code: string) => string>;
+  /**
    * Who may download a file this block attached (StoredFile.blockId).
    * Lazy, so the manifest stays free of server code. /api/files/<id> asks it.
    */
@@ -388,7 +395,7 @@ export interface BlockJob {
 /** One thing a clean-up removed (or would, in a dry run). */
 export interface CleanupItem {
   companyId: string | null;
-  kind: "unfiled" | "deleted-photo" | "deleted-note" | "deleted-plan" | "deleted-ticket" | "deleted-document" | "deleted-business" | "deleted-job" | "archived-copy" | "stray";
+  kind: "unfiled" | "deleted-photo" | "deleted-note" | "deleted-plan" | "deleted-ticket" | "deleted-tool" | "deleted-document" | "deleted-business" | "deleted-job" | "archived-copy" | "stray";
   label: string;
   refId?: string | null;
   bytes: number;

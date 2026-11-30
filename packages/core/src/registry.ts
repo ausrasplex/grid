@@ -250,6 +250,15 @@ export class BlockRegistry {
     return null;
   }
 
+  /** Where a code opens for someone who isn't signed in, or null when it needs signing in (publicRouteTargets). */
+  publicRouteTarget(entityType: string, entityId: string, code: string): string | null {
+    for (const block of this.blocks) {
+      const targetFor = block.publicRouteTargets?.[entityType];
+      if (targetFor) return targetFor(entityId, code);
+    }
+    return null;
+  }
+
   /** Builds an event bus with every block's `on` handlers subscribed. */
   createEventBus(isEnabled?: EnabledCheck): EventBus {
     const bus = new EventBus({ isEnabled });

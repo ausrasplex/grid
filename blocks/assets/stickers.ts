@@ -8,8 +8,8 @@
 import "server-only";
 import { badRequest, requireCompany, type RequestContext } from "@grid/core";
 import { audit, db, routeCodeUrl, type Prisma } from "@grid/db";
-import { customLayout, DEFAULT_LAYOUT, layoutById, layoutProblem, perPage, placeStickers, STICKER_LAYOUTS, type CustomLayoutInput, type StickerLayout } from "./sticker-layouts";
-import type { Sticker } from "./sticker-document";
+import { customLayout, DEFAULT_LAYOUT, layoutById, layoutProblem, perPage, placeStickers, STICKER_LAYOUTS, type CustomLayoutInput, type StickerLayout } from "@grid/block-templates/sticker-layouts";
+import type { Sticker } from "@grid/block-templates/sticker-document";
 import { customLayoutSchema, type StickerQuery, type StickerSettingsInput } from "./validation";
 
 const MOD = "assets";
@@ -58,7 +58,7 @@ async function layoutFor(ctx: RequestContext, id: string) {
 }
 
 async function render(companyId: string, layout: StickerLayout, placed: ReturnType<typeof placeStickers<Sticker>>, outline: boolean) {
-  const [{ themeFor, renderPdf, toHtml }, { StickerDocument }, { createElement }] = await Promise.all([import("@grid/block-templates"), import("./sticker-document"), import("react")]);
+  const [{ themeFor, renderPdf, toHtml }, { StickerDocument }, { createElement }] = await Promise.all([import("@grid/block-templates"), import("@grid/block-templates/sticker-document"), import("react")]);
   const theme = await themeFor(companyId);
   const html = await toHtml(createElement(StickerDocument, { layout, placed, owner: theme.companyName, logoDataUrl: theme.logoDataUrl, outline }));
   return renderPdf(html, { sheet: { widthIn: layout.page.width / MM_PER_INCH, heightIn: layout.page.height / MM_PER_INCH } });

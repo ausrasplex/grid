@@ -5,3 +5,5 @@ dist
 prisma/schema/block.*.prisma
 packages/db/src/generated/
 *.tsbuildinfo
+# Uploaded files and backups from running Grid locally (UPLOAD_DIR/BACKUP_DIR defaults)
+data/

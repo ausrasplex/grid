@@ -269,3 +269,17 @@ test("document types must start with the block id, once, and only list blocks th
     /registered twice/,
   );
 });
+
+test("a code opens its public page for someone signed out, only when the block has one", () => {
+  const tools = defineBlock({
+    id: "tools",
+    name: "Tools",
+    version: "1.0.0",
+    routeTargets: { Tool: (id) => `/tools/${id}`, Box: (id) => `/tools/box/${id}` },
+    publicRouteTargets: { Tool: (_id, code) => `/p/tools/tag/${code}` },
+  });
+  const registry = new BlockRegistry([users, tools]);
+  assert.equal(registry.routeTarget("Tool", "t1"), "/tools/t1");
+  assert.equal(registry.publicRouteTarget("Tool", "t1", "ABCD-EFGH"), "/p/tools/tag/ABCD-EFGH");
+  assert.equal(registry.publicRouteTarget("Box", "b1", "ABCD-EFGH"), null);
+});

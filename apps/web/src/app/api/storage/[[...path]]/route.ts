@@ -128,11 +128,12 @@ async function handle(request: NextRequest, path: string[]) {
 
     case "GET usage": {
       if (!admin) return error(403, "Not allowed");
-      const rows = await db.$queryRaw<{ companyId: string; files: bigint; bytes: bigint }[]>`
+      // companyId null: people's own files (My Assets), which belong to no business.
+      const rows = await db.$queryRaw<{ companyId: string | null; files: bigint; bytes: bigint }[]>`
         SELECT "companyId", COUNT(*) AS files,
                SUM(size + COALESCE((variants->'thumb'->>'size')::int, 0) + COALESCE((variants->'display'->>'size')::int, 0)) AS bytes
         FROM "StoredFile" WHERE "purgedAt" IS NULL GROUP BY "companyId"`;
-      const companies = await db.company.findMany({ where: { id: { in: rows.map((row) => row.companyId) } }, select: { id: true, name: true } });
+      const companies = await db.company.findMany({ where: { id: { in: rows.flatMap((row) => (row.companyId ? [row.companyId] : [])) } }, select: { id: true, name: true } });
       const cname = new Map(companies.map((company) => [company.id, company.name]));
       let disk: { free: number; total: number } | null = null;
       try {
@@ -143,7 +144,7 @@ async function handle(request: NextRequest, path: string[]) {
       }
       return NextResponse.json({
         businesses: rows
-          .map((row) => ({ id: row.companyId, name: cname.get(row.companyId) ?? "Removed business", files: Number(row.files), bytes: Number(row.bytes ?? 0) }))
+          .map((row) => ({ id: row.companyId ?? "people", name: row.companyId ? (cname.get(row.companyId) ?? "Removed business") : "People's own files (My Assets)", files: Number(row.files), bytes: Number(row.bytes ?? 0) }))
           .sort((first, second) => second.bytes - first.bytes),
         disk,
       });

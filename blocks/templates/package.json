@@ -11,7 +11,9 @@
     "./types": "./types.ts",
     "./content": "./content.ts",
     "./placeholders": "./placeholders.ts",
-    "./documents": "./documents.ts"
+    "./documents": "./documents.ts",
+    "./sticker-layouts": "./sticker-layouts.ts",
+    "./sticker-document": "./sticker-document.tsx"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

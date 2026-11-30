@@ -126,7 +126,8 @@ export async function runCleanup(options: { trigger: "schedule" | "manual"; user
 
     // 3. Businesses deleted before Recently deleted ran out: removed for good.
     for (const company of await companiesToPurge(new Date(now - settings.deletedDays * DAY))) {
-      // Wallet photos are the person's, not the business's: they stay.
+      // Wallet photos are the person's, not the business's: they stay. (New ones
+      // have no business at all; this guards any from before Nov 2026 the move missed.)
       const files = await db.storedFile.findMany({
         where: { companyId: company.id, purgedAt: null, OR: [{ blockId: null }, { blockId: { not: "credentials" } }] },
       });
