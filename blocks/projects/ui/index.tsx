@@ -323,15 +323,10 @@ async function JobPage({
       />
       <PageHeader
         title={job.name}
-        meta={
-          metaText || secondStatus ? (
-            <>
-              {metaText}
-              {/* Active jobs: "Active • Scheduled · Next Thu 3 Dec", from Scheduling. */}
-              {secondStatus && <SecondStatus status={secondStatus} withActive withHint className={cn("align-middle", metaText && "ml-2")} />}
-            </>
-          ) : undefined
-        }
+        // Active jobs: "Active • Scheduled · Next Thu 3 Dec", from Scheduling, on its own line under the title.
+        status={secondStatus ? <SecondStatus status={secondStatus} withActive withHint /> : undefined}
+        // Job number · client (and Finished, Quoting… for jobs that aren't active).
+        meta={metaText || undefined}
         actions={
           <>
             <CopyLink codePath={`/projects/${job.id}/code`} />
