@@ -340,7 +340,8 @@ async function JobPage({
           </>
         }
       />
-      <div className="flex flex-col gap-4 sm:gap-6 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+      {/* Full-size cards from Blocks (Visits, Assets on site) take the small link cards' corner, so the whole column matches in both looks. */}
+      <div className="flex flex-col gap-4 sm:gap-6 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_26rem] [&_[data-slot=card]]:rounded-xl">
       <Stack>
         {job.status === "QUOTING" && (
           <Alert>Quoting{job.quoteNumber ? ` for ${job.quoteNumber}` : ""}: it becomes a job when the quote is accepted. Upload plans and place icons for the take-off; it stays out of the Sites list until then.</Alert>

@@ -25,8 +25,8 @@ export function JobInvoices({ jobId, initial, canCreate, finished }: { jobId: st
         <Receipt className="size-5 text-primary" />
         <span className="flex-1 font-semibold">Invoices</span>
         {canCreate && (
-          <Button variant={finished && !live.length ? "default" : "outline"} disabled={action.busy} onClick={make}>
-            <Plus /> {action.busy ? "Making…" : "New invoice"}
+          <Button size="icon" variant={finished && !live.length ? "default" : "outline"} disabled={action.busy} onClick={make} aria-label={action.busy ? "Making an invoice" : "New invoice"} title="New invoice">
+            <Plus />
           </Button>
         )}
       </div>

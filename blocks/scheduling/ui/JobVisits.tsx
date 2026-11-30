@@ -7,7 +7,7 @@
 // open visit done asks "Mark job complete?" (never automatic).
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarDays, Check, Plus } from "lucide-react";
+import { CalendarDays, Check } from "lucide-react";
 import {
   Alert,
   Button,
@@ -83,9 +83,9 @@ export function JobVisits({
       title="Visits"
       description={live.length === 0 ? "Not booked yet." : cancelled ? `${cancelled} cancelled` : undefined}
       actions={
-        bookable && live.length > 0 ? (
-          <Button variant="outline" size="sm" onClick={() => setEditing("new")}>
-            <Plus aria-hidden /> Add
+        bookable ? (
+          <Button variant={live.length ? "outline" : "default"} size="sm" onClick={() => setEditing("new")}>
+            <CalendarDays aria-hidden /> Book
           </Button>
         ) : undefined
       }
@@ -100,12 +100,6 @@ export function JobVisits({
             ))}
           </ul>
         </Scroller>
-      )}
-      {bookable && live.length === 0 && (
-        <Button onClick={() => setEditing("new")}>
-          <CalendarDays aria-hidden />
-          Book a visit
-        </Button>
       )}
       <Alert variant="error">{action.error}</Alert>
 
