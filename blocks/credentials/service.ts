@@ -1,8 +1,8 @@
 // Wallet (your tickets & licences): each person's own, so everything here is scoped to
-// ctx.userId, not a business (the one place in Grid that is). Numbers are
-// encrypted; card photos are StoredFiles only their owner can open.
+// ctx.userId, not a business (like My Assets). Numbers are encrypted; card
+// photos are the person's own StoredFiles (no business), only they can open.
 
-import { app, badRequest, notFound, type CleanupItem, type RequestContext } from "@grid/core";
+import { app, notFound, type CleanupItem, type RequestContext } from "@grid/core";
 import { attachFile, audit, db, decryptSecret, encryptSecret, purgeStoredFile, storedBytes, type Tx } from "@grid/db";
 import { reminderDue, ticketStatus, ticketTypeName, todayHere, type TicketStatus } from "./types";
 import type { TicketInput } from "./validation";
@@ -75,17 +75,15 @@ async function ownTicket(tx: Tx, ctx: RequestContext, id: string) {
 }
 
 /**
- * New photos are attached to this block (they were uploaded to /api/files);
+ * New photos are attached to this block (they were uploaded to
+ * /api/files?for=me, so they're the person's own, never a business's);
  * a photo replaced or removed is deleted straight away.
  */
 async function swapPhotos(tx: Tx, ctx: RequestContext, before: { frontFileId: string | null; backFileId: string | null }, input: TicketInput) {
   for (const side of ["frontFileId", "backFileId"] as const) {
     const next = input[side];
     if (next === undefined || next === before[side]) continue;
-    if (next) {
-      if (!ctx.companyId) throw badRequest("Pick a business first, then add the photo");
-      await attachFile(tx, next, { companyId: ctx.companyId, userId: ctx.userId, blockId: MOD });
-    }
+    if (next) await attachFile(tx, next, { companyId: null, userId: ctx.userId, blockId: MOD });
     if (before[side]) await purgeStoredFile(tx, before[side]!);
   }
 }
