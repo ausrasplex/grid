@@ -97,7 +97,7 @@ export async function clientEmail(ctx: RequestContext, projectId: string) {
 /** Email to client: the link (made now if there isn't one) and the PDF attached. */
 export async function emailShare(ctx: RequestContext, projectId: string, input: EmailInput) {
   const companyId = requireCompany(ctx);
-  if (!(await app().mail.configured())) throw badRequest("Email isn't set up on this server yet (Settings › Email). Copy the link and send it yourself.");
+  if (!(await app().mail.configured({ companyId }))) throw badRequest("Email isn't set up on this server yet (Settings › Email). Copy the link and send it yourself.");
   const share = (await currentShare(ctx, projectId)) ?? (await createShare(ctx, projectId, { days: null }));
   const [{ pdf, filename, model }, client, sender, company] = await Promise.all([
     cachedSchedule(companyId, projectId),
@@ -115,7 +115,7 @@ export async function emailShare(ctx: RequestContext, projectId: string, input: 
       `See it any time, or download it again:\n${publicUrl(share.link)}\n\n` +
       `The PDF is attached too.\n\n${sender?.name ?? ""}\n${company?.name ?? ""}`.trim(),
     attachments: [{ filename, content: new Uint8Array(pdf), contentType: "application/pdf" }],
-  });
+  }, { companyId });
   await db.$transaction(async (tx) => {
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId, entityType: "HandoverShare", entityId: share.id, action: "emailed", diff: { to: input.to } });
   });

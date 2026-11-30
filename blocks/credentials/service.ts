@@ -3,7 +3,7 @@
 // photos are the person's own StoredFiles (no business), only they can open.
 
 import { app, notFound, type CleanupItem, type RequestContext } from "@grid/core";
-import { attachFile, audit, db, decryptSecret, encryptSecret, purgeStoredFile, storedBytes, type Tx } from "@grid/db";
+import { appUrl, attachFile, audit, db, decryptSecret, encryptSecret, purgeStoredFile, storedBytes, type Tx } from "@grid/db";
 import { reminderDue, ticketStatus, ticketTypeName, todayHere, type TicketStatus } from "./types";
 import type { TicketInput } from "./validation";
 
@@ -160,7 +160,6 @@ export async function ticketAlerts(ctx: RequestContext): Promise<{ expired: numb
   return { expired: tickets.filter((ticket) => ticket.status === "expired").length, soon: tickets.filter((ticket) => ticket.status === "soon").length };
 }
 
-const appUrl = (path: string) => `${(process.env.BETTER_AUTH_URL || "").replace(/\/$/, "")}${path}`;
 
 /**
  * The morning reminder (job credentials.remind): one email per person listing
@@ -193,7 +192,7 @@ export async function sendReminders(): Promise<void> {
         to: user.email,
         subject: anyExpired ? "A ticket or licence has run out" : "Tickets or licences expiring soon",
         text: `Hi ${user.name},\n\n${lines.join("\n")}\n\nOnce you've renewed, update the expiry date (and photo) in your Grid Wallet:\n${appUrl("/wallet")}\n`,
-      });
+      }, "server"); // the Wallet is the person's, not a business's
     } catch (error) {
       console.error("[credentials] couldn't send the reminder email", error);
       continue; // try again tomorrow

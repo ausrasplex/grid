@@ -3,6 +3,7 @@
 
 import { randomInt } from "node:crypto";
 import type { Tx } from "./client";
+import { publicUrl } from "./links.ts";
 
 /** No 0/O, 1/I/L or U, so codes read cleanly off a sticker. */
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -56,8 +57,7 @@ export async function findRouteCode(tx: Tx, input: string) {
 
 /** The public address for a code: PUBLIC_LINK_BASE/go/<code>, or this server's own address. */
 export function routeCodeUrl(code: string): string {
-  const base = (process.env.PUBLIC_LINK_BASE || process.env.BETTER_AUTH_URL || "").replace(/\/$/, "");
-  return `${base}/go/${code}`;
+  return publicUrl(`/go/${code}`);
 }
 
 const CODE_RE = new RegExp(`^(?:[${ALPHABET}0-9]{2,8}-)?[${ALPHABET}]{4}-[${ALPHABET}]{4}$`);

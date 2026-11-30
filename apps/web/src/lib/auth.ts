@@ -61,7 +61,7 @@ export const auth = betterAuth({
         to: user.email,
         subject: "Reset your Grid password",
         text: `Hi ${user.name},\n\nUse this link to choose a new password. It works once and expires in an hour.\n\n${url}\n\nIf you didn't ask for this, you can ignore this email.`,
-      });
+      }, "server");
     },
   },
 
@@ -81,7 +81,7 @@ export const auth = betterAuth({
           to: email,
           subject: "Your Grid sign-in link",
           text: `Tap this link to sign in to Grid. It works once and expires in 15 minutes.\n\n${url}\n\nIf you didn't ask for this, you can ignore this email.`,
-        });
+        }, "server");
       },
     }),
     nextCookies(), // must stay last

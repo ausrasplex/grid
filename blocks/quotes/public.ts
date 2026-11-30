@@ -5,7 +5,7 @@
 
 import "server-only";
 import { app, conflict, HttpError, notFound, type PublicRequest, type PublicRoutes, type RequestContext } from "@grid/core";
-import { audit, db, readStoredFile, type Prisma } from "@grid/db";
+import { appUrl, audit, db, readStoredFile, type Prisma } from "@grid/db";
 import {
   assertOpen,
   checkCode,
@@ -83,15 +83,13 @@ export async function customerView(token: string, caller: Caller) {
 
 export type CustomerView = Awaited<ReturnType<typeof customerView>>;
 
-async function emailBusiness(quoteId: string, sentById: string, subject: string, text: string, attachment?: { filename: string; content: Uint8Array }) {
+async function emailBusiness(companyId: string, quoteId: string, sentById: string, subject: string, text: string, attachment?: { filename: string; content: Uint8Array }) {
   const user = await db.user.findUnique({ where: { id: sentById }, select: { email: true } });
   if (!user) return;
   await app()
-    .mail.send({ to: user.email, subject, text, attachments: attachment ? [{ ...attachment, contentType: "application/pdf" }] : undefined })
+    .mail.send({ to: user.email, subject, text, attachments: attachment ? [{ ...attachment, contentType: "application/pdf" }] : undefined }, { companyId })
     .catch((error) => console.error(`[quotes] couldn't email ${user.email} about ${quoteId}`, error));
 }
-
-const appUrl = (path: string) => `${(process.env.BETTER_AUTH_URL || "").replace(/\/$/, "")}${path}`;
 
 async function sign(token: string, body: unknown, caller: Caller) {
   const input = publicSignSchema.parse(body);
@@ -175,9 +173,10 @@ async function sign(token: string, body: unknown, caller: Caller) {
       subject: `Signed: ${snapshot.tax.documentTitle} ${snapshot.number} from ${theme.companyName}`,
       text: `Hi ${input.signerName},\n\nThanks for accepting ${snapshot.tax.documentTitle.toLowerCase()} ${snapshot.number} (${snapshot.title}) for ${money} incl. ${snapshot.tax.taxName}. Your signed copy is attached.\n\n${theme.companyName} will be in touch about the next steps.\n`,
       attachments: [{ filename, content: new Uint8Array(signed.signedPdf), contentType: "application/pdf" }],
-    })
+    }, { companyId: signRequest.companyId })
     .catch((error) => console.error("[quotes] couldn't email the signed copy to the customer", error));
   await emailBusiness(
+    signRequest.companyId,
     quote.id,
     revision.sentById,
     `Accepted: ${snapshot.number} ${snapshot.title} (${money})`,
@@ -203,6 +202,7 @@ async function decline(token: string, body: unknown, caller: Caller) {
   // A Quoting job becomes Not won (Jobs listens).
   await app().events.emit("quotes.declined", { quoteId: quote.id, projectId: quote.projectId }, { emittedBy: MOD, companyId: signRequest.companyId, actorId: null });
   await emailBusiness(
+    signRequest.companyId,
     quote.id,
     revision.sentById,
     `Declined: ${snapshot.number} ${snapshot.title}`,

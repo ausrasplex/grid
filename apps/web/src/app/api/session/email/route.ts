@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
     to: user.email,
     subject: "Your Grid email was changed",
     text: `Hi ${user.name},\n\nThe email you sign in to Grid with was changed to ${email}. From now on, sign in with that address.\n\nIf you didn't do this, contact your Grid server admin straight away.`,
-  }).catch((error) => console.error("[account] couldn't tell the old address about the email change", error));
+  }, "server").catch((error) => console.error("[account] couldn't tell the old address about the email change", error));
 
   return NextResponse.json({ email });
 }

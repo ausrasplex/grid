@@ -13,7 +13,7 @@ import signpdf from "@signpdf/signpdf";
 import { P12Signer } from "@signpdf/signer-p12";
 import { pdflibAddPlaceholder } from "@signpdf/placeholder-pdf-lib";
 import { SUBFILTER_ETSI_CADES_DETACHED } from "@signpdf/utils";
-import { db, decryptSecret, encryptSecret } from "@grid/db";
+import { db, decryptSecret, encryptSecret, publicAddress } from "@grid/db";
 
 interface StoredCert {
   p12Enc: string;
@@ -35,7 +35,7 @@ function makeCertificate(): StoredCert {
   certificate.serialNumber = "01" + randomBytes(8).toString("hex");
   certificate.validity.notBefore = new Date(Date.now() - 86_400_000);
   certificate.validity.notAfter = new Date(Date.now() + 20 * 365 * 86_400_000);
-  const host = (process.env.PUBLIC_LINK_BASE || process.env.BETTER_AUTH_URL || "self-hosted").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const host = (publicAddress() || "self-hosted").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   const subject = `Grid document seal (${host})`;
   const attrs = [
     { name: "commonName", value: subject },
