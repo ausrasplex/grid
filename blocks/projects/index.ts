@@ -38,6 +38,9 @@ export interface JobTopPanelProps {
  */
 export type JobMoneyPanelProps = JobTopPanelProps;
 
+/** What a block's "job.actions" panel receives (full-width buttons just above Finish job): the same as "job.top". */
+export type JobActionsPanelProps = JobTopPanelProps;
+
 /** What a block's "job.visits" panel receives (Scheduling's visits, right under the Details): the same as "job.top". */
 export type JobVisitsPanelProps = JobTopPanelProps;
 

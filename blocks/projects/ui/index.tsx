@@ -294,7 +294,9 @@ async function JobPage({
     areas,
     singleArea: areas.length <= 1,
   });
-  // Money for the whole job (the quote, or Attach a quote PDF), after the link cards.
+  // Full-width buttons just above Finish job (Attach a quote PDF).
+  const actionPanels = await panels("job.actions", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
+  // Money for the whole job (the quote), after the link cards.
   const moneyPanels = await panels("job.money", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
 
   // Address (opens Maps), client, started and what it covers. The job number is already under the title.
@@ -415,6 +417,8 @@ async function JobPage({
             />
           </section>
         )}
+
+        {actionPanels}
 
         {canFinish && (
           <FinishJob jobId={job.id} status={job.status as "ACTIVE" | "COMPLETED"} archived={!!job.archivedAt} archiveBytes={storage?.totals.archiveBytes ?? 0} siteName={site.name} lastActiveHere={finishLeavesSiteEmpty} />

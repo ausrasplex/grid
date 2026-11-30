@@ -4,7 +4,7 @@
 // job's invoices, and New invoice.
 import { useState } from "react";
 import { Plus, Receipt } from "lucide-react";
-import { Alert, Button, List, api, useAction } from "@grid/ui";
+import { Alert, Button, List, api, cn, useAction } from "@grid/ui";
 import { InvoiceRow } from "./InvoicesList";
 import type { InvoiceListJson } from "./shared";
 
@@ -20,7 +20,8 @@ export function JobInvoices({ jobId, initial, canCreate, finished }: { jobId: st
 
   return (
     <section className="overflow-hidden rounded-xl bg-card" aria-label="Invoices">
-      <div className="flex min-h-touch-lg items-center gap-3 px-4 py-3 sm:px-5">
+      {/* Same 52px row as the other small cards: a 44px button with 4px above and below. */}
+      <div className={cn("flex min-h-touch-lg items-center gap-3 px-4 sm:px-5", canCreate ? "py-1" : "py-3")}>
         <Receipt className="size-5 text-primary" />
         <span className="flex-1 font-semibold">Invoices</span>
         {canCreate && (

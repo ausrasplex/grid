@@ -10,13 +10,14 @@
 //   /quotes/terms           Settings › Terms & conditions (T&C PDFs)
 //   /q/<token>                the customer's page (public; rewrites to /p/quotes/q/<token>)
 //   slots this page offers: "quote.takeoff" (Markups' Take-off), "quote.add" (Kits' Add a Kit)
-//   panel "job.money"         "Quote Q-1001 · $4,180" link on the job it became (or Attach a quote PDF)
+//   panel "job.money"         "Quote Q-1001 · $4,180" link on the job it became
+//   panel "job.actions"       Attach a quote PDF, above Finish job, when the job has no quote
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { app, can } from "@grid/core";
 import { AttentionRow, Badge, HomeTile, Icon, List, Section, buttonVariants, cn, NumberWidget, type BlockHomeWidgets, type BlockPages, type BlockPanels, type PublicPages, type QuoteTakeoffPanelProps } from "@grid/ui";
-import { getProject, type JobMoneyPanelProps, type PlaceStartPanelProps } from "@grid/block-projects";
+import { getProject, type JobActionsPanelProps, type JobMoneyPanelProps, type PlaceStartPanelProps } from "@grid/block-projects";
 import { getSite } from "@grid/block-sites";
 import type { PlaceSite } from "@grid/block-sites/components";
 import { getClient, type ClientPagePanelProps } from "@grid/block-clients";
@@ -199,22 +200,25 @@ export const panels: BlockPanels = {
     );
   },
   // On the job page: the quote it came from (shown once, not per area).
+  // No quote yet: attach one made outside Grid. A full-width button just above
+  // Finish job, the same style and height (docs/stage-2-projects.md "Job page layout").
+  "job.actions": async (props) => {
+    const { ctx, job } = props as typeof props & JobActionsPanelProps;
+    if (!can(ctx, "quotes.view") || !can(ctx, "quotes.create")) return null;
+    if (await quoteForJob(ctx, job.id)) return null;
+    return (
+      <a href={`/quotes/upload/${job.id}`} title="For a quote you made outside Grid" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full")}>
+        <Icon name="file" /> Attach a quote PDF
+      </a>
+    );
+  },
+
   "job.money": async (props) => {
     const { ctx, job } = props as typeof props & JobMoneyPanelProps;
     if (!can(ctx, "quotes.view")) return null;
     const quote = await quoteForJob(ctx, job.id);
-    // No quote yet: one made outside Grid can be attached.
-    if (!quote) {
-      if (!can(ctx, "quotes.create")) return null;
-      return (
-        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-          <a href={`/quotes/upload/${job.id}`} className={cn(buttonVariants({ variant: "outline" }), "w-full sm:w-auto")}>
-            <Icon name="file" /> Attach a quote PDF
-          </a>
-          <p className="text-center text-sm text-muted-foreground sm:text-left">For a quote you made outside Grid</p>
-        </div>
-      );
-    }
+    // No quote yet: Attach a quote PDF is down by Finish job ("job.actions").
+    if (!quote) return null;
     return (
       <a href={`/quotes/${quote.id}`} className="flex min-h-touch items-center gap-3 rounded-xl bg-card px-4 py-3 hover:bg-muted">
         <span className="min-w-0 flex-1">
