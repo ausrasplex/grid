@@ -50,7 +50,7 @@ export const pages: BlockPages = {
   // /photos/capture[/<job>]: the job you're on (or the one given: the job page's Photo button).
   capture: async ({ ctx, params: [givenJobId] }) => {
     const [now, jobs] = await Promise.all([onSiteNow(ctx), myActiveJobs(ctx, 30)]);
-    const jobId = givenJobId ?? now?.job?.id ?? jobs[0]?.id;
+    const jobId = givenJobId ?? (now.state === "here" ? now.job.id : now.next?.job.id) ?? jobs[0]?.id;
     if (!jobId) return <Capture job={null} areas={[]} lastArea={null} jobs={[]} />;
     const job = await getProject(ctx, jobId);
     const options = jobs.map((job) => ({ id: job.id, name: job.name, meta: job.siteName }));

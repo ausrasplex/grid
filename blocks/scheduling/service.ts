@@ -4,7 +4,7 @@
 // a day over your daily limit, and your time off. "Book anyway" saves.
 
 import "server-only";
-import { badRequest, can, conflict, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type JobSecondStatus, type RequestContext } from "@grid/core";
+import { badRequest, can, conflict, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type JobSecondStatus, type RequestContext, type WhereNow } from "@grid/core";
 import { audit, db, type Tx } from "@grid/db";
 import { LEAVE_TYPE_WORDS, approvedLeave, type LeaveRow } from "@grid/block-companies";
 import { scheduleJobs, type ScheduleJob } from "@grid/block-projects";
@@ -484,3 +484,44 @@ export const leftovers: JobLeftoversHook = {
     if (how === "done") for (const visit of past) await setVisitStatus(ctx, visit.id, "DONE");
   },
 };
+
+// ─── Where you are now, by your schedule (core whereNow hook) ───────────
+
+/**
+ * Home's "On site now", from your own visits today (assigned to you; not
+ * cancelled): the one on now, only during its booked times (decided Dec
+ * 2026), and the next one later today. Tentative visits count: they're
+ * still on the schedule. Two on at once: the one that started last.
+ */
+export async function whereNow(ctx: RequestContext): Promise<WhereNow> {
+  const companyId = requireCompany(ctx);
+  const now = new Date();
+  const timeZone = serverTimeZone();
+  const today = localDay(now, timeZone);
+  const dayStart = zonedMoment(today, "00:00", timeZone);
+  const dayEnd = zonedMoment(addDays(today, 1), "00:00", timeZone);
+  const records = await db.visit.findMany({
+    where: { companyId, assignedUserId: ctx.userId, status: { not: "CANCELLED" }, startsAt: { lt: dayEnd }, endsAt: { gt: dayStart } },
+    select: { projectId: true, label: true, startsAt: true, endsAt: true, isAllDay: true },
+    orderBy: { startsAt: "asc" },
+  });
+  // Visits on jobs this business can still see, and not archived.
+  const jobs = new Set((await scheduleJobs(ctx, { ids: [...new Set(records.map((record) => record.projectId))] })).filter((job) => !job.archived).map((job) => job.id));
+  const mine = records.filter((record) => jobs.has(record.projectId));
+  const onNow = mine.filter((record) => record.startsAt <= now && record.endsAt > now).at(-1) ?? null;
+  const later = mine.find((record) => record.startsAt > now) ?? null;
+  return {
+    here: onNow
+      ? {
+          source: "schedule",
+          projectId: onNow.projectId,
+          buildingId: null,
+          levelId: null,
+          untilText: onNow.isAllDay ? null : `until ${timeWords(localTime(onNow.endsAt, timeZone))}`,
+          label: onNow.label,
+        }
+      : null,
+    next: later ? { projectId: later.projectId, startsAt: later.startsAt, timeText: timeWords(localTime(later.startsAt, timeZone)), label: later.label } : null,
+    visitsToday: mine.length,
+  };
+}

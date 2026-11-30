@@ -1,5 +1,6 @@
 // Jobs' widgets on Home (docs/home-widgets.md): Overview (the Soft look's
-// hero card), On site now, Active jobs and the Active jobs number.
+// hero card), On site now (where you're booked or checked in), Active jobs
+// and the Active jobs number.
 import { can } from "@grid/core";
 import { Button, HomeTile, Icon, NumberWidget, WidgetCard, cn, type BlockHomeWidgets, type HomeWidgetProps } from "@grid/ui";
 import { activeJobCounts, myActiveJobs, onSiteNow } from "../service";
@@ -12,14 +13,24 @@ async function Overview({ ctx, look, title, widgetKeysOnHome }: HomeWidgetProps)
   const [counts, now] = await Promise.all([activeJobCounts(ctx), showOnSite ? onSiteNow(ctx) : Promise.resolve(null)]);
   const canStart = can(ctx, "projects.create");
   const headline = counts.jobs ? `${plural(counts.jobs, "active job")} on ${plural(counts.sites, "site")}.` : "No active jobs yet.";
-  const onSiteLink = now ? (
-    <a href={now.href} className="mt-3 inline-flex min-h-touch items-center gap-1 text-sm font-semibold opacity-90 hover:opacity-100">
-      On site now: {now.job?.name ?? now.site.name}
-      {now.levelName ? ` · ${now.levelName}` : ""} <Icon name="chevron-right" className="size-4" />
-    </a>
-  ) : showOnSite ? (
+  // On a job now (checked in, or a visit on): that job. Else your next visit today, else the day's greeting.
+  const linkClass = "mt-3 inline-flex min-h-touch items-center gap-1 text-sm font-semibold opacity-90 hover:opacity-100";
+  const onSiteLink = !now ? null : !counts.jobs ? (
     <p className="mt-3 text-sm opacity-80">{canStart ? "Start a job with New job, then everything builds up from the site." : "Jobs you're on show here."}</p>
-  ) : null;
+  ) : now.state === "here" ? (
+    <a href={now.href} className={linkClass}>
+      On site now: {now.job.name}
+      {now.untilText ? ` · ${now.untilText}` : ""} <Icon name="chevron-right" className="size-4" />
+    </a>
+  ) : now.next ? (
+    <a href={now.next.href} className={linkClass}>
+      Next: {now.next.timeText} · {now.next.job.name} <Icon name="chevron-right" className="size-4" />
+    </a>
+  ) : (
+    <p className="mt-3 text-sm opacity-80">
+      <span className="font-semibold">{now.greeting.title}</span> {now.greeting.message}
+    </p>
+  );
   if (look === "soft") {
     return (
       <section data-slot="widget" className="flex h-full flex-col justify-center rounded-[18px] bg-hero p-5 text-hero-foreground sm:p-6">
@@ -39,9 +50,14 @@ async function Overview({ ctx, look, title, widgetKeysOnHome }: HomeWidgetProps)
   );
 }
 
+/**
+ * On site now (docs/stage-2-projects.md "On site now"): the job you're
+ * checked in to, else your visit on right now. Otherwise the day's greeting,
+ * with your next visit today under it.
+ */
 async function OnSiteNow({ ctx, look, title }: HomeWidgetProps) {
   const now = await onSiteNow(ctx);
-  if (now) {
+  if (now.state === "here") {
     return (
       <a
         data-slot="widget"
@@ -49,10 +65,9 @@ async function OnSiteNow({ ctx, look, title }: HomeWidgetProps) {
         className={cn("flex h-full flex-col bg-accent p-4 text-accent-foreground transition-opacity hover:opacity-90 sm:p-5", look === "soft" ? "rounded-[24px]" : "rounded-xl")}
       >
         <span className="text-xs font-semibold tracking-wide uppercase opacity-80">{title}</span>
-        <span className="mt-1 block text-xl font-bold">{now.job?.name ?? now.site.name}</span>
-        <span className="mt-0.5 block text-sm opacity-90">
-          {[now.job ? now.site.name : now.site.address !== now.site.name ? now.site.address : null, now.levelName].filter(Boolean).join(" · ")}
-        </span>
+        <span className="mt-1 block text-xl font-bold">{now.job.name}</span>
+        <span className="mt-0.5 block truncate text-sm opacity-90">{now.site.address}</span>
+        {(now.label || now.untilText) && <span className="mt-0.5 block text-sm opacity-90">{[now.label, now.untilText].filter(Boolean).join(" · ")}</span>}
         <span className="flex-1" />
         <span className="mt-3 inline-flex items-center gap-1 text-sm font-semibold">
           Carry on <Icon name="chevron-right" className="size-4" />
@@ -76,7 +91,28 @@ async function OnSiteNow({ ctx, look, title }: HomeWidgetProps) {
       </WidgetCard>
     );
   }
-  return <WidgetCard look={look} title={title} empty="Not on a site right now. Open a job and it shows here, so you can carry on where you left off." />;
+  const padding = look === "soft" ? "px-5" : "px-4 sm:px-6";
+  // Nothing on: no "On site now" title; the day's greeting is the heading ("Smoko?") with its message under it.
+  return (
+    <WidgetCard look={look} title={now.greeting.title} subtitle={now.greeting.message}>
+      {now.next ? (
+        <a href={now.next.href} className={cn("flex min-h-touch-lg items-center gap-3 border-t py-3 hover:bg-muted", padding)}>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-sm font-bold text-primary">
+            <Icon name="calendar" className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-semibold">
+              Next: {now.next.timeText} · {now.next.job.name}
+            </span>
+            <span className="block truncate text-sm text-muted-foreground">{[now.next.label, now.next.site.address].filter(Boolean).join(" · ")}</span>
+          </span>
+          <Icon name="chevron-right" className="size-5 shrink-0 text-muted-foreground" />
+        </a>
+      ) : (
+        <div className="pb-2" />
+      )}
+    </WidgetCard>
+  );
 }
 
 async function ActiveJobs({ ctx, look, title, size }: HomeWidgetProps) {

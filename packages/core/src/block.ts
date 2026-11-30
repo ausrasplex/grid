@@ -261,6 +261,14 @@ export interface BlockDefinition {
    */
   jobLeftovers?: () => Promise<JobLeftoversHook>;
   /**
+   * Where the person is right now, for Home's "On site now"
+   * (docs/stage-2-projects.md "On site now"): Scheduling says which of their
+   * visits is on now and what's next today; a check-in Block (Phase 7) says
+   * where they're checked in, which wins over the schedule. Asked only when
+   * the business has the block on. Lazy.
+   */
+  whereNow?: () => Promise<(ctx: RequestContext) => Promise<WhereNow>>;
+  /**
    * How Kits show on quotes and the margin to warn under (kits, Settings ›
    * Kits). Quotes asks for it when drawing a quote, so it works without
    * importing the kits Block. Asked only when the business has the block
@@ -309,6 +317,25 @@ export interface KitSettingsInfo {
   display: "PER_KIT" | "ALWAYS_LINE";
   /** Warn when a quote's margin is under this % (null: no warning). */
   marginTargetPct: number | null;
+}
+
+/** Where someone is right now, from a block's whereNow hook. */
+export interface WhereNow {
+  /** On a job right now, or null. A check-in beats the schedule. */
+  here: {
+    source: "checkin" | "schedule";
+    projectId: string;
+    buildingId: string | null;
+    levelId: string | null;
+    /** "until 12:00 pm", or null when there's no end. */
+    untilText: string | null;
+    /** The visit's label ("Rough-in"), or null. */
+    label: string | null;
+  } | null;
+  /** The next visit later today, or null. */
+  next: { projectId: string; startsAt: Date; /** "1:00 pm" */ timeText: string; label: string | null } | null;
+  /** How many visits the person has today (any time), for the greeting when nothing's on. */
+  visitsToday: number;
 }
 
 /** One kind of thing still open on a job, for Finish job's warning (jobLeftovers hook). */
