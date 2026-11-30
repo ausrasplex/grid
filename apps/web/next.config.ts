@@ -49,9 +49,9 @@ const config: NextConfig = {
       { source: "/verify/:code", destination: "/p/signatures/verify/:code" },
       // A site's pages (site, building, level) are drawn by the jobs Block
       // but shown at /sites/<site>/... (docs/navigation.md §8). /sites/new
-      // and /sites/<site>/structure and /notes stay with the Sites Block.
+      // and /sites/<site>/structure, /notes and /settings stay with the Sites Block.
       { source: "/sites/:site((?!new$)[^/]+)", destination: "/jobs/site/:site" },
-      { source: "/sites/:site((?!new$)[^/]+)/:next((?!structure$|notes$|notes/)[^/]+)/:rest*", destination: "/jobs/site/:site/:next/:rest*" },
+      { source: "/sites/:site((?!new$)[^/]+)/:next((?!structure$|notes$|notes/|settings$)[^/]+)/:rest*", destination: "/jobs/site/:site/:next/:rest*" },
     ];
   },
   // Block pages used to live under /b/<block id>/...; old links and

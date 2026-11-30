@@ -336,14 +336,27 @@ export function CardLink({ href, icon, title, description }: { href: string; ico
 }
 
 /**
- * One of the job page's quick buttons (Call, Directions, Photo, Note): an
- * icon over a short label, in a row of equal tiles under the header.
+ * The quick buttons row under a job's or site's header: always four equal
+ * slots, so a tile is the same size however many there are (a site's lone
+ * Directions is one quarter wide).
+ */
+export function QuickButtons({ children }: { children: ReactNode }) {
+  return (
+    <nav aria-label="Quick buttons" className="grid grid-cols-4 gap-2">
+      {children}
+    </nav>
+  );
+}
+
+/**
+ * One of the quick buttons (Call, Directions, Photo, Note): an icon over a
+ * short label, in the QuickButtons row.
  */
 export function QuickTile({ href, icon, label, newTab = false }: { href: string; icon: ReactNode; label: string; newTab?: boolean }) {
   return (
     <a
       href={href}
-      className="flex h-18 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-xl bg-card px-1 text-[0.8125rem] font-semibold hover:bg-muted [&_svg]:size-5.5 [&_svg]:text-primary"
+      className="flex h-18 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl bg-card px-1 text-[0.8125rem] font-semibold hover:bg-muted [&_svg]:size-5.5 [&_svg]:text-primary"
       {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
     >
       {icon}

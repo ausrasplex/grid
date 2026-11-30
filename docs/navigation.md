@@ -183,9 +183,9 @@ Every search bar (Jump to, Documents, a manufacturer page, Assets) has a **scan 
 - **Remembering where you were:** store the last location per site per user, on the server so it follows the user across devices, with an offline cache. Use it when switching sites.
 - **Pickers:** use one component, a Popover on wide screens and a Sheet on phone, with the same item list (label, meta, current check, coverage dot, warning chip). Lists longer than about 8 items get a search box.
 - **Page addresses (decided Nov 2026):** short and plain, the screen's word first, then the page. Every Block's pages live at `/<address>/...`; the address is the Block's id unless it sets `address` (the screens' word when the code word differs). Deep links and the back button behave predictably.
-  - `/sites` (Sites list), `/sites/<site>/structure`
+  - `/sites` (Sites list), `/sites/<site>/structure`, `/sites/<site>/notes[/<job>]`, `/sites/<site>/settings`
   - `/jobs/<job>`, `/jobs/<job>/area/<building>[/<level>]`, `/jobs/<job>/settings`, `/jobs/new`, `/jobs/search`
-  - `/sites/<site>[/<building>[/<level>]]` (site, building and level pages). The jobs Block draws these at `/jobs/site/...`; a rewrite in `next.config.ts` shows them at `/sites/...` (`/sites/new` and `/sites/<site>/structure` stay with the Sites Block).
+  - `/sites/<site>[/<building>[/<level>]]` (site, building and level pages). The jobs Block draws these at `/jobs/site/...`; a rewrite in `next.config.ts` shows them at `/sites/...` (`/sites/new`, `/sites/<site>/structure`, `/notes` and `/settings` stay with the Sites Block).
   - `/plans/job/<job>`, `/plans/sheet/<sheet>`, `/photos/capture`, `/quotes/<quote>`
   - `/business/store`, `/business/members` (the companies Block; screens say "business")
   - The app's own pages (`/settings`, `/scan`, `/sign-in`, `/go`, `/q`, `/verify`, `/p`, `/api`…) can't be taken by a Block: `RESERVED_ADDRESSES` in `packages/core/src/registry.ts`, checked when the app starts and by `pnpm test`.

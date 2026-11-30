@@ -5,8 +5,8 @@
 
 import { useState } from "react";
 import type { JobLeftover } from "@grid/core";
-import { CalendarDays, ListChecks } from "lucide-react";
-import { Alert, Button, FormActions, Icon, Sheet, SheetContent, api, formatBytes, useAction } from "@grid/ui";
+import { CalendarDays, Check, Copy, ListChecks } from "lucide-react";
+import { Alert, Button, FormActions, Icon, Sheet, SheetContent, api, cn, formatBytes, useAction } from "@grid/ui";
 
 export function FinishJob({
   jobId,
@@ -198,5 +198,60 @@ export function CopyLink({ codePath, label = "Copy link" }: { codePath: string; 
       <Icon name={copied ? "check" : "link"} />
       <span className="hidden sm:inline">{copied ? "Copied" : label}</span>
     </Button>
+  );
+}
+
+/**
+ * Copy some text: the phone's clipboard when it allows (https), else the
+ * older copy command (Grid opened over plain http on the local network),
+ * else show it to copy by hand. Says whether it was copied.
+ */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.setAttribute("readonly", "");
+    box.style.position = "fixed";
+    box.style.opacity = "0";
+    document.body.appendChild(box);
+    box.select();
+    const copied = document.execCommand("copy");
+    box.remove();
+    if (!copied) window.prompt("Copy this", text);
+    return copied;
+  }
+}
+
+/**
+ * The address line in a job's or site's Details: tap it to copy the address
+ * (Directions is a quick button). "Copied" shows for two seconds.
+ */
+export function CopyAddressLine({ address }: { address: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={async () => {
+          if (!(await copyText(address))) return;
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 2000);
+        }}
+        className="flex min-h-touch w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-muted"
+        aria-label={`Address: ${address}. Copy`}
+      >
+        <Icon name="pin" className="size-5 shrink-0 text-primary" />
+        <span className="min-w-0 flex-1 truncate font-medium" title={address}>
+          {address}
+        </span>
+        <span aria-live="polite" className={cn("flex shrink-0 items-center gap-1.5 text-sm", copied ? "text-primary" : "text-muted-foreground")}>
+          {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+          <span className={cn(!copied && "hidden sm:inline")}>{copied ? "Copied" : "Copy"}</span>
+        </span>
+      </button>
+    </li>
   );
 }
