@@ -9,7 +9,7 @@
 //   panel "storage.deleted"            Recently deleted documents
 //   slot "documents.sheet"             other Blocks add to the spreadsheet viewer (row sign-offs)
 
-import { rowLines } from "@grid/ui";
+import { CardLink, rowLines } from "@grid/ui";
 import { FolderOpen } from "lucide-react";
 import { can, forbidden, notFound } from "@grid/core";
 import { getStorageSettings } from "@grid/db";
@@ -100,11 +100,7 @@ export const panels: BlockPanels = {
     if (!total && !can(ctx, "documents.upload")) return null;
     return (
       <section className="overflow-hidden rounded-xl border bg-card" aria-label="Documents">
-        <a href={`/documents/job/${job.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted">
-          <FolderOpen className="size-5 text-primary" />
-          <span className="flex-1 font-semibold">Documents</span>
-          <span className="text-sm text-muted-foreground">{total ? `${total} document${total === 1 ? "" : "s"}` : "Add fit-off sheets, points lists…"}</span>
-        </a>
+        <CardLink href={`/documents/job/${job.id}`} icon={<FolderOpen className="size-5 text-primary" />} title="Documents" description={total ? `${total} document${total === 1 ? "" : "s"}` : "Add fit-off sheets, points lists…"} />
         {recent.length > 0 && (
           <ul className={rowLines}>
             {recent.map((item) => (

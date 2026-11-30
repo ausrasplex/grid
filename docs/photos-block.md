@@ -5,8 +5,8 @@ Status: **built** (phase 2b-lite, November 2026). An optional Block, on in the s
 ## What it does
 
 - **Photos and notes on a job**, filed against the area they're about: a level, a building, or the whole job. A house job has one area, so nobody is asked.
-- **Before / After tags** on photos, with filter tabs and counts on the job page.
-- **On the job page** (a `job.area` panel): "Photos & notes" for the area you're in, or the whole job. Newest first, grouped by day; runs of photos show as a grid, notes as cards between them.
+- **Before / After tags** on photos, with filter tabs and counts on the Photos & notes page.
+- **On the job page** (a `job.area` panel): a small **Photos & notes** link card like Plans and Documents (decided Nov 2026, so a long feed doesn't stretch the job page on a phone): the counts for the area you're in, and one row of the newest photos (4 on a phone, 6 on a tablet, 8 on a wide screen), the last one darkened with "+N" for the photos that don't fit. It opens the job's **Photos & notes page** (`/photos/job/<job>[/<building>[/<level>]]`), for that area or the whole job, with **Report** in the header. Newest first, grouped by day; runs of photos show as a grid, notes as cards between them.
 - **Viewer:** full screen, swipe or arrow keys, caption, tag, area, who and when; download the full-size photo; edit or delete your own (Foreman and Owner can change anyone's).
 - **Photo report** (`/photos/report/<job>`): Before, After and Other photos with captions and dates, for the customer or the CES. Print, or save as PDF from the print dialog. Prints without the app's menus.
 - **Finished jobs are read-only** until reopened.
@@ -15,7 +15,7 @@ Status: **built** (phase 2b-lite, November 2026). An optional Block, on in the s
 
 - **Centre button:** for a sole trader with this Block on, the centre button is **Take a photo** (`docs/navigation.md` §5a). It opens a big **Open camera** button, or **Choose from your photos**.
 - **Which job:** the job you're on now, or the one you used last. There's a one-tap change of job, then the area, Before/After and an optional caption. The same caption goes on every photo in a batch.
-- **From a job page:** **Add photos** lets the phone offer camera or library, and files them against the area you're looking at.
+- **From a job's Photos & notes page:** **Add photos** lets the phone offer camera or library, and files them against the area you're looking at.
 
 ## Without signal
 

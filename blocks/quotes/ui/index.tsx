@@ -10,13 +10,13 @@
 //   /quotes/terms           Settings › Terms & conditions (T&C PDFs)
 //   /q/<token>                the customer's page (public; rewrites to /p/quotes/q/<token>)
 //   slots this page offers: "quote.takeoff" (Markups' Take-off), "quote.add" (Kits' Add a Kit)
-//   panel "job.area"          "Quote Q-1001 · $4,180" link on the job it became
+//   panel "job.money"         "Quote Q-1001 · $4,180" link on the job it became (or Attach a quote PDF)
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { app, can } from "@grid/core";
 import { AttentionRow, Badge, HomeTile, Icon, List, Section, buttonVariants, cn, NumberWidget, type BlockHomeWidgets, type BlockPages, type BlockPanels, type PublicPages, type QuoteTakeoffPanelProps } from "@grid/ui";
-import { getProject, type JobAreaPanelProps, type PlaceStartPanelProps } from "@grid/block-projects";
+import { getProject, type JobMoneyPanelProps, type PlaceStartPanelProps } from "@grid/block-projects";
 import { getSite } from "@grid/block-sites";
 import type { PlaceSite } from "@grid/block-sites/components";
 import { getClient, type ClientPagePanelProps } from "@grid/block-clients";
@@ -199,8 +199,8 @@ export const panels: BlockPanels = {
     );
   },
   // On the job page: the quote it came from (shown once, not per area).
-  "job.area": async (props) => {
-    const { ctx, job } = props as typeof props & JobAreaPanelProps;
+  "job.money": async (props) => {
+    const { ctx, job } = props as typeof props & JobMoneyPanelProps;
     if (!can(ctx, "quotes.view")) return null;
     const quote = await quoteForJob(ctx, job.id);
     // No quote yet: one made outside Grid can be attached.

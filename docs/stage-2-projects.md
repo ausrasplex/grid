@@ -216,7 +216,7 @@ Why: on a home server the disk is finite. The owner needs to see what each job u
   - Plans: sheets, revisions, the uploaded PDFs and images (a PDF shared by several sheets is counted once), and tiles.
   - Documents: the job's own documents and their versions, and page pictures and spreadsheet data. Library documents pinned to a job aren't counted: they belong to the library.
 - **Measuring copies:** plan tiles and document pages live in the cache folder, so their size isn't in the database. Each render now records its size (`cacheBytes` on `PlanVersion` and `DocumentVersion`). Renders from before this have none: a nightly job in each Block (`plans.measure`, `documents.measure`, 3:30 am) measures those once. Until then the card says "not measured yet".
-- **Where it shows:** a **Storage** section on the job page (side column), for people with `projects.complete` (they finish, reopen and archive jobs). It shows each line, the total and the copies.
+- **Where it shows:** a **Storage** section in the job's **Settings** (`/jobs/<job>/settings`, moved off the job page Nov 2026), for people with `projects.complete` (they finish, reopen and archive jobs). It shows each line, the total and the copies. The Settings button shows for them even without `projects.edit`; the details form then stays hidden.
 
 **The Jobs table** (`/jobs`, menu **Jobs** under More)
 - Every job of the business, one row each: job number, name, client, address, status (Active, Finished, Archived), started, and the counts from the Blocks (photos, plan sheets, documents). For people with `projects.complete` it also shows the size.
@@ -240,7 +240,7 @@ Why: on a home server the disk is finite. The owner needs to see what each job u
   - Recently deleted, and copies not measured yet.
 - **Measuring:** `folderBytes()` in `@grid/db` measures a cache folder, and each render records its `cacheBytes`. `plans.measure` and `documents.measure` run at 3:30 and 3:35 am.
 - **Where it shows:**
-  - the job page's **Storage** section;
+  - the **Storage** section in the job's Settings;
   - the **Jobs** table at `/jobs` (More menu). Sites stays highlighted there too, because job pages are under /jobs. The Archived tab shows once a job is archived.
   - The API is `GET /api/projects/table` and `GET /api/projects/<id>/storage`.
 - **Archive job / Restore job** are on a finished job's page:
@@ -299,11 +299,22 @@ A quote that needs plans (for a take-off) before the work is won gets a job to h
 5. Site and project QR access requests (§1f, §3).
 6. Managed-site ownership: editors, structure proposals, claims, duplicate checks.
 
+### Job page layout (decided Nov 2026, phone first)
+
+The job page is a short overview; anything long opens its own page.
+
+- **Link cards:** the Checklist (in `job.top`), Plans, Photos & notes, Documents, Handover and Site notes are small matching cards (`CardLink`) that open their own page. Photos & notes shows its counts and one row of the newest photos; the full feed is at `/photos/job/<job>` (see `docs/photos-block.md`).
+- **Order on a phone:** status banners, Details, then `job.top` (Checklist, Assets on site, Invoices, Visits), the work area chips, the link cards, then `job.money` (the quote, or Attach a quote PDF), then Site notes and Finish job (Details is at the top, see below). Panels in one slot keep Block order (`apps/web/src/blocks.tsx`).
+- **Site notes** on the job page is a small card with just the count ("4 notes", or "Add notes" for people who can edit them). It opens the site's notes page, `/sites/<site>/notes/<job>`, with search, add, change and reorder; its back link returns to that job. The Site page keeps the full list (decided Nov 2026).
+- **Storage** lives in the job's Settings, under the details form: it's admin, not day-to-day.
+- **Details** is one line each with an icon in place of a label: the address, the client (to their page), Started, and Covers on bigger sites. The job number isn't repeated (it's under the title). Tapping the address opens Google Maps with it filled in (`https://www.google.com/maps/search/?api=1&query=…`, a new tab so the installed app stays put; the Maps app takes it on a phone). Phones and tablets show it at the top, under the status banners, for when you pull up to the job; wide screens keep it in the side column.
+- Still to decide: the order inside `job.top`.
+
 ### Job checklist (decided and built Nov 2026)
 
 A to-do list on each job, ticked off as the work gets done. Its own optional Block, `checklists` (Checklist in the Store), on for every business by default (the preset, and the migration for businesses that already existed).
 
-- **Where:** the top of the job page, above the work areas: it's for the whole job, not one level. Blocks put things there through the **`job.top`** panel slot (props `JobTopPanelProps` from `@grid/block-projects`). Not on a quote's job (Quoting / Not won).
+- **Where:** a small **Checklist** card at the top of the job page, above the work areas, showing how far along it is ("2 of 5 done", or "Add the first item"); it's for the whole job, not one level. The list itself is on its own page, `/checklists/job/<job>` (decided Nov 2026, so a long list doesn't stretch the job page), with a back link to the job. Blocks put things at the top through the **`job.top`** panel slot (props `JobTopPanelProps` from `@grid/block-projects`). Not on a quote's job (Quoting / Not won).
 - **Ticking:** tap the item. It records **who and when** ("Sam Lee · Today, 2:14 pm"; the name is kept with the tick, in case they leave the team) and goes to the bottom under **Done (n)**, folded away while there's still something to do. Tapping a done one puts it back. Two people ticking at once keeps the first tick.
 - **Who can do what** (two permissions, so roles can split them):
   - `checklists.items.tick`, **Tick checklist items**: Owner, Foreman, Employee and Viewer, i.e. anyone who can see the job.

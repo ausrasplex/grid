@@ -1,19 +1,45 @@
 // Photos pages and the panel it puts on job pages.
 //   /photos/capture            the centre button's "Take a photo"
+//   /photos/job/<job>[/<b>/<l>] a job's photos and notes (the full feed)
 //   /photos/report/<job>       printable before/after report
-//   panel "job.area"             Photos & notes on a job page
+//   panel "job.area"             the Photos & notes card on a job page
 //   panel "plans.viewer"         photo pins on a plan sheet (4b)
 
-import { can, notFound } from "@grid/core";
+import { can, forbidden, notFound } from "@grid/core";
 import { db, getStorageSettings } from "@grid/db";
-import { type BlockPages, type BlockPanels, type PlanViewerPanelProps } from "@grid/ui";
+import { CardLink, Icon, PageHeader, buttonVariants, cn, type BlockPages, type BlockPanels, type PlanViewerPanelProps } from "@grid/ui";
+import { ArrowLeft, Camera } from "lucide-react";
 import { getProject, myActiveJobs, onSiteNow, type JobAreaPanelProps } from "@grid/block-projects";
-import { feed, listDeleted, pinsForSheet, type PhotoItem } from "../service";
+import { feed, feedSummary, listDeleted, pinsForSheet, type PhotoItem } from "../service";
 import { DeletedList, type DeletedRowJson } from "./DeletedList";
 import { Capture } from "./Capture";
 import { JobFeed, type Feed } from "./JobFeed";
 import { PhotoPins, type PinJson } from "./PhotoPins";
 import { Report } from "./Report";
+import { areaLabel } from "./areas";
+
+/**
+ * "+N" over the last photo in the card's row, for the photos that don't fit:
+ * the 4th on a phone, the 6th on a tablet, the 8th on a wide screen.
+ */
+function MorePhotos({ index, total }: { index: number; total: number }) {
+  const lastOnScreen = [
+    { shown: 4, className: "flex sm:hidden" },
+    { shown: 6, className: "hidden sm:flex xl:hidden" },
+    { shown: 8, className: "hidden xl:flex" },
+  ].find((screen) => screen.shown === index + 1);
+  if (!lastOnScreen || total <= lastOnScreen.shown) return null;
+  const more = total - lastOnScreen.shown;
+  return (
+    <span className={cn("absolute inset-0 items-center justify-center bg-black/60 text-lg font-semibold text-white", lastOnScreen.className)} aria-label={`${more} more photo${more === 1 ? "" : "s"}`}>
+      +{more}
+    </span>
+  );
+}
+
+/** The job's Photos & notes page, for the area you're in (or the whole job). */
+const jobPhotosHref = (jobId: string, area: { buildingId: string; levelId: string | null } | null) =>
+  `/photos/job/${jobId}${area ? `/${area.buildingId}${area.levelId ? `/${area.levelId}` : ""}` : ""}`;
 
 /** Dates → strings, the way they reach a client component anyway. */
 const json = <T,>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
@@ -27,6 +53,43 @@ export const pages: BlockPages = {
     const options = jobs.map((job) => ({ id: job.id, name: job.name, meta: job.siteName }));
     if (!options.some((option) => option.id === job.id)) options.unshift({ id: job.id, name: job.name, meta: job.siteName });
     return <Capture job={{ id: job.id, name: job.name, meta: job.siteName }} areas={job.areas} lastArea={job.lastArea} jobs={options} />;
+  },
+
+  // A job's photos and notes: /photos/job/<job>[/<building>[/<level>]].
+  job: async ({ ctx, params: [jobId, buildingId, levelId] }) => {
+    if (!jobId) throw notFound();
+    if (!can(ctx, "photos.view")) throw forbidden("You don't have permission to see photos.");
+    const job = await getProject(ctx, jobId);
+    const area = buildingId ? (job.areas.find((entry) => entry.buildingId === buildingId && (entry.levelId ?? null) === (levelId ?? null)) ?? null) : null;
+    const initial = await feed(ctx, job.id, area ? { buildingId: area.buildingId, levelId: area.levelId } : {});
+    const backHref = area ? `/jobs/${job.id}/area/${area.buildingId}${area.levelId ? `/${area.levelId}` : ""}` : `/jobs/${job.id}`;
+    return (
+      <>
+        <PageHeader
+          title="Photos & notes"
+          meta={
+            <a href={backHref} className="inline-flex items-center gap-1 hover:underline">
+              <ArrowLeft className="size-3.5" /> {job.name}
+            </a>
+          }
+          actions={
+            <a href={`/photos/report/${job.id}`} aria-label="Report" title="Report" className={cn(buttonVariants({ variant: "outline" }), "size-touch px-0 sm:w-auto sm:px-4")}>
+              <Icon name="file" />
+              <span className="hidden sm:inline">Report</span>
+            </a>
+          }
+        />
+        <JobFeed
+          job={{ id: job.id, name: job.name, status: job.status }}
+          areas={job.areas}
+          area={area}
+          initial={json<Feed>(initial)}
+          canAdd={can(ctx, "photos.add")}
+          canManage={can(ctx, "photos.manage")}
+          userId={ctx.userId}
+        />
+      </>
+    );
   },
 
   report: async ({ ctx, params: [jobId] }) => {
@@ -60,20 +123,37 @@ export const panels: BlockPanels = {
     return <DeletedList initial={json<DeletedRowJson[]>(rows)} days={settings.deletedDays} />;
   },
 
+  // The job page's Photos & notes card: counts and the newest few photos,
+  // opening the full feed on its own page so a long feed doesn't stretch the job.
   "job.area": async (props) => {
     const { ctx, job, area, areas } = props as typeof props & JobAreaPanelProps;
     if (!can(ctx, "photos.view")) return null;
-    const initial = await feed(ctx, job.id, area ? { buildingId: area.buildingId, levelId: area.levelId } : {});
+    const summary = await feedSummary(ctx, job.id, { ...(area ? { buildingId: area.buildingId, levelId: area.levelId } : {}), latest: 8 });
+    const canAdd = can(ctx, "photos.add") && job.status === "ACTIVE";
+    if (!summary.photos && !summary.notes && !canAdd) return null;
+    const counts = [
+      summary.photos ? `${summary.photos} photo${summary.photos === 1 ? "" : "s"}` : null,
+      summary.notes ? `${summary.notes} note${summary.notes === 1 ? "" : "s"}` : null,
+    ].filter(Boolean).join(" · ");
+    const areaName = area && areas.length > 1 ? areaLabel(areas, area.buildingId, area.levelId) : null;
     return (
-      <JobFeed
-        job={job}
-        areas={areas}
-        area={area}
-        initial={json<Feed>(initial)}
-        canAdd={can(ctx, "photos.add")}
-        canManage={can(ctx, "photos.manage")}
-        userId={ctx.userId}
-      />
+      <section className="overflow-hidden rounded-xl border bg-card" aria-label="Photos and notes">
+        <CardLink href={jobPhotosHref(job.id, area)} icon={<Camera className="size-5 text-primary" />} title="Photos & notes" description={counts || "Add photos"} />
+        {summary.latest.length > 0 && (
+          // One row only, whatever the width: 4 on a phone, 6 on a tablet, 8 on a wide screen.
+          <a href={jobPhotosHref(job.id, area)} className="grid grid-cols-4 gap-1 px-4 pb-3 sm:grid-cols-6 xl:grid-cols-8" aria-label="Open photos and notes">
+            {summary.latest.map((photo, index) => (
+              <span key={photo.id} className={cn("relative aspect-square overflow-hidden rounded-md bg-muted", index >= 4 && "hidden sm:block", index >= 6 && "sm:hidden xl:block")}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/files/${photo.fileId}?v=thumb`} alt="" loading="lazy" className="size-full object-cover" />
+                {/* The last photo in the row says how many more there are: "+5". */}
+                <MorePhotos index={index} total={summary.photos} />
+              </span>
+            ))}
+          </a>
+        )}
+        {areaName && <p className="border-t px-4 py-2 text-xs text-muted-foreground">On {areaName}</p>}
+      </section>
     );
   },
 };

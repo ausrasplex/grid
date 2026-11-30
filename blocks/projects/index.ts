@@ -32,6 +32,12 @@ export interface JobTopPanelProps {
   job: { id: string; name: string; status: string; archived: boolean };
 }
 
+/**
+ * What a block's "job.money" panel receives: the same as "job.top". It shows
+ * after the job's link cards (the quote, or Attach a quote PDF).
+ */
+export type JobMoneyPanelProps = JobTopPanelProps;
+
 /** What a block's "job.area" panel receives (photos, plans… on a job page). */
 export interface JobAreaPanelProps {
   job: { id: string; name: string; status: "ACTIVE" | "COMPLETED" | "QUOTING" | "NOT_WON"; siteId: string };

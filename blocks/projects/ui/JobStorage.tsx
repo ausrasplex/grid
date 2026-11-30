@@ -1,6 +1,6 @@
 "use client";
 
-// The job page's Storage section: what each Block keeps on disk for this
+// The Storage section in Job settings: what each Block keeps on disk for this
 // job. Originals can't be made again; viewing copies (thumbnails, plan
 // tiles, page pictures) can. docs/stage-2-projects.md "Job storage".
 

@@ -11,7 +11,9 @@
 
 import { redirect } from "next/navigation";
 import { can, notFound, type RequestContext } from "@grid/core";
-import { Alert, Badge, Icon, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
+import { ArrowLeft } from "lucide-react";
+import type { ReactNode } from "react";
+import { Alert, Badge, CardLink, Icon, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
 import { SiteDetails, SiteNotes } from "@grid/block-sites/components";
 import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/block-clients";
 import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
@@ -283,13 +285,25 @@ async function JobPage({
   const metaText = [job.jobNumber ?? job.quoteNumber, job.clientName, job.archivedAt ? "Archived" : job.status === "COMPLETED" ? "Finished" : job.status === "QUOTING" ? "Quoting" : job.status === "NOT_WON" ? "Not won" : null].filter(Boolean).join(" · ");
   const secondStatus = (await secondStatuses(ctx, [{ id: job.id, status: job.status, archivedAt: job.archivedAt }]))[job.id] ?? null;
   const topPanels = await panels("job.top", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
-  // Photos, notes (and later plans) for the area you're in, from whichever Blocks are on.
+  // Link cards for the area you're in (Plans, Photos & notes, Documents, Handover), from whichever Blocks are on.
   const areaPanels = await panels("job.area", {
     job: { id: job.id, name: job.name, status: job.status, siteId: site.id },
     area: currentArea ?? null,
     areas,
     singleArea: areas.length <= 1,
   });
+  // Money for the whole job (the quote, or Attach a quote PDF), after the link cards.
+  const moneyPanels = await panels("job.money", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
+
+  // Address (opens Maps), client, started and what it covers. The job number is already under the title.
+  const details = (
+    <JobDetails
+      address={site.address}
+      client={job.clientName ? { name: job.clientName, href: job.clientId && can(ctx, "clients.view") ? `/clients/${job.clientId}` : undefined } : null}
+      started={date(job.startedAt)}
+      covers={plain ? null : coversText(job.covers, site)}
+    />
+  );
 
   return (
     <>
@@ -317,7 +331,8 @@ async function JobPage({
         actions={
           <>
             <CopyLink codePath={`/projects/${job.id}/code`} />
-            {canEdit && <ActionLink href={`/jobs/${job.id}/settings`} icon="settings" label="Settings" />}
+            {/* Job settings: the details form (editors) and Storage (people who finish jobs). */}
+            {(canEdit || storage) && <ActionLink href={`/jobs/${job.id}/settings`} icon="settings" label="Settings" />}
           </>
         }
       />
@@ -335,6 +350,9 @@ async function JobPage({
           job.status === "COMPLETED" &&
           job.completedAt && <Alert>Finished on {date(job.completedAt)}. It's listed under earlier jobs at {site.name}; reopen it to carry on.</Alert>
         )}
+
+        {/* Phones and tablets: the address and client first, for when you pull up to the job. */}
+        <div className="xl:hidden">{details}</div>
 
         {topPanels}
 
@@ -374,22 +392,25 @@ async function JobPage({
             </p>
           </Section>
         )}
+
+        {moneyPanels}
       </Stack>
 
       <Stack>
-        <Section title="Details" flush>
-          <dl className={rowLines}>
-            <Detail label="Address" value={site.address} href={siteHref(site.id)} />
-            {job.clientName && <Detail label="Client" value={job.clientName} href={job.clientId && can(ctx, "clients.view") ? `/clients/${job.clientId}` : undefined} />}
-            {job.jobNumber && <Detail label="Job number" value={job.jobNumber} />}
-            <Detail label="Started" value={date(job.startedAt)} />
-            {!plain && <Detail label="Covers" value={coversText(job.covers, site)} />}
-          </dl>
-        </Section>
+        {/* Wide screens: Details in the side column. (Phones and tablets have it at the top.) */}
+        <div className="hidden xl:block">{details}</div>
 
-        <SiteNotes siteId={site.id} initial={site.notes} canEdit={can(ctx, "sites.notes.edit")} />
-
-        {storage && <JobStorage storage={storage} />}
+        {/* The site's notes are shared by every job there: a small card here, the full list on their own page (and the Site page). */}
+        {(site.notes.length > 0 || can(ctx, "sites.notes.edit")) && (
+          <section className="overflow-hidden rounded-xl border bg-card" aria-label="Site notes">
+            <CardLink
+              href={`/sites/${site.id}/notes/${job.id}`}
+              icon={<Icon name="note" className="size-5 text-primary" />}
+              title="Site notes"
+              description={site.notes.length ? `${site.notes.length} note${site.notes.length === 1 ? "" : "s"}` : "Add notes"}
+            />
+          </section>
+        )}
 
         {canFinish && (
           <FinishJob jobId={job.id} status={job.status as "ACTIVE" | "COMPLETED"} archived={!!job.archivedAt} archiveBytes={storage?.totals.archiveBytes ?? 0} siteName={site.name} lastActiveHere={finishLeavesSiteEmpty} />
@@ -405,12 +426,60 @@ async function JobPage({
   );
 }
 
-function Detail({ label, value, href }: { label: string; value: string; href?: string }) {
+/** Google Maps with the address filled in: opens the Maps app on a phone, the website on a computer. */
+const mapsHref = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+
+/**
+ * The job's Details card: one line each with an icon in place of a label
+ * (docs/stage-2-projects.md "Job page layout").
+ */
+function JobDetails({ address, client, started, covers }: { address: string; client: { name: string; href?: string } | null; started: string; covers: string | null }) {
   return (
-    <div className="flex flex-col gap-1 px-4 py-3.5 sm:flex-row sm:gap-6 sm:px-5">
-      <dt className="shrink-0 text-sm text-muted-foreground sm:w-36">{label}</dt>
-      <dd className="min-w-0 font-medium">{href ? <a href={href} className="underline-offset-4 hover:underline">{value}</a> : value}</dd>
-    </div>
+    <section className="overflow-hidden rounded-xl border bg-card" aria-label="Details">
+      <ul className={rowLines}>
+        {/* A new tab, so the installed app stays where it was. */}
+        <DetailLine icon="pin" label="Address" href={mapsHref(address)} newTab hint="Open in Maps">
+          {address}
+        </DetailLine>
+        {client && (
+          <DetailLine icon="user" label="Client" href={client.href}>
+            {client.name}
+          </DetailLine>
+        )}
+        <DetailLine icon="calendar" label="Started">
+          Started {started}
+        </DetailLine>
+        {covers && (
+          <DetailLine icon="layers" label="Covers">
+            {covers}
+          </DetailLine>
+        )}
+      </ul>
+    </section>
+  );
+}
+
+function DetailLine({ icon, label, href, newTab, hint, children }: { icon: string; label: string; href?: string; newTab?: boolean; hint?: string; children: ReactNode }) {
+  const inside = (
+    <>
+      <Icon name={icon} className="size-5 shrink-0 text-primary" />
+      <span className="sr-only">{label}: </span>
+      <span className="min-w-0 flex-1 font-medium">{children}</span>
+      {hint && <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">{hint}</span>}
+      {href && <Icon name="chevron-right" className="size-4 shrink-0 text-muted-foreground" />}
+    </>
+  );
+  const lineClass = "flex min-h-touch items-center gap-3 px-4 py-2.5";
+  return (
+    <li>
+      {href ? (
+        <a href={href} className={cn(lineClass, "hover:bg-muted")} {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+          {inside}
+        </a>
+      ) : (
+        <div className={lineClass}>{inside}</div>
+      )}
+    </li>
   );
 }
 
@@ -452,30 +521,50 @@ export const pages: BlockPages = {
     }
     if (sub === "settings") {
       const job = await getProject(ctx, jobId);
+      const canEdit = job.isHost && can(ctx, "projects.edit");
+      // Storage: what each Block keeps on disk for this job (docs/stage-2-projects.md "Job storage").
+      const seesStorage = can(ctx, "projects.complete");
+      if (!canEdit && !seesStorage) return <Alert variant="error">You don't have permission to change this job.</Alert>;
       const seesClients = can(ctx, "clients.view");
-      const [client, sources] = await Promise.all([
-        job.clientId && seesClients ? getClient(ctx, job.clientId) : null,
-        seesClients ? listLeadSources(ctx, true) : null,
+      const [client, sources, storage] = await Promise.all([
+        canEdit && job.clientId && seesClients ? getClient(ctx, job.clientId) : null,
+        canEdit && seesClients ? listLeadSources(ctx, true) : null,
+        seesStorage ? jobStorage(ctx, job.id) : null,
       ]);
       return (
-        <JobSettings
-          job={{
-            id: job.id,
-            name: job.name,
-            client: job.clientId ? (client ?? { id: job.clientId, name: job.clientName ?? "Client" }) : null,
-            leadSourceId: job.leadSourceId,
-            jobNumber: job.jobNumber,
-            covers: job.covers,
-          }}
-          site={job.site}
-          clients={clientAccess(ctx)}
-          leadSources={
-            sources && {
-              options: sources.filter((source) => !source.hidden || source.id === job.leadSourceId).map((source) => ({ id: source.id, name: source.name })),
-              clientSource: client?.leadSource?.name ?? null,
+        <>
+          <PageHeader
+            title="Job settings"
+            meta={
+              <a href={`/jobs/${job.id}`} className="inline-flex items-center gap-1 hover:underline">
+                <ArrowLeft className="size-3.5" /> {job.name}
+              </a>
             }
-          }
-        />
+          />
+          <Stack>
+            {canEdit && (
+              <JobSettings
+                job={{
+                  id: job.id,
+                  name: job.name,
+                  client: job.clientId ? (client ?? { id: job.clientId, name: job.clientName ?? "Client" }) : null,
+                  leadSourceId: job.leadSourceId,
+                  jobNumber: job.jobNumber,
+                  covers: job.covers,
+                }}
+                site={job.site}
+                clients={clientAccess(ctx)}
+                leadSources={
+                  sources && {
+                    options: sources.filter((source) => !source.hidden || source.id === job.leadSourceId).map((source) => ({ id: source.id, name: source.name })),
+                    clientSource: client?.leadSource?.name ?? null,
+                  }
+                }
+              />
+            )}
+            {storage && <JobStorage storage={storage} />}
+          </Stack>
+        </>
       );
     }
     if (sub === "area" && buildingId) return <JobPage ctx={ctx} jobId={jobId} want={{ buildingId, levelId: levelId ?? null }} panels={panels} />;

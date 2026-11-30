@@ -82,6 +82,31 @@ export interface NoteItem {
 export type FeedItem = PhotoItem | NoteItem;
 
 /**
+ * What the job page's Photos & notes card shows: how many photos and notes,
+ * and the newest few photos as a strip. Same area rules as feed().
+ */
+export async function feedSummary(
+  ctx: RequestContext,
+  projectId: string,
+  options: { buildingId?: string | null; levelId?: string | null; latest?: number } = {},
+): Promise<{ photos: number; notes: number; latest: { id: string; fileId: string }[] }> {
+  const companyId = requireCompany(ctx);
+  if (!(await canSeeJob(ctx, projectId))) throw notFound("Job not found");
+  const where = {
+    projectId,
+    deletedAt: null,
+    ...visibleTo(companyId),
+    ...(options.levelId ? { levelId: options.levelId } : options.buildingId ? { buildingId: options.buildingId } : {}),
+  };
+  const [photos, notes, latest] = await Promise.all([
+    db.jobPhoto.count({ where }),
+    db.jobNote.count({ where }),
+    db.jobPhoto.findMany({ where, orderBy: { takenAt: "desc" }, take: options.latest ?? 4, select: { id: true, fileId: true } }),
+  ]);
+  return { photos, notes, latest };
+}
+
+/**
  * Photos and notes on a job, newest first. With a level: just that level.
  * With a building only: everything in that building. Neither: the whole job.
  */

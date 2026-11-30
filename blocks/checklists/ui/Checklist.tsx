@@ -30,6 +30,7 @@ export function Checklist({
   canTick,
   canManage,
   archived,
+  showTitle = true,
 }: {
   jobId: string;
   initial: ChecklistItemJson[];
@@ -37,6 +38,8 @@ export function Checklist({
   canManage: boolean;
   /** An archived job's list is kept as it was. */
   archived: boolean;
+  /** Off on the Checklist page, where the page header has the title. */
+  showTitle?: boolean;
 }) {
   const [items, setItems] = useState(initial);
   const [adding, setAdding] = useState("");
@@ -84,23 +87,26 @@ export function Checklist({
 
   const count = items.length ? `${done.length} of ${items.length} done` : undefined;
 
+  const editButton =
+    mayManage && items.length > 0 ? (
+      <Button type="button" variant="ghost" className="text-primary" onClick={() => setEditing(!editing)}>
+        {editing ? "Done" : (
+          <>
+            <Pencil /> Edit
+          </>
+        )}
+      </Button>
+    ) : undefined;
+
   return (
-    <Section
-      title="Checklist"
-      description={count}
-      actions={
-        mayManage && items.length > 0 ? (
-          <Button type="button" variant="ghost" className="text-primary" onClick={() => setEditing(!editing)}>
-            {editing ? "Done" : (
-              <>
-                <Pencil /> Edit
-              </>
-            )}
-          </Button>
-        ) : undefined
-      }
-      flush
-    >
+    <Section title={showTitle ? "Checklist" : undefined} description={showTitle ? count : undefined} actions={showTitle ? editButton : undefined} flush>
+      {/* On the Checklist page (no title): how far along it is, and Edit, in one row. */}
+      {!showTitle && (count || editButton) && (
+        <div className="flex min-h-touch items-center justify-between gap-3 px-4 pt-3 sm:px-6">
+          <span className="text-sm text-muted-foreground">{count}</span>
+          {editButton}
+        </div>
+      )}
       {items.length > 0 && (
         <ul className={rowLines}>
           {todo.map(row)}
