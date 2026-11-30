@@ -27,8 +27,9 @@ export function PageHeader({
   title: string;
   /**
    * A status chip on its own line between the title and the meta line (a job's
-   * "Active • Scheduled"). With one, the three lines have equal gaps and the
-   * buttons sit level with the middle of them.
+   * "Active • Scheduled"). With one, the title stays on one line ("…" when too
+   * long), the three lines have equal gaps and the buttons sit level with the
+   * middle of them.
    */
   status?: ReactNode;
   meta?: ReactNode;
@@ -38,7 +39,16 @@ export function PageHeader({
   return (
     <header className={cn("mb-4 flex justify-between gap-3 sm:mb-6", status ? "items-center" : "items-start")}>
       <div className={cn("min-w-0", status && "flex flex-col items-start gap-2")}>
-        <h1 className="text-2xl font-bold leading-tight tracking-tight break-words sm:text-3xl soft:text-[1.625rem] soft:tracking-[-0.02em] soft:sm:text-[1.625rem]">{title}</h1>
+        {/* With a status chip (the job page) the title stays on one line, ending in "…" when it's too long. */}
+        <h1
+          title={status ? title : undefined}
+          className={cn(
+            "text-2xl font-bold leading-tight tracking-tight sm:text-3xl soft:text-[1.625rem] soft:tracking-[-0.02em] soft:sm:text-[1.625rem]",
+            status ? "max-w-full truncate" : "break-words",
+          )}
+        >
+          {title}
+        </h1>
         {status}
         {meta && <p className={cn("text-xs font-medium text-muted-foreground", !status && "mt-0.5")}>{meta}</p>}
         {subtitle && <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">{subtitle}</p>}
