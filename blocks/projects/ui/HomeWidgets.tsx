@@ -27,7 +27,9 @@ async function Overview({ ctx, look, title, widgetKeysOnHome }: HomeWidgetProps)
       Next: {now.next.timeText} · {now.next.job.name} <Icon name="chevron-right" className="size-4" />
     </a>
   ) : (
-    <p className="mt-3 text-sm opacity-80">{now.greeting}</p>
+    <p className="mt-3 text-sm opacity-80">
+      <span className="font-semibold">{now.greeting.title}</span> {now.greeting.message}
+    </p>
   );
   if (look === "soft") {
     return (
@@ -90,9 +92,9 @@ async function OnSiteNow({ ctx, look, title }: HomeWidgetProps) {
     );
   }
   const padding = look === "soft" ? "px-5" : "px-4 sm:px-6";
-  // Nothing on: no "On site now" title, the day's greeting is the heading instead.
+  // Nothing on: no "On site now" title; the day's greeting is the heading ("Smoko?") with its message under it.
   return (
-    <WidgetCard look={look} title={now.greeting}>
+    <WidgetCard look={look} title={now.greeting.title} subtitle={now.greeting.message}>
       {now.next ? (
         <a href={now.next.href} className={cn("flex min-h-touch-lg items-center gap-3 border-t py-3 hover:bg-muted", padding)}>
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-sm font-bold text-primary">

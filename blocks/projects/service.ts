@@ -522,27 +522,46 @@ export async function myActiveJobs(ctx: RequestContext, limit = 8): Promise<JobS
 }
 
 /** Home's "On site now": where you last were, if it's still an active job or site. */
-/** A short line for Home when no visit is on: one per day for each situation (decided Dec 2026). */
-const GREETINGS = {
+/**
+ * Home's card when no visit is on: a short title and a message under it, one
+ * per day for each situation (decided Dec 2026).
+ */
+const GREETINGS: Record<"quiet" | "gap" | "done", readonly Greeting[]> = {
   // Nothing booked today.
   quiet: [
-    "Nothing booked today. Feels like a paperwork day.",
-    "No visits today. Good day to catch up on quotes.",
-    "Clear schedule today. Maybe give the van a tidy?",
-    "Nothing on the books today. Invoices won't send themselves.",
-    "A quiet one today. Tools charged?",
+    { title: "Paperwork day?", message: "Nothing booked today." },
+    { title: "Quote catch-up", message: "No visits on today. A good time to send a few out." },
+    { title: "Van tidy?", message: "Clear schedule today." },
+    { title: "Invoice day?", message: "Nothing on the books. They won't send themselves." },
+    { title: "Quiet one", message: "No visits today. Tools charged?" },
   ],
   // A visit later today, none on right now.
-  gap: ["Nothing on right now.", "A gap in the day. Smoko?", "Between visits. Cuppa time?", "Nothing on just now. Catch your breath."],
+  gap: [
+    { title: "Smoko?", message: "Got a gap in the day!" },
+    { title: "Cuppa time", message: "Nothing on between visits." },
+    { title: "Catch your breath", message: "Nothing on just now." },
+    { title: "Bit of a breather", message: "Your next visit's later today." },
+  ],
   // Today's visits are all behind you.
-  done: ["That's today's visits done. Nice work.", "All today's visits are behind you.", "Day's visits done. Paperwork, then knock off?"],
-} as const;
+  done: [
+    { title: "Nice work", message: "That's today's visits done." },
+    { title: "Day's done", message: "All today's visits are behind you." },
+    { title: "Knock-off soon?", message: "Visits done. Just the paperwork left." },
+  ],
+};
 
-function greetingFor(situation: keyof typeof GREETINGS, now = new Date()): string {
-  const lines = GREETINGS[situation];
-  // The same line all day, a different one tomorrow.
+export interface Greeting {
+  /** "Smoko?" */
+  title: string;
+  /** "Got a gap in the day!" */
+  message: string;
+}
+
+function greetingFor(situation: keyof typeof GREETINGS, now = new Date()): Greeting {
+  const greetings = GREETINGS[situation];
+  // The same one all day, a different one tomorrow.
   const dayNumber = Math.floor(now.getTime() / 86_400_000);
-  return lines[dayNumber % lines.length]!;
+  return greetings[dayNumber % greetings.length]!;
 }
 
 export type OnSiteNow =
@@ -559,7 +578,7 @@ export type OnSiteNow =
     }
   | {
       state: "free";
-      greeting: string;
+      greeting: Greeting;
       next: { job: { id: string; name: string }; site: { id: string; name: string; address: string }; timeText: string; label: string | null; href: string } | null;
     };
 
