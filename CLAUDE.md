@@ -32,7 +32,7 @@ Read the relevant doc before building. They are agreed designs, not suggestions.
 | `docs/home-widgets.md` | Home's widgets: who sees what, the built-in Home, how a Block offers a widget, the `home` Block, what's still to build |
 | `docs/kits-block.md` | Kits: saved bundles of quote lines, Add a Kit, one line or itemised on the PDF, custom labour rates, line/Kit/quote markups |
 | `docs/worker-assets-block.md` | My Assets: a worker's own tools (tied to the person, not a business), parts, works with, lent to, service switch, price tracking, QR tags with the public "This belongs to…" page |
-| `docs/business-email.md` | One server, many businesses: who each email is from (`{ companyId }` or `"server"`), "via Grid" fallback, `appUrl`/`publicUrl`, business email servers and web addresses (parts 2–4) |
+| `docs/business-email.md` | One server, many businesses: who each email is from (`{ companyId }` or `"server"`), "via Grid" fallback, `appUrl`/`publicUrl`, the `sending` Block (Settings › Business email), web addresses (parts 3–4) |
 | `docs/invoices-block.md` | Invoices (Grid is always the master record) and the Xero Block: Send with Grid / Xero / Grid with a copy in Xero, numbering, no silent fallback, payments read back |
 | `docs/quotations-block.md`, `templates-block.md`, `documents-block.md`, `assets-block.md`, `inductions-credentials.md`, `deployment-modes.md` | Later Blocks |
 
@@ -64,7 +64,7 @@ apps/web/      Next.js app: shell, sign-in, API dispatcher (/api/<block>/…), p
 packages/core/ Block system: defineBlock, registry, permissions, menus, events, routing (tested)
 packages/db/   Prisma client, audit(), secret encryption
 packages/ui/   Shared components, icons, styles (concept C tokens)
-blocks/        users, companies, themes, clients, materials, credentials, workerassets, sites, projects, signatures, templates, scheduling, home (core); photos, quotes, kits, plans, markups, documents, signoffs, checklists, handover, assets, invoices, xero (optional)
+blocks/        users, companies, themes, clients, materials, credentials, workerassets, sites, projects, signatures, templates, scheduling, sending, home (core); photos, quotes, kits, plans, markups, documents, signoffs, checklists, handover, assets, invoices, xero (optional)
 prisma/        base, core and auth schemas; migrations
 ```
 
@@ -127,6 +127,7 @@ prisma/        base, core and auth schemas; migrations
   **Invoices and Xero part 1** (the `invoices` Block: a draft when a job is finished, from its accepted quotes; New invoice on the job; Approve with Grid numbering, the kept PDF, email or "I'll send it myself"; payments, Void, Void and redo; Settings › Invoicing with Send with. The `xero` Block: Settings › Xero, Connect with OAuth and granular scopes, push on Approve for Send with Xero and the copy mode, Xero's email, void, webhooks with signature checks and the 30-minute `xero.sync`) is done too; see "What part 1 built" in `docs/invoices-block.md`. Public routes can read a header and the exact bytes (`PublicRequest.header`, `.raw`).
   **Worker Assets** (the core `workerassets` Block at `/my-assets`: a worker's own tools tied to the person, not a business; Docket's Fixtures layout with parts, works with, lent to, a Service switch for test & tag reminders, price tracking ported from Docket, manuals and documents, Duplicate; QR tags with Tag settings and the public "This belongs to…" page) is done too; see `docs/worker-assets-block.md`. A Block can give a route code a page for people signed out (`publicRouteTargets`). The sticker layouts and drawing now live in `templates`.
   **Business email part 1** (every email says who it's from, `app().mail.send(mail, { companyId } | "server")`; business email goes out "<Business> via Grid" with replies to the business; one `appUrl`/`publicUrl` in `@grid/db`) is done too; see "What part 1 built" in `docs/business-email.md`.
+  **Business email part 2** (the core `sending` Block: Settings › Business email at `/sending`, the business's own email server, Save logs in to check, Send test, used only once it has worked, no quiet fallback; `smtpTransport()` is the one way to log in to an email server) is done too; see "What part 2 built" in `docs/business-email.md`.
 - Next: **Scheduling part 2** (week view with drag, the phone calendar feed), then **Phase 5c vehicles** (`docs/assets-block.md` §11, build order 6–10), then the public tag page (§10). OCR, product scanning and the product catalogue are later.
 - Background work: a block declares `jobs` in its manifest (`"plans.render": { handler }`) and queues with `app().jobs.send(name, data)` (pg-boss, or inline when JOBS=off).
 - Things Grid can rebuild go in `cacheRoot()` (`<files>/.cache`): backups and the stray-file sweep skip it.

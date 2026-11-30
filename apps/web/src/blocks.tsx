@@ -30,6 +30,7 @@ import documents from "@grid/block-documents/block";
 import signoffs from "@grid/block-signoffs/block";
 import checklists from "@grid/block-checklists/block";
 import scheduling from "@grid/block-scheduling/block";
+import sending from "@grid/block-sending/block";
 import home from "@grid/block-home/block";
 import handover from "@grid/block-handover/block";
 import assets from "@grid/block-assets/block";
@@ -37,7 +38,7 @@ import workerassets from "@grid/block-workerassets/block";
 import invoices from "@grid/block-invoices/block";
 import xero from "@grid/block-xero/block";
 
-const definitions = [users, companies, themes, clients, materials, credentials, workerassets, sites, projects, plans, markups, photos, templates, signatures, quotes, kits, documents, signoffs, checklists, handover, assets, invoices, xero, scheduling, home];
+const definitions = [users, companies, themes, clients, materials, credentials, workerassets, sites, projects, plans, markups, photos, templates, signatures, quotes, kits, documents, signoffs, checklists, handover, assets, invoices, xero, scheduling, sending, home];
 
 /** Lazy page loaders, keyed by block id. */
 export const blockPages: Record<string, () => Promise<BlockPages>> = {
@@ -62,6 +63,7 @@ export const blockPages: Record<string, () => Promise<BlockPages>> = {
   invoices: async () => (await import("@grid/block-invoices/ui")).pages,
   xero: async () => (await import("@grid/block-xero/ui")).pages,
   scheduling: async () => (await import("@grid/block-scheduling/ui")).pages,
+  sending: async () => (await import("@grid/block-sending/ui")).pages,
   checklists: async () => (await import("@grid/block-checklists/ui")).pages,
 };
 
