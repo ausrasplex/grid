@@ -87,5 +87,5 @@ Agreed 1 Dec 2026: Grid records when a client opens an email from the business, 
 
 - Sign-in with Microsoft or Google for sending, or an email API provider.
 - Bounce and delivery tracking per business.
-- A business setting to turn email tracking off, and tracking on reminder emails once there are any.
+- Tracking on reminder emails once there are any.
 - A business-branded sign-in page on its own domain (hosted site).
