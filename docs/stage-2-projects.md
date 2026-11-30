@@ -319,7 +319,7 @@ The Site page matches the job page, same for same:
 
 - **Header:** the site's name, with **Copy link**, **Settings** and **New job here**. The address isn't repeated under the name (it's in Details).
 - **Quick buttons:** **Directions** (Google Maps with the address), straight under the header, as on a job.
-- **Details:** one line each with an icon: the address (tapping it copies it, as on a job), the buildings and levels on bigger sites, and "Managed site" for those. Phones and tablets show it at the top; wide screens put it in the side column.
+- **Details:** at least as tall as the small cards (60px, the address in the middle when it's the only line), one line each with an icon: the address (tapping it copies it, as on a job), the buildings and levels on bigger sites, and "Managed site" for those. Phones and tablets show it at the top; wide screens put it in the side column.
 - **Site notes:** a small card with the count, opening `/sites/<site>/notes` (back goes to the site). With none, people who can add notes get "+ Site notes" in an **Add more** card.
 - **Settings** (`/sites/<site>/settings`, Sites Block, for the business that owns the site with `sites.structure.edit`): Name & address and the Buildings & levels link, moved off the Site page like Storage moved to Job settings.
 - **Wide screens:** two columns like the job page: buildings and jobs on the left; Details and Site notes on the right, staying in view while the left scrolls. Cards have no outline and the small cards' corner.

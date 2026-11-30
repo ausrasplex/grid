@@ -78,8 +78,9 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
   const levelCount = site.buildings.reduce((total, building) => total + building.levels.length, 0);
 
   // Laid out like the job page (docs/stage-2-projects.md "Site page layout"): Details and Site notes beside the jobs on wide screens.
+  // Details: at least as tall as the small cards (60px); with just the address, it sits in the middle.
   const details = (
-    <section className="overflow-hidden rounded-xl bg-card" aria-label="Details">
+    <section className="flex min-h-15 flex-col justify-center overflow-hidden rounded-xl bg-card" aria-label="Details">
       <ul className={rowLines}>
         {/* Tap to copy the address (Directions is a quick button). */}
         <CopyAddressLine address={site.address} />
@@ -511,9 +512,10 @@ const mapsHref = (address: string) => `https://www.google.com/maps/search/?api=1
  * The job's Details card: one line each with an icon in place of a label
  * (docs/stage-2-projects.md "Job page layout").
  */
+// At least as tall as the small cards (60px), like the Site page's Details.
 function JobDetails({ address, client, started, covers }: { address: string; client: { name: string; href?: string } | null; started: string; covers: string | null }) {
   return (
-    <section className="overflow-hidden rounded-xl bg-card" aria-label="Details">
+    <section className="flex min-h-15 flex-col justify-center overflow-hidden rounded-xl bg-card" aria-label="Details">
       <ul className={rowLines}>
         {/* Tap to copy the address (Directions is a quick button). */}
         <CopyAddressLine address={address} />
