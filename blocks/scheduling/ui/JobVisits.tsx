@@ -1,26 +1,23 @@
 "use client";
 
-// Visits on the job page (docs/scheduling-block.md). One visit reads like a
-// date on the job ("Booked: Thu 3 Dec, 8:00 am – 10:00 am") with "Add
-// another visit"; two or more become a list. Marking the last open visit
-// done asks "Mark job complete?" (never automatic).
+// Visits on the job page (docs/scheduling-block.md), right under the job's
+// Details: a row of small date cards, one per visit ("THU 3 Dec, 8:00 –
+// 10:00"), like Home's work week. Tapping a card opens what can be done with
+// that visit (Confirm, Done, Change, Not done yet, Cancel). Marking the last
+// open visit done asks "Mark job complete?" (never automatic).
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarDays, Check, MoreHorizontal, Plus } from "lucide-react";
+import { CalendarDays, Check, Plus } from "lucide-react";
 import {
   Alert,
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  Scroller,
   Section,
   Sheet,
   SheetContent,
   api,
   cn,
   useAction,
-  rowLines,
 } from "@grid/ui";
 import { VisitSheet } from "./VisitSheet";
 import type { VisitJson } from "./types";
@@ -48,6 +45,8 @@ export function JobVisits({
   const [visits, setVisits] = useState(initial);
   const [editing, setEditing] = useState<VisitJson | "new" | null>(null);
   const [askComplete, setAskComplete] = useState(false);
+  /** The visit whose card was tapped (its sheet is open). */
+  const [picked, setPicked] = useState<string | null>(null);
   const router = useRouter();
   const action = useAction();
   const bookable = canBook && !readOnly;
@@ -77,46 +76,61 @@ export function JobVisits({
 
   const live = visits.filter((visit) => visit.status !== "CANCELLED");
   const cancelled = visits.length - live.length;
-  const single = live.length === 1 ? live[0]! : null;
+  const opened = picked ? (visits.find((visit) => visit.id === picked) ?? null) : null;
 
   return (
     <Section
       title="Visits"
-      description={live.length === 0 ? "Not booked yet." : single ? undefined : `${live.length} visits${cancelled ? ` · ${cancelled} cancelled` : ""}`}
-      flush={live.length > 1}
+      description={live.length === 0 ? "Not booked yet." : cancelled ? `${cancelled} cancelled` : undefined}
+      actions={
+        bookable && live.length > 0 ? (
+          <Button variant="outline" size="sm" onClick={() => setEditing("new")}>
+            <Plus aria-hidden /> Add
+          </Button>
+        ) : undefined
+      }
     >
-      {single ? (
-        <div className="flex items-start gap-3">
-          <VisitLine visit={single} prefix={single.status === "DONE" ? "Done" : "Booked"} />
-          {bookable && <VisitMenu visit={single} onChange={() => setEditing(single)} onConfirm={() => void confirm(single)} onStatus={(status) => void setStatus(single, status)} today={today} />}
-        </div>
-      ) : live.length > 1 ? (
-        <ul className={rowLines}>
-          {live.map((visit) => (
-            <li key={visit.id} className="flex items-start gap-3 px-4 py-3 sm:px-6">
-              <VisitLine visit={visit} />
-              {bookable && <VisitMenu visit={visit} onChange={() => setEditing(visit)} onConfirm={() => void confirm(visit)} onStatus={(status) => void setStatus(visit, status)} today={today} />}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {bookable && (
-        <div className={cn(live.length > 1 && "px-4 pb-4 sm:px-6", live.length && "mt-3")}>
-          {live.length === 0 ? (
-            <Button onClick={() => setEditing("new")}>
-              <CalendarDays aria-hidden />
-              Book a visit
-            </Button>
-          ) : (
-            <Button variant="ghost" className="px-0 text-primary hover:bg-transparent hover:underline" onClick={() => setEditing("new")}>
-              <Plus aria-hidden />
-              Add another visit
-            </Button>
-          )}
-        </div>
+      {live.length > 0 && (
+        <Scroller axis="x" className="-mx-4 px-4 sm:-mx-6 sm:px-6">
+          <ul className="flex gap-2 pb-1">
+            {live.map((visit) => (
+              <li key={visit.id} className="shrink-0">
+                <DateCard visit={visit} today={today} onOpen={() => setPicked(visit.id)} />
+              </li>
+            ))}
+          </ul>
+        </Scroller>
       )}
-      {single && cancelled > 0 && <p className="mt-2 text-sm text-muted-foreground">{cancelled} cancelled</p>}
+      {bookable && live.length === 0 && (
+        <Button onClick={() => setEditing("new")}>
+          <CalendarDays aria-hidden />
+          Book a visit
+        </Button>
+      )}
       <Alert variant="error">{action.error}</Alert>
+
+      {/* What can be done with the visit you tapped. */}
+      <Sheet open={!!opened} onOpenChange={(open) => !open && setPicked(null)}>
+        {opened && (
+          <SheetContent desktop="dialog" title={opened.when} description={[opened.label, opened.notes].filter(Boolean).join(" · ") || jobName}>
+            <VisitActions
+              visit={opened}
+              today={today}
+              bookable={bookable}
+              busy={action.busy}
+              onChange={() => {
+                setPicked(null);
+                setEditing(opened);
+              }}
+              onConfirm={() => void confirm(opened)}
+              onStatus={(status) => {
+                if (status === "CANCELLED") setPicked(null);
+                void setStatus(opened, status);
+              }}
+            />
+          </SheetContent>
+        )}
+      </Sheet>
 
       {editing && (
         <VisitSheet
@@ -167,67 +181,91 @@ export function JobVisits({
   );
 }
 
-function VisitLine({ visit, prefix }: { visit: VisitJson; prefix?: string }) {
+/** "08:00" → "8:00". */
+const shortTime = (time: string) => time.replace(/^0/, "");
+
+/** One visit as a small date card: day, date, month, then the time and what it's for. */
+function DateCard({ visit, today, onOpen }: { visit: VisitJson; today: string; onOpen: () => void }) {
+  const date = new Date(`${visit.day}T00:00:00`);
+  const isToday = visit.day === today;
+  const tentative = visit.isTentative && visit.status === "BOOKED";
+  const done = visit.status === "DONE";
+  const time = visit.isAllDay ? "All day" : `${shortTime(visit.startTime)} – ${shortTime(visit.endTime)}`;
+  const lastDay = visit.lastDay !== visit.day ? new Date(`${visit.lastDay}T00:00:00`).toLocaleDateString("en-AU", { weekday: "short", day: "numeric" }) : null;
   return (
-    <div className={cn("flex min-w-0 flex-1 flex-col gap-0.5", visit.isTentative && visit.status === "BOOKED" && "opacity-70")}>
-      <span className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold">
-          {prefix ? `${prefix}: ` : ""}
-          {visit.when}
-        </span>
-        {visit.isTentative && visit.status === "BOOKED" && <span className="rounded-full border border-dashed px-2 py-0.5 text-xs font-semibold">Tentative</span>}
-        {visit.status === "DONE" && !prefix && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">
-            <Check className="size-3" aria-hidden />
-            Done
-          </span>
-        )}
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`${visit.when}${tentative ? ", tentative" : ""}${done ? ", done" : ""}`}
+      className={cn(
+        "flex h-full w-24 flex-col items-center gap-1 rounded-lg border bg-muted/40 px-2 pt-2 pb-2.5 text-center hover:bg-muted",
+        isToday && "border-primary",
+        tentative && "border-dashed",
+        done && "opacity-60",
+      )}
+    >
+      <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{date.toLocaleDateString("en-AU", { weekday: "short" })}</span>
+      <span className="text-2xl leading-none font-bold">{date.getDate()}</span>
+      <span className="text-xs text-muted-foreground">{date.toLocaleDateString("en-AU", { month: "short" })}</span>
+      <span className="my-1 h-0.5 w-3/4 rounded-full bg-primary" aria-hidden />
+      <span className="flex items-center gap-1 text-xs font-medium">
+        {done && <Check className="size-3" aria-hidden />}
+        {done ? "Done" : time}
       </span>
-      {(visit.label || visit.notes) && <span className="text-sm text-muted-foreground">{[visit.label, visit.notes].filter(Boolean).join(" · ")}</span>}
-    </div>
+      {lastDay && <span className="text-xs text-muted-foreground">to {lastDay}</span>}
+      {tentative && <span className="text-xs text-muted-foreground">Tentative</span>}
+      {visit.label && <span className="line-clamp-2 text-xs text-muted-foreground">{visit.label}</span>}
+    </button>
   );
 }
 
-function VisitMenu({
+/** The buttons in a visit's sheet: only what makes sense for it now. */
+function VisitActions({
   visit,
   today,
+  bookable,
+  busy,
   onChange,
   onConfirm,
   onStatus,
 }: {
   visit: VisitJson;
   today: string;
+  bookable: boolean;
+  busy: boolean;
   onChange: () => void;
   onConfirm: () => void;
   onStatus: (status: VisitJson["status"]) => void;
 }) {
+  if (!bookable) return <p className="text-sm text-muted-foreground">{visit.status === "DONE" ? "Done." : visit.isTentative ? "Tentative." : "Booked."}</p>;
   const started = visit.day <= today;
   return (
-    <div className="flex shrink-0 items-center gap-1">
+    <div className="flex flex-col gap-2">
       {visit.status === "BOOKED" && visit.isTentative && (
-        <Button variant="outline" onClick={onConfirm}>
+        <Button disabled={busy} onClick={onConfirm}>
           Confirm
         </Button>
       )}
-      {visit.status === "BOOKED" && !visit.isTentative && started && (
-        <Button variant="outline" onClick={() => onStatus("DONE")}>
-          <Check aria-hidden />
-          Done
+      {visit.status === "BOOKED" && started && (
+        <Button variant={visit.isTentative ? "outline" : "default"} disabled={busy} onClick={() => onStatus("DONE")}>
+          <Check aria-hidden /> Mark done
         </Button>
       )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button size="icon" variant="ghost" aria-label="More for this visit">
-            <MoreHorizontal />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {visit.status === "BOOKED" && <DropdownMenuItem onSelect={onChange}>Change</DropdownMenuItem>}
-          {visit.status === "BOOKED" && started && visit.isTentative && <DropdownMenuItem onSelect={() => onStatus("DONE")}>Mark done</DropdownMenuItem>}
-          {visit.status === "DONE" && <DropdownMenuItem onSelect={() => onStatus("BOOKED")}>Not done yet</DropdownMenuItem>}
-          {visit.status === "BOOKED" && <DropdownMenuItem onSelect={() => onStatus("CANCELLED")}>Cancel visit</DropdownMenuItem>}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {visit.status === "DONE" && (
+        <Button variant="outline" disabled={busy} onClick={() => onStatus("BOOKED")}>
+          Not done yet
+        </Button>
+      )}
+      {visit.status === "BOOKED" && (
+        <Button variant="outline" onClick={onChange}>
+          Change
+        </Button>
+      )}
+      {visit.status === "BOOKED" && (
+        <Button variant="ghost" className="text-destructive" disabled={busy} onClick={() => onStatus("CANCELLED")}>
+          Cancel visit
+        </Button>
+      )}
     </div>
   );
 }
