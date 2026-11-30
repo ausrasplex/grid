@@ -41,7 +41,13 @@ export const updateProjectSchema = z
   .partial()
   .strict();
 
-export const statusSchema = z.object({ status: z.enum(["ACTIVE", "COMPLETED"]) }).strict();
+export const statusSchema = z
+  .object({
+    status: z.enum(["ACTIVE", "COMPLETED"]),
+    /** Finishing with things left: "done" marks them all done first; "leave" only cancels visits still to come. */
+    tidy: z.enum(["done", "leave"]).optional(),
+  })
+  .strict();
 
 export const areaSchema = z
   .object({ buildingId: z.string().uuid(), levelId: z.string().uuid().nullable() })

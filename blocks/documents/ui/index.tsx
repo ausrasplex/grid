@@ -9,12 +9,12 @@
 //   panel "storage.deleted"            Recently deleted documents
 //   slot "documents.sheet"             other Blocks add to the spreadsheet viewer (row sign-offs)
 
-import { CardLink, rowLines } from "@grid/ui";
+import { AddMoreChip, CardLink, rowLines } from "@grid/ui";
 import { FolderOpen } from "lucide-react";
 import { can, forbidden, notFound } from "@grid/core";
 import { getStorageSettings } from "@grid/db";
 import type { BlockPages, BlockPanels, SheetViewerPanelProps } from "@grid/ui";
-import { getProject, type JobAreaPanelProps } from "@grid/block-projects";
+import { getProject, type JobAddMorePanelProps, type JobAreaPanelProps } from "@grid/block-projects";
 import { documentsForJobPanel, iconDocuments, getDocument, getSettings, jobDocuments, listDeleted, listLibraries, listLibraryDocuments } from "../service";
 import { DeletedDocuments, type DeletedDocumentJson } from "./DeletedDocuments";
 import { DocumentPage, type DocumentJson } from "./DocumentPage";
@@ -93,14 +93,25 @@ export const pages: BlockPages = {
 };
 
 export const panels: BlockPanels = {
+  // No documents on the job yet: "+ Documents" in the Add more card.
+  "job.addmore": async (props) => {
+    const { ctx, job, area, singleArea } = props as typeof props & JobAddMorePanelProps;
+    // The whole job's documents: offered on the job, not on each level.
+    if (area && !singleArea) return null;
+    if (!can(ctx, "documents.view") || !can(ctx, "documents.upload")) return null;
+    const { total } = await documentsForJobPanel(ctx, job.id);
+    return total ? null : <AddMoreChip href={`/documents/job/${job.id}`} label="Documents" />;
+  },
+
   "job.area": async (props) => {
     const { ctx, job } = props as typeof props & JobAreaPanelProps;
     if (!can(ctx, "documents.view")) return null;
     const { total, recent } = await documentsForJobPanel(ctx, job.id);
-    if (!total && !can(ctx, "documents.upload")) return null;
+    // No documents yet: no card (the Add more card has "+ Documents").
+    if (!total) return null;
     return (
       <section className="overflow-hidden rounded-xl bg-card" aria-label="Documents">
-        <CardLink href={`/documents/job/${job.id}`} icon={<FolderOpen className="size-5 text-primary" />} title="Documents" description={total ? `${total} document${total === 1 ? "" : "s"}` : "Add fit-off sheets, points lists…"} />
+        <CardLink href={`/documents/job/${job.id}`} icon={<FolderOpen className="size-5 text-primary" />} title="Documents" description={`${total} document${total === 1 ? "" : "s"}`} />
         {recent.length > 0 && (
           <ul className={rowLines}>
             {recent.map((item) => (

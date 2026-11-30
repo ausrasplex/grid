@@ -7,9 +7,9 @@
 
 import { ClipboardList } from "lucide-react";
 import { can, isHttpError, notFound } from "@grid/core";
-import { CardLink } from "@grid/ui";
+import { AddMoreChip, CardLink } from "@grid/ui";
 import type { BlockPages, BlockPanels, PublicPages } from "@grid/ui";
-import { getProject, type JobAreaPanelProps } from "@grid/block-projects";
+import { getProject, type JobAddMorePanelProps, type JobAreaPanelProps } from "@grid/block-projects";
 import { getCompanySettings, handoverFor, lineCount } from "../service";
 import { bringInSources } from "../bring-in";
 import { HandoverList } from "./HandoverList";
@@ -64,16 +64,25 @@ export const publicPages: PublicPages = {
 };
 
 export const panels: BlockPanels = {
+  // No handover list on the job yet: "+ Handover" in the Add more card.
+  "job.addmore": async (props) => {
+    const { ctx, job, area, singleArea } = props as typeof props & JobAddMorePanelProps;
+    if (area && !singleArea) return null;
+    if (!can(ctx, "handover.view") || !can(ctx, "handover.edit")) return null;
+    return (await lineCount(ctx, job.id)) ? null : <AddMoreChip href={`/handover/${job.id}`} label="Handover" />;
+  },
+
   "job.area": async (props) => {
     const { ctx, job, area, singleArea } = props as typeof props & JobAreaPanelProps;
     // The whole job's list: shown on the job, not on each level.
     if (area && !singleArea) return null;
     if (!can(ctx, "handover.view")) return null;
     const count = await lineCount(ctx, job.id);
-    if (!count && !can(ctx, "handover.edit")) return null;
+    // No lines yet: no card (the Add more card has "+ Handover").
+    if (!count) return null;
     return (
       <section className="overflow-hidden rounded-xl bg-card" aria-label="Handover">
-        <CardLink href={`/handover/${job.id}`} icon={<ClipboardList className="size-5 text-primary" />} title="Handover" description={count ? `${count} line${count === 1 ? "" : "s"}` : "Start the list"} />
+        <CardLink href={`/handover/${job.id}`} icon={<ClipboardList className="size-5 text-primary" />} title="Handover" description={`${count} line${count === 1 ? "" : "s"}`} />
       </section>
     );
   },

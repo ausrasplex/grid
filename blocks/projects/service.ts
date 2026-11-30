@@ -4,7 +4,7 @@
 // ACTIVE or COMPLETED. In 2a that's always the host; 2b adds invited
 // companies down the contract chain.
 
-import { app, badRequest, conflict, forbidden, notFound, requireCompany, type JobSecondStatus, type LevelUsage, type RequestContext } from "@grid/core";
+import { app, badRequest, conflict, forbidden, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type JobSecondStatus, type LevelUsage, type RequestContext } from "@grid/core";
 import { audit, db, ensureRouteCode, type Prisma, type Tx } from "@grid/db";
 import {
   addressKey,
@@ -636,8 +636,48 @@ export async function updateProject(ctx: RequestContext, projectId: string, inpu
 }
 
 /** Finish or reopen a job. Finishing the last active job at a site archives the site (for you). */
-export async function setProjectStatus(ctx: RequestContext, projectId: string, status: "ACTIVE" | "COMPLETED") {
+/** Blocks that report what's still open on a job when it finishes (checklists, scheduling). */
+async function leftoverHooks(ctx: RequestContext): Promise<{ blockId: string; hook: JobLeftoversHook }[]> {
+  const hooks: { blockId: string; hook: JobLeftoversHook }[] = [];
+  for (const block of app().registry.blocks) {
+    if (!block.jobLeftovers || !(block.required || ctx.enabledBlocks.has(block.id))) continue;
+    hooks.push({ blockId: block.id, hook: await block.jobLeftovers() });
+  }
+  return hooks;
+}
+
+/**
+ * What's still open on a job, for Finish job's warning: unticked checklist
+ * items, visits still booked (docs/stage-2-projects.md "Finishing with
+ * things left"). Empty when there's nothing.
+ */
+export async function jobLeftovers(ctx: RequestContext, projectId: string): Promise<JobLeftover[]> {
   const companyId = requireCompany(ctx);
+  await db.$transaction(async (tx) => assertHost(companyId, await accessibleProject(tx, companyId, projectId)));
+  const result: JobLeftover[] = [];
+  for (const { blockId, hook } of await leftoverHooks(ctx)) {
+    try {
+      result.push(...(await hook.list(ctx, projectId)));
+    } catch (error) {
+      console.error(`[projects] ${blockId} couldn't say what's left on the job`, error);
+    }
+  }
+  return result;
+}
+
+async function tidyLeftovers(ctx: RequestContext, projectId: string, how: "done" | "leave") {
+  for (const { hook } of await leftoverHooks(ctx)) await hook.tidy(ctx, projectId, how);
+}
+
+export async function setProjectStatus(ctx: RequestContext, projectId: string, status: "ACTIVE" | "COMPLETED", tidy?: "done" | "leave") {
+  const companyId = requireCompany(ctx);
+  // Finishing with things left: each Block tidies its own first (ticks, visits done or cancelled), with its own audit entries.
+  if (status === "COMPLETED" && tidy) {
+    const current = await db.$transaction(async (tx) => accessibleProject(tx, companyId, projectId));
+    assertHost(companyId, current);
+    // Only an active job being finished: a quote's job or one already finished is left alone (the status change below says why).
+    if (current.status === "ACTIVE") await tidyLeftovers(ctx, projectId, tidy);
+  }
   const result = await db.$transaction(async (tx) => {
     const project = await accessibleProject(tx, companyId, projectId);
     assertHost(companyId, project);

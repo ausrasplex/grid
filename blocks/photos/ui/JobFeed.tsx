@@ -67,6 +67,15 @@ export function JobFeed({ job, areas, area, initial, canAdd, canManage, userId }
   const writable = canAdd && job.status === "ACTIVE";
   const outbox = useOutbox(job.id);
 
+  // The job page's Note button opens this page with ?note=1: straight to Add note.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("note") !== "1") return;
+    url.searchParams.delete("note");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+    if (writable) setNoteOpen(true);
+  }, [writable]);
+
   const query = useMemo(() => {
     const params = new URLSearchParams();
     if (scope === "area" && area) {

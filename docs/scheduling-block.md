@@ -92,6 +92,7 @@ Finishing a job from "Mark job complete?" also needs `projects.complete`.
 ## What part 1 built (Nov 2026)
 
 - The `scheduling` Block: `Visit`, `SchedulingSettings`, `SchedulingUserSettings`; core `Leave` with `LeaveType`, `LeaveStatus`, `DayPart` (migration `20261128120000_scheduling`).
+- Finishing a job with visits still booked cancels the ones still to come; "Mark all done and finish" also marks the ones on or before today done (`jobLeftovers` hook, "Finishing with things left" in `docs/stage-2-projects.md`).
 - Visits on the job page (now `job.visits`, under the Details), the booking sheet with warnings, Confirm, Done, Not done yet, Cancel, Mark job complete?.
 - The Schedule: Agenda and To be booked. Home's Today card (Grid look) and Needs attention rows (Soft look).
 - Settings › Scheduling & time off. Time off saving lists visits to move.

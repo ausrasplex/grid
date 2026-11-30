@@ -2,14 +2,16 @@
 //   /photos/capture            the centre button's "Take a photo"
 //   /photos/job/<job>[/<b>/<l>] a job's photos and notes (the full feed)
 //   /photos/report/<job>       printable before/after report
-//   panel "job.area"             the Photos & notes card on a job page
+//   panel "job.area"             the Photos & notes card on a job page (only once there's something)
+//   panel "job.addmore"          "+ Photos" in the job page's Add more card, while there's nothing
+//   panel "job.quick"            the job page's Photo and Note buttons
 //   panel "plans.viewer"         photo pins on a plan sheet (4b)
 
 import { can, forbidden, notFound } from "@grid/core";
 import { db, getStorageSettings } from "@grid/db";
-import { CardLink, Icon, PageHeader, buttonVariants, cn, type BlockPages, type BlockPanels, type PlanViewerPanelProps } from "@grid/ui";
-import { ArrowLeft, Camera } from "lucide-react";
-import { getProject, myActiveJobs, onSiteNow, type JobAreaPanelProps } from "@grid/block-projects";
+import { AddMoreChip, CardLink, Icon, PageHeader, QuickTile, buttonVariants, cn, type BlockPages, type BlockPanels, type PlanViewerPanelProps } from "@grid/ui";
+import { ArrowLeft, Camera, StickyNote } from "lucide-react";
+import { getProject, myActiveJobs, onSiteNow, type JobAreaPanelProps, type JobQuickPanelProps } from "@grid/block-projects";
 import { feed, feedSummary, listDeleted, pinsForSheet, type PhotoItem } from "../service";
 import { DeletedList, type DeletedRowJson } from "./DeletedList";
 import { Capture } from "./Capture";
@@ -45,9 +47,10 @@ const jobPhotosHref = (jobId: string, area: { buildingId: string; levelId: strin
 const json = <T,>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
 
 export const pages: BlockPages = {
-  capture: async ({ ctx }) => {
+  // /photos/capture[/<job>]: the job you're on (or the one given: the job page's Photo button).
+  capture: async ({ ctx, params: [givenJobId] }) => {
     const [now, jobs] = await Promise.all([onSiteNow(ctx), myActiveJobs(ctx, 30)]);
-    const jobId = now?.job?.id ?? jobs[0]?.id;
+    const jobId = givenJobId ?? now?.job?.id ?? jobs[0]?.id;
     if (!jobId) return <Capture job={null} areas={[]} lastArea={null} jobs={[]} />;
     const job = await getProject(ctx, jobId);
     const options = jobs.map((job) => ({ id: job.id, name: job.name, meta: job.siteName }));
@@ -125,12 +128,33 @@ export const panels: BlockPanels = {
 
   // The job page's Photos & notes card: counts and the newest few photos,
   // opening the full feed on its own page so a long feed doesn't stretch the job.
+  // The job page's quick buttons: Photo (camera, filed against this job) and Note.
+  "job.quick": async (props) => {
+    const { ctx, job } = props as typeof props & JobQuickPanelProps;
+    if (!can(ctx, "photos.add") || job.status !== "ACTIVE") return null;
+    return (
+      <>
+        <QuickTile href={`/photos/capture/${job.id}`} icon={<Camera aria-hidden />} label="Photo" />
+        <QuickTile href={`/photos/job/${job.id}?note=1`} icon={<StickyNote aria-hidden />} label="Note" />
+      </>
+    );
+  },
+
+  // No photos or notes yet on the job (or this level): "+ Photos" in the Add more card.
+  "job.addmore": async (props) => {
+    const { ctx, job, area } = props as typeof props & JobAreaPanelProps;
+    if (!can(ctx, "photos.view") || !can(ctx, "photos.add") || job.status !== "ACTIVE") return null;
+    const summary = await feedSummary(ctx, job.id, { ...(area ? { buildingId: area.buildingId, levelId: area.levelId } : {}), latest: 0 });
+    if (summary.photos || summary.notes) return null;
+    return <AddMoreChip href={jobPhotosHref(job.id, area)} label="Photos" />;
+  },
+
   "job.area": async (props) => {
     const { ctx, job, area, areas } = props as typeof props & JobAreaPanelProps;
     if (!can(ctx, "photos.view")) return null;
     const summary = await feedSummary(ctx, job.id, { ...(area ? { buildingId: area.buildingId, levelId: area.levelId } : {}), latest: 8 });
-    const canAdd = can(ctx, "photos.add") && job.status === "ACTIVE";
-    if (!summary.photos && !summary.notes && !canAdd) return null;
+    // Nothing yet: no card (the Add more card has "+ Photos").
+    if (!summary.photos && !summary.notes) return null;
     const counts = [
       summary.photos ? `${summary.photos} photo${summary.photos === 1 ? "" : "s"}` : null,
       summary.notes ? `${summary.notes} note${summary.notes === 1 ? "" : "s"}` : null,
@@ -138,7 +162,7 @@ export const panels: BlockPanels = {
     const areaName = area && areas.length > 1 ? areaLabel(areas, area.buildingId, area.levelId) : null;
     return (
       <section className="overflow-hidden rounded-xl bg-card" aria-label="Photos and notes">
-        <CardLink href={jobPhotosHref(job.id, area)} icon={<Camera className="size-5 text-primary" />} title="Photos & notes" description={counts || "Add photos"} />
+        <CardLink href={jobPhotosHref(job.id, area)} icon={<Camera className="size-5 text-primary" />} title="Photos & notes" description={counts} />
         {summary.latest.length > 0 && (
           // One row only, whatever the width: 4 on a phone, 6 on a tablet, 8 on a wide screen.
           <a href={jobPhotosHref(job.id, area)} className="grid grid-cols-4 gap-1 px-4 pb-3 sm:grid-cols-6 xl:grid-cols-8" aria-label="Open photos and notes">

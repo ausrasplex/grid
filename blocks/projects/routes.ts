@@ -28,8 +28,13 @@ export const routes: Routes = {
   },
   "POST /:projectId/status": {
     permission: "projects.complete",
-    handler: (ctx, request) => svc.setProjectStatus(ctx, request.params.projectId!, statusSchema.parse(request.body).status),
+    handler: (ctx, request) => {
+      const { status, tidy } = statusSchema.parse(request.body);
+      return svc.setProjectStatus(ctx, request.params.projectId!, status, tidy);
+    },
   },
+  // What's still open on the job, for Finish job's warning (other Blocks' jobLeftovers hooks).
+  "GET /:projectId/leftovers": { permission: "projects.complete", handler: (ctx, request) => svc.jobLeftovers(ctx, request.params.projectId!) },
   "POST /:projectId/archive": { permission: "projects.complete", handler: (ctx, request) => svc.archiveProject(ctx, request.params.projectId!) },
   "POST /:projectId/restore": { permission: "projects.complete", handler: (ctx, request) => svc.restoreProject(ctx, request.params.projectId!) },
   "POST /:projectId/delete": {

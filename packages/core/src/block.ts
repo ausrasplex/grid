@@ -253,6 +253,14 @@ export interface BlockDefinition {
    */
   jobSecondStatus?: () => Promise<(ctx: RequestContext, projectIds: string[]) => Promise<Record<string, JobSecondStatus>>>;
   /**
+   * What's still open on a job when someone finishes it: unticked checklist
+   * items (checklists), visits still booked (scheduling). Finish job lists
+   * them, then the Block tidies them up the way the person picked. Asked only
+   * when the business has the block on. Lazy. docs/stage-2-projects.md
+   * "Finishing with things left".
+   */
+  jobLeftovers?: () => Promise<JobLeftoversHook>;
+  /**
    * How Kits show on quotes and the margin to warn under (kits, Settings ›
    * Kits). Quotes asks for it when drawing a quote, so it works without
    * importing the kits Block. Asked only when the business has the block
@@ -301,6 +309,31 @@ export interface KitSettingsInfo {
   display: "PER_KIT" | "ALWAYS_LINE";
   /** Warn when a quote's margin is under this % (null: no warning). */
   marginTargetPct: number | null;
+}
+
+/** One kind of thing still open on a job, for Finish job's warning (jobLeftovers hook). */
+export interface JobLeftover {
+  /** Stable: "checklists.items", "scheduling.visits". */
+  key: string;
+  /** "2 checklist items not done". */
+  title: string;
+  /** "Fit off GPOs · CES", or null. */
+  detail: string | null;
+  /** What "Mark all done and finish" does with them: ["ticks the 2 items"]; joined into one sentence with the other Blocks'. */
+  doneNotes: string[];
+  /** What finishing without marking them does, when it changes anything: ["cancels the visit on Fri 4 Dec"]. */
+  leaveNotes: string[];
+}
+
+export interface JobLeftoversHook {
+  /** What's still open on the job (empty when nothing is). */
+  list: (ctx: RequestContext, projectId: string) => Promise<JobLeftover[]>;
+  /**
+   * Tidy up as the job finishes. "done": mark it all done (Mark all done and
+   * finish). "leave": only what a finished job can't keep (future visits are
+   * cancelled), the rest stays as it is.
+   */
+  tidy: (ctx: RequestContext, projectId: string, how: "done" | "leave") => Promise<void>;
 }
 
 /** A job's second status ("Active • Scheduled"), from a block's jobSecondStatus hook. */

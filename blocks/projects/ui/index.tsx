@@ -11,9 +11,9 @@
 
 import { redirect } from "next/navigation";
 import { can, notFound, type RequestContext } from "@grid/core";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Navigation, Phone } from "lucide-react";
 import type { ReactNode } from "react";
-import { Alert, Badge, CardLink, Icon, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
+import { AddMoreChip, Alert, Badge, CardLink, Icon, QuickTile, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
 import { SiteDetails, SiteNotes } from "@grid/block-sites/components";
 import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/block-clients";
 import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
@@ -295,6 +295,19 @@ async function JobPage({
     areas,
     singleArea: areas.length <= 1,
   });
+  // Empty Blocks offer "+ Plans", "+ Photos"… for the Add more card instead of an empty card.
+  const addMorePanels = await panels("job.addmore", {
+    job: { id: job.id, name: job.name, status: job.status, siteId: site.id },
+    area: currentArea ?? null,
+    areas,
+    singleArea: areas.length <= 1,
+  });
+  // The quick buttons under the header: Photo and Note from Photos (Call and Directions are drawn here).
+  const quickPanels = await panels("job.quick", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
+  // Call: the client's own number, else their business's.
+  const client = job.clientId && can(ctx, "clients.view") ? await getClient(ctx, job.clientId) : null;
+  const clientPhone = client?.phone || client?.business?.phone || null;
+  const canEditNotes = can(ctx, "sites.notes.edit");
   // Full-width buttons just above Finish job (Attach a quote PDF).
   const actionPanels = await panels("job.actions", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
   // Money for the whole job (the quote), after the link cards.
@@ -352,6 +365,13 @@ async function JobPage({
           job.completedAt && <Alert>Finished on {date(job.completedAt)}. It's listed under earlier jobs at {site.name}; reopen it to carry on.</Alert>
         )}
 
+        {/* Quick buttons: what you reach for when you pull up (docs/stage-2-projects.md "Job page layout"). */}
+        <nav aria-label="Quick buttons" className="flex gap-2">
+          {clientPhone && <QuickTile href={`tel:${clientPhone.replace(/[^\d+]/g, "")}`} icon={<Phone aria-hidden />} label="Call" />}
+          <QuickTile href={mapsHref(site.address)} icon={<Navigation aria-hidden />} label="Directions" newTab />
+          {quickPanels}
+        </nav>
+
         {/* Phones and tablets: the address and client first, for when you pull up to the job. */}
         <div className="xl:hidden">{details}</div>
 
@@ -396,6 +416,15 @@ async function JobPage({
           </Section>
         )}
 
+        {/* What's still empty on the job, as "+ Plans", "+ Photos"… chips. Hidden when there's nothing to add. */}
+        <section aria-label="Add more" className="hidden overflow-hidden rounded-xl bg-card has-[a]:block">
+          <h2 className="px-4 pt-4 pb-3 text-lg font-semibold sm:px-5">Add more</h2>
+          <div className="flex flex-wrap gap-2 px-4 pb-4 sm:px-5">
+            {addMorePanels}
+            {!site.notes.length && canEditNotes && <AddMoreChip href={`/sites/${site.id}/notes/${job.id}`} label="Site notes" />}
+          </div>
+        </section>
+
         {moneyPanels}
       </Stack>
 
@@ -405,13 +434,14 @@ async function JobPage({
         <div className="hidden xl:block">{details}</div>
 
         {/* The site's notes are shared by every job there: a small card here, the full list on their own page (and the Site page). */}
-        {(site.notes.length > 0 || can(ctx, "sites.notes.edit")) && (
+        {/* No notes yet: "+ Site notes" is in the Add more card instead. */}
+        {site.notes.length > 0 && (
           <section className="overflow-hidden rounded-xl bg-card" aria-label="Site notes">
             <CardLink
               href={`/sites/${site.id}/notes/${job.id}`}
               icon={<Icon name="note" className="size-5 text-primary" />}
               title="Site notes"
-              description={site.notes.length ? `${site.notes.length} note${site.notes.length === 1 ? "" : "s"}` : "Add notes"}
+              description={`${site.notes.length} note${site.notes.length === 1 ? "" : "s"}`}
             />
           </section>
         )}

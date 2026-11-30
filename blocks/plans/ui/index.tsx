@@ -4,11 +4,11 @@
 //   slot "plans.viewer"                 other Blocks draw on the sheet (markups, photo pins)
 //   panel "job.area"                    "Plans · 24 sheets", and the sheets for the level you're on
 
-import { CardLink, rowLines } from "@grid/ui";
+import { AddMoreChip, CardLink, rowLines } from "@grid/ui";
 import { FileStack } from "lucide-react";
 import { can, isHttpError } from "@grid/core";
 import type { BlockPages, BlockPanels, PlanViewerPanelProps, PublicPages } from "@grid/ui";
-import { getProject, type JobAreaPanelProps } from "@grid/block-projects";
+import { getProject, type JobAddMorePanelProps, type JobAreaPanelProps } from "@grid/block-projects";
 import { sheetLayers } from "../layers";
 import { getSheet, listSheets, sheetsForArea } from "../service";
 import { PlansList, type SheetRowJson } from "./PlansList";
@@ -70,15 +70,24 @@ export const publicPages: PublicPages = {
 };
 
 export const panels: BlockPanels = {
+  // No sheets on the job yet: "+ Plans" in the Add more card.
+  "job.addmore": async (props) => {
+    const { ctx, job, area } = props as typeof props & JobAddMorePanelProps;
+    if (!can(ctx, "plans.view") || !can(ctx, "plans.upload")) return null;
+    const { total } = await sheetsForArea(ctx, job.id, area);
+    return total ? null : <AddMoreChip href={`/plans/job/${job.id}`} label="Plans" />;
+  },
+
   "job.area": async (props) => {
     const { ctx, job, area } = props as typeof props & JobAreaPanelProps;
     if (!can(ctx, "plans.view")) return null;
     const { total, here, recent } = await sheetsForArea(ctx, job.id, area);
-    if (!total && !can(ctx, "plans.upload")) return null;
+    // No sheets yet: no card (the Add more card has "+ Plans").
+    if (!total) return null;
     const list = here.length ? here : recent;
     return (
       <section className="overflow-hidden rounded-xl bg-card" aria-label="Plans">
-        <CardLink href={`/plans/job/${job.id}`} icon={<FileStack className="size-5 text-primary" />} title="Plans" description={total ? `${total} sheet${total === 1 ? "" : "s"}` : "Upload plans"} />
+        <CardLink href={`/plans/job/${job.id}`} icon={<FileStack className="size-5 text-primary" />} title="Plans" description={`${total} sheet${total === 1 ? "" : "s"}`} />
         {list.length > 0 && (
           <ul className={rowLines}>
             {list.slice(0, 5).map((item) => (

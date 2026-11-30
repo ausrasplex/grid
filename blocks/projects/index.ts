@@ -38,6 +38,16 @@ export interface JobTopPanelProps {
  */
 export type JobMoneyPanelProps = JobTopPanelProps;
 
+/** What a block's "job.quick" panel receives (the quick buttons under the job header: QuickTile from @grid/ui): the same as "job.top". */
+export type JobQuickPanelProps = JobTopPanelProps;
+
+/**
+ * What a block's "job.addmore" panel receives: the same as "job.area". A
+ * Block with nothing on the job yet returns an AddMoreChip ("+ Plans") for
+ * the Add more card instead of an empty card in "job.area".
+ */
+export type JobAddMorePanelProps = JobAreaPanelProps;
+
 /** What a block's "job.actions" panel receives (full-width buttons just above Finish job): the same as "job.top". */
 export type JobActionsPanelProps = JobTopPanelProps;
 

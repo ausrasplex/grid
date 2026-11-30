@@ -3,8 +3,8 @@
 //   panel "job.top"         the small Checklist card at the top of a job page
 
 import { can, notFound } from "@grid/core";
-import { CardLink, PageHeader, type BlockPages, type BlockPanels } from "@grid/ui";
-import { getProject, type JobTopPanelProps } from "@grid/block-projects";
+import { AddMoreChip, type BlockPages, type BlockPanels, CardLink, PageHeader } from "@grid/ui";
+import { getProject, type JobAddMorePanelProps, type JobTopPanelProps } from "@grid/block-projects";
 import { ArrowLeft, ListChecks } from "lucide-react";
 import { listItems } from "../service";
 import { Checklist } from "./Checklist";
@@ -38,6 +38,14 @@ export const pages: BlockPages = {
 };
 
 export const panels: BlockPanels = {
+  // An empty checklist: "+ Checklist" in the job page's Add more card.
+  "job.addmore": async (props) => {
+    const { ctx, job, area, singleArea } = props as typeof props & JobAddMorePanelProps;
+    if (area && !singleArea) return null;
+    if (job.status === "QUOTING" || job.status === "NOT_WON" || !can(ctx, "checklists.items.manage")) return null;
+    return (await listItems(ctx, job.id)).length ? null : <AddMoreChip href={`/checklists/job/${job.id}`} label="Checklist" />;
+  },
+
   // Top of the job page, above the work areas: the list is for the whole job.
   // A small card with how far along it is; the list itself is on its own page.
   "job.top": async (props) => {
@@ -45,9 +53,8 @@ export const panels: BlockPanels = {
     // A quote's job isn't work yet: no checklist until it's won.
     if (job.status === "QUOTING" || job.status === "NOT_WON") return null;
     const items = await listItems(ctx, job.id);
-    const canManage = can(ctx, "checklists.items.manage");
-    // Nothing on it, and nobody here can add: say nothing.
-    if (!items.length && !canManage) return null;
+    // Nothing on it yet: no card (the Add more card has "+ Checklist").
+    if (!items.length) return null;
     const done = items.filter((item) => item.doneAt).length;
     return (
       <section className="overflow-hidden rounded-xl bg-card" aria-label="Checklist">
@@ -55,7 +62,7 @@ export const panels: BlockPanels = {
           href={`/checklists/job/${job.id}`}
           icon={<ListChecks className="size-5 text-primary" />}
           title="Checklist"
-          description={items.length ? `${done} of ${items.length} done` : "Add the first item"}
+          description={`${done} of ${items.length} done`}
         />
       </section>
     );
