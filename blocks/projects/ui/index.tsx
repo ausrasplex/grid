@@ -13,7 +13,7 @@ import { redirect } from "next/navigation";
 import { can, notFound, type RequestContext } from "@grid/core";
 import { ArrowLeft, Navigation, Phone } from "lucide-react";
 import type { ReactNode } from "react";
-import { AddMoreChip, Alert, Badge, CardLink, Icon, QuickTile, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
+import { AddMoreChip, Alert, Badge, CardLink, Icon, QuickButtons, QuickTile, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
 import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/block-clients";
 import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
 import { getProject, previewNextJobNumber, secondStatuses, jobsAt, jobsForClient, recordArea, resumeOnSite, type Area } from "../service";
@@ -137,9 +137,9 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
             <Alert>Archived on {date(site.archivedAt)}, when its last job finished. Start a new job here to bring it back.</Alert>
           )}
           {/* Quick buttons, like a job's: Directions (a site has no client to call; Photo and Note belong to a job). */}
-          <nav aria-label="Quick buttons" className="flex gap-2">
+          <QuickButtons>
             <QuickTile href={mapsHref(site.address)} icon={<Navigation aria-hidden />} label="Directions" newTab />
-          </nav>
+          </QuickButtons>
           {/* Phones and tablets: the address first, for when you pull up. */}
           <div className="xl:hidden">{details}</div>
           {!plain && <BuildingsSection site={site} counts={counts} />}
@@ -408,11 +408,11 @@ async function JobPage({
         )}
 
         {/* Quick buttons: what you reach for when you pull up (docs/stage-2-projects.md "Job page layout"). */}
-        <nav aria-label="Quick buttons" className="flex gap-2">
+        <QuickButtons>
           {clientPhone && <QuickTile href={`tel:${clientPhone.replace(/[^\d+]/g, "")}`} icon={<Phone aria-hidden />} label="Call" />}
           <QuickTile href={mapsHref(site.address)} icon={<Navigation aria-hidden />} label="Directions" newTab />
           {quickPanels}
-        </nav>
+        </QuickButtons>
 
         {/* Phones and tablets: the address and client first, for when you pull up to the job. */}
         <div className="xl:hidden">{details}</div>

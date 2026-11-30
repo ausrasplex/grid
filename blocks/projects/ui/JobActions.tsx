@@ -244,7 +244,9 @@ export function CopyAddressLine({ address }: { address: string }) {
         aria-label={`Address: ${address}. Copy`}
       >
         <Icon name="pin" className="size-5 shrink-0 text-primary" />
-        <span className="min-w-0 flex-1 font-medium">{address}</span>
+        <span className="min-w-0 flex-1 truncate font-medium" title={address}>
+          {address}
+        </span>
         <span aria-live="polite" className={cn("flex shrink-0 items-center gap-1.5 text-sm", copied ? "text-primary" : "text-muted-foreground")}>
           {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
           <span className={cn(!copied && "hidden sm:inline")}>{copied ? "Copied" : "Copy"}</span>
