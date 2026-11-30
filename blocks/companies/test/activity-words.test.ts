@@ -33,3 +33,8 @@ test("search finds the plain words the log shows", () => {
   assert.ok(plainWordMatches("returned").actions.includes("return"));
   assert.deepEqual(plainWordMatches("zzzz"), { entityTypes: [], actions: [] });
 });
+
+test("the email tracking switch reads plainly", () => {
+  assert.equal(summaryOf("EmailTracking", "switched_on"), "Email tracking: switched on");
+  assert.equal(summaryOf("EmailTracking", "switched_off"), "Email tracking: switched off");
+});

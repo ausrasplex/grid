@@ -8,12 +8,18 @@
 //   through its own servers, and Outlook often doesn't load them at all.
 // - **Link opened**: someone opened a link in it. The surer sign.
 //
-// The first of each goes in Settings › Activity, with the client's email
-// address as who did it; every open is kept on the email itself.
+// Every link click goes in Settings › Activity (date, time, IP and device),
+// with the client's email address as who did it; for the picture only the
+// first open does, as mail apps load it again and again. Every open and
+// click is kept on the email itself.
+//
+// The business's privacy switch (Settings › Business email › Email tracking,
+// `CompanyEmail.trackClientEmails`, on unless turned off): off, emails go
+// plain and nothing is recorded, not even for emails sent while it was on.
 
 import "server-only";
 import { randomBytes } from "node:crypto";
-import type { OutgoingMail, PublicRequest } from "@grid/core";
+import { requireCompany, type OutgoingMail, type PublicRequest, type RequestContext } from "@grid/core";
 import { audit, db, publicUrl, type Prisma } from "@grid/db";
 import { PICTURE, htmlFromText, isRepeat, linksIn, safeLink } from "./tracking-rules";
 
@@ -23,6 +29,27 @@ const MOD = "sending";
 const pictureAddress = (token: string) => publicUrl(`/api/public/sending/o/${token}`);
 const linkAddress = (token: string, index: number) => publicUrl(`/api/public/sending/l/${token}/${index}`);
 
+/** The business's privacy switch: is email tracking on? (On unless turned off.) */
+export async function trackingOn(companyId: string): Promise<boolean> {
+  const row = await db.companyEmail.findUnique({ where: { companyId }, select: { trackClientEmails: true } });
+  return row?.trackClientEmails ?? true;
+}
+
+/** Settings › Business email › Email tracking. */
+export async function getEmailTracking(ctx: RequestContext): Promise<{ on: boolean }> {
+  return { on: await trackingOn(requireCompany(ctx)) };
+}
+
+/** Turns email tracking on or off for the business (recorded in Activity). */
+export async function setEmailTracking(ctx: RequestContext, on: boolean): Promise<{ on: boolean }> {
+  const companyId = requireCompany(ctx);
+  await db.$transaction(async (tx) => {
+    await tx.companyEmail.upsert({ where: { companyId }, create: { companyId, trackClientEmails: on, updatedById: ctx.userId }, update: { trackClientEmails: on, updatedById: ctx.userId } });
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "EmailTracking", entityId: companyId, action: on ? "switched_on" : "switched_off", diff: { on } });
+  });
+  return { on };
+}
+
 /**
  * Gets a tracked email ready to send: records it and adds the HTML version
  * with the picture and links through Grid. Call `forget()` if sending fails,
@@ -30,6 +57,8 @@ const linkAddress = (token: string, index: number) => publicUrl(`/api/public/sen
  */
 export async function prepareTrackedEmail(companyId: string, mail: OutgoingMail): Promise<{ mail: OutgoingMail; forget: () => Promise<void> }> {
   if (!mail.track) return { mail, forget: async () => undefined };
+  // Tracking switched off: a plain email, nothing recorded.
+  if (!(await trackingOn(companyId))) return { mail: { ...mail, track: undefined }, forget: async () => undefined };
   const token = randomBytes(18).toString("base64url");
   const links = linksIn(mail.text);
   const row = await db.sentEmail.create({
@@ -58,16 +87,21 @@ export async function prepareTrackedEmail(companyId: string, mail: OutgoingMail)
 type How = "OPENED" | "LINK";
 
 /**
- * Records an open (the picture) or a link opened. Returns the email, or null
- * when the token isn't one of Grid's. The same device again within a few
- * minutes isn't counted twice.
+ * Records an open (the picture) or a link click. Returns the email, or null
+ * when the token isn't one of Grid's. Every link click counts and goes in
+ * Activity; the picture from the same device again within a few minutes
+ * counts once, and only its first load goes in Activity. Nothing is recorded
+ * while the business has tracking switched off.
  */
 async function recordView(token: string, how: How, linkIndex: number | null, request: PublicRequest) {
   const email = await db.sentEmail.findUnique({ where: { token } });
   if (!email) return null;
+  if (!(await trackingOn(email.companyId))) return email;
   const now = { at: new Date(), ip: request.ip === "unknown" ? null : request.ip, userAgent: request.userAgent || null };
-  const last = await db.sentEmailView.findFirst({ where: { emailId: email.id, how, linkIndex }, orderBy: { at: "desc" }, select: { at: true, ip: true, userAgent: true } });
-  if (isRepeat(last, now)) return email;
+  if (how === "OPENED") {
+    const last = await db.sentEmailView.findFirst({ where: { emailId: email.id, how }, orderBy: { at: "desc" }, select: { at: true, ip: true, userAgent: true } });
+    if (isRepeat(last, now)) return email;
+  }
 
   await db.$transaction(async (tx) => {
     await tx.sentEmailView.create({ data: { emailId: email.id, how, linkIndex, ip: now.ip, userAgent: now.userAgent, at: now.at } });
@@ -80,7 +114,8 @@ async function recordView(token: string, how: How, linkIndex: number | null, req
       where: { id: email.id },
       data: how === "OPENED" ? { lastOpenedAt: now.at, openCount: { increment: 1 } } : { lastLinkAt: now.at, linkCount: { increment: 1 } },
     });
-    if (first) {
+    // Every link click goes in Activity; the picture only the first time.
+    if (first || how === "LINK") {
       await audit(tx, {
         blockId: MOD,
         actorId: null,
@@ -149,7 +184,7 @@ export interface TrackedEmailView {
   firstLinkAt: Date | null;
   lastLinkAt: Date | null;
   linkCount: number;
-  /** Each open, newest first (the latest 25). */
+  /** Every link click and the latest 25 opens, newest first. */
   views: { how: How; at: Date; link: string | null; ip: string | null; userAgent: string | null }[];
 }
 
@@ -166,8 +201,10 @@ export async function emailTrail(companyId: string, blockId: string, recordIds: 
   const rows = await db.sentEmail.findMany({
     where: { companyId, blockId, recordId: { in: ids } },
     orderBy: { sentAt: "desc" },
-    include: { views: { orderBy: { at: "desc" }, take: VIEWS_SHOWN } },
+    include: { views: { where: { how: "OPENED" }, orderBy: { at: "desc" }, take: VIEWS_SHOWN } },
   });
+  // Every link click, however many (the picture's opens are capped above).
+  const clicks = await db.sentEmailView.findMany({ where: { emailId: { in: rows.map((row) => row.id) }, how: "LINK" }, orderBy: { at: "desc" } });
   const senders = await db.user.findMany({ where: { id: { in: [...new Set(rows.map((row) => row.sentById).filter((id): id is string => !!id))] } }, select: { id: true, name: true } });
   const senderName = new Map(senders.map((sender) => [sender.id, sender.name]));
   return rows.map((row) => ({
@@ -183,13 +220,15 @@ export async function emailTrail(companyId: string, blockId: string, recordIds: 
     firstLinkAt: row.firstLinkAt,
     lastLinkAt: row.lastLinkAt,
     linkCount: row.linkCount,
-    views: row.views.map((view) => ({
+    views: [...clicks.filter((click) => click.emailId === row.id), ...row.views]
+      .sort((first, second) => second.at.getTime() - first.at.getTime())
+      .map((view) => ({
       how: view.how as How,
       at: view.at,
       link: view.how === "LINK" ? safeLink((row.links as unknown[])[view.linkIndex ?? -1]) : null,
       ip: view.ip,
       userAgent: view.userAgent,
-    })),
+      })),
   }));
 }
 

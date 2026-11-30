@@ -1,8 +1,9 @@
 "use client";
 
 // The Emails card on a quote or invoice (docs/business-email.md "Email
-// tracking"): each email sent to the client, when it was opened and when a
-// link in it was opened. Tap an email for each open.
+// tracking"): each email sent to the client, when it was opened and each
+// time a link in it was clicked. Tap an email for every click (date, time,
+// IP address and device) and the latest opens.
 
 import { useState } from "react";
 import { Badge, Section, describeDevice, rowLines } from "@grid/ui";
@@ -30,12 +31,45 @@ export function emailWhen(value: string): string {
   return `${date.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short" })}, ${date.toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" })}`;
 }
 
+/** "Tue 1 Dec 2026, 7:48:12 am": a click's exact time. */
+export function exactWhen(value: string): string {
+  const date = new Date(value);
+  return `${date.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}, ${date.toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit", second: "2-digit" })}`;
+}
+
+type View = TrackedEmailJson["views"][number];
+
+function ViewList({ title, views, empty }: { title: string; views: View[]; empty: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</p>
+      {views.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {views.map((view, index) => (
+            <li key={`${view.at}-${index}`} className="flex flex-col text-sm">
+              <span>
+                {exactWhen(view.at)} · IP {view.ip ?? "unknown"}
+              </span>
+              <span className="text-xs break-all text-muted-foreground">
+                {[view.userAgent ? describeDevice(view.userAgent) : "Device not known", view.link].filter(Boolean).join(" · ")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 const times = (count: number) => (count === 1 ? "once" : count === 2 ? "twice" : `${count} times`);
 
 /** The short line under an email: "Link opened Tue 2 Dec, 9:15 am · Opened 3 times". */
 function statusOf(email: TrackedEmailJson): { badge: { label: string; variant: "success" | "secondary" | "outline" }; lines: string[] } {
   const lines: string[] = [];
-  if (email.firstLinkAt) lines.push(`Link opened ${emailWhen(email.firstLinkAt)}${email.linkCount > 1 ? `, ${times(email.linkCount)} in all` : ""}`);
+  if (email.firstLinkAt && email.lastLinkAt)
+    lines.push(email.linkCount > 1 ? `Link clicked ${times(email.linkCount)}, last ${emailWhen(email.lastLinkAt)}` : `Link clicked ${emailWhen(email.firstLinkAt)}`);
   if (email.firstOpenedAt) lines.push(`Opened ${emailWhen(email.firstOpenedAt)}${email.openCount > 1 ? `, ${times(email.openCount)} in all` : ""}`);
   if (email.firstLinkAt) return { badge: { label: "Viewed", variant: "success" }, lines };
   if (email.firstOpenedAt) return { badge: { label: "Opened", variant: "secondary" }, lines };
@@ -48,7 +82,7 @@ export function EmailTrail({ emails, title = "Emails" }: { emails: TrackedEmailJ
   return (
     <Section
       title={title}
-      description="When the client opens an email, and when they open a link in it. Some mail apps open emails by themselves, so a link opened is the surer sign."
+      description="When the client opens an email, and each time they click a link in it. Some mail apps open emails by themselves, so a link clicked is the surer sign."
       flush
     >
       <ul className={rowLines}>
@@ -78,24 +112,10 @@ export function EmailTrail({ emails, title = "Emails" }: { emails: TrackedEmailJ
                 ))}
               </button>
               {expanded && (
-                <div className="flex flex-col gap-2 px-4 pb-4 sm:px-5">
+                <div className="flex flex-col gap-4 px-4 pb-4 sm:px-5">
                   <p className="text-xs text-muted-foreground">Subject: {email.subject}</p>
-                  {email.views.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Nothing yet.</p>
-                  ) : (
-                    <ul className="flex flex-col gap-1.5">
-                      {email.views.map((view, index) => (
-                        <li key={`${view.at}-${index}`} className="flex flex-col text-sm">
-                          <span>
-                            {view.how === "LINK" ? "Opened a link" : "Opened the email"} · {emailWhen(view.at)}
-                          </span>
-                          <span className="text-xs break-all text-muted-foreground">
-                            {[view.userAgent ? describeDevice(view.userAgent) : null, view.ip, view.link].filter(Boolean).join(" · ") || "No device recorded"}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <ViewList title="Link clicks" views={email.views.filter((view) => view.how === "LINK")} empty="No links clicked yet." />
+                  <ViewList title="Opens" views={email.views.filter((view) => view.how === "OPENED")} empty="Not opened yet, or their mail app hides pictures." />
                 </div>
               )}
             </li>

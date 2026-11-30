@@ -65,6 +65,7 @@ const THINGS: Record<string, string> = {
   SheetSignoffSettings: "sign-off match column",
   CustomTheme: "theme",
   SentEmail: "client email",
+  EmailTracking: "email tracking",
 };
 
 /** Actions that read as "<did> a <thing>". Anything else reads "<Thing>: <action words>". */
