@@ -90,10 +90,10 @@ async function OnSiteNow({ ctx, look, title }: HomeWidgetProps) {
     );
   }
   const padding = look === "soft" ? "px-5" : "px-4 sm:px-6";
+  // Nothing on: no "On site now" title, the day's greeting is the heading instead.
   return (
-    <WidgetCard look={look} title={title}>
-      <p className={cn("pb-4 text-lg font-semibold", padding)}>{now.greeting}</p>
-      {now.next && (
+    <WidgetCard look={look} title={now.greeting}>
+      {now.next ? (
         <a href={now.next.href} className={cn("flex min-h-touch-lg items-center gap-3 border-t py-3 hover:bg-muted", padding)}>
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-sm font-bold text-primary">
             <Icon name="calendar" className="size-5" />
@@ -106,6 +106,8 @@ async function OnSiteNow({ ctx, look, title }: HomeWidgetProps) {
           </span>
           <Icon name="chevron-right" className="size-5 shrink-0 text-muted-foreground" />
         </a>
+      ) : (
+        <div className="pb-2" />
       )}
     </WidgetCard>
   );
