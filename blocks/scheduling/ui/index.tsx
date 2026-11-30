@@ -1,8 +1,9 @@
 // Scheduling pages and panels (docs/scheduling-block.md):
 //   /schedule            the agenda and "To be booked"
-//   /schedule/settings   Settings › Scheduling & time off
+//   /schedule/settings   Settings › You › Scheduling & time off (your own)
+//   /schedule/defaults   the business's Settings › Scheduling (Booking defaults)
 // Panels: the job page's Visits (job.visits, under the Details) and rows in Home's Needs attention; the Today widget on Home.
-import { can, notFound } from "@grid/core";
+import { can, forbidden, notFound } from "@grid/core";
 import { myTimeOff } from "@grid/block-companies";
 import type { JobVisitsPanelProps } from "@grid/block-projects";
 import { AttentionRow, WidgetCard, cn, type BlockHomeWidgets, type BlockPages, type BlockPanels, rowLines } from "@grid/ui";
@@ -11,7 +12,7 @@ import { addDays, localDay } from "../times";
 import { timeWords } from "../words";
 import { JobVisits } from "./JobVisits";
 import { Schedule } from "./Schedule";
-import { SchedulingSettings } from "./SchedulingSettings";
+import { BusinessSchedulingSettings, SchedulingSettings } from "./SchedulingSettings";
 import { json, type AgendaDayJson, type LeaveJson, type ToBookJson, type VisitJson } from "./types";
 
 export const pages: BlockPages = {
@@ -19,9 +20,12 @@ export const pages: BlockPages = {
     if (!can(ctx, "scheduling.view") || extra) throw notFound("Page not found");
     const today = localDay(new Date());
     const [settings, timeOff] = await Promise.all([getSettings(ctx), myTimeOff(ctx, today)]);
-    return (
-      <SchedulingSettings business={settings.business} mine={settings.mine} timeOff={json<LeaveJson[]>(timeOff)} canChangeBusiness={can(ctx, "scheduling.settings")} today={today} />
-    );
+    return <SchedulingSettings mine={settings.mine} timeOff={json<LeaveJson[]>(timeOff)} today={today} />;
+  },
+  defaults: async ({ ctx, params: [extra] }) => {
+    if (extra) throw notFound("Page not found");
+    if (!can(ctx, "scheduling.settings")) throw forbidden("You don't have permission to change the booking defaults.");
+    return <BusinessSchedulingSettings business={await businessSettings(ctx.companyId!)} />;
   },
   "": async ({ ctx, params: [first] }) => {
     if (!can(ctx, "scheduling.view") || first) throw notFound("Page not found");
