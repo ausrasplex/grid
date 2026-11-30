@@ -1,7 +1,9 @@
 // The sticker sheet's HTML, drawn by Chromium at the label sheet's exact
-// size (docs/assets-block.md §1). Each sticker: the QR code, the business's
+// size (docs/assets-block.md §1). Each sticker: the QR code, the owner's
 // logo or name, "Asset No. 12", the asset's name, and the code to type in
-// when a camera won't read it. The QR codes arrive as SVG.
+// when a camera won't read it. The QR codes arrive as SVG. Shared by
+// Company Assets and Worker Assets (docs/worker-assets-block.md), so it
+// lives here with the PDF renderer.
 
 import { isCompact, qrSide, type Placed, type StickerLayout } from "./sticker-layouts";
 
@@ -31,15 +33,34 @@ const css = (layout: StickerLayout, compact: boolean, qr: number) => `
   .code { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: ${compact ? 5.5 : 6.5}pt; letter-spacing: 0.04em; }
 `;
 
-/** `outline`: the test page, each label drawn as a box with its position number. */
-export function StickerDocument({ layout, placed, owner, logoDataUrl, outline = false }: { layout: StickerLayout; placed: Placed<Sticker>[]; owner: string; logoDataUrl: string | null; outline?: boolean }) {
+/**
+ * `outline`: the test page, each label drawn as a box with its position number.
+ * `numberWords`: what goes before the number on a roomy sticker ("Asset No.", or "Tool No." for a worker's own gear).
+ */
+export function StickerDocument({
+  layout,
+  placed,
+  owner,
+  logoDataUrl,
+  outline = false,
+  numberWords = "Asset No.",
+  title = "Asset tags",
+}: {
+  layout: StickerLayout;
+  placed: Placed<Sticker>[];
+  owner: string;
+  logoDataUrl: string | null;
+  outline?: boolean;
+  numberWords?: string;
+  title?: string;
+}) {
   const pages = Math.max(1, ...placed.map((entry) => entry.page + 1));
   const compact = isCompact(layout);
   return (
     <html lang="en-AU">
       <head>
         <meta charSet="utf-8" />
-        <title>Asset tags</title>
+        <title>{title}</title>
         <style dangerouslySetInnerHTML={{ __html: css(layout, compact, qrSide(layout)) }} />
       </head>
       <body>
@@ -59,7 +80,7 @@ export function StickerDocument({ layout, placed, owner, logoDataUrl, outline = 
                       {!compact &&
                         // eslint-disable-next-line @next/next/no-img-element
                         (logoDataUrl ? <img className="logo" src={logoDataUrl} alt="" /> : <div className="owner">{owner}</div>)}
-                      <div className="number">{compact ? `No. ${entry.item.number}` : `Asset No. ${entry.item.number}`}</div>
+                      <div className="number">{compact ? `No. ${entry.item.number}` : `${numberWords} ${entry.item.number}`}</div>
                       {!compact && <div className="name">{entry.item.name}</div>}
                       <div className="code">{entry.item.code}</div>
                     </div>

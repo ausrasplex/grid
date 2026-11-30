@@ -1,0 +1,255 @@
+// Worker Assets (docs/worker-assets-block.md): a worker's own tools and
+// gear, kept apart from the business's Company Assets. Each belongs to the
+// person (ownerUserId), not a business, like the Wallet: it stays with them
+// when they change or leave a business, and no business can see it.
+// Laid out like Docket's Fixtures: details, parts, works with, lent to,
+// service (a switch), price tracking, manuals and documents, and a QR tag.
+
+/// One of a worker's own tools: a drill kit, crimpers, a multimeter, batteries.
+model WorkerAsset {
+  id                    String    @id @default(uuid())
+  ownerUserId           String
+  /// The worker's own number on the sticker ("Tool No. 12"), unique per worker.
+  number                Int
+  name                  String
+  /// From WORKER_ASSET_CATEGORIES (categories.ts), e.g. "power-tools".
+  category              String    @default("other")
+  /// The brand as typed ("Makita"). Not a Materials brand: those belong to a business.
+  make                  String?
+  model                 String?
+  serial                String?
+  /// This exact product on the maker's site.
+  productUrl            String?
+  /// Where it was bought ("Middy's", "Bunnings").
+  store                 String?
+  purchasedOn           DateTime? @db.Date
+  warrantyEndsOn        DateTime? @db.Date
+  /// What was paid, and what it would cost to replace (for the worker's own insurance).
+  purchasePrice         Decimal?  @db.Decimal(12, 2)
+  replacementValue      Decimal?  @db.Decimal(12, 2)
+  /// The replacement value follows the cheapest current price at its tracked shops (prices.ts).
+  replacementFromPrices Boolean   @default(false)
+  /// The main photo (a StoredFile, block workerassets).
+  photoFileId           String?
+  notes                 String?
+  /// Shows the Parts section. Can only be switched off while it has no parts.
+  partsEnabled          Boolean   @default(false)
+  /// Shows the Service section (test & tag reminders). Off by default: the worker switches it on.
+  serviceEnabled        Boolean   @default(false)
+  /// Copies of the same model (Duplicate) share one id: manuals, warranties
+  /// and links filed to one show on all of them; receipts and photos stay per copy.
+  docSetId              String?
+  /// The QR tag's code (a RouteCode, blockId workerassets, no business). "New tag" replaces it.
+  tagCode               String    @unique
+  /// Who it's lent to now (a mate's name, free text), kept up by its loans.
+  lentTo                String?
+  lentOn                DateTime? @db.Date
+  lentDueBack           DateTime? @db.Date
+  /// The soonest due date of its must-pass routines, kept so the list doesn't work it out every time.
+  nextServiceDue        DateTime? @db.Date
+  /// Archived: off the list, kept with its history. Its tag still opens it.
+  archivedAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  deletedAt             DateTime?
+
+  parts        WorkerAssetPart[]
+  documents    WorkerAssetDocument[]
+  loans        WorkerAssetLoan[]
+  routines     WorkerAssetRoutine[]
+  checks       WorkerAssetCheck[]
+  priceSources WorkerAssetPriceSource[]
+  worksWithA   WorkerAssetLink[]        @relation("WorkerAssetLinkA")
+  worksWithB   WorkerAssetLink[]        @relation("WorkerAssetLinkB")
+
+  @@unique([ownerUserId, number])
+  @@index([ownerUserId, deletedAt])
+  @@index([docSetId])
+}
+
+/// A piece of a kit (Docket's Parts): the batteries, charger and case that
+/// come with a drill, each with its own model, serial and warranty.
+model WorkerAssetPart {
+  id             String                @id @default(uuid())
+  assetId        String
+  asset          WorkerAsset           @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  name           String
+  make           String?
+  model          String?
+  serial         String?
+  warrantyEndsOn DateTime?             @db.Date
+  photoFileId    String?
+  notes          String?
+  sort           Int                   @default(0)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  deletedAt      DateTime?
+  documents      WorkerAssetDocument[]
+
+  @@index([assetId])
+}
+
+/// Two of a worker's tools used together without either being part of the
+/// other (Docket's Works With): a battery and every tool it fits, a charger.
+/// Stored once per pair (aId < bId) and read from both sides.
+model WorkerAssetLink {
+  aId       String
+  a         WorkerAsset @relation("WorkerAssetLinkA", fields: [aId], references: [id], onDelete: Cascade)
+  bId       String
+  b         WorkerAsset @relation("WorkerAssetLinkB", fields: [bId], references: [id], onDelete: Cascade)
+  createdAt DateTime    @default(now())
+
+  @@id([aId, bId])
+  @@index([bId])
+}
+
+/// Each time it was lent to someone or given back (Docket's Moves and
+/// Loans, kept simple). The asset's lentTo fields hold the current one.
+model WorkerAssetLoan {
+  id         String      @id @default(uuid())
+  assetId    String
+  asset      WorkerAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  /// Who has it ("Dave from Sparky Co").
+  person     String
+  lentOn     DateTime    @db.Date
+  dueBack    DateTime?   @db.Date
+  returnedOn DateTime?   @db.Date
+  notes      String?
+  createdAt  DateTime    @default(now())
+
+  @@index([assetId, lentOn])
+}
+
+enum WorkerAssetDocumentKind {
+  MANUAL
+  WARRANTY
+  LINK
+  RECEIPT
+  CERTIFICATE
+  PHOTO
+  OTHER
+}
+
+/// Manuals, links and documents: a file or a link, on the whole tool or one
+/// part. Manuals, warranties and links are shared by its copies (docSetId).
+model WorkerAssetDocument {
+  id        String                  @id @default(uuid())
+  assetId   String
+  asset     WorkerAsset             @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  partId    String?
+  part      WorkerAssetPart?        @relation(fields: [partId], references: [id], onDelete: Cascade)
+  kind      WorkerAssetDocumentKind
+  title     String
+  /// A StoredFile id (block workerassets), or a link.
+  fileId    String?
+  url       String?
+  sort      Int                     @default(0)
+  createdAt DateTime                @default(now())
+  deletedAt DateTime?
+
+  @@index([assetId])
+  @@index([partId])
+}
+
+/// Something the worker does to a tool on a schedule (the Service section):
+/// "Test & tag every 3 months", "Calibrate every 12 months". Their own
+/// reminders: no business is told and nothing is blocked.
+model WorkerAssetRoutine {
+  id          String      @id @default(uuid())
+  assetId     String
+  asset       WorkerAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  name        String
+  /// Every so many months; null for one with no set interval.
+  everyMonths Int?
+  /// Only a pass restarts its countdown (test & tag).
+  mustPass    Boolean     @default(false)
+  notes       String?
+  sort        Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  @@index([assetId])
+}
+
+enum WorkerAssetCheckResult {
+  PASS
+  FAIL
+}
+
+/// One test or service done (the log). Covers one or more routines.
+model WorkerAssetCheck {
+  id         String                 @id @default(uuid())
+  assetId    String
+  asset      WorkerAsset            @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  date       DateTime               @db.Date
+  /// WorkerAssetRoutine ids it covered.
+  routineIds String[]               @default([])
+  /// What was done ("Test & tag").
+  title      String
+  result     WorkerAssetCheckResult @default(PASS)
+  /// Who did it ("Spark Safe Testing", or themselves).
+  doneBy     String?
+  /// Test & tag colour for the period it was done in (RED, GREEN, BLUE, YELLOW).
+  tagColour  String?
+  notes      String?
+  createdAt  DateTime               @default(now())
+  deletedAt  DateTime?
+
+  @@index([assetId, date])
+}
+
+/// A shop's page for a tool (Docket's price tracking), checked about once a
+/// week for its price, so a worker sees when the batteries they use are on
+/// sale. The history is the WorkerAssetPriceCheck rows, one each time the
+/// price changed; the lowest and highest prices come from those rows.
+model WorkerAssetPriceSource {
+  id            String                  @id @default(uuid())
+  assetId       String
+  asset         WorkerAsset             @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  url           String
+  /// "Middy's"; the site's name when blank.
+  label         String?
+  /// A CSS selector for the price, for sites the automatic reading can't find it on.
+  selector      String?
+  /// The price at the last good check, and when that was.
+  lastPrice     Decimal?                @db.Decimal(12, 2)
+  lastOkAt      DateTime?
+  lastCheckedAt DateTime?
+  /// Why the last check failed; cleared by a good check.
+  lastError     String?
+  failingSince  DateTime?
+  /// A reading far from the last one, held until the next check confirms it (a sale, or the wrong number read).
+  pendingPrice  Decimal?                @db.Decimal(12, 2)
+  createdAt     DateTime                @default(now())
+  checks        WorkerAssetPriceCheck[]
+
+  @@index([assetId])
+  @@index([lastCheckedAt])
+}
+
+model WorkerAssetPriceCheck {
+  id        String                 @id @default(uuid())
+  sourceId  String
+  source    WorkerAssetPriceSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  price     Decimal                @db.Decimal(12, 2)
+  currency  String                 @default("AUD")
+  inStock   Boolean?
+  checkedAt DateTime               @default(now())
+
+  @@index([sourceId, checkedAt])
+}
+
+/// A worker's own settings for their tags.
+model WorkerAssetSettings {
+  userId        String   @id
+  /// What the public "This belongs to…" page shows to someone else who scans a tag.
+  showName      Boolean  @default(true)
+  /// A phone number to ring to get it back (optional).
+  contactPhone  String?
+  /// A message, e.g. "Please leave it at the site office."
+  message       String?
+  /// The sticker layout picked last ("a4-21", "a4-65", "label-62x29"; templates' sticker-layouts.ts).
+  stickerLayout String   @default("a4-21")
+  updatedAt     DateTime @updatedAt
+}
