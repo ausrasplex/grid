@@ -12,7 +12,7 @@ Invoices depends on Quotes (tax settings, tax codes and the money maths live the
 - **A job marked Completed** (`projects.completed`): when *Settings › Invoicing › Make a draft when a job is finished* is on (the default), Grid makes a **draft** for that job, unless it already has an invoice that isn't voided.
   - The lines are the job's **accepted quotes**: each accepted quote's sent revision, its lines plus the optional extras the client chose. A quote made outside Grid (an uploaded PDF) becomes one line for its total.
   - No accepted quote: the draft has no lines, titled with the job's name, so it's still on the list as something to do.
-- **New invoice** on the job page (the Invoices card at the top of the job), for a deposit or a job invoiced in parts too.
+- **New invoice** on the job page (the **+** on the Invoices card at the top of the job), for a deposit or a job invoiced in parts too.
 - The Owner reviews every draft. Nothing is sent without someone pressing **Approve**.
 
 Reopening a job leaves its invoices alone.

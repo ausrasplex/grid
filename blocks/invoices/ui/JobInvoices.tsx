@@ -4,7 +4,7 @@
 // job's invoices, and New invoice.
 import { useState } from "react";
 import { Plus, Receipt } from "lucide-react";
-import { Alert, Button, List, api, useAction } from "@grid/ui";
+import { Alert, Button, List, api, cn, useAction } from "@grid/ui";
 import { InvoiceRow } from "./InvoicesList";
 import type { InvoiceListJson } from "./shared";
 
@@ -19,13 +19,14 @@ export function JobInvoices({ jobId, initial, canCreate, finished }: { jobId: st
   const live = data.rows.filter((row) => row.status !== "VOID");
 
   return (
-    <section className="overflow-hidden rounded-xl border bg-card" aria-label="Invoices">
-      <div className="flex min-h-touch-lg items-center gap-3 px-4 py-3 sm:px-5">
+    <section className="overflow-hidden rounded-xl bg-card" aria-label="Invoices">
+      {/* Same 60px row as the other small cards: the 44px button with 8px above and below. */}
+      <div className={cn("flex min-h-15 items-center gap-3 px-4 sm:px-5", canCreate ? "py-2" : "py-3")}>
         <Receipt className="size-5 text-primary" />
         <span className="flex-1 font-semibold">Invoices</span>
         {canCreate && (
-          <Button variant={finished && !live.length ? "default" : "outline"} disabled={action.busy} onClick={make}>
-            <Plus /> {action.busy ? "Making…" : "New invoice"}
+          <Button size="icon" variant={finished && !live.length ? "default" : "outline"} disabled={action.busy} onClick={make} aria-label={action.busy ? "Making an invoice" : "New invoice"} title="New invoice">
+            <Plus />
           </Button>
         )}
       </div>

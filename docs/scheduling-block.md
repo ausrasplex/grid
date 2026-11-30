@@ -13,7 +13,7 @@ Status: **part 1 built (Nov 2026); part 2 (week view, phone calendar feed) next.
 ## Jobs have visits
 
 - A job has **one or more visits**, each with its own day and time (rough-in, then fit-off weeks later). A job can start with one and get a second later without being made again.
-- **One visit reads like a date on the job:** "Booked: Thu 3 Dec, 8:00 am – 10:00 am", with **Add another visit**. Two or more become a list.
+- **Visits on the job page sit right under the Details** (panel slot `job.visits`), as a row of small **date cards** like Home's work week (decided Nov 2026): day, date and month, a yellow bar, then the time ("8:00 – 10:00", or All day, "to Fri 4" when it runs over days) and the label. Today's card has a yellow edge, a tentative one a dashed edge, a done one is faded with a tick. The row scrolls sideways when there are more than fit. Tapping a card opens a sheet with what can be done now: **Confirm**, **Mark done** (from its day on), **Not done yet**, **Change**, **Cancel visit**. **Book** (a calendar icon and "Book") always sits by the Visits title: yellow when nothing's booked yet ("Not booked yet." underneath), outlined once there are visits.
 - A visit is **timed** (a start and finish on one day; the finish fills in from the business's visit length) or **all day**, over one or more days.
 - **Tentative** ("builder says probably Thursday"): shown faded with a Tentative chip until **Confirm**.
 - A visit is **Booked**, **Done** or **Cancelled**. Done can be undone ("Not done yet"); a visit can't be marked done before its day. Cancelled visits drop off the schedule and the job shows "1 cancelled". Nothing is deleted (Analytics leaves cancelled ones out).
@@ -92,7 +92,7 @@ Finishing a job from "Mark job complete?" also needs `projects.complete`.
 ## What part 1 built (Nov 2026)
 
 - The `scheduling` Block: `Visit`, `SchedulingSettings`, `SchedulingUserSettings`; core `Leave` with `LeaveType`, `LeaveStatus`, `DayPart` (migration `20261128120000_scheduling`).
-- Visits on the job page (`job.top`), the booking sheet with warnings, Confirm, Done, Not done yet, Cancel, Mark job complete?.
+- Visits on the job page (now `job.visits`, under the Details), the booking sheet with warnings, Confirm, Done, Not done yet, Cancel, Mark job complete?.
 - The Schedule: Agenda and To be booked. Home's Today card (Grid look) and Needs attention rows (Soft look).
 - Settings › Scheduling & time off. Time off saving lists visits to move.
 - `times.ts` (timezones, days a visit covers, part days) and `words.ts`, both tested. `scheduleJobs()` in projects gives a job's name, number, suburb and client to other Blocks.

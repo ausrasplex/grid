@@ -284,6 +284,8 @@ async function JobPage({
   // Things for the whole job (the checklist), from whichever Blocks are on.
   const metaText = [job.jobNumber ?? job.quoteNumber, job.clientName, job.archivedAt ? "Archived" : job.status === "COMPLETED" ? "Finished" : job.status === "QUOTING" ? "Quoting" : job.status === "NOT_WON" ? "Not won" : null].filter(Boolean).join(" · ");
   const secondStatus = (await secondStatuses(ctx, [{ id: job.id, status: job.status, archivedAt: job.archivedAt }]))[job.id] ?? null;
+  // Visits (Scheduling, core) sit right under the Details.
+  const visitPanels = await panels("job.visits", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
   const topPanels = await panels("job.top", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
   // Link cards for the area you're in (Plans, Photos & notes, Documents, Handover), from whichever Blocks are on.
   const areaPanels = await panels("job.area", {
@@ -292,7 +294,9 @@ async function JobPage({
     areas,
     singleArea: areas.length <= 1,
   });
-  // Money for the whole job (the quote, or Attach a quote PDF), after the link cards.
+  // Full-width buttons just above Finish job (Attach a quote PDF).
+  const actionPanels = await panels("job.actions", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
+  // Money for the whole job (the quote), after the link cards.
   const moneyPanels = await panels("job.money", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
 
   // Address (opens Maps), client, started and what it covers. The job number is already under the title.
@@ -336,7 +340,8 @@ async function JobPage({
           </>
         }
       />
-      <div className="flex flex-col gap-4 sm:gap-6 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+      {/* Full-size cards from Blocks (Visits, Assets on site) take the small link cards' corner, so the whole column matches in both looks. */}
+      <div className="flex flex-col gap-4 sm:gap-6 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_26rem] [&_[data-slot=card]]:rounded-xl">
       <Stack>
         {job.status === "QUOTING" && (
           <Alert>Quoting{job.quoteNumber ? ` for ${job.quoteNumber}` : ""}: it becomes a job when the quote is accepted. Upload plans and place icons for the take-off; it stays out of the Sites list until then.</Alert>
@@ -353,6 +358,8 @@ async function JobPage({
 
         {/* Phones and tablets: the address and client first, for when you pull up to the job. */}
         <div className="xl:hidden">{details}</div>
+
+        {visitPanels}
 
         {topPanels}
 
@@ -402,7 +409,7 @@ async function JobPage({
 
         {/* The site's notes are shared by every job there: a small card here, the full list on their own page (and the Site page). */}
         {(site.notes.length > 0 || can(ctx, "sites.notes.edit")) && (
-          <section className="overflow-hidden rounded-xl border bg-card" aria-label="Site notes">
+          <section className="overflow-hidden rounded-xl bg-card" aria-label="Site notes">
             <CardLink
               href={`/sites/${site.id}/notes/${job.id}`}
               icon={<Icon name="note" className="size-5 text-primary" />}
@@ -411,6 +418,8 @@ async function JobPage({
             />
           </section>
         )}
+
+        {actionPanels}
 
         {canFinish && (
           <FinishJob jobId={job.id} status={job.status as "ACTIVE" | "COMPLETED"} archived={!!job.archivedAt} archiveBytes={storage?.totals.archiveBytes ?? 0} siteName={site.name} lastActiveHere={finishLeavesSiteEmpty} />
@@ -435,7 +444,7 @@ const mapsHref = (address: string) => `https://www.google.com/maps/search/?api=1
  */
 function JobDetails({ address, client, started, covers }: { address: string; client: { name: string; href?: string } | null; started: string; covers: string | null }) {
   return (
-    <section className="overflow-hidden rounded-xl border bg-card" aria-label="Details">
+    <section className="overflow-hidden rounded-xl bg-card" aria-label="Details">
       <ul className={rowLines}>
         {/* A new tab, so the installed app stays where it was. */}
         <DetailLine icon="pin" label="Address" href={mapsHref(address)} newTab hint="Open in Maps">

@@ -99,7 +99,7 @@ export const panels: BlockPanels = {
     const { total, recent } = await documentsForJobPanel(ctx, job.id);
     if (!total && !can(ctx, "documents.upload")) return null;
     return (
-      <section className="overflow-hidden rounded-xl border bg-card" aria-label="Documents">
+      <section className="overflow-hidden rounded-xl bg-card" aria-label="Documents">
         <CardLink href={`/documents/job/${job.id}`} icon={<FolderOpen className="size-5 text-primary" />} title="Documents" description={total ? `${total} document${total === 1 ? "" : "s"}` : "Add fit-off sheets, points lists…"} />
         {recent.length > 0 && (
           <ul className={rowLines}>
