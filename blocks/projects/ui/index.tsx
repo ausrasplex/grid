@@ -18,7 +18,7 @@ import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/blo
 import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
 import { getProject, previewNextJobNumber, secondStatuses, jobsAt, jobsForClient, recordArea, resumeOnSite, type Area } from "../service";
 import type { PlaceStartPanelProps } from "../index";
-import { CopyLink, FinishJob } from "./JobActions";
+import { CopyAddressLine, CopyLink, FinishJob } from "./JobActions";
 import { DeleteJob, DeletedJobs, type DeletedJobJson } from "./DeleteJob";
 import { deletedProjects } from "../delete";
 import { getStorageSettings } from "@grid/db";
@@ -81,10 +81,8 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
   const details = (
     <section className="overflow-hidden rounded-xl bg-card" aria-label="Details">
       <ul className={rowLines}>
-        {/* A new tab, so the installed app stays where it was. */}
-        <DetailLine icon="pin" label="Address" href={mapsHref(site.address)} newTab hint="Open in Maps">
-          {site.address}
-        </DetailLine>
+        {/* Tap to copy the address (Directions is a quick button). */}
+        <CopyAddressLine address={site.address} />
         {!plain && (
           <DetailLine icon="layers" label="Buildings">
             {site.buildings.length} building{site.buildings.length === 1 ? "" : "s"}
@@ -138,6 +136,10 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
           {site.archivedAt && (
             <Alert>Archived on {date(site.archivedAt)}, when its last job finished. Start a new job here to bring it back.</Alert>
           )}
+          {/* Quick buttons, like a job's: Directions (a site has no client to call; Photo and Note belong to a job). */}
+          <nav aria-label="Quick buttons" className="flex gap-2">
+            <QuickTile href={mapsHref(site.address)} icon={<Navigation aria-hidden />} label="Directions" newTab />
+          </nav>
           {/* Phones and tablets: the address first, for when you pull up. */}
           <div className="xl:hidden">{details}</div>
           {!plain && <BuildingsSection site={site} counts={counts} />}
@@ -513,10 +515,8 @@ function JobDetails({ address, client, started, covers }: { address: string; cli
   return (
     <section className="overflow-hidden rounded-xl bg-card" aria-label="Details">
       <ul className={rowLines}>
-        {/* A new tab, so the installed app stays where it was. */}
-        <DetailLine icon="pin" label="Address" href={mapsHref(address)} newTab hint="Open in Maps">
-          {address}
-        </DetailLine>
+        {/* Tap to copy the address (Directions is a quick button). */}
+        <CopyAddressLine address={address} />
         {client && (
           <DetailLine icon="user" label="Client" href={client.href}>
             {client.name}
@@ -535,13 +535,12 @@ function JobDetails({ address, client, started, covers }: { address: string; cli
   );
 }
 
-function DetailLine({ icon, label, href, newTab, hint, children }: { icon: string; label: string; href?: string; newTab?: boolean; hint?: string; children: ReactNode }) {
+function DetailLine({ icon, label, href, children }: { icon: string; label: string; href?: string; children: ReactNode }) {
   const inside = (
     <>
       <Icon name={icon} className="size-5 shrink-0 text-primary" />
       <span className="sr-only">{label}: </span>
       <span className="min-w-0 flex-1 font-medium">{children}</span>
-      {hint && <span className="hidden shrink-0 text-sm text-muted-foreground sm:inline">{hint}</span>}
       {href && <Icon name="chevron-right" className="size-4 shrink-0 text-muted-foreground" />}
     </>
   );
@@ -549,7 +548,7 @@ function DetailLine({ icon, label, href, newTab, hint, children }: { icon: strin
   return (
     <li>
       {href ? (
-        <a href={href} className={cn(lineClass, "hover:bg-muted")} {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+        <a href={href} className={cn(lineClass, "hover:bg-muted")}>
           {inside}
         </a>
       ) : (
