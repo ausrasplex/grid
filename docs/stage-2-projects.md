@@ -313,6 +313,16 @@ The job page is a short overview; anything long opens its own page.
 - **Details** is one line each with an icon in place of a label: the address, the client (to their page), Started, and Covers on bigger sites. The job number isn't repeated (it's under the title). Tapping the address opens Google Maps with it filled in (`https://www.google.com/maps/search/?api=1&query=…`, a new tab so the installed app stays put; the Maps app takes it on a phone). Phones and tablets show it at the top, under the status banners, for when you pull up to the job; wide screens keep it in the side column. On wide screens the side column (Details, Site notes, Attach a quote PDF, Finish job) stays in view while the left column scrolls.
 - Still to decide: the order inside `job.top`.
 
+### On site now (decided Dec 2026)
+
+Home's **On site now** (the widget and the Overview line) says where you are by what you've booked, not by the last page you opened:
+
+1. **Checked in** (Phase 7's `attendance` Block, not built yet): the job you're checked in to wins.
+2. **Your schedule:** your own visit on right now (assigned to you, not cancelled; tentative counts), **only during its booked times**: booked 8:00–12:00, it's "On site now" from 8:00 to 12:00 (at 8:01 you're on Job #1), then not. Two on at once: the one that started last. It shows the job, the address, the visit's label and "until 12:00 pm", and **Carry on** opens the job.
+3. **Nothing on:** a short **greeting**, the same all day and a different one tomorrow, picked for the day: nothing booked today ("Nothing booked today. Feels like a paperwork day."), a gap before a later visit ("A gap in the day. Smoko?"), or today's visits done ("That's today's visits done. Nice work."). With a visit later today, **Next: 1:00 pm · Job #2** sits under it. The lines live in `GREETINGS` in `blocks/projects/service.ts`.
+
+Blocks say where someone is through the core **`whereNow`** hook (`here`, `next`, `visitsToday`); Scheduling answers from visits, and the check-in Block will answer with `source: "checkin"`, which beats the schedule. The last page you opened (`UserSiteLocation`) is still kept, but only for coming back to where you were on a site. The Photos camera page picks the job you're on now, else your next one today.
+
 ### Finishing with things left (decided Nov 2026)
 
 **Finish job** first asks the Blocks what's still open on the job (the core `jobLeftovers` hook; `GET /api/projects/<job>/leftovers`): unticked checklist items (checklists) and visits still booked (scheduling). With nothing open it's the usual "Finish this job?". Otherwise it lists them ("2 checklist items not done · Fit off GPOs · CES", "1 visit still booked · Fri 4 Dec, 1:00 pm – 3:00 pm · Test & CES") with three ways out, each saying what it does:

@@ -264,7 +264,7 @@ Both are **team features**: hidden while solo (`teamOnly`), appearing when the f
 
 ### Check in / out (`attendance` Block, depends on `projects`)
 
-- **Why it's new:** Grid only remembers the last site, building and level each person *opened* (`UserSiteLocation`, behind Home's "On site now"). That changes whenever a page is opened, so it isn't a check-in and isn't used for this.
+- **Why it's new:** Grid only remembers the last site, building and level each person *opened* (`UserSiteLocation`). That changes whenever a page is opened, so it isn't a check-in and isn't used for this. Home's "On site now" goes by the schedule (Dec 2026, `docs/stage-2-projects.md` "On site now"); the attendance Block answers the core `whereNow` hook with `source: "checkin"`, so a check-in wins over the schedule there.
 - **How people check in:**
   - Tap **Check in** on the job page, at the area they're in; or
   - scan the site QR (`navigation.md` §7a), then pick the job if there's more than one.

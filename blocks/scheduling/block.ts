@@ -46,6 +46,8 @@ export default defineBlock({
   jobSecondStatus: async () => (await import("./service")).secondStatusFor,
   // Finish job's warning: visits still booked (docs/stage-2-projects.md "Finishing with things left").
   jobLeftovers: async () => (await import("./service")).leftovers,
+  // Home's On site now: your visit on right now, and what's next today (docs/stage-2-projects.md "On site now").
+  whereNow: async () => (await import("./service")).whereNow,
   // Rows only (no files): they go with a deleted job or business.
   cleanup: async () => {
     const purge = await import("./purge");

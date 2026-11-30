@@ -4,7 +4,7 @@
 // ACTIVE or COMPLETED. In 2a that's always the host; 2b adds invited
 // companies down the contract chain.
 
-import { app, badRequest, conflict, forbidden, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type JobSecondStatus, type LevelUsage, type RequestContext } from "@grid/core";
+import { app, badRequest, conflict, forbidden, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type JobSecondStatus, type LevelUsage, type RequestContext, type WhereNow } from "@grid/core";
 import { audit, db, ensureRouteCode, type Prisma, type Tx } from "@grid/db";
 import {
   addressKey,
@@ -522,23 +522,92 @@ export async function myActiveJobs(ctx: RequestContext, limit = 8): Promise<JobS
 }
 
 /** Home's "On site now": where you last were, if it's still an active job or site. */
-export async function onSiteNow(ctx: RequestContext) {
-  const location = await lastLocation(ctx);
-  if (!location) return null;
-  let job: { id: string; name: string } | null = null;
-  if (location.projectId) {
+/** A short line for Home when no visit is on: one per day for each situation (decided Dec 2026). */
+const GREETINGS = {
+  // Nothing booked today.
+  quiet: [
+    "Nothing booked today. Feels like a paperwork day.",
+    "No visits today. Good day to catch up on quotes.",
+    "Clear schedule today. Maybe give the van a tidy?",
+    "Nothing on the books today. Invoices won't send themselves.",
+    "A quiet one today. Tools charged?",
+  ],
+  // A visit later today, none on right now.
+  gap: ["Nothing on right now.", "A gap in the day. Smoko?", "Between visits. Cuppa time?", "Nothing on just now. Catch your breath."],
+  // Today's visits are all behind you.
+  done: ["That's today's visits done. Nice work.", "All today's visits are behind you.", "Day's visits done. Paperwork, then knock off?"],
+} as const;
+
+function greetingFor(situation: keyof typeof GREETINGS, now = new Date()): string {
+  const lines = GREETINGS[situation];
+  // The same line all day, a different one tomorrow.
+  const dayNumber = Math.floor(now.getTime() / 86_400_000);
+  return lines[dayNumber % lines.length]!;
+}
+
+export type OnSiteNow =
+  | {
+      state: "here";
+      /** How we know: a check-in (Phase 7) or the schedule. */
+      source: "checkin" | "schedule";
+      job: { id: string; name: string };
+      site: { id: string; name: string; address: string };
+      /** "until 12:00 pm", or null. */
+      untilText: string | null;
+      label: string | null;
+      href: string;
+    }
+  | {
+      state: "free";
+      greeting: string;
+      next: { job: { id: string; name: string }; site: { id: string; name: string; address: string }; timeText: string; label: string | null; href: string } | null;
+    };
+
+/**
+ * Home's "On site now" (docs/stage-2-projects.md "On site now"): where
+ * you're checked in, else your visit on right now (only during its booked
+ * times). Otherwise a greeting, with your next visit today if there is one.
+ * No longer the last page you opened: that's only for coming back to a site.
+ */
+export async function onSiteNow(ctx: RequestContext): Promise<OnSiteNow> {
+  const companyId = requireCompany(ctx);
+  const answers: WhereNow[] = [];
+  for (const block of app().registry.blocks) {
+    if (!block.whereNow || !(block.required || ctx.enabledBlocks.has(block.id))) continue;
+    try {
+      answers.push(await (await block.whereNow())(ctx));
+    } catch (error) {
+      console.error(`[projects] ${block.id} couldn't say where you are`, error);
+    }
+  }
+  const places = answers.map((answer) => answer.here).filter((here): here is NonNullable<WhereNow["here"]> => !!here);
+  // A check-in beats the schedule.
+  const here = places.find((place) => place.source === "checkin") ?? places[0] ?? null;
+  const next = answers.map((answer) => answer.next).filter((entry): entry is NonNullable<WhereNow["next"]> => !!entry).sort((first, second) => first.startsAt.getTime() - second.startsAt.getTime())[0] ?? null;
+  const visitsToday = Math.max(0, ...answers.map((answer) => answer.visitsToday));
+
+  const jobAndSite = async (projectId: string) => {
     const project = await db.project.findFirst({
-      where: { id: location.projectId, status: "ACTIVE", deletedAt: null, companies: { some: { companyId: ctx.companyId!, status: "ACTIVE" } } },
-      select: { id: true, name: true },
+      where: { id: projectId, deletedAt: null, companies: { some: { companyId, status: VISIBLE } } },
+      select: { id: true, name: true, siteId: true },
     });
-    job = project;
+    const site = project && (await db.site.findUnique({ where: { id: project.siteId }, select: { id: true, name: true, address: true } }));
+    return project && site ? { id: project.id, name: project.name, site } : null;
+  };
+
+  if (here) {
+    const found = await jobAndSite(here.projectId);
+    if (found) {
+      const href = here.buildingId ? `/jobs/${found.id}/area/${here.buildingId}${here.levelId ? `/${here.levelId}` : ""}` : `/jobs/${found.id}`;
+      return { state: "here", source: here.source, job: { id: found.id, name: found.name }, site: found.site, untilText: here.untilText, label: here.label, href };
+    }
   }
-  let levelName: string | null = null;
-  if (location.levelId) {
-    const level = await db.level.findUnique({ where: { id: location.levelId }, select: { name: true, use: true } });
-    levelName = level ? levelLabel(level) : null;
-  }
-  return { site: location.site, job, levelName, updatedAt: location.updatedAt, href: resumeHref(location) };
+  const upcoming = next ? await jobAndSite(next.projectId) : null;
+  return {
+    state: "free",
+    greeting: greetingFor(upcoming ? "gap" : visitsToday ? "done" : "quiet"),
+    next: upcoming && next ? { job: { id: upcoming.id, name: upcoming.name }, site: upcoming.site, timeText: next.timeText, label: next.label, href: `/jobs/${upcoming.id}` } : null,
+  };
 }
 
 function resumeHref(location: { siteId: string; buildingId: string | null; levelId: string | null; projectId: string | null }) {
