@@ -89,6 +89,9 @@ export function JobVisits({
           </Button>
         ) : undefined
       }
+      // Nothing booked: no empty content area under "Not booked yet.", so the
+      // space below matches the 16px above the title (12px header + 4px here).
+      flush={live.length === 0}
     >
       {live.length > 0 && (
         <Scroller axis="x" className="-mx-4 px-4 sm:-mx-6 sm:px-6">
@@ -101,7 +104,9 @@ export function JobVisits({
           </ul>
         </Scroller>
       )}
-      <Alert variant="error">{action.error}</Alert>
+      <div className={cn(live.length === 0 && "px-4 pb-1 sm:px-5")}>
+        <Alert variant="error">{action.error}</Alert>
+      </div>
 
       {/* What can be done with the visit you tapped. */}
       <Sheet open={!!opened} onOpenChange={(open) => !open && setPicked(null)}>
