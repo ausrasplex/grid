@@ -91,7 +91,7 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
       />
       <Stack>
         {site.archivedAt && (
-          <Alert>Archived on {date(site.archivedAt)}, when its last job finished. Start a new job here to bring it back.</Alert>
+          <Alert variant="notice" heading={`Archived on ${date(site.archivedAt)}`}>This happened when its last job finished. Start a new job here to bring it back.</Alert>
         )}
         {!plain && <BuildingsSection site={site} counts={counts} />}
         <JobRows ctx={ctx} title="Current jobs" jobs={active} empty="No active jobs here" />
@@ -357,8 +357,8 @@ async function JobPage({
         )}
         {job.status === "NOT_WON" && <Alert>Not won{job.quoteNumber ? `: ${job.quoteNumber}` : ""} was declined or withdrawn. Its plans are kept in case the client comes back; revising the quote picks it up again.</Alert>}
         {job.archivedAt ? (
-          <Alert>
-            Archived on {date(job.archivedAt)}. Plans and documents are drawn again when you open them, for a quick look, and removed again after a while. Restore it to keep them, or reopen it to carry on.
+          <Alert variant="notice" heading={`Archived on ${date(job.archivedAt)}`}>
+            Plans and documents are drawn again when you open them, for a quick look, and removed again after a while. Restore it to keep them, or reopen it to carry on.
           </Alert>
         ) : (
           job.status === "COMPLETED" &&
