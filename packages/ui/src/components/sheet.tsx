@@ -10,6 +10,7 @@ import { cn } from "../lib/utils";
 //   "drawer" (default)  slides in from the right: details, lists, pickers, longer editors
 //   "dialog"            a centred box: short forms and questions ("Delete Level 3?")
 // side="right" / "left" stay that side everywhere.
+// A bottom sheet's handle (and title row) can be dragged down to close it.
 export const Sheet = SheetPrimitive.Root;
 export const SheetTrigger = SheetPrimitive.Trigger;
 export const SheetClose = SheetPrimitive.Close;
@@ -23,6 +24,70 @@ const layouts = {
 } as const;
 
 const WIDE = "(min-width: 48rem)";
+
+/** Let go past this share of the sheet's height (or flick faster than CLOSE_SPEED) and it closes. */
+const CLOSE_SHARE = 0.25;
+/** Pixels per millisecond: a quick flick down closes even a short drag. */
+const CLOSE_SPEED = 0.5;
+
+/**
+ * Drag a bottom sheet down by its handle (or title) to close it. The sheet
+ * follows the finger; let go far enough or fast enough and it slides away and
+ * closes, otherwise it springs back. Moves the sheet directly (no re-render
+ * per frame).
+ */
+function useDragToClose(sheetRef: React.RefObject<HTMLDivElement | null>, closeRef: React.RefObject<HTMLButtonElement | null>) {
+  const drag = React.useRef<{ pointerId: number; startY: number; distance: number; lastY: number; lastTime: number; speed: number } | null>(null);
+
+  const moveSheet = (distance: number, animated: boolean) => {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    sheet.style.transition = animated ? "transform 200ms ease-out" : "none";
+    sheet.style.transform = distance ? `translateY(${distance}px)` : "";
+  };
+
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    // Not from the close button, and only the main button / a finger.
+    if ((event.target as HTMLElement).closest("button") || event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { pointerId: event.pointerId, startY: event.clientY, distance: 0, lastY: event.clientY, lastTime: event.timeStamp, speed: 0 };
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    // Down follows the finger; up doesn't move it past where it opened.
+    current.distance = Math.max(0, event.clientY - current.startY);
+    const elapsed = event.timeStamp - current.lastTime;
+    if (elapsed > 0) current.speed = (event.clientY - current.lastY) / elapsed;
+    current.lastY = event.clientY;
+    current.lastTime = event.timeStamp;
+    moveSheet(current.distance, false);
+  };
+
+  const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    drag.current = null;
+    const sheet = sheetRef.current;
+    if (!sheet || current.distance === 0) return moveSheet(0, false);
+    const farEnough = current.distance > sheet.offsetHeight * CLOSE_SHARE;
+    const flicked = current.speed > CLOSE_SPEED && current.distance > 8;
+    if (farEnough || flicked) {
+      moveSheet(sheet.offsetHeight, true);
+      // Close once it has slid away. It's already off screen, so no slide-out
+      // as well (set on this sheet only: it's gone once closed).
+      window.setTimeout(() => {
+        sheet.style.animation = "none";
+        closeRef.current?.click();
+      }, 200);
+    } else {
+      moveSheet(0, true);
+    }
+  };
+
+  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp };
+}
 
 /** True from tablet width up. False on the server (sheets only open after a tap anyway). */
 function useWide(): boolean {
@@ -57,10 +122,16 @@ export function SheetContent({
 }) {
   const wide = useWide();
   const layout = side === "bottom" && wide ? (desktop === "dialog" ? "dialog" : "right") : side;
+  const sheetRef = React.useRef<HTMLDivElement>(null);
+  const closeRef = React.useRef<HTMLButtonElement>(null);
+  const dragHandlers = useDragToClose(sheetRef, closeRef);
+  // Phones' bottom sheet: the handle strip and the title row can be dragged down to close.
+  const draggable = layout === "bottom" ? { ...dragHandlers, className: "touch-none select-none" } : null;
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
       <SheetPrimitive.Content
+        ref={sheetRef}
         className={cn(
           "fixed z-50 flex flex-col gap-2 overflow-y-auto overscroll-contain bg-popover text-popover-foreground shadow-xl",
           "data-[state=open]:animate-in data-[state=open]:duration-300 data-[state=closed]:animate-out data-[state=closed]:duration-200",
@@ -70,10 +141,18 @@ export function SheetContent({
         )}
         {...props}
       >
-        {layout === "bottom" && <div aria-hidden className="mx-auto mt-2 h-1.5 w-12 shrink-0 rounded-full bg-muted" />}
-        <div className={cn("flex items-center justify-between gap-2 px-4", layout === "bottom" ? "pt-2" : "pt-3")}>
+        {/* The handle: a full-width strip, so it's easy to grab. */}
+        {draggable && (
+          <div aria-hidden {...draggable} className={cn("-mb-2 flex h-6 shrink-0 cursor-grab items-end justify-center active:cursor-grabbing", draggable.className)}>
+            <div className="h-1.5 w-12 rounded-full bg-muted" />
+          </div>
+        )}
+        <div
+          {...draggable}
+          className={cn("flex items-center justify-between gap-2 px-4", layout === "bottom" ? "pt-2" : "pt-3", draggable?.className)}
+        >
           <SheetPrimitive.Title className="text-lg font-semibold">{title}</SheetPrimitive.Title>
-          <SheetPrimitive.Close className="inline-flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-muted" aria-label="Close">
+          <SheetPrimitive.Close ref={closeRef} className="inline-flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-muted" aria-label="Close">
             <X className="size-5" />
           </SheetPrimitive.Close>
         </div>
