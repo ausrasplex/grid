@@ -1,10 +1,10 @@
 // Scheduling pages and panels (docs/scheduling-block.md):
 //   /schedule            the agenda and "To be booked"
 //   /schedule/settings   Settings › Scheduling & time off
-// Panels: the job page's Visits (job.top) and rows in Home's Needs attention; the Today widget on Home.
+// Panels: the job page's Visits (job.visits, under the Details) and rows in Home's Needs attention; the Today widget on Home.
 import { can, notFound } from "@grid/core";
 import { myTimeOff } from "@grid/block-companies";
-import type { JobTopPanelProps } from "@grid/block-projects";
+import type { JobVisitsPanelProps } from "@grid/block-projects";
 import { AttentionRow, WidgetCard, cn, type BlockHomeWidgets, type BlockPages, type BlockPanels, rowLines } from "@grid/ui";
 import { agenda, businessSettings, getSettings, jobVisits, toBeBooked, today as todaysVisits } from "../service";
 import { addDays, localDay } from "../times";
@@ -32,9 +32,10 @@ export const pages: BlockPages = {
 };
 
 export const panels: BlockPanels = {
-  // Top of the job page: its visits. Not on a quote's job (it isn't work yet).
-  "job.top": async (props) => {
-    const { ctx, job } = props as typeof props & JobTopPanelProps;
+  // The job's visits. Not on a quote's job (it isn't work yet).
+  // Right under the job's Details (docs/stage-2-projects.md "Job page layout").
+  "job.visits": async (props) => {
+    const { ctx, job } = props as typeof props & JobVisitsPanelProps;
     if (!can(ctx, "scheduling.view") || job.status === "QUOTING" || job.status === "NOT_WON") return null;
     const [visits, settings] = await Promise.all([jobVisits(ctx, job.id), businessSettings(ctx.companyId!)]);
     const readOnly = job.archived || job.status === "COMPLETED";

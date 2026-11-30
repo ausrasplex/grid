@@ -284,6 +284,8 @@ async function JobPage({
   // Things for the whole job (the checklist), from whichever Blocks are on.
   const metaText = [job.jobNumber ?? job.quoteNumber, job.clientName, job.archivedAt ? "Archived" : job.status === "COMPLETED" ? "Finished" : job.status === "QUOTING" ? "Quoting" : job.status === "NOT_WON" ? "Not won" : null].filter(Boolean).join(" · ");
   const secondStatus = (await secondStatuses(ctx, [{ id: job.id, status: job.status, archivedAt: job.archivedAt }]))[job.id] ?? null;
+  // Visits (Scheduling, core) sit right under the Details.
+  const visitPanels = await panels("job.visits", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
   const topPanels = await panels("job.top", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } });
   // Link cards for the area you're in (Plans, Photos & notes, Documents, Handover), from whichever Blocks are on.
   const areaPanels = await panels("job.area", {
@@ -353,6 +355,8 @@ async function JobPage({
 
         {/* Phones and tablets: the address and client first, for when you pull up to the job. */}
         <div className="xl:hidden">{details}</div>
+
+        {visitPanels}
 
         {topPanels}
 
