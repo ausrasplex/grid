@@ -7,6 +7,7 @@
 
 import { ClipboardList } from "lucide-react";
 import { can, isHttpError, notFound } from "@grid/core";
+import { CardLink } from "@grid/ui";
 import type { BlockPages, BlockPanels, PublicPages } from "@grid/ui";
 import { getProject, type JobAreaPanelProps } from "@grid/block-projects";
 import { getCompanySettings, handoverFor, lineCount } from "../service";
@@ -72,11 +73,7 @@ export const panels: BlockPanels = {
     if (!count && !can(ctx, "handover.edit")) return null;
     return (
       <section className="overflow-hidden rounded-xl border bg-card" aria-label="Handover">
-        <a href={`/handover/${job.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted">
-          <ClipboardList className="size-5 text-primary" />
-          <span className="flex-1 font-semibold">Handover</span>
-          <span className="text-sm text-muted-foreground">{count ? `${count} line${count === 1 ? "" : "s"}` : "Start the list"}</span>
-        </a>
+        <CardLink href={`/handover/${job.id}`} icon={<ClipboardList className="size-5 text-primary" />} title="Handover" description={count ? `${count} line${count === 1 ? "" : "s"}` : "Start the list"} />
       </section>
     );
   },

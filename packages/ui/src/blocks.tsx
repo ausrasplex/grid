@@ -298,6 +298,24 @@ export function LinkRow({ href, icon, label, description }: { href: string; icon
   );
 }
 
+/**
+ * The top line of a small link card on the job page (Plans, Photos & notes,
+ * Documents, Handover): icon and title on the left, a short description on the
+ * right. The description stays on one line ("…" when it doesn't fit) and keeps
+ * a wide gap from the title.
+ */
+export function CardLink({ href, icon, title, description }: { href: string; icon: ReactNode; title: string; description?: string }) {
+  return (
+    <a href={href} className="flex min-h-touch-lg items-center gap-8 px-4 py-3 hover:bg-muted">
+      <span className="flex shrink-0 items-center gap-3">
+        {icon}
+        <span className="font-semibold">{title}</span>
+      </span>
+      {description && <span className="min-w-0 flex-1 truncate text-right text-sm text-muted-foreground">{description}</span>}
+    </a>
+  );
+}
+
 /** Form buttons: stacked full width on phones (primary nearest the thumb), inline from sm. */
 export function FormActions({ children }: { children: ReactNode }) {
   return <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">{children}</div>;

@@ -118,22 +118,13 @@ export function JobFeed({ job, areas, area, initial, canAdd, canManage, userId }
   }, [feed.items]);
 
   const areaName = area ? (areaLabel(areas, area.buildingId, area.levelId) ?? "This area") : null;
-  const title = "Photos & notes";
-
+  // On its own page (/photos/job/…): the page header has the title and Report.
   return (
     <Section
-      title={title}
       description={
         feed.counts.photos || feed.counts.notes
           ? `${feed.counts.photos} photo${feed.counts.photos === 1 ? "" : "s"} · ${feed.counts.notes} note${feed.counts.notes === 1 ? "" : "s"}${scope === "area" && areaName && areas.length > 1 ? ` on ${areaName}` : ""}`
           : undefined
-      }
-      actions={
-        <Button variant="outline" asChild>
-          <a href={`/photos/report/${job.id}`}>
-            <Icon name="file" /> Report
-          </a>
-        </Button>
       }
     >
       <div className="flex flex-col gap-4">

@@ -3,7 +3,7 @@
 // Job settings: details (with how the job came in), job number and Covers.
 
 import { useState } from "react";
-import { Alert, Button, Field, FormActions, PageHeader, Section, SelectField, Stack, api, useAction } from "@grid/ui";
+import { Alert, Button, Field, FormActions, Section, SelectField, Stack, api, useAction } from "@grid/ui";
 import { ClientPicker } from "@grid/block-clients/components";
 import { CoversPicker, type Cover } from "./CoversPicker";
 
@@ -36,7 +36,6 @@ export function JobSettings({ job, site, clients, leadSources }: Props) {
 
   return (
     <>
-      <PageHeader title="Job settings" meta={job.name} />
       <form
         onSubmit={async (event) => {
           event.preventDefault();

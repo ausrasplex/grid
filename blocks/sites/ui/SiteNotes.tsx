@@ -28,7 +28,7 @@ const matches = (note: SiteNoteJson, words: string[]) => {
 
 const when = (date: string | Date) => new Date(date).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 
-export function SiteNotes({ siteId, initial, canEdit }: { siteId: string; initial: SiteNoteJson[]; canEdit: boolean }) {
+export function SiteNotes({ siteId, initial, canEdit, showTitle = true }: { siteId: string; initial: SiteNoteJson[]; canEdit: boolean; showTitle?: boolean }) {
   const [notes, setNotes] = useState(initial);
   /** The note being changed, "new" while adding, or null. */
   const [editing, setEditing] = useState<string | null>(null);
@@ -52,22 +52,31 @@ export function SiteNotes({ siteId, initial, canEdit }: { siteId: string; initia
     void action.run(async () => setNotes(await api<SiteNoteJson[]>(`/sites/${siteId}/notes/order`, { method: "PUT", body: { ids } })));
   };
 
+  // Two or more notes: there's a search box.
+  const searchable = notes.length > 1;
+
   return (
     <Section
-      title="Site notes"
+      title={showTitle ? "Site notes" : undefined}
       description={notes.length ? undefined : "Security office, lockbox, where to park, the dog, the asbestos in the meter box. Every job here sees these."}
       flush={notes.length > 0}
+      // With a search box, Add sits beside it in one row; otherwise it's up by the title.
       actions={
-        canEdit && editing !== "new" ? (
+        canEdit && editing !== "new" && !searchable ? (
           <Button variant="outline" size="sm" aria-label="Add a site note" onClick={() => setEditing("new")}>
             <Plus /> Add
           </Button>
         ) : undefined
       }
     >
-      {notes.length > 1 && (
-        <div className="px-4 pb-3 sm:px-5">
-          <SearchInput label="Search site notes" placeholder="Search notes, e.g. gate code" value={query} onChange={(event) => setQuery(event.target.value)} className="lg:max-w-2xl" />
+      {searchable && (
+        <div className={cn("flex items-center gap-2 px-4 pb-3 sm:px-5", !showTitle && "pt-4 sm:pt-5")}>
+          <SearchInput label="Search site notes" placeholder="Search notes" value={query} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 lg:max-w-2xl" />
+          {canEdit && editing !== "new" && (
+            <Button variant="outline" className="shrink-0" aria-label="Add a site note" onClick={() => setEditing("new")}>
+              <Plus /> Add
+            </Button>
+          )}
         </div>
       )}
       {words.length > 0 && shown.length === 0 && (

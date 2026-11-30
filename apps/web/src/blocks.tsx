@@ -60,6 +60,7 @@ export const blockPages: Record<string, () => Promise<BlockPages>> = {
   invoices: async () => (await import("@grid/block-invoices/ui")).pages,
   xero: async () => (await import("@grid/block-xero/ui")).pages,
   scheduling: async () => (await import("@grid/block-scheduling/ui")).pages,
+  checklists: async () => (await import("@grid/block-checklists/ui")).pages,
 };
 
 /** Lazy loaders for pages people see without signing in (/p/<block>/...). */

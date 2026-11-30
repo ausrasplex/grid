@@ -111,6 +111,8 @@ export const panels: BlockPanels = {
 
 For something about the whole job rather than one area (the Checklist), use **`job.top`** instead: it shows at the top of the job page, above the work areas, with `JobTopPanelProps` (`job: { id, name, status, archived }`).
 
+`job.area` panels should be small **link cards** (an icon, the name, a count, at most a short list or one strip of pictures; start them with `CardLink` from `@grid/ui`, which keeps the description to one line with a wide gap from the title) that open the Block's own page for the job, like Plans, Photos & notes, Documents and Handover; never a long list on the job page itself. Money for the whole job (the quote, or Attach a quote PDF) goes in **`job.money`** (`JobMoneyPanelProps`, the same as `job.top`), which shows after the link cards.
+
 Register the loader in `apps/web/src/blocks.tsx` (`blockPanels`). Panels only render when the Block is on for the company. The props each slot passes are typed by the Block that owns the page (e.g. `JobAreaPanelProps` from `@grid/block-projects`).
 
 ## When a business is deleted
