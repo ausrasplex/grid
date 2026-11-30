@@ -5,7 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { encryptSecret, getEmailSettings, type EmailSettings } from "@grid/db";
 import { getContext } from "@/lib/context";
-import { fromHeader, transportFor } from "@/lib/mail";
+import { serverFromHeader, transportFor } from "@/lib/mail";
 
 const schema = z
   .object({
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     const transport = transportFor(settings);
     await transport.verify();
     await transport.sendMail({
-      from: fromHeader(settings),
+      from: serverFromHeader(settings),
       to,
       subject: "Grid test email",
       text: "This is a test from your Grid server. If you can read it, sign-in links and password resets will arrive too.",

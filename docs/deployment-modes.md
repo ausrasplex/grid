@@ -18,7 +18,7 @@ Switched by config (`SIGNUP_MODE=invite|open`, `HUB_URL`, `INSTANCE_ID`), not by
 - Planned `platform` block (Super Admin) is the hosted site's operator role.
 - Blocks enabled per company → later doubles as plans/pricing via a billing block.
 - `StorageAdapter`: local disk now, S3/R2 later.
-- Email: system default + per-company SMTP.
+- Email: system default + per-company SMTP (`business-email.md`).
 - UUIDs everywhere → a company can be copied between servers without ID clashes.
 
 ## Decisions

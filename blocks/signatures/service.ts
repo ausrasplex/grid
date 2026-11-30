@@ -8,7 +8,7 @@
 import "server-only";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { app, conflict, HttpError, notFound, type RequestContext } from "@grid/core";
-import { db, decryptSecret, encryptSecret, saveGeneratedFile, type Prisma, type Tx } from "@grid/db";
+import { db, decryptSecret, encryptSecret, publicUrl, saveGeneratedFile, type Prisma, type Tx } from "@grid/db";
 import { sealInfo, sealPdf } from "./seal";
 
 const MOD = "signatures";
@@ -27,11 +27,8 @@ const sha256 = (data: Buffer | string) => createHash("sha256").update(data).dige
 const tooMany = (message: string) => new HttpError(429, "too_many", message);
 const gone = (message: string) => new HttpError(410, "gone", message);
 
-/** The public address for a path, e.g. "/q/<token>". */
-export function publicUrl(path: string): string {
-  const base = (process.env.PUBLIC_LINK_BASE || process.env.BETTER_AUTH_URL || "").replace(/\/$/, "");
-  return `${base}${path}`;
-}
+/** The public address for a path, e.g. "/q/<token>". Kept here for the Blocks that import it. */
+export { publicUrl } from "@grid/db";
 
 /** "s•••h@example.com": enough for someone to recognise their own address. */
 export function maskEmail(email: string): string {
@@ -187,7 +184,7 @@ export async function sendCode(signRequest: SignRequestRow, who: Caller, wording
     text:
       `Your code to sign ${wording.what} from ${wording.from} is:\n\n    ${code}\n\n` +
       `It works for ${CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
-  });
+  }, { companyId: signRequest.companyId });
   await logEvent(signRequest.id, "CODE_SENT", who, { to: signRequest.recipientEmail });
   return { sentTo: maskEmail(signRequest.recipientEmail), minutes: CODE_MINUTES };
 }

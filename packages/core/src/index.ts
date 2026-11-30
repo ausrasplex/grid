@@ -6,6 +6,7 @@ export * from "./events.ts";
 export * from "./registry.ts";
 export * from "./dispatch.ts";
 export * from "./app.ts";
+export * from "./mail.ts";
 export * from "./address.ts";
 export * from "./capitals.ts";
 export * from "./home-widgets.ts";

@@ -494,7 +494,7 @@ export async function approveInvoice(ctx: RequestContext, id: string, input: App
     throw conflict("Settings › Invoicing says to use Xero, but the Xero Block is off. Turn it on, or change Send with to Grid.");
   }
   const gridEmails = input.how === "email" && sendWith !== "XERO";
-  if (gridEmails && !(await app().mail.configured())) {
+  if (gridEmails && !(await app().mail.configured({ companyId }))) {
     throw badRequest("Email isn't set up on this server yet (Settings › Email). Choose \"I'll send it myself\" and send the PDF yourself.");
   }
   const draft = await ownInvoice(db, companyId, id);
@@ -563,7 +563,7 @@ export async function approveInvoice(ctx: RequestContext, id: string, input: App
       subject: email.subject,
       text: email.text,
       attachments: [{ filename: `${snapshot.number}.pdf`, content: new Uint8Array(attachment), contentType: "application/pdf" }],
-    });
+    }, { companyId });
     await db.$transaction((tx) => logEvent(tx, id, "SENT", ctx.userId, `Emailed to ${input.to}`));
   } else if (sendWith !== "XERO") {
     await db.$transaction((tx) => logEvent(tx, id, "SENT", ctx.userId, "Marked sent (you're sending it yourself)"));

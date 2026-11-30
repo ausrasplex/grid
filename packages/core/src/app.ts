@@ -15,13 +15,24 @@ export interface OutgoingMail {
 }
 
 /**
- * Sending email, provided by the app (the server's email settings, and in
- * phase 6 each business's own). Blocks never set up SMTP themselves.
+ * Who an email is from (business email & web address plan):
+ * - `{ companyId }`: the business. Quotes, invoices, handover links, signing
+ *   codes and alerts to its team. Goes through the business's own email
+ *   server once it has one; until then the server's, as
+ *   "<Business> via Grid" with replies going to the business.
+ * - `"server"`: Grid itself. Sign-in links, password resets, and things that
+ *   belong to the person rather than a business (Wallet reminders).
+ */
+export type MailSender = { companyId: string } | "server";
+
+/**
+ * Sending email, provided by the app. Blocks never set up SMTP themselves,
+ * and always say who the email is from.
  */
 export interface Mailer {
-  /** False when no email server is set up: emails would only be logged. */
-  configured(): Promise<boolean>;
-  send(mail: OutgoingMail): Promise<void>;
+  /** False when there's no email server for this sender: emails would only be logged. */
+  configured(sender?: MailSender): Promise<boolean>;
+  send(mail: OutgoingMail, sender: MailSender): Promise<void>;
 }
 
 /**

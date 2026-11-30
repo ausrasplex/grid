@@ -3,7 +3,7 @@
 // (plus its package in apps/web/package.json and next.config.ts).
 
 import "server-only";
-import { BlockRegistry, configureApp, type AppServices } from "@grid/core";
+import { BlockRegistry, configureApp, type AppServices, type MailSender, type OutgoingMail } from "@grid/core";
 import { Fragment, type ReactNode } from "react";
 import type { RequestContext } from "@grid/core";
 import type { BlockHomeWidgets, BlockPages, BlockPanels, HomeWidgetProps, PublicPages } from "@grid/ui";
@@ -183,8 +183,8 @@ function boot(): AppServices {
   });
   // Imported lazily: mail.ts is server-only and pulls in nodemailer.
   const mail = {
-    configured: async () => (await import("./lib/mail")).emailConfigured(),
-    send: async (mail: Parameters<AppServices["mail"]["send"]>[0]) => (await import("./lib/mail")).sendMail(mail),
+    configured: async (sender?: MailSender) => (await import("./lib/mail")).emailConfigured(sender),
+    send: async (mail: OutgoingMail, sender: MailSender) => (await import("./lib/mail")).sendMail(mail, sender),
   };
   const jobs = {
     send: async (name: string, data: Record<string, unknown>) => (await import("./lib/jobs")).sendJob(name, data),

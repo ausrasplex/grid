@@ -8,7 +8,7 @@
 
 import "server-only";
 import { HttpError } from "@grid/core";
-import { db, decryptSecret, encryptSecret } from "@grid/db";
+import { appUrl, db, decryptSecret, encryptSecret, publicUrl } from "@grid/db";
 import { xeroErrorMessage } from "./mapping";
 
 export const AUTHORIZE_URL = "https://login.xero.com/identity/connect/authorize";
@@ -22,14 +22,12 @@ export const SCOPES = ["openid", "profile", "email", "offline_access", "accounti
 
 /** Where Xero sends people back after Connect: a signed-in page of this server. */
 export function redirectUri(): string {
-  const base = (process.env.BETTER_AUTH_URL || "").replace(/\/$/, "");
-  return `${base}/api/xero/callback`;
+  return appUrl("/api/xero/callback");
 }
 
 /** Where Xero's webhooks go: a public address (the same one client links use). */
 export function webhookUrl(): string {
-  const base = (process.env.PUBLIC_LINK_BASE || process.env.BETTER_AUTH_URL || "").replace(/\/$/, "");
-  return `${base}/api/public/xero/webhook`;
+  return publicUrl("/api/public/xero/webhook");
 }
 
 /**

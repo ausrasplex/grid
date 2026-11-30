@@ -968,13 +968,13 @@ export async function sendQuote(ctx: RequestContext, id: string, input: SendInpu
   if (quote.uploadedFileId) throw conflict("This quote was made outside Grid. Send its PDF yourself.");
   if (quote.status !== "DRAFT") throw conflict("This quote has already been sent");
   if (!quote.lines.some((line) => !line.optional)) throw badRequest("Add at least one line before sending");
-  if (input.how === "email" && !(await app().mail.configured())) {
+  if (input.how === "email" && !(await app().mail.configured({ companyId }))) {
     throw badRequest("Email isn't set up on this server yet (Settings › Email). Send the PDF yourself and mark it sent.");
   }
   const settings = await taxSettings(companyId);
   // One-time codes go to the address the quote went to (or the client's, if you send it yourself).
   const codeEmail = input.how === "email" ? input.to! : (quote.client?.email ?? null);
-  const online = settings.onlineAccept && !!codeEmail && (await app().mail.configured());
+  const online = settings.onlineAccept && !!codeEmail && (await app().mail.configured({ companyId }));
 
   const label = String.fromCharCode(65 + quote.revisions.length); // A, B, C…
   const snapshot = { ...(await buildSnapshot(companyId, id, ctx.userId, label)), acceptOnline: online };
@@ -1031,7 +1031,7 @@ export async function sendQuote(ctx: RequestContext, id: string, input: SendInpu
           ? [{ filename: `${snapshot.termsFile.name.replace(/[^\w.\- &]/g, "")}.pdf`, content: new Uint8Array(await (await import("./terms")).termsBytes(snapshot.termsFile)), contentType: "application/pdf" }]
           : []),
       ],
-    });
+    }, { companyId });
   }
   await emit("quotes.sent", { quoteId: id, revisionId: revision.id }, ctx);
   return { id, revision: label, link };

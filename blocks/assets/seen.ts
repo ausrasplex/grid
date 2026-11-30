@@ -201,29 +201,33 @@ export async function morningSightings(): Promise<void> {
 
   if (!stillGotItAssets.length) return;
   try {
-    if (!(await app().mail.configured())) return;
     // Who it's with now, or who left it on a job.
     const custody = await db.assetCustody.findMany({
       where: { assetId: { in: stillGotItAssets.map((asset) => asset.id) }, toAt: null, holderType: { in: ["USER", "PROJECT"] } },
       select: { assetId: true, holderType: true, userId: true, byUserId: true, placeName: true },
     });
-    const perPerson = new Map<string, string[]>();
+    // One email per person per business: each comes from the business that owns the gear.
+    const perPersonAndBusiness = new Map<string, { personId: string; companyId: string; lines: string[] }>();
     for (const row of custody) {
       const asset = stillGotItAssets.find((entry) => entry.id === row.assetId)!;
       const personId = row.holderType === "USER" ? row.userId : row.byUserId;
       if (!personId) continue;
       const where = row.holderType === "PROJECT" ? `, left on ${row.placeName ?? "a job"}` : "";
-      perPerson.set(personId, [...(perPerson.get(personId) ?? []), `- Asset No. ${asset.number}, ${asset.name}${where}: ${routeCodeUrl(asset.tagCode)}`]);
+      const key = `${personId}:${asset.companyId}`;
+      const entry = perPersonAndBusiness.get(key) ?? { personId, companyId: asset.companyId, lines: [] };
+      entry.lines.push(`- Asset No. ${asset.number}, ${asset.name}${where}: ${routeCodeUrl(asset.tagCode)}`);
+      perPersonAndBusiness.set(key, entry);
     }
-    const people = await db.user.findMany({ where: { id: { in: [...perPerson.keys()] } }, select: { id: true, email: true } });
-    for (const person of people) {
-      const lines = perPerson.get(person.id)!;
-      if (!person.email) continue;
+    const people = await db.user.findMany({ where: { id: { in: [...new Set([...perPersonAndBusiness.values()].map((entry) => entry.personId))] } }, select: { id: true, email: true } });
+    const emailOf = new Map(people.map((person) => [person.id, person.email]));
+    for (const { personId, companyId, lines } of perPersonAndBusiness.values()) {
+      const email = emailOf.get(personId);
+      if (!email || !(await app().mail.configured({ companyId }))) continue;
       await app().mail.send({
-        to: person.email,
+        to: email,
         subject: lines.length === 1 ? "Do you still have it?" : `Do you still have these ${lines.length} things?`,
         text: `Nothing has moved or scanned ${lines.length === 1 ? "this" : "these"} for a while. Open Grid and tap Yes if you've still got ${lines.length === 1 ? "it" : "them"}, or No to report ${lines.length === 1 ? "it" : "them"} lost:\n\n${lines.join("\n")}\n`,
-      });
+      }, { companyId });
     }
   } catch (error) {
     console.error("[assets] couldn't send the 'still got it?' emails", error);

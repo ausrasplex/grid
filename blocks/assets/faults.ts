@@ -212,9 +212,9 @@ export async function faultStep(ctx: RequestContext, faultId: string, input: Fau
   // The reporter hears it's fixed (by email for now).
   if (input.status === "FIXED" && fault.reportedById !== ctx.userId) {
     const reporter = await db.user.findUnique({ where: { id: fault.reportedById }, select: { email: true } });
-    if (reporter?.email && (await app().mail.configured().catch(() => false))) {
+    if (reporter?.email && (await app().mail.configured({ companyId }).catch(() => false))) {
       await app()
-        .mail.send({ to: reporter.email, subject: `Fixed: Asset No. ${fault.asset.number}, ${fault.asset.name}`, text: `The fault you reported on Asset No. ${fault.asset.number}, ${fault.asset.name}, is fixed.${input.note ? `\n\n"${input.note}"` : ""}` })
+        .mail.send({ to: reporter.email, subject: `Fixed: Asset No. ${fault.asset.number}, ${fault.asset.name}`, text: `The fault you reported on Asset No. ${fault.asset.number}, ${fault.asset.name}, is fixed.${input.note ? `\n\n"${input.note}"` : ""}` }, { companyId })
         .catch((error: unknown) => console.error("[assets] couldn't email the reporter", error));
     }
   }
