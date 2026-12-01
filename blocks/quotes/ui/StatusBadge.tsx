@@ -7,6 +7,7 @@ const look: Record<string, { label: string; variant: "outline" | "secondary" | "
   DECLINED: { label: "Declined", variant: "destructive" },
   EXPIRED: { label: "Expired", variant: "warning" },
   WITHDRAWN: { label: "Withdrawn", variant: "secondary" },
+  VOID: { label: "Voided", variant: "secondary" },
 };
 
 /** "Viewed" is a sent quote the customer has opened. */

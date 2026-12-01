@@ -44,6 +44,8 @@ async function load(token: string) {
 
 /** Where a quote stands, for the customer. */
 function stateOf(signRequest: SignRequestRow, quote: { status: string }) {
+  // Called off after it was accepted: the client's signed copy is still theirs, but it's no longer on.
+  if (quote.status === "VOID") return "voided" as const;
   if (signRequest.status === "SIGNED") return "signed" as const;
   if (signRequest.status === "DECLINED") return "declined" as const;
   if (quote.status === "WITHDRAWN") return "withdrawn" as const;

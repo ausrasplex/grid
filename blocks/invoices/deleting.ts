@@ -85,9 +85,13 @@ export async function recentlyDeleted(ctx: RequestContext): Promise<DeletedItem[
   }));
 }
 
-/** Invoices for a job, client or quote: none of those is deleted while one (not deleted) points at it. */
+/**
+ * Invoices for a job, client or quote: none of those is deleted while one (not
+ * deleted) points at it. A voided invoice doesn't hold up voiding or deleting
+ * its quote; the clean-up still waits for every invoice that names it.
+ */
 export async function inUse(query: InUseQuery): Promise<LevelUsage[]> {
-  const deleted = query.includeDeleted ? {} : { deletedAt: null };
+  const deleted = query.includeDeleted ? {} : { deletedAt: null, ...(query.entityType === "Quote" ? { status: { not: "VOID" as const } } : {}) };
   const where =
     query.entityType === "Project" ? { projectId: query.entityId } : query.entityType === "Client" ? { clientId: query.entityId } : query.entityType === "Quote" ? { quoteIds: { has: query.entityId } } : null;
   if (!where) return [];

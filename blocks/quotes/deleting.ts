@@ -2,11 +2,12 @@
 // (docs/recently-deleted.md, docs/quotations-block.md "Deleting a quote").
 //
 //   Delete    a draft never sent: anyone who can write quotes (as before).
-//             Any other quote (sent, accepted, declined…): `quotes.delete`,
-//             Owners only by default. Not while an invoice (not deleted)
-//             was made from it. It goes to Recently deleted: hidden from
-//             every list, its client's link (/q/…) stops working, and it no
-//             longer counts in totals.
+//             A draft, withdrawn, declined, expired or voided quote:
+//             `quotes.delete`, Owners and Admins by default. A sent quote is
+//             withdrawn first, an accepted one voided first (decided Dec
+//             2026, like invoices). Not while an invoice (not deleted or
+//             voided) was made from it. It goes to Recently deleted: hidden
+//             from every list, its client's link (/q/…) stops working.
 //   Quoting job  a quote's Quoting job (the take-off) goes with it, if it
 //             has nothing else in it (plans, photos…). Otherwise the quote
 //             can't be deleted: Decline it instead to keep the plans.
@@ -24,6 +25,8 @@ import { deleteQuotingJob, restoreQuotingJob } from "@grid/block-projects";
 
 const MOD = "quotes";
 const QUOTING = ["QUOTING", "NOT_WON"];
+/** Quotes that are finished with, so they can be deleted. Sent ones are withdrawn first, accepted ones voided. */
+export const DELETABLE = ["DRAFT", "WITHDRAWN", "DECLINED", "EXPIRED", "VOID"];
 
 export async function deleteQuote(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);
@@ -31,8 +34,11 @@ export async function deleteQuote(ctx: RequestContext, id: string) {
   if (!quote) throw notFound("Quote not found");
   const neverSentDraft = quote.status === "DRAFT" && !quote._count.revisions && !quote.sentAt;
   const owner = ctx.permissions.has("quotes.delete");
+  if (quote.status === "SENT") throw conflict(`${quote.number} is waiting on the client. Withdraw it first, then delete it.`);
+  if (quote.status === "ACCEPTED") throw conflict(`${quote.number} was accepted. Void it first, then delete it.`);
+  if (!DELETABLE.includes(quote.status)) throw conflict(`${quote.number} can't be deleted.`);
   if (!owner && !(neverSentDraft && ctx.permissions.has("quotes.create"))) {
-    throw forbidden(neverSentDraft ? "You can't delete quotes." : "Only an Owner can delete a quote that's been sent. Withdraw it instead.");
+    throw forbidden(neverSentDraft ? "You can't delete quotes." : "Only an Owner or Admin can delete a quote that's been sent.");
   }
   await refuseWhileUsed({ companyId, entityType: "Quote", entityId: id }, quote.number, { after: "Delete or void those first." });
 
@@ -89,7 +95,7 @@ export async function recentlyDeleted(ctx: RequestContext): Promise<DeletedItem[
     db.client.findMany({ where: { id: { in: rows.flatMap((row) => (row.clientId ? [row.clientId] : [])) } }, select: { id: true, name: true } }),
   ]);
   const clientNames = new Map(clients.map((client) => [client.id, client.name]));
-  const statusWords: Record<string, string> = { DRAFT: "Draft", SENT: "Sent", ACCEPTED: "Accepted", DECLINED: "Declined", WITHDRAWN: "Withdrawn", EXPIRED: "Expired" };
+  const statusWords: Record<string, string> = { DRAFT: "Draft", SENT: "Sent", ACCEPTED: "Accepted", DECLINED: "Declined", WITHDRAWN: "Withdrawn", EXPIRED: "Expired", VOID: "Voided" };
   return rows.map((row) => ({
     group: "Quotes",
     id: row.id,
@@ -146,8 +152,3 @@ export async function purgeDeleted(options: { before: Date; dryRun: boolean }): 
   return items;
 }
 
-/** For the Delete box on a quote: who may, and the words to show. */
-export function canDeleteQuote(ctx: RequestContext, quote: { status: string; sentAt: Date | string | null; revisions: unknown[] }) {
-  if (ctx.permissions.has("quotes.delete")) return true;
-  return quote.status === "DRAFT" && !quote.sentAt && !quote.revisions.length && ctx.permissions.has("quotes.create");
-}

@@ -20,6 +20,7 @@ import {
   emptyAddress,
   forbidden,
   notFound,
+  refuseWhileUsed,
   requireCompany,
   type Address,
   type KitSettingsInfo,
@@ -541,6 +542,11 @@ export async function getQuote(ctx: RequestContext, id: string) {
     acceptedTotalCents: (await acceptedTotals([quote])).get(quote.currentRevisionId ?? "") ?? null,
     declinedAt: quote.declinedAt,
     declineReason: quote.declineReason,
+    voidedAt: quote.voidedAt,
+    voidReason: quote.voidReason,
+    /** "Void and redo": the quote this one replaces, and the one that replaced it. */
+    redoOf: quote.redoOfId ? await db.quote.findFirst({ where: { id: quote.redoOfId, companyId, deletedAt: null }, select: { id: true, number: true } }) : null,
+    redoneAs: await db.quote.findFirst({ where: { redoOfId: quote.id, companyId, deletedAt: null }, select: { id: true, number: true } }),
     /** On for everyone; the % only with quotes.costs.view. */
     materialsMarkup: quote.materialsMarkup,
     materialsMarkupPct: showCost && quote.materialsMarkupPct != null ? Number(quote.materialsMarkupPct) : null,
@@ -1119,7 +1125,7 @@ export async function startTakeoff(ctx: RequestContext, id: string) {
   const quote = await ownQuote(db, companyId, id);
   if (quote.projectId) return { projectId: quote.projectId, made: false };
   if (quote.uploadedFileId) throw conflict("This quote was made outside Grid, so it has no lines to take off into");
-  if (quote.status === "ACCEPTED" || quote.status === "WITHDRAWN") throw conflict("This quote has been answered");
+  if (quote.status === "ACCEPTED" || quote.status === "WITHDRAWN" || quote.status === "VOID") throw conflict("This quote has been answered");
   if (!quote.siteId && !quote.siteAddress) throw badRequest("Add the site address to the quote first, so the plans know where they're for");
   const projectId = await makeJobFromQuote(ctx, quote, { quoting: true });
   await db.$transaction(async (tx) => {
@@ -1182,6 +1188,60 @@ export async function withdrawQuote(ctx: RequestContext, id: string) {
   });
   await emit("quotes.withdrawn", { quoteId: id, projectId }, ctx);
   return { id };
+}
+
+/** What "Void and redo" leaves behind: the new draft gets its own number, history and answer. */
+const NOT_COPIED_ON_REDO = new Set([
+  "id", "number", "status", "createdAt", "updatedAt", "createdById", "validUntil",
+  "sentAt", "viewedAt", "acceptedAt", "acceptedHow", "acceptedNote", "acceptedOptions", "signRequestId",
+  "declinedAt", "declineReason", "voidedAt", "voidReason", "redoOfId", "currentRevisionId",
+  "deletedAt", "deletedById", "uploadedFileId", "uploadedTotal",
+  "lines", "revisions", "events", "client",
+]);
+
+/**
+ * Void an accepted quote: the client pulled out, or it was accepted by
+ * mistake (docs/quotations-block.md "Voiding a quote"). Only an accepted
+ * quote: a sent one is withdrawn instead. Not while an invoice that isn't
+ * voided was made from it. Its job stays as it is; the quote drops out of
+ * totals, earnings and the handover list, and is kept as a record (Delete
+ * sends it to Recently deleted). With `redo`, a new draft copy is made with
+ * the next quote number, to change and send again.
+ */
+export async function voidQuote(ctx: RequestContext, id: string, input: { reason: string | null; redo: boolean }) {
+  const companyId = requireCompany(ctx);
+  const current = await ownQuote(db, companyId, id);
+  if (current.status === "VOID") throw conflict("This quote is already voided");
+  if (current.status !== "ACCEPTED") throw conflict(current.status === "SENT" ? "A sent quote is withdrawn, not voided." : "Only an accepted quote can be voided.");
+  // Invoices answer through their inUse hook (voided invoices don't count).
+  await refuseWhileUsed({ companyId, entityType: "Quote", entityId: id }, current.number, { after: "Void those first, then try again." });
+  const result = await db.$transaction(async (tx) => {
+    const quote = await ownQuote(tx, companyId, id);
+    if (quote.status !== "ACCEPTED") throw conflict("Only an accepted quote can be voided.");
+    await tx.quote.update({ where: { id }, data: { status: "VOID", voidedAt: new Date(), voidReason: input.reason } });
+    await revokeSignRequests(tx, MOD, id, "Voided");
+    await event(tx, id, "VOIDED", ctx.userId, input.reason);
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: quote.projectId, entityType: "Quote", entityId: id, action: "voided", diff: { number: quote.number, reason: input.reason } });
+    if (!input.redo) return { projectId: quote.projectId, redoId: null };
+    const settings = await taxSettings(companyId, tx);
+    // Everything about the quote but its number, answer, history and lines (copied below).
+    const kept = Object.fromEntries(Object.entries(quote).filter(([key]) => !NOT_COPIED_ON_REDO.has(key)));
+    const redo = await tx.quote.create({
+      data: {
+        ...(kept as Omit<Prisma.QuoteUncheckedCreateInput, "number" | "createdById">),
+        number: await nextNumber(tx, companyId, settings.quotePrefix),
+        validUntil: new Date(Date.now() + settings.validityDays * 86_400_000),
+        redoOfId: quote.id,
+        createdById: ctx.userId,
+        lines: { create: quote.lines.map(({ id: _lineId, quoteId: _quoteId, ...line }) => line) },
+      },
+    });
+    await event(tx, redo.id, "REDO", ctx.userId, `Redoing ${quote.number}`);
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: quote.projectId, entityType: "Quote", entityId: redo.id, action: "created", diff: { number: redo.number, redoOf: quote.number } });
+    return { projectId: quote.projectId, redoId: redo.id };
+  });
+  await emit("quotes.voided", { quoteId: id, projectId: result.projectId }, ctx);
+  return { id, redoId: result.redoId };
 }
 
 /** /api/files asks this before handing over a quote PDF (sent revisions, and uploaded quotes). */

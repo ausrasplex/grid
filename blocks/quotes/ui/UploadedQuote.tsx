@@ -7,15 +7,17 @@ import { useState } from "react";
 import { FileText } from "lucide-react";
 import { Alert, Button, PageHeader, Section, Stack, api, buttonVariants, cn, useAction, rowLines } from "@grid/ui";
 import { formatMoney } from "../money";
-import { AnswerSheet, type QuoteJson } from "./QuoteEditor";
+import { AnswerSheet, DeleteQuote, VoidSheet, type QuoteJson } from "./QuoteEditor";
 import { StatusBadge } from "./StatusBadge";
 
 export type UploadedQuoteJson = QuoteJson & { uploaded: { fileId: string; totalCents: number | null }; sentAt: string | null };
 
 const day = (value: string | null) => (value ? new Date(value).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" }) : null);
 
-export function UploadedQuote({ quote, canAnswer }: { quote: UploadedQuoteJson; canAnswer: boolean }) {
+export function UploadedQuote({ quote, canAnswer, canDelete }: { quote: UploadedQuoteJson; canAnswer: boolean; canDelete: boolean }) {
   const [answering, setAnswering] = useState<"accept" | "decline" | null>(null);
+  // An uploaded quote has no lines to redo, so it's Void only.
+  const [voiding, setVoiding] = useState(false);
   const action = useAction();
   const reload = () => window.location.reload();
   const rows: [string, string | null][] = [
@@ -57,6 +59,7 @@ export function UploadedQuote({ quote, canAnswer }: { quote: UploadedQuoteJson; 
             {quote.status === "ACCEPTED" && <p>Accepted{quote.acceptedNote ? `: ${quote.acceptedNote}` : "."}</p>}
             {quote.status === "DECLINED" && <p>Declined{quote.declineReason ? `: ${quote.declineReason}` : "."}</p>}
             {quote.status === "WITHDRAWN" && <p>Withdrawn.</p>}
+            {quote.status === "VOID" && <p>Voided{quote.voidReason ? `: ${quote.voidReason}` : "."} It stays as a record and no longer counts in totals.</p>}
             {quote.projectId && (
               <a href={`/jobs/${quote.projectId}`} className={cn(buttonVariants({ variant: "outline" }), "self-start")}>
                 Open the job
@@ -74,9 +77,17 @@ export function UploadedQuote({ quote, canAnswer }: { quote: UploadedQuoteJson; 
                 </Button>
               </div>
             )}
+            {quote.status === "ACCEPTED" && canAnswer && (
+              <Button variant="outline" className="self-start" onClick={() => setVoiding(true)}>
+                Void
+              </Button>
+            )}
           </div>
         </Section>
+        {/* Owners and Admins: finished quotes go to Recently deleted (docs/recently-deleted.md). */}
+        {canDelete && ["WITHDRAWN", "DECLINED", "EXPIRED", "VOID"].includes(quote.status) && <DeleteQuote id={quote.id} neverSent={false} />}
       </Stack>
+      <VoidSheet quote={quote} mode={voiding ? "void" : null} onClose={() => setVoiding(false)} reload={reload} />
       {answering && <AnswerSheet quote={quote} kind={answering} onClose={() => setAnswering(null)} onDone={reload} />}
     </>
   );

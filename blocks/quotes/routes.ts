@@ -6,6 +6,7 @@ import {
   acceptSchema,
   createQuoteSchema,
   declineSchema,
+  voidSchema,
   priceItemSchema,
   sendSchema,
   taxCodeSchema,
@@ -73,7 +74,7 @@ export const routes: Routes = {
   "POST /upload": { permission: "quotes.create", handler: (ctx, request) => svc.uploadQuote(ctx, uploadQuoteSchema.parse(request.body)) },
   "GET /:id": { permission: "quotes.view", handler: (ctx, request) => svc.getQuote(ctx, request.params.id!) },
   "PATCH /:id": { permission: "quotes.create", handler: (ctx, request) => svc.updateQuote(ctx, request.params.id!, updateQuoteSchema.parse(request.body)) },
-  // A never-sent draft (quotes.create) or any quote (quotes.delete, Owners): deleting.ts checks which.
+  // A never-sent draft (quotes.create), or a finished quote (quotes.delete, Owners and Admins): deleting.ts checks which.
   "DELETE /:id": { permission: "quotes.view", handler: async (ctx, request) => (await import("./deleting")).deleteQuote(ctx, request.params.id!) },
   "POST /:id/restore": { permission: "quotes.delete", handler: async (ctx, request) => (await import("./deleting")).restoreQuote(ctx, request.params.id!) },
   "GET /:id/pdf": {
@@ -93,4 +94,6 @@ export const routes: Routes = {
   "POST /:id/accept": { permission: "quotes.send", handler: (ctx, request) => svc.acceptQuote(ctx, request.params.id!, acceptSchema.parse(request.body ?? {})) },
   "POST /:id/decline": { permission: "quotes.send", handler: (ctx, request) => svc.declineQuote(ctx, request.params.id!, declineSchema.parse(request.body ?? {}).reason) },
   "POST /:id/withdraw": { permission: "quotes.send", handler: (ctx, request) => svc.withdrawQuote(ctx, request.params.id!) },
+  // An accepted quote called off (docs/quotations-block.md "Voiding a quote"), like voiding an invoice.
+  "POST /:id/void": { permission: "quotes.send", handler: (ctx, request) => svc.voidQuote(ctx, request.params.id!, voidSchema.parse(request.body ?? {})) },
 };
