@@ -14,8 +14,8 @@ export default defineBlock({
     { key: "projects.create", label: "Start jobs" },
     { key: "projects.edit", label: "Change job details and what a job covers" },
     { key: "projects.complete", label: "Finish, reopen and archive jobs, and see what they store" },
-    // Highly destructive: Owners only (no grants). docs/stage-2-projects.md "Deleting a job".
-    { key: "projects.delete", label: "Delete archived jobs", description: "Photos, plans and documents go for good once Recently deleted runs out" },
+    // Owners only (no grants). docs/stage-2-projects.md "Deleting a job".
+    { key: "projects.delete", label: "Delete and put back empty jobs", description: "Only a job with nothing in it, set up by mistake. It's removed for good once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["projects.view", "projects.create", "projects.edit", "projects.complete"],
@@ -70,7 +70,7 @@ export default defineBlock({
       defaultSize: "normal",
     },
   ],
-  // Recently deleted running out (none here), and deleting a whole business.
+  // Deleted jobs go through purgeProject (lib/cleanup.ts), and deleting a whole business.
   cleanup: async () => {
     const purge = await import("./purge");
     return { companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
@@ -80,6 +80,10 @@ export default defineBlock({
   },
   emits: ["projects.created", "projects.completed", "projects.reopened", "projects.archived", "projects.restored"],
   levelUsage: async () => (await import("./service")).levelUsage,
+  // What still uses a client or site (its jobs), so neither is deleted from under a job.
+  inUse: async () => (await import("./purge")).inUse,
+  // Settings › Recently deleted: deleted jobs, with Put back.
+  recentlyDeleted: async () => (await import("./delete")).recentlyDeleted,
   on: {
     // Jobs keep a copy of the client's name (lists, search, the Sites list).
     "clients.renamed": async (payload) => (await import("./service")).clientRenamed(payload),

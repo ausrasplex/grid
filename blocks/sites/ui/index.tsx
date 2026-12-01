@@ -6,6 +6,7 @@ import { getSite } from "../service";
 import { NewSiteForm } from "./NewSiteForm";
 import { SitesList } from "./SitesList";
 import { StructureEditor } from "./StructureEditor";
+import { DeleteSite } from "./DeleteSite";
 import { SiteDetails } from "./SiteDetails";
 import { SiteNotes, type SiteNoteJson } from "./SiteNotes";
 
@@ -66,6 +67,7 @@ export const pages: BlockPages = {
                 />
               </List>
             </Section>
+            {can(ctx, "sites.delete") && <DeleteSite siteId={site.id} siteName={site.name} />}
           </Stack>
         </>
       );

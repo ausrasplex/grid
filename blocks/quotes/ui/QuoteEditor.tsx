@@ -168,7 +168,7 @@ export function QuoteEditor({
   addPanels,
 }: {
   initial: QuoteJson;
-  permissions: { edit: boolean; send: boolean };
+  permissions: { edit: boolean; send: boolean; delete: boolean };
   emailReady: boolean;
   /** Other Blocks' "quote.takeoff" panels (the Take-off section from Markups). */
   takeoffPanels?: ReactNode[];
@@ -736,10 +736,14 @@ export function QuoteEditor({
                 </Button>
               </div>
             )}
-            {quote.revisions.length === 0 && <DeleteDraft id={quote.id} />}
+            {(quote.revisions.length === 0 || permissions.delete) && <DeleteQuote id={quote.id} neverSent={quote.revisions.length === 0} />}
           </>
         ) : (
-          <SentDetails quote={quote} />
+          <>
+            <SentDetails quote={quote} />
+            {/* Owners: any quote goes to Recently deleted (docs/recently-deleted.md). */}
+            {permissions.delete && <DeleteQuote id={quote.id} neverSent={false} accepted={quote.status === "ACCEPTED"} />}
+          </>
         )}
       </Stack>
 
@@ -1778,8 +1782,15 @@ function SentDetails({ quote }: { quote: QuoteJson }) {
   );
 }
 
-function DeleteDraft({ id }: { id: string }) {
+/**
+ * Delete: a never-sent draft for whoever writes quotes, any quote for Owners.
+ * It goes to Recently deleted (Settings › Recently deleted puts it back).
+ */
+function DeleteQuote({ id, neverSent, accepted = false }: { id: string; neverSent: boolean; accepted?: boolean }) {
   const action = useAction();
+  const question = neverSent
+    ? "Delete this draft? It was never sent."
+    : `Delete this quote? It's hidden from everyone and its client's link stops working.${accepted ? " Its job stays." : ""} An Owner can put it back from Settings › Recently deleted until it's removed for good.`;
   return (
     <div className="flex flex-col items-center gap-2">
       <Alert variant="error">{action.error}</Alert>
@@ -1788,12 +1799,12 @@ function DeleteDraft({ id }: { id: string }) {
         className="text-destructive"
         disabled={action.busy}
         onClick={async () => {
-          if (!window.confirm("Delete this draft? It was never sent.")) return;
+          if (!window.confirm(question)) return;
           const result = await action.run(() => api(`/quotes/${id}`, { method: "DELETE" }));
           if (result) window.location.href = "/quotes";
         }}
       >
-        Delete draft
+        {neverSent ? "Delete draft" : "Delete quote"}
       </Button>
     </div>
   );

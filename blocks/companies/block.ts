@@ -16,6 +16,12 @@ export default defineBlock({
       description: "See Recently deleted and unfiled photos, restore them or delete them now, and the clean-up history",
     },
     {
+      // Owners only (no grants). docs/recently-deleted.md.
+      key: "companies.deleted.view",
+      label: "See Settings › Recently deleted",
+      description: "Every deleted job, quote, invoice, client, site, asset and visit in one place, with Put back. Each list also needs that thing's own Delete permission",
+    },
+    {
       key: "companies.business.delete",
       label: "Delete the business",
       description: "Owners only by default. It can be restored for a while (Recently deleted), then it is removed for good",
@@ -42,6 +48,15 @@ export default defineBlock({
       href: "/settings/storage",
       permission: "companies.storage.manage",
       order: 60,
+    },
+    {
+      id: "companies.deleted",
+      slot: "settings.company",
+      label: "Recently deleted",
+      icon: "trash",
+      href: "/settings/deleted",
+      permission: "companies.deleted.view",
+      order: 61,
     },
     { id: "companies.details", slot: "settings.company", label: "Company details", soloLabel: "Business details", icon: "building", href: "/business/details", order: 10 },
     {

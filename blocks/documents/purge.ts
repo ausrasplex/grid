@@ -4,7 +4,7 @@
 // removes every StoredFile of the business), so only rows and page
 // pictures here.
 
-import type { CleanupItem, LevelUsage } from "@grid/core";
+import type { CleanupItem, InUseQuery, LevelUsage } from "@grid/core";
 import { db, purgeStoredFile, storedBytes } from "@grid/db";
 import { removePages } from "./render";
 
@@ -65,4 +65,14 @@ export async function purgeProject(projectId: string): Promise<string[]> {
     await tx.jobDocumentFolder.deleteMany({ where: { projectId } });
   });
   return [...new Set(documents.flatMap((document) => document.versions.map((version) => version.fileId)))];
+}
+
+/**
+ * What this Block holds for a job, so only an empty job can be deleted (docs/stage-2-projects.md "Deleting a job").
+ */
+export async function inUse(query: InUseQuery): Promise<LevelUsage[]> {
+  if (query.entityType !== "Project") return [];
+  // What's in Recently deleted goes with the job when it's removed for good, so only live things count.
+  const live = query.includeDeleted ? {} : { deletedAt: null };
+  return [{ count: await db.libraryDocument.count({ where: { projectId: query.entityId, purgedAt: null, ...live } }), one: "document", many: "documents" }];
 }

@@ -40,7 +40,8 @@ Rules that keep it from getting messy:
 
 `DRAFT` → Approve → (`WAITING`, Xero only) → `SENT` → `PART_PAID` → `PAID`. `VOID` from any sent state with no payments.
 
-- **Draft**: lines, title, due date, notes on the PDF and internal notes can all change. Delete removes it.
+- **Draft**: lines, title, due date, notes on the PDF and internal notes can all change. Delete sends it to Recently deleted.
+- **Deleting an invoice** (decided and built Dec 2026, `docs/recently-deleted.md`): approved invoices are tax records (kept 5 years, numbered in order), so only a **draft** (`invoices.create`) or a **voided** invoice (`invoices.delete`, Owners only) can be deleted; anything approved is Voided first. It goes to Recently deleted, hidden from every list; an Owner puts it back from Settings › Recently deleted while its job, client and quotes are there. Removed for good, with its PDF, once Recently deleted runs out; its number is never used again (the counter only goes up) and a copy in Xero isn't touched. `blocks/invoices/deleting.ts`.
 - **Approve**: freezes it (a snapshot like a quote's revision: client, business, lines, totals, tax), gives it its number (Grid numbering), makes and keeps its PDF, then sends it (email, or "I'll send it myself").
 - **Sent invoices don't change.** To fix one: **Void and redo** voids it (and its Xero copy) and opens a new draft with the same lines. An invoice with payments can't be voided, in Grid or Xero: it's locked.
 - **Due date**: issue date + *Settings › Invoicing › Days to pay* (14), changeable per invoice. Overdue shows on the list.

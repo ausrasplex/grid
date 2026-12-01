@@ -22,6 +22,8 @@ export default defineBlock({
   routes: async () => (await import("./routes")).routes,
   // Finish job's warning: items not ticked yet (docs/stage-2-projects.md "Finishing with things left").
   jobLeftovers: async () => (await import("./service")).leftovers,
+  // What it holds for a job, so only an empty job can be deleted.
+  inUse: async () => (await import("./purge")).inUse,
   // Rows only (no files): they go with a deleted job or business.
   cleanup: async () => {
     const purge = await import("./purge");

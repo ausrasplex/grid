@@ -54,6 +54,7 @@ export const panels: BlockPanels = {
         defaultLengthMinutes={settings.defaultVisitLengthMinutes}
         canBook={can(ctx, "scheduling.visits.book")}
         canComplete={can(ctx, "projects.complete")}
+        canDelete={can(ctx, "scheduling.visits.delete")}
         readOnly={readOnly}
       />
     );

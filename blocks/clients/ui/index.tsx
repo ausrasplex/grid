@@ -120,14 +120,14 @@ async function ClientPage({ ctx, clientId, panels }: { ctx: RequestContext; clie
           client.removed ? undefined : (
             <>
               <ShareContact client={client} />
-              {can(ctx, "clients.edit") && <ClientActions client={client} canRemove={can(ctx, "clients.manage")} />}
+              {can(ctx, "clients.edit") && <ClientActions client={client} canRemove={can(ctx, "clients.delete")} />}
             </>
           )
         }
       />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <Stack>
-          {client.removed && <Alert>This client was removed from the list. Jobs and quotes that name them keep their details.</Alert>}
+          {client.removed && <Alert>This client is in Recently deleted, hidden from everyone else. Put them back from Settings › Recently deleted.</Alert>}
           {others.length > 0 ? (
             others
           ) : (
@@ -158,13 +158,13 @@ async function BusinessPage({ ctx, businessId, panels }: { ctx: RequestContext; 
         meta={[business.peopleCount === 1 ? "1 person" : `${business.peopleCount} people`, business.phone].filter(Boolean).join(" · ")}
         actions={
           !business.removed && (can(ctx, "clients.edit") || can(ctx, "clients.add")) ? (
-            <BusinessActions business={row} canEdit={can(ctx, "clients.edit")} canRemove={can(ctx, "clients.manage")} canAdd={can(ctx, "clients.add")} />
+            <BusinessActions business={row} canEdit={can(ctx, "clients.edit")} canRemove={can(ctx, "clients.delete")} canAdd={can(ctx, "clients.add")} />
           ) : undefined
         }
       />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <Stack>
-          {business.removed && <Alert>This business was removed from the list.</Alert>}
+          {business.removed && <Alert>This business is in Recently deleted, hidden from everyone else. Put it back from Settings › Recently deleted.</Alert>}
           <Section title="People" description="Quotes and jobs go to a person here. Their own phone and email come first; the business's fill the gaps." flush>
             {people.length === 0 ? (
               <p className="px-4 pb-4 text-muted-foreground sm:px-5">Nobody added yet. Add the people you deal with, like the Project Manager or a Service Technician.</p>

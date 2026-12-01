@@ -15,6 +15,8 @@ export default defineBlock({
     { key: "invoices.create", label: "Make and change draft invoices" },
     { key: "invoices.send", label: "Approve and send invoices", description: "Approve, email, add payments and void" },
     { key: "invoices.settings", label: "Change the invoicing settings", description: "Numbers, days to pay, how to pay and Send with" },
+    // Owners only (no grants). Drafts can be deleted by whoever makes them. docs/recently-deleted.md.
+    { key: "invoices.delete", label: "Delete and put back voided invoices", description: "Approved invoices are tax records: only once voided. Removed for good once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["invoices.view", "invoices.create"],
@@ -28,10 +30,14 @@ export default defineBlock({
   routeTargets: {
     Invoice: (id) => `/invoices/${id}`,
   },
+  // Deleted invoices once Recently deleted runs out, a deleted job, and deleting a whole business.
   cleanup: async () => {
     const purge = await import("./purge");
-    return { companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
+    return { purgeDeleted: (await import("./deleting")).purgeDeleted, companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
   },
+  // A job, client or quote with invoices isn't deleted (docs/recently-deleted.md).
+  inUse: async () => (await import("./deleting")).inUse,
+  recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
   on: {
     // A finished job gets its draft (Settings › Invoicing › Make a draft when a job is finished).
     "projects.completed": async (payload, meta) => (await import("./service")).jobCompleted(payload as { projectId: string }, meta),

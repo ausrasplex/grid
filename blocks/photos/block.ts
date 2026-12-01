@@ -18,6 +18,8 @@ export default defineBlock({
   },
   routes: async () => (await import("./routes")).routes,
   fileAccess: async () => (await import("./service")).canReadPhotoFile,
+  // What it holds for a job, so only an empty job can be deleted.
+  inUse: async () => (await import("./purge")).inUse,
   // Recently deleted running out, and deleting a whole business.
   cleanup: async () => {
     const purge = await import("./purge");

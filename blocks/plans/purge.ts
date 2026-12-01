@@ -3,7 +3,7 @@
 // storage clean-up once Recently deleted has run out. Files go afterwards
 // (the clean-up removes every StoredFile of the business), so only rows here.
 
-import type { LevelUsage } from "@grid/core";
+import type { InUseQuery, LevelUsage } from "@grid/core";
 import { db } from "@grid/db";
 import { removeTiles } from "./pdf";
 
@@ -31,4 +31,14 @@ export async function purgeProject(projectId: string): Promise<string[]> {
     await tx.planSheet.deleteMany({ where: { projectId } });
   });
   return [...new Set(sheets.flatMap((sheet) => sheet.versions.map((version) => version.fileId)))];
+}
+
+/**
+ * What this Block holds for a job, so only an empty job can be deleted (docs/stage-2-projects.md "Deleting a job").
+ */
+export async function inUse(query: InUseQuery): Promise<LevelUsage[]> {
+  if (query.entityType !== "Project") return [];
+  // What's in Recently deleted goes with the job when it's removed for good, so only live things count.
+  const live = query.includeDeleted ? {} : { deletedAt: null };
+  return [{ count: await db.planSheet.count({ where: { projectId: query.entityId, ...live } }), one: "plan sheet", many: "plan sheets" }];
 }

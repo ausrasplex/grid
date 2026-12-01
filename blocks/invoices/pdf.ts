@@ -64,7 +64,7 @@ export async function invoicePdfPages(ctx: RequestContext, id: string) {
 export async function invoicePageResponse(ctx: RequestContext, id: string, key: string, name: string) {
   if (!/^[0-9a-f]{24}$/.test(key) || !/^p\d{1,4}\.jpg$/.test(name)) throw notFound();
   const companyId = requireCompany(ctx);
-  if (!(await db.invoice.findFirst({ where: { id, companyId }, select: { id: true } }))) throw notFound();
+  if (!(await db.invoice.findFirst({ where: { id, companyId, deletedAt: null }, select: { id: true } }))) throw notFound();
   const full = path.join(folderFor(id, key), name);
   try {
     const stats = await stat(/*turbopackIgnore: true*/ full);

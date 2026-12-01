@@ -12,17 +12,22 @@ export default defineBlock({
     { key: "clients.view", label: "See clients", description: "The client list, with contact details" },
     { key: "clients.add", label: "Add clients", description: "When starting a job or writing a quote" },
     { key: "clients.edit", label: "Change client details", description: "Fix names, phones, emails and businesses, and update matches when importing" },
-    { key: "clients.manage", label: "Remove clients and export the list", description: "Remove clients and businesses, download the whole list, share your business card" },
+    { key: "clients.manage", label: "Export the list and change lead sources", description: "Download the whole list, share your business card, and the \"How did they find you?\" list" },
+    // Owners only (no grants). docs/recently-deleted.md.
+    { key: "clients.delete", label: "Delete and put back clients", description: "Only a client with no jobs, quotes or invoices, or a business with nobody at it. Removed for good once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["clients.view", "clients.add", "clients.edit"],
   },
   menus: [{ id: "clients.list", slot: "settings.company", label: "Clients", icon: "users", href: "/clients", permission: "clients.view", order: 45 }],
   routes: async () => (await import("./routes")).routes,
-  // Recently deleted running out (none here), and deleting a whole business.
+  // Deleted clients once Recently deleted runs out, and deleting a whole business.
   cleanup: async () => {
     const purge = await import("./purge");
-    return { companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany };
+    return { purgeDeleted: (await import("./deleting")).purgeDeleted, companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany };
   },
+  // A client business isn't deleted while anyone's at it; Settings › Recently deleted (docs/recently-deleted.md).
+  inUse: async () => (await import("./deleting")).inUse,
+  recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
   emits: ["clients.renamed"],
 });

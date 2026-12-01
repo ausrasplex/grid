@@ -212,6 +212,27 @@ export interface BlockDefinition {
    */
   levelUsage?: () => Promise<(levelId: string) => Promise<LevelUsage[]>>;
   /**
+   * What this block has that belongs to, or points at, something an Owner
+   * wants to delete (docs/recently-deleted.md "Only when nothing uses it"):
+   * a job's photos, plans, quotes, visits and ticked checklist items; a
+   * client's jobs, quotes and invoices; a site's jobs and quotes; a quote's
+   * invoices. Delete is refused while anything live is listed
+   * (`includeDeleted: false`). The nightly clean-up asks again with
+   * `includeDeleted: true` and leaves a thing in Recently deleted until
+   * nothing at all points at it, so a child is never left pointing at
+   * nothing. Asked even when the business has the block off: its rows are
+   * still there. Lazy. Ask every Block at once with `whatUses()`.
+   */
+  inUse?: () => Promise<(input: InUseQuery) => Promise<LevelUsage[]>>;
+  /**
+   * What this block has in Recently deleted for the person's business, for
+   * Settings › Recently deleted (docs/recently-deleted.md). Each block checks
+   * its own delete permission and returns nothing without it. Put back goes
+   * to the item's `restorePath` (POST, the block's own route). Asked only
+   * when the business has the block on. Lazy.
+   */
+  recentlyDeleted?: () => Promise<(ctx: RequestContext) => Promise<DeletedItem[]>>;
+  /**
    * What this block keeps on disk for jobs (photos, plan sheets, documents),
    * for the job's Storage section and the Jobs table. Asked even when the
    * business has the block off: its files are still there. Lazy.
@@ -417,6 +438,33 @@ export interface LevelUsage {
   many: string;
 }
 
+/** The kinds of thing an Owner can delete that other things point at (inUse hook). */
+export type InUseEntity = "Project" | "Quote" | "Invoice" | "Client" | "ClientBusiness" | "Site" | "Asset";
+
+export interface InUseQuery {
+  companyId: string;
+  entityType: InUseEntity;
+  entityId: string;
+  /** Count things in Recently deleted too (the clean-up asks this before removing for good). */
+  includeDeleted: boolean;
+}
+
+/** One line on Settings › Recently deleted (recentlyDeleted hook). */
+export interface DeletedItem {
+  /** Which list it's in: "Jobs", "Quotes", "Invoices", "Clients", "Sites", "Assets", "Visits". */
+  group: string;
+  id: string;
+  /** "Q-1042 Kitchen rewire". */
+  title: string;
+  /** "Smith Electrical · $4,200.00": a second line, or null. */
+  detail: string | null;
+  deletedAt: Date;
+  /** Who deleted it, or null when not known (deleted before Nov 2026's change). */
+  deletedBy: string | null;
+  /** POSTed to put it back: "/quotes/<id>/restore" (under /api). */
+  restorePath: string;
+}
+
 /**
  * One kind of thing a block keeps for one job: "38 plan sheets, 220 MB,
  * plus 2.1 GB of tiles". Lines with nothing in them can be left out.
@@ -455,7 +503,7 @@ export interface BlockJob {
 /** One thing a clean-up removed (or would, in a dry run). */
 export interface CleanupItem {
   companyId: string | null;
-  kind: "unfiled" | "deleted-photo" | "deleted-note" | "deleted-plan" | "deleted-ticket" | "deleted-tool" | "deleted-document" | "deleted-business" | "deleted-job" | "archived-copy" | "stray";
+  kind: "unfiled" | "deleted-photo" | "deleted-note" | "deleted-plan" | "deleted-ticket" | "deleted-tool" | "deleted-document" | "deleted-business" | "deleted-job" | "deleted-quote" | "deleted-invoice" | "deleted-client" | "deleted-site" | "deleted-asset" | "deleted-visit" | "archived-copy" | "stray";
   label: string;
   refId?: string | null;
   bytes: number;

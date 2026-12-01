@@ -31,10 +31,15 @@ model Visit {
   createdByUserId String
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
+  /// In Recently deleted (docs/recently-deleted.md): hidden from everyone but
+  /// Owners, who can put it back until the clean-up removes it for good.
+  deletedAt        DateTime?
+  deletedById      String?
 
   @@index([companyId, startsAt])
   @@index([companyId, assignedUserId, startsAt])
   @@index([projectId])
+  @@index([projectId, deletedAt])
 }
 
 /// The business's booking defaults.

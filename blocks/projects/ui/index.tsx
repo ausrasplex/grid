@@ -19,9 +19,7 @@ import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
 import { getProject, previewNextJobNumber, secondStatuses, jobsAt, jobsForClient, recordArea, resumeOnSite, type Area } from "../service";
 import type { PlaceStartPanelProps } from "../index";
 import { CopyAddressLine, CopyLink, FinishJob } from "./JobActions";
-import { DeleteJob, DeletedJobs, type DeletedJobJson } from "./DeleteJob";
-import { deletedProjects } from "../delete";
-import { getStorageSettings } from "@grid/db";
+import { DeleteJob } from "./DeleteJob";
 import { JobRows } from "./JobRows";
 import { SecondStatus } from "./SecondStatus";
 import { JobStorage } from "./JobStorage";
@@ -495,10 +493,6 @@ async function JobPage({
           <FinishJob jobId={job.id} status={job.status as "ACTIVE" | "COMPLETED"} archived={!!job.archivedAt} archiveBytes={storage?.totals.archiveBytes ?? 0} siteName={site.name} lastActiveHere={finishLeavesSiteEmpty} />
         )}
 
-        {/* Archived jobs only, Owners only: highly destructive (docs/stage-2-projects.md "Deleting a job"). */}
-        {job.isHost && job.archivedAt && can(ctx, "projects.delete") && (
-          <DeleteJob jobId={job.id} jobName={job.name} jobNumber={job.jobNumber} lines={storage?.lines ?? []} deletedDays={(await getStorageSettings()).deletedDays} />
-        )}
       </Stack>
       </div>
     </>
@@ -581,7 +575,6 @@ export const pages: BlockPages = {
     if (!jobId) {
       if (!can(ctx, "projects.view")) return <Alert variant="error">You don't have permission to see jobs.</Alert>;
       const table = await jobsTable(ctx);
-      const deleted = can(ctx, "projects.delete") ? await deletedProjects(ctx) : [];
       return (
         <>
           <JobsTable
@@ -590,9 +583,6 @@ export const pages: BlockPages = {
             showStorage={table.showStorage}
             canCreate={can(ctx, "projects.create")}
           />
-          <div className="mt-4">
-            <DeletedJobs initial={JSON.parse(JSON.stringify(deleted)) as DeletedJobJson[]} />
-          </div>
         </>
       );
     }
@@ -640,6 +630,8 @@ export const pages: BlockPages = {
               />
             )}
             {storage && <JobStorage storage={storage} />}
+            {/* Owners only, and only an empty job set up by mistake (docs/stage-2-projects.md "Deleting a job"). Quoting jobs go with their quote. */}
+            {job.isHost && can(ctx, "projects.delete") && job.status !== "QUOTING" && job.status !== "NOT_WON" && <DeleteJob jobId={job.id} jobName={job.name} jobNumber={job.jobNumber} />}
           </Stack>
         </>
       );

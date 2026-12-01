@@ -26,6 +26,8 @@ export default defineBlock({
   // The client's link (/h/<token>): its PDF and pictures.
   publicRoutes: async () => (await import("./public")).publicRoutes,
   fileAccess: async () => (await import("./service")).canReadHandoverFile,
+  // What it holds for a job, so only an empty job can be deleted.
+  inUse: async () => (await import("./purge")).inUse,
   cleanup: async () => {
     const purge = await import("./purge");
     return { companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };

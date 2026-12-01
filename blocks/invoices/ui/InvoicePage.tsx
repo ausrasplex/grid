@@ -65,7 +65,7 @@ function Row({ label, children, strong = false }: { label: string; children: Rea
   );
 }
 
-export function InvoicePage({ initial, canEdit, canSend }: { initial: InvoiceJson; canEdit: boolean; canSend: boolean }) {
+export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial: InvoiceJson; canEdit: boolean; canSend: boolean; canDelete: boolean }) {
   const [invoice, setInvoice] = useState(initial);
   const money = (cents: number) => formatMoney(cents, invoice.currency, invoice.locale);
   const draft = invoice.status === "DRAFT";
@@ -203,6 +203,26 @@ export function InvoicePage({ initial, canEdit, canSend }: { initial: InvoiceJso
         )}
         <Alert variant="error">{other.error}</Alert>
         {invoice.status === "VOID" && <Alert>Voided{invoice.voidReason ? `: ${invoice.voidReason}` : ""}. It stays on the list as a record.</Alert>}
+        {/* Owners: a voided invoice can go to Recently deleted; its number is never used again (docs/recently-deleted.md). */}
+        {invoice.status === "VOID" && canDelete && (
+          <div className="flex flex-col items-center gap-2">
+            <Alert variant="error">{other.error}</Alert>
+            <Button
+              variant="ghost"
+              className="text-destructive"
+              disabled={other.busy}
+              onClick={() =>
+                void other.run(async () => {
+                  if (!window.confirm(`Delete ${invoice.number ?? "this voided invoice"}? It's hidden from everyone. An Owner can put it back from Settings › Recently deleted until it's removed for good. Its number is never used again.`)) return;
+                  await api(`/invoices/${invoice.id}`, { method: "DELETE" });
+                  window.location.href = "/invoices";
+                })
+              }
+            >
+              Delete voided invoice
+            </Button>
+          </div>
+        )}
 
         {editable ? (
           <>
@@ -369,7 +389,7 @@ export function InvoicePage({ initial, canEdit, canSend }: { initial: InvoiceJso
                 disabled={other.busy}
                 onClick={() =>
                   void other.run(async () => {
-                    if (!window.confirm("Delete this draft?")) return;
+                    if (!window.confirm("Delete this draft? An Owner can put it back from Settings › Recently deleted.")) return;
                     await api(`/invoices/${invoice.id}`, { method: "DELETE" });
                     window.location.href = invoice.job ? `/jobs/${invoice.job.id}` : "/invoices";
                   })
