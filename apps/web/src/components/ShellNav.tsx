@@ -34,6 +34,7 @@ import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { Crumbs, Icon, Scroller, Sheet, SheetContent, SheetTrigger, cn, type Look } from "@grid/ui";
 import { authClient } from "@/lib/auth-client";
+import { GridThemeMark } from "@/components/GridThemeMark";
 
 export interface NavItem {
   id: string;
@@ -62,6 +63,8 @@ interface Props {
   company: { name: string; role: string } | null;
   /** Grid (concept C) or the Soft trial look. */
   look?: Look;
+  /** Show the graphite and yellow G (Grid's colours) instead of the navy one. */
+  gridMark?: boolean;
   children: ReactNode;
 }
 
@@ -99,8 +102,9 @@ async function signOut() {
   window.location.href = "/sign-in";
 }
 
-/** Grid's icon (made from public/icon.png, see lib/app-icon.ts). */
-function Mark({ className }: { className?: string }) {
+/** Grid's G: the graphite and yellow one for Grid's colours, else the navy app icon (made from public/icon.png, see lib/app-icon.ts). */
+function Mark({ gridMark, className }: { gridMark: boolean; className?: string }) {
+  if (gridMark) return <GridThemeMark className={cn("size-9 shrink-0 rounded-md", className)} />;
   return <img src="/icon/96" alt="" width={36} height={36} className={cn("size-9 shrink-0 rounded-md", className)} />;
 }
 
@@ -199,7 +203,7 @@ function MoreSheet({ items, trigger, triggerClassName }: { items: NavItem[]; tri
   );
 }
 
-export function ShellNav({ home, primary, main, more, scan, headerActions, account, settings, user, company, look = "grid", children }: Props) {
+export function ShellNav({ home, primary, main, more, scan, headerActions, account, settings, user, company, look = "grid", gridMark = false, children }: Props) {
   const soft = look === "soft";
   const pathname = usePathname();
   const settingsPage = settingsPageFor(pathname, settings);
@@ -256,7 +260,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
           {/* Soft, phones: Grid's mark is the way Home (the tablet rail and desktop sidebar have their own) */}
           {soft && (
             <a href="/" aria-label="Home" className="ml-2 shrink-0 md:hidden">
-              <Mark className="size-10 rounded-[10px]" />
+              <Mark gridMark={gridMark} className="size-10 rounded-[10px]" />
             </a>
           )}
           {/* Company switcher: phone and tablet (desktop has it in the sidebar); Soft: a pill everywhere */}
@@ -332,7 +336,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
         className="fixed inset-y-0 left-0 z-30 hidden w-rail flex-col items-center gap-1 border-r bg-nav pt-safe pb-safe pl-safe md:flex lg:hidden"
       >
         <a href="/" aria-label="Home" className="mt-4 mb-3">
-          <Mark className={cn("size-10", soft && "rounded-[10px]")} />
+          <Mark gridMark={gridMark} className={cn("size-10", soft && "rounded-[10px]")} />
         </a>
         {[home, ...primary].map((item) => {
           const active = isActive(pathname, item);
@@ -393,7 +397,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
           className="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col gap-7 border-r bg-nav px-[18px] pt-[calc(env(safe-area-inset-top)+1.75rem)] pb-[calc(env(safe-area-inset-bottom)+1.75rem)] lg:flex"
         >
           <a href="/" aria-label="Grid home" className="flex items-center gap-2.5 px-2 text-lg font-bold tracking-tight text-foreground">
-            <Mark className="size-8 rounded-lg" />
+            <Mark gridMark={gridMark} className="size-8 rounded-lg" />
             Grid
           </a>
           <Scroller className="-mx-1 flex-1 px-1">
@@ -429,7 +433,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
           className="fixed inset-y-0 left-0 z-30 hidden w-sidebar flex-col gap-4 border-r bg-nav px-3 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:flex"
         >
           <a href={switcher?.href ?? "/"} className="flex min-h-touch items-center gap-2.5 rounded-lg px-2 hover:bg-muted" title={switcher?.label}>
-            <Mark />
+            <Mark gridMark={gridMark} />
             {companyBlock}
           </a>
           <Scroller className="-mx-1 flex-1 px-1">

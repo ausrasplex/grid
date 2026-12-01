@@ -9,7 +9,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 /** The icon's own background, for the install splash screen. */
-export const ICON_BACKGROUND = "#000000";
+export const ICON_BACKGROUND = "#2b2849";
 
 async function source(): Promise<Buffer> {
   // Built from apps/web (pnpm --filter) or from the repo root.

@@ -85,6 +85,12 @@ function pinnedPages(ctx: AppContext): NavItem[] {
   });
 }
 
+/** Grid's own colours (Grid, Grid light, or a theme started from them) get the graphite and yellow G in the menus; the Soft themes keep the navy one. */
+function usesGridColours(ctx: AppContext): boolean {
+  const theme = ctx.user.customTheme ? ctx.user.customTheme.startedFrom : ctx.user.theme;
+  return theme === "grid" || theme === "grid-light";
+}
+
 export function AppShell({ ctx, children }: { ctx: AppContext; children: ReactNode }) {
   const items = registry.menusFor("sidebar.main", ctx);
 
@@ -107,6 +113,7 @@ export function AppShell({ ctx, children }: { ctx: AppContext; children: ReactNo
       user={ctx.user}
       company={ctx.company}
       look={ctx.user.look}
+      gridMark={usesGridColours(ctx)}
     >
       {children}
     </ShellNav>
