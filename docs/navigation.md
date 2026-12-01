@@ -61,7 +61,7 @@ Shown once a project is selected and it covers more than one area.
 
 ## 4. Sites list
 
-- Tabs: **Active · Mine · Archived**, with search by address, customer or site name. Most recently opened first.
+- Tabs: **Active · Mine · Archived**, with search by address, customer or site name. Most recently opened first. The tab and search are kept in the address (`/sites?tab=archived&q=smith`), so Back from a site or job comes back to the same tab and search (decided Dec 2026).
 - **Sites archive automatically** when their last project closes.
 - Starting a new job at an archived address **reactivates** the site, with its history ("Earlier jobs at this address"). It does not create a duplicate.
 - **Earlier jobs live on the site page, never inside a project.**
