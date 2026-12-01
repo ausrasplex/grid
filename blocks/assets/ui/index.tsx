@@ -136,7 +136,7 @@ async function AssetPage({ ctx, assetId }: { ctx: RequestContext; assetId: strin
     <>
       <ScanSeen assetId={asset.id} />
       <TitleRow back="/assets" backLabel="Back to assets" title={asset.name}>
-        {canManage && <AssetMenu asset={json<AssetJson>(asset)} categories={json<CategoryJson[]>(categories)} parts={parts.map((part) => ({ id: part.id, name: part.name }))} />}
+        {canManage && <AssetMenu asset={json<AssetJson>(asset)} categories={json<CategoryJson[]>(categories)} parts={parts.map((part) => ({ id: part.id, name: part.name }))} canDelete={can(ctx, "assets.delete")} />}
       </TitleRow>
       <Stack>
         {unsafe && (

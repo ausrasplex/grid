@@ -158,3 +158,16 @@ model BackupRun {
 
   @@index([status, deletedAt, startedAt])
 }
+
+/// The highest number of each kind a business has ever used, kept when the
+/// thing that had it is removed for good from Recently deleted, so Q-1042 or
+/// Asset No. 57 is never given out again (docs/recently-deleted.md "Numbers").
+/// Series: "quote", "job", "asset".
+model NumberFloor {
+  companyId String
+  series    String
+  highest   Int
+  updatedAt DateTime @updatedAt
+
+  @@id([companyId, series])
+}

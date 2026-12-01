@@ -58,7 +58,7 @@ export const pages: BlockPages = {
         <QuoteEditor
           key={quote.id}
           initial={json<QuoteJson>(quote)}
-          permissions={{ edit: can(ctx, "quotes.create"), send: can(ctx, "quotes.send") }}
+          permissions={{ edit: can(ctx, "quotes.create"), send: can(ctx, "quotes.send"), delete: can(ctx, "quotes.delete") }}
           emailReady={emailReady}
           takeoffPanels={takeoffPanels}
           addPanels={addPanels}

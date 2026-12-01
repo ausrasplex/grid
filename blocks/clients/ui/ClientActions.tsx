@@ -36,11 +36,14 @@ export function ShareContact({ client }: { client: ClientJson }) {
 export function ClientActions({ client, canRemove }: { client: ClientJson; canRemove: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   return (
     <>
       <ActionButton variant="outline" icon={<Icon name="edit" />} label="Change" onClick={() => setOpen(true)} />
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={(next) => (setOpen(next), setError(null))}>
         <SheetContent desktop="dialog" title={client.name}>
+          {/* Why it can't be deleted: "Smith Electrical still has 2 jobs…" */}
+          {error && <p className="px-2 pb-2 text-sm text-destructive">{error}</p>}
           <ClientForm
             initial={client}
             onSaved={() => {
@@ -50,9 +53,13 @@ export function ClientActions({ client, canRemove }: { client: ClientJson; canRe
             onDelete={
               canRemove
                 ? async () => {
-                    if (!window.confirm(`Remove ${client.name}? Jobs and quotes that name them keep their details.`)) return;
-                    await api(`/clients/${client.id}`, { method: "DELETE" });
-                    window.location.href = "/clients";
+                    if (!window.confirm(`Delete ${client.name}? Only a client with no jobs, quotes or invoices can be deleted. An Admin can put them back from Settings › Recently deleted.`)) return;
+                    try {
+                      await api(`/clients/${client.id}`, { method: "DELETE" });
+                      window.location.href = "/clients";
+                    } catch (failure) {
+                      setError(failure instanceof Error ? failure.message : String(failure));
+                    }
                   }
                 : undefined
             }
@@ -97,7 +104,7 @@ export function BusinessActions({ business, canEdit, canRemove, canAdd }: { busi
                 onDelete={
                   canRemove
                     ? async () => {
-                        if (!window.confirm(`Remove ${business.name}?`)) return;
+                        if (!window.confirm(`Delete ${business.name}? An Admin can put it back from Settings › Recently deleted.`)) return;
                         try {
                           await api(`/clients/businesses/${business.id}`, { method: "DELETE" });
                           window.location.href = "/clients";

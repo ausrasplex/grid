@@ -30,6 +30,7 @@ export function JobVisits({
   defaultLengthMinutes,
   canBook,
   canComplete,
+  canDelete,
   readOnly,
 }: {
   jobId: string;
@@ -39,6 +40,8 @@ export function JobVisits({
   defaultLengthMinutes: number;
   canBook: boolean;
   canComplete: boolean;
+  /** Owners and Admins: Delete a visit booked by mistake (Recently deleted first). */
+  canDelete: boolean;
   /** Archived or finished: shown, not changed. */
   readOnly: boolean;
 }) {
@@ -71,6 +74,14 @@ export function JobVisits({
       const result = await api<{ visit: VisitJson; askToComplete: boolean }>(`/scheduling/visits/${visit.id}/status`, { body: { status } });
       put(result.visit);
       if (result.askToComplete && canComplete) setAskComplete(true);
+    });
+  const remove = (visit: VisitJson) =>
+    action.run(async () => {
+      if (!window.confirm("Delete this visit? Only for one booked by mistake: Cancel keeps it as history. An Admin can put it back from Settings › Recently deleted.")) return;
+      await api(`/scheduling/visits/${visit.id}`, { method: "DELETE" });
+      setPicked(null);
+      setVisits((list) => list.filter((entry) => entry.id !== visit.id));
+      router.refresh();
     });
   const confirm = (visit: VisitJson) => action.run(async () => put(await api<VisitJson>(`/scheduling/visits/${visit.id}/confirm`, { method: "POST" })));
 
@@ -122,6 +133,7 @@ export function JobVisits({
                 setEditing(opened);
               }}
               onConfirm={() => void confirm(opened)}
+              onDelete={canDelete && !readOnly ? () => void remove(opened) : undefined}
               onStatus={(status) => {
                 if (status === "CANCELLED") setPicked(null);
                 void setStatus(opened, status);
@@ -227,6 +239,7 @@ function VisitActions({
   onChange,
   onConfirm,
   onStatus,
+  onDelete,
 }: {
   visit: VisitJson;
   today: string;
@@ -235,7 +248,15 @@ function VisitActions({
   onChange: () => void;
   onConfirm: () => void;
   onStatus: (status: VisitJson["status"]) => void;
+  /** Owners only. */
+  onDelete?: () => void;
 }) {
+  const deleteButton = onDelete && (
+    <Button variant="ghost" className="text-destructive" disabled={busy} onClick={onDelete}>
+      Delete visit
+    </Button>
+  );
+  if (!bookable && deleteButton) return <div className="flex flex-col gap-2">{deleteButton}</div>;
   if (!bookable) return <p className="text-sm text-muted-foreground">{visit.status === "DONE" ? "Done." : visit.isTentative ? "Tentative." : "Booked."}</p>;
   const started = visit.day <= today;
   return (
@@ -265,6 +286,7 @@ function VisitActions({
           Cancel visit
         </Button>
       )}
+      {deleteButton}
     </div>
   );
 }

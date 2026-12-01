@@ -43,7 +43,8 @@ async function logEvent(tx: Tx, invoiceId: string, type: string, byUserId: strin
 }
 
 async function ownInvoice(tx: Tx, companyId: string, id: string): Promise<InvoiceRow> {
-  const invoice = await tx.invoice.findFirst({ where: { id, companyId }, include: withLines });
+  // Deleted ones (Recently deleted) are only for Settings › Recently deleted.
+  const invoice = await tx.invoice.findFirst({ where: { id, companyId, deletedAt: null }, include: withLines });
   if (!invoice) throw notFound("Invoice not found");
   return invoice;
 }
@@ -183,7 +184,7 @@ export async function jobCompleted(payload: { projectId: string }, meta: { compa
   if (!companyId) return;
   const settings = await settingsFor(companyId);
   if (!settings.draftOnComplete) return;
-  const existing = await db.invoice.count({ where: { companyId, projectId: payload.projectId, status: { not: "VOID" } } });
+  const existing = await db.invoice.count({ where: { companyId, projectId: payload.projectId, status: { not: "VOID" }, deletedAt: null } });
   if (existing) return;
   const invoice = await makeDraft(companyId, meta.actorId, payload.projectId, { fromQuotes: true, auto: true });
   await emit("invoices.created", { invoiceId: invoice.id, projectId: payload.projectId, auto: true }, companyId, meta.actorId);
@@ -204,6 +205,7 @@ export async function listInvoices(ctx: RequestContext, options: { tab?: ListTab
   const rows = await db.invoice.findMany({
     where: {
       companyId,
+      deletedAt: null,
       ...(status ? { status } : {}),
       ...(tab === "overdue" ? { dueDate: { lt: today() } } : {}),
       ...(options.projectId ? { projectId: options.projectId } : {}),
@@ -215,7 +217,7 @@ export async function listInvoices(ctx: RequestContext, options: { tab?: ListTab
   // Copies waiting for Xero show on the Waiting tab too: Grid sent them, Xero hasn't got them yet.
   const copiesWaiting =
     tab === "waiting"
-      ? await db.invoice.findMany({ where: { companyId, sendWith: "GRID_COPY_XERO", externalId: null, status: { in: ["SENT", "PART_PAID", "PAID"] } }, orderBy: { updatedAt: "desc" }, take: 100 })
+      ? await db.invoice.findMany({ where: { companyId, deletedAt: null, sendWith: "GRID_COPY_XERO", externalId: null, status: { in: ["SENT", "PART_PAID", "PAID"] } }, orderBy: { updatedAt: "desc" }, take: 100 })
       : [];
   const all = [...rows, ...copiesWaiting];
   const clientIds = [...new Set(all.map((row) => row.clientId).filter((id): id is string => !!id))];
@@ -352,16 +354,6 @@ export async function updateDraft(ctx: RequestContext, id: string, input: Update
   return getInvoice(ctx, id);
 }
 
-export async function deleteDraft(ctx: RequestContext, id: string) {
-  const companyId = requireCompany(ctx);
-  await db.$transaction(async (tx) => {
-    const invoice = await ownInvoice(tx, companyId, id);
-    if (invoice.status !== "DRAFT") throw conflict("Only a draft can be deleted. Void an approved invoice instead.");
-    await tx.invoice.delete({ where: { id } });
-    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: invoice.projectId, entityType: "Invoice", entityId: id, action: "deleted", diff: { title: invoice.title } });
-  });
-  return { ok: true };
-}
 
 // ---------------------------------------------------------------------
 // The document: snapshot and PDF
@@ -698,7 +690,7 @@ export interface InvoiceToSend {
 
 /** An approved invoice, as an accounting system needs it. Null when it's a draft or doesn't go there. */
 export async function invoiceToSend(companyId: string, invoiceId: string): Promise<InvoiceToSend | null> {
-  const invoice = await db.invoice.findFirst({ where: { id: invoiceId, companyId }, include: withLines });
+  const invoice = await db.invoice.findFirst({ where: { id: invoiceId, companyId, deletedAt: null }, include: withLines });
   if (!invoice || !invoice.sendWith || invoice.sendWith === "GRID" || invoice.status === "DRAFT") return null;
   const snapshot = invoice.snapshot as unknown as InvoiceSnapshot;
   const client = invoice.clientId ? await getClient(systemContext(companyId, null), invoice.clientId) : null;

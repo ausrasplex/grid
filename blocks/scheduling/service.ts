@@ -131,7 +131,7 @@ async function warningsFor(tx: Tx, ctx: RequestContext, companyId: string, userI
   const rangeStart = zonedMoment(days[0]!, "00:00", timeZone);
   const rangeEnd = zonedMoment(addDays(days[days.length - 1]!, 1), "00:00", timeZone);
   const others = await tx.visit.findMany({
-    where: { companyId, assignedUserId: userId, status: { not: "CANCELLED" }, startsAt: { lt: rangeEnd }, endsAt: { gt: rangeStart }, ...(exceptVisitId ? { id: { not: exceptVisitId } } : {}) },
+    where: { deletedAt: null, companyId, assignedUserId: userId, status: { not: "CANCELLED" }, startsAt: { lt: rangeEnd }, endsAt: { gt: rangeStart }, ...(exceptVisitId ? { id: { not: exceptVisitId } } : {}) },
     select: visitSelect,
     orderBy: { startsAt: "asc" },
   });
@@ -204,7 +204,7 @@ export async function bookVisit(ctx: RequestContext, projectId: string, input: V
 
 async function ownVisit(tx: Tx, ctx: RequestContext, visitId: string) {
   const companyId = requireCompany(ctx);
-  const record = await tx.visit.findFirst({ where: { id: visitId, companyId }, select: visitSelect });
+  const record = await tx.visit.findFirst({ where: { deletedAt: null, id: visitId, companyId }, select: visitSelect });
   if (!record) throw notFound("Visit not found");
   // The job must still be one this business can see.
   const [job] = await scheduleJobs(ctx, { ids: [record.projectId] });
@@ -272,7 +272,7 @@ export async function setVisitStatus(ctx: RequestContext, visitId: string, statu
     );
     const action = status === "DONE" ? "done" : status === "CANCELLED" ? "cancelled" : record.status === "CANCELLED" ? "rebooked" : "reopened";
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Visit", entityId: visitId, action, diff: { job: job.name, when: visit.when } });
-    const stillBooked = await tx.visit.count({ where: { projectId: record.projectId, status: "BOOKED" } });
+    const stillBooked = await tx.visit.count({ where: { deletedAt: null, projectId: record.projectId, status: "BOOKED" } });
     return { visit, askToComplete: status === "DONE" && stillBooked === 0 && job.status === "ACTIVE" };
   });
 }
@@ -282,7 +282,7 @@ export async function jobVisits(ctx: RequestContext, projectId: string): Promise
   const companyId = requireCompany(ctx);
   const [job] = await scheduleJobs(ctx, { ids: [projectId] });
   if (!job) throw notFound("Job not found");
-  const rows = await db.visit.findMany({ where: { companyId, projectId }, select: visitSelect, orderBy: { startsAt: "asc" } });
+  const rows = await db.visit.findMany({ where: { deletedAt: null, companyId, projectId }, select: visitSelect, orderBy: { startsAt: "asc" } });
   return rows.map(toRow).sort((first, second) => Number(first.status === "CANCELLED") - Number(second.status === "CANCELLED"));
 }
 
@@ -312,7 +312,7 @@ export async function agenda(ctx: RequestContext, range: { from: string; to: str
   const rangeStart = zonedMoment(range.from, "00:00", timeZone);
   const rangeEnd = zonedMoment(addDays(range.to, 1), "00:00", timeZone);
   const records = await db.visit.findMany({
-    where: { companyId, status: { not: "CANCELLED" }, startsAt: { lt: rangeEnd }, endsAt: { gt: rangeStart } },
+    where: { deletedAt: null, companyId, status: { not: "CANCELLED" }, startsAt: { lt: rangeEnd }, endsAt: { gt: rangeStart } },
     select: visitSelect,
     orderBy: [{ isAllDay: "desc" }, { startsAt: "asc" }],
   });
@@ -352,7 +352,7 @@ export async function toBeBooked(ctx: RequestContext): Promise<ToBook[]> {
   if (!jobs.length) return [];
   const visits = await db.visit.groupBy({
     by: ["projectId", "status"],
-    where: { companyId, projectId: { in: jobs.map((job) => job.id) }, status: { in: ["BOOKED", "DONE"] } },
+    where: { deletedAt: null, companyId, projectId: { in: jobs.map((job) => job.id) }, status: { in: ["BOOKED", "DONE"] } },
     _max: { startsAt: true },
   });
   const booked = new Set(visits.filter((group) => group.status === "BOOKED").map((group) => group.projectId));
@@ -381,6 +381,7 @@ export async function visitsDuringTimeOff(ctx: RequestContext, timeOff: LeaveRow
   const timeZone = serverTimeZone();
   const records = await db.visit.findMany({
     where: {
+      deletedAt: null,
       companyId,
       assignedUserId: ctx.userId,
       status: "BOOKED",
@@ -411,7 +412,7 @@ export async function secondStatusFor(ctx: RequestContext, projectIds: string[])
   const companyId = requireCompany(ctx);
   const today = localDay(new Date());
   const visits = await db.visit.findMany({
-    where: { companyId, projectId: { in: projectIds }, status: { in: ["BOOKED", "DONE"] } },
+    where: { deletedAt: null, companyId, projectId: { in: projectIds }, status: { in: ["BOOKED", "DONE"] } },
     select: { projectId: true, status: true, isTentative: true, startsAt: true, endsAt: true },
     orderBy: { startsAt: "asc" },
   });
@@ -501,7 +502,7 @@ export async function whereNow(ctx: RequestContext): Promise<WhereNow> {
   const dayStart = zonedMoment(today, "00:00", timeZone);
   const dayEnd = zonedMoment(addDays(today, 1), "00:00", timeZone);
   const records = await db.visit.findMany({
-    where: { companyId, assignedUserId: ctx.userId, status: { not: "CANCELLED" }, startsAt: { lt: dayEnd }, endsAt: { gt: dayStart } },
+    where: { deletedAt: null, companyId, assignedUserId: ctx.userId, status: { not: "CANCELLED" }, startsAt: { lt: dayEnd }, endsAt: { gt: dayStart } },
     select: { projectId: true, label: true, startsAt: true, endsAt: true, isAllDay: true },
     orderBy: { startsAt: "asc" },
   });

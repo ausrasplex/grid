@@ -19,7 +19,9 @@ export default async function StoragePage() {
   if (!manager && !admin) return <Alert variant="error">Only Owners and Foremen can manage storage.</Alert>;
 
   const settings = await getStorageSettings();
-  const deleted = manager ? await renderPanels(ctx, "storage.deleted", {}) : [];
+  // Admins see deleted photos and documents with everything else in Recently deleted; others with storage access, here.
+  const seesRecentlyDeleted = !!ctx.companyId && ctx.permissions.has("companies.deleted.manage");
+  const deleted = manager && !seesRecentlyDeleted ? await renderPanels(ctx, "storage.deleted", {}) : [];
   return (
     <>
       <PageHeader title="Storage" subtitle="Deleted and unfiled photos, and what the clean-up has removed." />
@@ -29,6 +31,15 @@ export default async function StoragePage() {
             {settings.mode === "off"
               ? "The automatic clean-up is switched off, so nothing is removed on its own."
               : "The clean-up is in dry-run mode: the history lists what would go, but nothing is removed."}
+          </Alert>
+        )}
+        {seesRecentlyDeleted && (
+          <Alert>
+            Deleted photos, documents, jobs, quotes and everything else are in{" "}
+            <a href="/settings/deleted" className="font-semibold underline">
+              Settings › Recently deleted
+            </a>
+            .
           </Alert>
         )}
         {deleted}

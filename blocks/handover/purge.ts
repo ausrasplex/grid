@@ -2,7 +2,7 @@
 // docs/stage-2-projects.md "Deleting a job"): handover lines, settings,
 // links and the cached PDFs. Materials and their photos belong to Materials.
 
-import type { LevelUsage } from "@grid/core";
+import type { InUseQuery, LevelUsage } from "@grid/core";
 import { db } from "@grid/db";
 import { dropCache } from "./pdf";
 
@@ -31,4 +31,12 @@ export async function purgeProject(projectId: string): Promise<string[]> {
     await tx.handoverSettings.deleteMany({ where: { projectId } });
   });
   return settings?.coverFileId ? [settings.coverFileId] : [];
+}
+
+/**
+ * What this Block holds for a job, so only an empty job can be deleted (docs/stage-2-projects.md "Deleting a job").
+ */
+export async function inUse(query: InUseQuery): Promise<LevelUsage[]> {
+  if (query.entityType !== "Project") return [];
+  return [{ count: await db.handoverItem.count({ where: { projectId: query.entityId } }), one: "handover line", many: "handover lines" }];
 }

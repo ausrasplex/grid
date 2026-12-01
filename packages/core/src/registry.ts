@@ -152,12 +152,13 @@ export class BlockRegistry {
       .map((block) => ({ blockId: block.id, blockName: block.name, permissions: block.permissions ?? [] }));
   }
 
-  /** Default permission set for a built-in role. OWNER gets everything. */
+  /** Default permission set for a built-in role. ADMIN gets everything, OWNER everything but `adminOnly` permissions. */
   grantsFor(role: SystemRole): Permission[] {
     if (!SYSTEM_ROLES.includes(role)) throw new Error(`Unknown role ${role}`);
     const out: Permission[] = [];
     for (const block of this.blocks) {
-      if (role === "OWNER") out.push(...(block.permissions ?? []).map((permission) => permission.key));
+      if (role === "ADMIN") out.push(...(block.permissions ?? []).map((permission) => permission.key));
+      else if (role === "OWNER") out.push(...(block.permissions ?? []).filter((permission) => !permission.adminOnly).map((permission) => permission.key));
       else out.push(...(block.grants?.[role] ?? []));
     }
     return out;

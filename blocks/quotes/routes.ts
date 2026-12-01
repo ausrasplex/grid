@@ -73,7 +73,9 @@ export const routes: Routes = {
   "POST /upload": { permission: "quotes.create", handler: (ctx, request) => svc.uploadQuote(ctx, uploadQuoteSchema.parse(request.body)) },
   "GET /:id": { permission: "quotes.view", handler: (ctx, request) => svc.getQuote(ctx, request.params.id!) },
   "PATCH /:id": { permission: "quotes.create", handler: (ctx, request) => svc.updateQuote(ctx, request.params.id!, updateQuoteSchema.parse(request.body)) },
-  "DELETE /:id": { permission: "quotes.create", handler: (ctx, request) => svc.deleteDraft(ctx, request.params.id!) },
+  // A never-sent draft (quotes.create) or any quote (quotes.delete, Owners): deleting.ts checks which.
+  "DELETE /:id": { permission: "quotes.view", handler: async (ctx, request) => (await import("./deleting")).deleteQuote(ctx, request.params.id!) },
+  "POST /:id/restore": { permission: "quotes.delete", handler: async (ctx, request) => (await import("./deleting")).restoreQuote(ctx, request.params.id!) },
   "GET /:id/pdf": {
     permission: "quotes.view",
     handler: (ctx, request) => svc.quotePdf(ctx, request.params.id!, { revisionId: request.query.get("rev"), download: request.query.get("download") === "1", signed: request.query.get("signed") === "1" }),

@@ -254,7 +254,7 @@ export function ClientForm({
       <Alert variant="error">{action.error}</Alert>
       {onDelete && (
         <Button type="button" variant="ghost" className="self-start px-0 text-destructive hover:bg-transparent hover:underline" onClick={onDelete}>
-          Remove client
+          Delete client
         </Button>
       )}
       <StickyActions>
@@ -389,7 +389,7 @@ export function BusinessForm({ initial, onSaved, onDelete }: { initial: Partial<
       <Alert variant="error">{action.error}</Alert>
       {onDelete && (
         <Button type="button" variant="ghost" className="self-start px-0 text-destructive hover:bg-transparent hover:underline" onClick={onDelete}>
-          Remove business
+          Delete business
         </Button>
       )}
       <StickyActions>

@@ -20,6 +20,8 @@ export default defineBlock({
     { key: "scheduling.visits.book", label: "Book visits", description: "And change, cancel or mark them done" },
     { key: "scheduling.settings", label: "Change booking defaults", description: "The default visit length and working day" },
     { key: "scheduling.everyone.view", label: "See everyone's visits on Home", description: "Home's Today shows the whole business's day, with who each visit is for, not just your own" },
+    // Owners and Admins only (no grants); Put back is Admins only. docs/recently-deleted.md.
+    { key: "scheduling.visits.delete", label: "Delete visits", description: "For a visit booked by mistake (Cancel keeps it as history). Removed for good once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["scheduling.view", "scheduling.visits.book", "scheduling.settings", "scheduling.everyone.view"],
@@ -51,9 +53,12 @@ export default defineBlock({
   jobLeftovers: async () => (await import("./service")).leftovers,
   // Home's On site now: your visit on right now, and what's next today (docs/stage-2-projects.md "On site now").
   whereNow: async () => (await import("./service")).whereNow,
+  // What it holds for a job, so only an empty job can be deleted.
+  inUse: async () => (await import("./purge")).inUse,
   // Rows only (no files): they go with a deleted job or business.
   cleanup: async () => {
     const purge = await import("./purge");
-    return { companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
+    return { purgeDeleted: (await import("./deleting")).purgeDeleted, companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
   },
+  recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
 });

@@ -12,6 +12,8 @@ export default defineBlock({
     { key: "sites.create", label: "Create sites", description: "Managed sites like precincts and centres. House sites are made automatically from a job address." },
     { key: "sites.structure.edit", label: "Change buildings and levels", description: "Only on sites your company looks after" },
     { key: "sites.notes.edit", label: "Edit site notes", description: "Access and hazard notes kept with the address" },
+    // Owners and Admins only (no grants); Put back is Admins only. docs/recently-deleted.md.
+    { key: "sites.delete", label: "Delete sites", description: "Only a site with no jobs, quotes or gear on it. Removed for good once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["sites.view", "sites.create", "sites.structure.edit", "sites.notes.edit"],
@@ -33,11 +35,14 @@ export default defineBlock({
     },
   ],
   routes: async () => (await import("./routes")).routes,
-  // Recently deleted running out (none here), and deleting a whole business.
+  // Deleted sites once Recently deleted runs out, and deleting a whole business.
   cleanup: async () => {
     const purge = await import("./purge");
-    return { companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
+    return { purgeDeleted: (await import("./deleting")).purgeDeleted, companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
   },
+  // A shared site isn't deleted from under another business; Settings › Recently deleted (docs/recently-deleted.md).
+  inUse: async () => (await import("./deleting")).inUse,
+  recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
   routeTargets: {
     Site: (id) => `/sites/${id}`,
   },

@@ -13,6 +13,8 @@ export default defineBlock({
     { key: "quotes.costs.view", label: "See costs and margins", description: "Buy prices in the price list and the margin on each quote" },
     { key: "quotes.pricebook.manage", label: "Change the price list" },
     { key: "quotes.settings.manage", label: "Change tax and currency settings" },
+    // Owners and Admins only (no grants); Put back is Admins only. Never-sent drafts can be deleted by whoever can write quotes. docs/recently-deleted.md.
+    { key: "quotes.delete", label: "Delete quotes", description: "Any quote, sent or accepted too, unless an invoice was made from it. Removed for good once Recently deleted runs out" },
   ],
   // The Owner gets everything. Estimators and foreman drafts come with teams.
   grants: {
@@ -40,11 +42,14 @@ export default defineBlock({
       defaultSize: "normal",
     },
   ],
-  // Recently deleted running out (none here), and deleting a whole business.
+  // Deleted quotes once Recently deleted runs out, and deleting a whole business.
   cleanup: async () => {
     const purge = await import("./purge");
-    return { companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
+    return { purgeDeleted: (await import("./deleting")).purgeDeleted, companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
   },
+  // A job, client or site with quotes isn't deleted (docs/recently-deleted.md).
+  inUse: async () => (await import("./deleting")).inUse,
+  recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
   // The customer's private link (/q/<token>): view, sign or decline.
   publicRoutes: async () => (await import("./public")).publicRoutes,
   routeTargets: {

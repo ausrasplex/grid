@@ -213,16 +213,6 @@ export async function saveClient(ctx: RequestContext, id: string | null, input: 
 }
 
 /** Removed from the list; jobs and quotes that name it keep its details. */
-export async function deleteClient(ctx: RequestContext, id: string) {
-  const companyId = requireCompany(ctx);
-  await db.$transaction(async (tx) => {
-    const result = await tx.client.updateMany({ where: { id, companyId, deletedAt: null }, data: { deletedAt: new Date() } });
-    if (!result.count) throw notFound("Client not found");
-    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Client", entityId: id, action: "deleted" });
-  });
-  return { id, deleted: true };
-}
-
 /**
  * A client that can be picked now (this company's, not removed), or a 400.
  * Used when a job or quote is pointed at a client.
@@ -261,7 +251,8 @@ export async function clientPage(ctx: RequestContext, id: string): Promise<Clien
   const companyId = requireCompany(ctx);
   if (!/^[0-9a-f-]{36}$/.test(id)) throw notFound("Client not found");
   const client = await db.client.findFirst({ where: { id, companyId }, select: { ...clientSelect, deletedAt: true } });
-  if (!client) throw notFound("Client not found");
+  // In Recently deleted: only for Owners (docs/recently-deleted.md).
+  if (!client || (client.deletedAt && !ctx.permissions.has("clients.delete"))) throw notFound("Client not found");
   const { deletedAt, ...rest } = client;
   return { ...toRow(rest), removed: !!deletedAt };
 }
@@ -338,25 +329,13 @@ export async function saveBusiness(ctx: RequestContext, id: string | null, input
   return toBusinessRow(business);
 }
 
-/** Only once nobody's left at it: move or remove its people first, so no job loses who it's for. */
-export async function deleteBusiness(ctx: RequestContext, id: string) {
-  const companyId = requireCompany(ctx);
-  await db.$transaction(async (tx) => {
-    const business = await tx.clientBusiness.findFirst({ where: { id, companyId, deletedAt: null }, select: businessSelect });
-    if (!business) throw notFound("Business not found");
-    if (business._count.people) throw conflict(`${business.name} still has ${business._count.people === 1 ? "1 person" : `${business._count.people} people`}. Move or remove them first.`);
-    await tx.clientBusiness.update({ where: { id }, data: { deletedAt: new Date() } });
-    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "ClientBusiness", entityId: id, action: "deleted" });
-  });
-  return { id, deleted: true };
-}
-
 /** One business for its page, with its people (removed businesses too: old links). */
 export async function businessPage(ctx: RequestContext, id: string): Promise<BusinessRow & { removed: boolean; people: ClientRow[]; everyoneIds: string[] }> {
   const companyId = requireCompany(ctx);
   if (!/^[0-9a-f-]{36}$/.test(id)) throw notFound("Business not found");
   const business = await db.clientBusiness.findFirst({ where: { id, companyId }, select: { ...businessSelect, deletedAt: true } });
-  if (!business) throw notFound("Business not found");
+  // In Recently deleted: only for Owners (docs/recently-deleted.md).
+  if (!business || (business.deletedAt && !ctx.permissions.has("clients.delete"))) throw notFound("Business not found");
   const everyone = await db.client.findMany({ where: { businessId: id, companyId }, select: { ...clientSelect, deletedAt: true }, orderBy: { name: "asc" } });
   const { deletedAt, ...rest } = business;
   return {

@@ -99,6 +99,10 @@ model Invoice {
   createdById      String?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
+  /// In Recently deleted (docs/recently-deleted.md): hidden from everyone but
+  /// Owners, who can put it back until the clean-up removes it for good.
+  deletedAt        DateTime?
+  deletedById      String?
 
   lines    InvoiceLine[]
   payments InvoicePayment[]
@@ -107,6 +111,7 @@ model Invoice {
   @@unique([companyId, number])
   @@index([companyId, status])
   @@index([companyId, projectId])
+  @@index([companyId, deletedAt])
   @@index([externalProvider, externalId])
 }
 

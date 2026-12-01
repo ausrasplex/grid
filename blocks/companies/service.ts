@@ -25,6 +25,7 @@ import type { CreateCompanyInput, InviteInput, RoleInput, UpdateCompanyInput } f
 const MOD = "companies";
 
 const ROLE_NAMES: Record<SystemRole, string> = {
+  ADMIN: "Admin",
   OWNER: "Owner",
   FOREMAN: "Foreman",
   EMPLOYEE: "Employee",
@@ -35,10 +36,25 @@ async function emit(event: string, payload: unknown, ctx: { companyId: string | 
   await app().events.emit(event, payload, { emittedBy: MOD, companyId: ctx.companyId, actorId: ctx.userId });
 }
 
+/**
+ * Whether the person holds a permission, for handing it out. One from a Block
+ * the business has switched off counts as held: it grants nothing here, and
+ * without this an Admin couldn't give the built-in Owner role (which lists
+ * every Block's permissions) while any Block is off.
+ */
+const holds = (ctx: RequestContext, permission: string) => ctx.permissions.has(permission) || !ctx.enabledBlocks.has(permission.split(".")[0]!);
+
 /** Stops someone handing out permissions they don't hold themselves. */
 function assertNoEscalation(ctx: RequestContext, permissions: string[]) {
-  const missing = permissions.filter((permission) => !ctx.permissions.has(permission));
+  const missing = permissions.filter((permission) => !holds(ctx, permission));
   if (missing.length) throw forbidden(`You can't grant permissions you don't have: ${missing.join(", ")}`);
+}
+
+/** Stops someone changing or removing a member who can do more than they can (an Owner and an Admin). */
+function assertNotAbove(ctx: RequestContext, member: { role: { name: string; permissions: string[] } }) {
+  if (member.role.permissions.some((permission) => !holds(ctx, permission))) {
+    throw forbidden(`You can't change or remove ${member.role.name === "Admin" ? "an Admin" : `someone with the ${member.role.name} role`}: they can do things you can't.`);
+  }
 }
 
 function assertKnownPermissions(permissions: string[]) {
@@ -106,15 +122,16 @@ export async function createCompany(userId: string, input: CreateCompanyInput) {
         settings: { features: preset.features, units: "metric" },
       },
     });
-    let ownerRoleId = "";
+    // Whoever sets the business up is its Admin (docs/recently-deleted.md "Admins").
+    let adminRoleId = "";
     for (const systemRole of SYSTEM_ROLES) {
       const role = await tx.role.create({
         data: { companyId: company.id, name: ROLE_NAMES[systemRole], systemRole, permissions: registry.grantsFor(systemRole) },
       });
-      if (systemRole === "OWNER") ownerRoleId = role.id;
+      if (systemRole === "ADMIN") adminRoleId = role.id;
     }
     await tx.membership.create({
-      data: { userId, companyId: company.id, roleId: ownerRoleId, status: "ACTIVE" },
+      data: { userId, companyId: company.id, roleId: adminRoleId, status: "ACTIVE" },
     });
     const optional = startingBlocks(input.tradeProfile, input.size).filter((id) => {
       const definition = registry.get(id);
@@ -238,12 +255,12 @@ async function companyMembership(tx: Tx, companyId: string, membershipId: string
   return membership;
 }
 
-/** Throws if the change would leave the company without an active Owner. */
-async function assertKeepsAnOwner(tx: Tx, companyId: string, losingMembershipId: string) {
-  const owners = await tx.membership.count({
-    where: { companyId, status: "ACTIVE", role: { systemRole: "OWNER" }, id: { not: losingMembershipId } },
+/** Throws if the change would leave the business without an active Admin. */
+async function assertKeepsAnAdmin(tx: Tx, companyId: string, losingMembershipId: string) {
+  const admins = await tx.membership.count({
+    where: { companyId, status: "ACTIVE", role: { systemRole: "ADMIN" }, id: { not: losingMembershipId } },
   });
-  if (owners === 0) throw conflict("A company needs at least one Owner. Make someone else an Owner first.");
+  if (admins === 0) throw conflict("A business needs at least one Admin. Make someone else an Admin first, then you can change your own role.");
 }
 
 // ---------------------------------------------------------------------
@@ -397,8 +414,10 @@ export async function changeMemberRole(ctx: RequestContext, membershipId: string
     const membership = await companyMembership(tx, companyId, membershipId);
     const role = await companyRole(tx, companyId, roleId);
     assertNoEscalation(ctx, role.permissions);
-    if (membership.role.systemRole === "OWNER" && role.systemRole !== "OWNER") {
-      await assertKeepsAnOwner(tx, companyId, membership.id);
+    // Nobody changes someone who can do more than they can: an Owner can't demote an Admin.
+    assertNotAbove(ctx, membership);
+    if (membership.role.systemRole === "ADMIN" && role.systemRole !== "ADMIN") {
+      await assertKeepsAnAdmin(tx, companyId, membership.id);
     }
     const updated = await tx.membership.update({ where: { id: membership.id }, data: { roleId: role.id } });
     await audit(tx, {
@@ -418,7 +437,9 @@ export async function removeMember(ctx: RequestContext, membershipId: string) {
   const companyId = requireCompany(ctx);
   const membership = await db.$transaction(async (tx) => {
     const membership = await companyMembership(tx, companyId, membershipId);
-    if (membership.role.systemRole === "OWNER") await assertKeepsAnOwner(tx, companyId, membership.id);
+    // Nobody removes someone who can do more than they can: an Owner can't remove an Admin.
+    assertNotAbove(ctx, membership);
+    if (membership.role.systemRole === "ADMIN") await assertKeepsAnAdmin(tx, companyId, membership.id);
     await tx.membership.update({ where: { id: membership.id }, data: { status: "REMOVED" } });
     await audit(tx, {
       blockId: MOD,
@@ -446,6 +467,9 @@ export async function listRoles(ctx: RequestContext) {
     include: { _count: { select: { memberships: { where: { status: { not: "REMOVED" } } } } } },
     orderBy: { createdAt: "asc" },
   });
+  // Built-in roles highest first (Admin, Owner, Foreman…), then custom ones in the order they were made.
+  const rank = (role: { systemRole: string | null }) => (role.systemRole ? SYSTEM_ROLES.indexOf(role.systemRole as SystemRole) : SYSTEM_ROLES.length);
+  roles.sort((first, second) => rank(first) - rank(second));
   return {
     roles: roles.map((role) => ({
       id: role.id,

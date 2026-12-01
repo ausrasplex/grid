@@ -5,7 +5,7 @@
 // companies down the contract chain.
 
 import { app, badRequest, conflict, forbidden, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type JobSecondStatus, type LevelUsage, type RequestContext, type WhereNow } from "@grid/core";
-import { audit, db, ensureRouteCode, type Prisma, type Tx } from "@grid/db";
+import { audit, db, ensureRouteCode, numberFloor, type Prisma, type Tx } from "@grid/db";
 import {
   addressKey,
   levelLabel,
@@ -96,10 +96,12 @@ export async function syncSite(tx: Tx, siteId: string, companyId: string, actorI
 /** Next job number for a company: J-1001, J-1002… (numbers someone typed themselves are skipped over). */
 async function nextJobNumber(tx: Tx, companyId: string): Promise<string> {
   const refs = await tx.projectReference.findMany({ where: { companyId, label: JOB_LABEL }, select: { value: true } });
+  // Never one a job removed for good had (docs/recently-deleted.md "Numbers").
+  const floor = Math.max(1000, await numberFloor(tx, companyId, "job"));
   const max = refs.reduce((total, ref) => {
     const numberPart = Number(ref.value.match(/(\d+)\s*$/)?.[1]);
     return Number.isFinite(numberPart) && numberPart > total ? numberPart : total;
-  }, 1000);
+  }, floor);
   return `J-${max + 1}`;
 }
 

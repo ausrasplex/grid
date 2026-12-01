@@ -32,7 +32,7 @@ export const pages: BlockPages = {
       return <InvoicePdf invoiceId={id} />;
     }
     if (sub) throw notFound("Page not found");
-    return <InvoicePage initial={json<InvoiceJson>(await getInvoice(ctx, id))} canEdit={can(ctx, "invoices.create")} canSend={can(ctx, "invoices.send")} />;
+    return <InvoicePage initial={json<InvoiceJson>(await getInvoice(ctx, id))} canEdit={can(ctx, "invoices.create")} canSend={can(ctx, "invoices.send")} canDelete={can(ctx, "invoices.delete")} />;
   },
 };
 

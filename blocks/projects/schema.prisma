@@ -61,6 +61,8 @@ model Project {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   deletedAt     DateTime?
+  /// Who deleted it (Settings › Recently deleted, docs/recently-deleted.md)
+  deletedById      String?
 
   covers     ProjectCover[]
   companies  ProjectCompany[]

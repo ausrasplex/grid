@@ -1,8 +1,8 @@
 "use client";
 
 // The bottom of Business details (docs/roadmap.md "Deleting a business"):
-//   Leave this business   anyone but the last Owner (hidden while solo)
-//   Delete business       Owners (companies.business.delete): shows what goes
+//   Leave this business   anyone but the last Admin (hidden while solo)
+//   Delete business       Owners and Admins (companies.business.delete): shows what goes; only an Admin restores it
 //                         with it, then type the name to confirm. Restorable
 //                         from the business picker until the clean-up
 //                         removes it for good.
@@ -33,7 +33,7 @@ export function DeleteBusiness({ canDelete, solo }: { canDelete: boolean; solo: 
               variant="outline"
               disabled={leave.busy}
               onClick={() => {
-                if (!confirm("Leave this business? An Owner would have to invite you again.")) return;
+                if (!confirm("Leave this business? An Owner or Admin would have to invite you again.")) return;
                 void leave.run(async () => {
                   await api("/companies/current/leave", { method: "POST" });
                   window.location.href = "/";
@@ -94,7 +94,7 @@ function DeleteSheet() {
               </p>
             )}
             <p className="text-muted-foreground">
-              Everyone loses access straight away and it leaves their business picker. You and the other Owners can restore it for {data.days} days; after that
+              Everyone loses access straight away and it leaves their business picker. Its Admins can restore it for {data.days} days; after that
               it&apos;s removed for good, with its files. People&apos;s accounts, Wallets and other businesses aren&apos;t touched.
             </p>
           </div>

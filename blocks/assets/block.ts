@@ -21,6 +21,8 @@ export default defineBlock({
     { key: "assets.lost.retire", label: "Retire lost gear for good" },
     { key: "assets.inspections.record", label: "Log tests, inspections and services", description: "And book them in" },
     { key: "assets.manage", label: "Add and change assets", description: "Assets, categories and printing tags" },
+    // Owners and Admins only (no grants); Put back is Admins only. docs/recently-deleted.md.
+    { key: "assets.delete", label: "Delete assets", description: "Removed for good, with photos and history, once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["assets.view", "assets.custody", "assets.assign", "assets.faults.report", "assets.faults.manage", "assets.inspections.record", "assets.manage"],
@@ -47,10 +49,14 @@ export default defineBlock({
   fileAccess: async () => (await import("./service")).canReadAssetFile,
   // A scanned barcode linked to an asset, or a tag code typed in (the one scanner, docs/navigation.md §7a).
   scanLookup: async () => (await import("./service")).scanLookup,
+  // Deleted assets once Recently deleted runs out, a deleted job, and deleting a whole business.
   cleanup: async () => {
     const purge = await import("./purge");
-    return { companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
+    return { purgeDeleted: (await import("./deleting")).purgeDeleted, companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
   },
+  // Gear left at a site keeps it from being deleted; Settings › Recently deleted (docs/recently-deleted.md).
+  inUse: async () => (await import("./deleting")).inUse,
+  recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
   levelUsage: async () => (await import("./purge")).levelUsage,
   jobs: async () => ({
     // Every morning: gear whose test & tag (or another must-pass routine) went past due becomes Overdue, and Owners and Foremen

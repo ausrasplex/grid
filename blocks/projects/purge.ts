@@ -4,8 +4,8 @@
 // storage clean-up once Recently deleted has run out. Files go afterwards
 // (the clean-up removes every StoredFile of the business), so only rows here.
 
-import type { LevelUsage } from "@grid/core";
-import { db } from "@grid/db";
+import type { InUseQuery, LevelUsage } from "@grid/core";
+import { db, raiseNumberFloor, trailingNumber } from "@grid/db";
 
 export async function companyUsage(companyId: string): Promise<LevelUsage[]> {
   return [{ count: await db.project.count({ where: { hostCompanyId: companyId, deletedAt: null } }), one: "job", many: "jobs" }];
@@ -35,13 +35,32 @@ export async function purgeCompany(companyId: string): Promise<void> {
 }
 
 /** A deleted job, for good: the job, its areas, businesses on it and route code. Runs after every other Block's part. */
-export async function purgeProject(projectId: string): Promise<string[]> {
+export async function purgeProject(projectId: string, companyId: string): Promise<string[]> {
   await db.$transaction(async (tx) => {
+    // Its job number is never given out again (docs/recently-deleted.md "Numbers").
+    const jobNumber = await tx.projectReference.findFirst({ where: { projectId, companyId, label: "Job no." }, select: { value: true } });
+    await raiseNumberFloor(tx, companyId, "job", trailingNumber(jobNumber?.value));
     await tx.userProjectLevel.deleteMany({ where: { projectId } });
     await tx.projectCompany.deleteMany({ where: { projectId } });
     await tx.routeCode.deleteMany({ where: { entityType: "Project", entityId: projectId } });
     // Covers and references go with the job (cascade). The activity log keeps its entries.
     await tx.project.delete({ where: { id: projectId } });
   });
+  return [];
+}
+
+/**
+ * Jobs at a site or for a client (docs/recently-deleted.md "Only when nothing
+ * uses it"): a client or site with jobs isn't deleted. Any business's jobs at
+ * a site count, since a site can be shared.
+ */
+export async function inUse(query: InUseQuery): Promise<LevelUsage[]> {
+  const deleted = query.includeDeleted ? {} : { deletedAt: null };
+  if (query.entityType === "Client") {
+    return [{ count: await db.project.count({ where: { clientId: query.entityId, hostCompanyId: query.companyId, ...deleted } }), one: "job", many: "jobs" }];
+  }
+  if (query.entityType === "Site") {
+    return [{ count: await db.project.count({ where: { siteId: query.entityId, ...deleted } }), one: "job", many: "jobs" }];
+  }
   return [];
 }

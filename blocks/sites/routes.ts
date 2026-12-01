@@ -28,6 +28,9 @@ export const routes: Routes = {
   },
 
   // Site notes (titled: "Security office", "Lockbox"…). Each call returns the site's notes.
+  // Recently deleted (deleting.ts): only when nothing uses it, Owners only.
+  "DELETE /:siteId": { permission: "sites.delete", handler: async (ctx, request) => (await import("./deleting")).deleteSite(ctx, request.params.siteId!) },
+  "POST /:siteId/restore": { permission: "sites.delete", handler: async (ctx, request) => (await import("./deleting")).restoreSite(ctx, request.params.siteId!) },
   "GET /:siteId/notes": { permission: "sites.view", handler: (ctx, request) => svc.siteNotes(ctx, request.params.siteId!) },
   "POST /:siteId/notes": { permission: "sites.notes.edit", handler: (ctx, request) => svc.addSiteNote(ctx, request.params.siteId!, siteNoteSchema.parse(request.body)) },
   "PUT /:siteId/notes/order": {

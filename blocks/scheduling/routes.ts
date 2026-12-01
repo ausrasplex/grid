@@ -20,6 +20,9 @@ export const routes: Routes = {
     handler: (ctx, request) => svc.bookVisit(ctx, request.params.projectId!, visitSchema.parse(request.body)),
   },
   "PUT /visits/:id": { permission: "scheduling.visits.book", handler: (ctx, request) => svc.changeVisit(ctx, request.params.id!, visitSchema.parse(request.body)) },
+  // Recently deleted (deleting.ts), Owners only. Cancel is the everyday way to call a visit off.
+  "DELETE /visits/:id": { permission: "scheduling.visits.delete", handler: async (ctx, request) => (await import("./deleting")).deleteVisit(ctx, request.params.id!) },
+  "POST /visits/:id/restore": { permission: "scheduling.visits.delete", handler: async (ctx, request) => (await import("./deleting")).restoreVisit(ctx, request.params.id!) },
   "POST /visits/:id/confirm": { permission: "scheduling.visits.book", handler: (ctx, request) => svc.confirmVisit(ctx, request.params.id!) },
   "POST /visits/:id/status": {
     permission: "scheduling.visits.book",

@@ -42,6 +42,8 @@ model Site {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   deletedAt      DateTime?
+  /// Who deleted it (Settings › Recently deleted, docs/recently-deleted.md)
+  deletedById      String?
 
   buildings Building[]
   states    SiteCompanyState[]

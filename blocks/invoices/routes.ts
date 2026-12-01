@@ -22,7 +22,9 @@ export const routes: Routes = {
 
   "GET /:id": { permission: "invoices.view", handler: (ctx, request) => svc.getInvoice(ctx, request.params.id!) },
   "PUT /:id": { permission: "invoices.create", handler: (ctx, request) => svc.updateDraft(ctx, request.params.id!, updateSchema.parse(request.body)) },
-  "DELETE /:id": { permission: "invoices.create", handler: (ctx, request) => svc.deleteDraft(ctx, request.params.id!) },
+  // Drafts (invoices.create) and voided invoices (invoices.delete, Owners): deleting.ts checks which.
+  "DELETE /:id": { permission: "invoices.view", handler: async (ctx, request) => (await import("./deleting")).deleteInvoice(ctx, request.params.id!) },
+  "POST /:id/restore": { permission: "invoices.delete", handler: async (ctx, request) => (await import("./deleting")).restoreInvoice(ctx, request.params.id!) },
   "POST /:id/approve": { permission: "invoices.send", handler: (ctx, request) => svc.approveInvoice(ctx, request.params.id!, approveSchema.parse(request.body)) },
   "POST /:id/retry": { permission: "invoices.send", handler: (ctx, request) => svc.retryExternal(ctx, request.params.id!) },
   "POST /:id/payments": { permission: "invoices.send", handler: (ctx, request) => svc.addPayment(ctx, request.params.id!, paymentSchema.parse(request.body)) },

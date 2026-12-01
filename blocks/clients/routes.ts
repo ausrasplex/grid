@@ -42,7 +42,10 @@ export const routes: Routes = {
   "GET /businesses": { permission: "clients.view", handler: (ctx, request) => svc.listBusinesses(ctx, request.query.get("q") ?? "") },
   "POST /businesses": { permission: "clients.add", handler: (ctx, request) => svc.saveBusiness(ctx, null, businessSchema.parse(request.body)) },
   "PUT /businesses/:id": { permission: "clients.edit", handler: (ctx, request) => svc.saveBusiness(ctx, request.params.id!, businessSchema.parse(request.body)) },
-  "DELETE /businesses/:id": { permission: "clients.manage", handler: (ctx, request) => svc.deleteBusiness(ctx, request.params.id!) },
+  // Recently deleted (deleting.ts): only when nothing uses it, Owners only.
+  "DELETE /businesses/:id": { permission: "clients.delete", handler: async (ctx, request) => (await import("./deleting")).deleteBusiness(ctx, request.params.id!) },
+  "POST /businesses/:id/restore": { permission: "clients.delete", handler: async (ctx, request) => (await import("./deleting")).restoreBusiness(ctx, request.params.id!) },
   "PUT /:id": { permission: "clients.edit", handler: (ctx, request) => svc.saveClient(ctx, request.params.id!, clientSchema.parse(request.body)) },
-  "DELETE /:id": { permission: "clients.manage", handler: (ctx, request) => svc.deleteClient(ctx, request.params.id!) },
+  "DELETE /:id": { permission: "clients.delete", handler: async (ctx, request) => (await import("./deleting")).deleteClient(ctx, request.params.id!) },
+  "POST /:id/restore": { permission: "clients.delete", handler: async (ctx, request) => (await import("./deleting")).restoreClient(ctx, request.params.id!) },
 };

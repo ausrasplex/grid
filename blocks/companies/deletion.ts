@@ -60,9 +60,12 @@ export async function deleteCurrentCompany(ctx: RequestContext, typedName: strin
   return setDeleted(requireCompany(ctx), ctx.userId, typedName);
 }
 
-/** Whether this person may bring a deleted business back: one of its Owners. */
-async function isOwnerOf(userId: string, companyId: string) {
-  return (await db.membership.count({ where: { userId, companyId, status: "ACTIVE", role: { systemRole: "OWNER" } } })) > 0;
+/**
+ * Whether this person may bring a deleted business back: one of its Admins.
+ * Owners can delete but not put back (docs/recently-deleted.md "Admins").
+ */
+async function isAdminOf(userId: string, companyId: string) {
+  return (await db.membership.count({ where: { userId, companyId, status: "ACTIVE", role: { systemRole: "ADMIN" } } })) > 0;
 }
 
 async function setRestored(companyId: string, actorId: string) {
@@ -76,17 +79,17 @@ async function setRestored(companyId: string, actorId: string) {
   return { companyId };
 }
 
-/** An Owner brings back a business they deleted (from the business picker). */
+/** An Admin brings back a deleted business (from the business picker). */
 export async function restoreMyCompany(userId: string, companyId: string) {
-  if (!(await isOwnerOf(userId, companyId))) throw forbidden("Only an Owner of that business can restore it.");
+  if (!(await isAdminOf(userId, companyId))) throw forbidden("Only an Admin of that business can restore it.");
   return setRestored(companyId, userId);
 }
 
-/** Deleted businesses this person owns, still restorable (shown in the business picker). */
+/** Deleted businesses this person is an Admin of, still restorable (shown in the business picker). */
 export async function listMyDeletedCompanies(userId: string) {
   const [rows, { deletedDays }] = await Promise.all([
     db.membership.findMany({
-      where: { userId, status: "ACTIVE", role: { systemRole: "OWNER" }, company: { deletedAt: { not: null }, purgedAt: null } },
+      where: { userId, status: "ACTIVE", role: { systemRole: "ADMIN" }, company: { deletedAt: { not: null }, purgedAt: null } },
       include: { company: { select: { id: true, name: true, deletedAt: true } } },
       orderBy: { company: { deletedAt: "desc" } },
     }),
@@ -95,15 +98,15 @@ export async function listMyDeletedCompanies(userId: string) {
   return rows.map((row) => ({ id: row.company.id, name: row.company.name, deletedAt: row.company.deletedAt!, removedOn: purgeDate(row.company.deletedAt!, deletedDays) }));
 }
 
-/** Leave the current business. The last Owner can't: delete it instead, or make someone else an Owner. */
+/** Leave the current business. The last Admin can't: delete it instead, or make someone else an Admin. */
 export async function leaveCurrentCompany(ctx: RequestContext) {
   const companyId = requireCompany(ctx);
   const membership = await db.membership.findFirst({ where: { userId: ctx.userId, companyId, status: "ACTIVE" }, include: { role: true } });
   if (!membership) throw notFound("You're not in this business");
   await db.$transaction(async (tx) => {
-    if (membership.role.systemRole === "OWNER") {
-      const owners = await tx.membership.count({ where: { companyId, status: "ACTIVE", role: { systemRole: "OWNER" }, id: { not: membership.id } } });
-      if (!owners) throw conflict("You're the only Owner. Make someone else an Owner first, or delete the business.");
+    if (membership.role.systemRole === "ADMIN") {
+      const admins = await tx.membership.count({ where: { companyId, status: "ACTIVE", role: { systemRole: "ADMIN" }, id: { not: membership.id } } });
+      if (!admins) throw conflict("You're the only Admin. Make someone else an Admin first, or delete the business.");
     }
     await tx.membership.update({ where: { id: membership.id }, data: { status: "REMOVED" } });
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Membership", entityId: membership.id, action: "left" });
@@ -140,7 +143,8 @@ export async function listAllCompanies() {
     name: company.name,
     createdAt: company.createdAt,
     people: company.memberships.length,
-    owners: company.memberships.filter((membership) => membership.role.systemRole === "OWNER").map((membership) => membership.user.name),
+    // Admins and Owners: who runs it.
+    owners: company.memberships.filter((membership) => membership.role.systemRole === "ADMIN" || membership.role.systemRole === "OWNER").map((membership) => membership.user.name),
     deletedAt: company.deletedAt,
     removedOn: company.deletedAt ? purgeDate(company.deletedAt, deletedDays) : null,
   }));

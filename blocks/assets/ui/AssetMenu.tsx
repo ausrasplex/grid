@@ -12,7 +12,7 @@ import { PartSheet } from "./KitCard";
 import { PrintTagsSheet } from "./PrintTagsSheet";
 import type { AssetJson, CategoryJson } from "./shared";
 
-export function AssetMenu({ asset, categories, parts }: { asset: AssetJson; categories: CategoryJson[]; parts: { id: string; name: string }[] }) {
+export function AssetMenu({ asset, categories, parts, canDelete }: { asset: AssetJson; categories: CategoryJson[]; parts: { id: string; name: string }[]; canDelete: boolean }) {
   const [open, setOpen] = useState<"edit" | "print" | "duplicate" | "piece" | null>(null);
   const action = useAction();
   const reload = () => window.location.reload();
@@ -59,15 +59,18 @@ export function AssetMenu({ asset, categories, parts }: { asset: AssetJson; cate
           >
             {retired ? <RotateCcw /> : <Archive />} {retired ? "Put back in service" : "Retire asset"}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => {
-              if (!window.confirm(`Delete Asset No. ${asset.number}, ${asset.name}? Its photos and documents go and its tag stops working. Only for something added by mistake: retire gear you've used.`)) return;
-              void action.run(async () => (await api(`/assets/${asset.id}`, { method: "DELETE" }), (window.location.href = "/assets")));
-            }}
-          >
-            <Trash2 /> Delete
-          </DropdownMenuItem>
+          {/* Owners and Admins: Recently deleted first (docs/recently-deleted.md). */}
+          {canDelete && (
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => {
+                if (!window.confirm(`Delete Asset No. ${asset.number}, ${asset.name}? It's hidden from everyone and its tag stops finding it. An Admin can put it back from Settings › Recently deleted until it's removed for good. Only for something added by mistake: retire gear you've used.`)) return;
+                void action.run(async () => (await api(`/assets/${asset.id}`, { method: "DELETE" }), (window.location.href = "/assets")));
+              }}
+            >
+              <Trash2 /> Delete
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {action.error && (

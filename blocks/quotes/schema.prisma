@@ -176,6 +176,8 @@ model Quote {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   deletedAt        DateTime?
+  /// Who deleted it (Settings › Recently deleted, docs/recently-deleted.md)
+  deletedById      String?
 
   lines     QuoteLine[]
   revisions QuoteRevision[]

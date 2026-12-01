@@ -91,5 +91,7 @@ export const routes: Routes = {
   "DELETE /:id/checks/:checkId": { permission: "assets.inspections.record", handler: (ctx, request) => inspections.deleteCheck(ctx, request.params.id!, request.params.checkId!) },
   "POST /:id/bookings": { permission: "assets.inspections.record", handler: (ctx, request) => inspections.book(ctx, request.params.id!, bookingSchema.parse(request.body)) },
   "DELETE /:id/bookings/:bookingId": { permission: "assets.inspections.record", handler: (ctx, request) => inspections.cancelBooking(ctx, request.params.id!, request.params.bookingId!) },
-  "DELETE /:id": { permission: "assets.manage", handler: (ctx, request) => svc.deleteAsset(ctx, request.params.id!) },
+  // Recently deleted (deleting.ts), Owners only.
+  "DELETE /:id": { permission: "assets.delete", handler: async (ctx, request) => (await import("./deleting")).deleteAsset(ctx, request.params.id!) },
+  "POST /:id/restore": { permission: "assets.delete", handler: async (ctx, request) => (await import("./deleting")).restoreAsset(ctx, request.params.id!) },
 };

@@ -9,8 +9,6 @@ export const routes: Routes = {
   // The Jobs table (/jobs) and a job's Storage section (docs/stage-2-projects.md "Job storage").
   "GET /table": { permission: "projects.view", handler: (ctx) => storage.jobsTable(ctx) },
   "GET /mine": { permission: "projects.view", handler: (ctx) => svc.myActiveJobs(ctx) },
-  // Deleting a job: archived only, typed confirmation, Recently deleted first (delete.ts).
-  "GET /deleted": { permission: "projects.delete", handler: async (ctx) => (await import("./delete")).deletedProjects(ctx) },
   "GET /address-check": {
     permission: "projects.create",
     handler: (ctx, request) => svc.checkAddress(ctx, request.query.get("address") ?? ""),
@@ -37,6 +35,8 @@ export const routes: Routes = {
   "GET /:projectId/leftovers": { permission: "projects.complete", handler: (ctx, request) => svc.jobLeftovers(ctx, request.params.projectId!) },
   "POST /:projectId/archive": { permission: "projects.complete", handler: (ctx, request) => svc.archiveProject(ctx, request.params.projectId!) },
   "POST /:projectId/restore": { permission: "projects.complete", handler: (ctx, request) => svc.restoreProject(ctx, request.params.projectId!) },
+  // Deleting a job: empty jobs only, typed confirmation, Recently deleted first (delete.ts).
+  "GET /:projectId/delete-check": { permission: "projects.delete", handler: async (ctx, request) => (await import("./delete")).deleteCheck(ctx, request.params.projectId!) },
   "POST /:projectId/delete": {
     permission: "projects.delete",
     handler: async (ctx, request) => (await import("./delete")).deleteProject(ctx, request.params.projectId!, deleteSchema.parse(request.body).confirm),

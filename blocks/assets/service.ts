@@ -5,7 +5,7 @@
 
 import "server-only";
 import { badRequest, conflict, notFound, requireCompany, type RequestContext } from "@grid/core";
-import { attachFile, audit, db, ensureRouteCode, normaliseRouteCode, purgeStoredFile, routeCodeUrl, type Prisma, type Tx } from "@grid/db";
+import { attachFile, audit, db, ensureRouteCode, normaliseRouteCode, numberFloor, purgeStoredFile, routeCodeUrl, type Prisma, type Tx } from "@grid/db";
 import { tradePreset } from "@grid/block-companies/trades";
 import { brandForName } from "@grid/block-materials";
 import { heldBy, holdersFor, type Holder } from "./custody";
@@ -223,7 +223,8 @@ export async function getAsset(ctx: RequestContext, id: string) {
 /** The next friendly number: one more than the highest. */
 async function nextNumber(tx: Tx, companyId: string) {
   const last = await tx.asset.aggregate({ where: { companyId }, _max: { number: true } });
-  return (last._max.number ?? 0) + 1;
+  // Never one an asset removed for good had (docs/recently-deleted.md "Numbers").
+  return Math.max(last._max.number ?? 0, await numberFloor(tx, companyId, "asset")) + 1;
 }
 
 export async function suggestedNumber(ctx: RequestContext) {
@@ -339,19 +340,6 @@ export async function setStatus(ctx: RequestContext, id: string, status: "IN_SER
  * working (the code is kept, so a later scan says it isn't recognised).
  * Gear that was really used is retired instead, keeping its history.
  */
-export async function deleteAsset(ctx: RequestContext, id: string) {
-  const companyId = requireCompany(ctx);
-  const before = await ownAsset(db, companyId, id);
-  await db.$transaction(async (tx) => {
-    for (const fileId of before.photoFileIds) await purgeStoredFile(tx, fileId);
-    await removeKitAndDocuments(tx, before);
-    await tx.routeCode.updateMany({ where: { entityType: "Asset", entityId: id, revokedAt: null }, data: { revokedAt: new Date() } });
-    await tx.asset.update({ where: { id }, data: { deletedAt: new Date(), photoFileIds: [], barcode: null } });
-    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Asset", entityId: id, action: "deleted", diff: { number: before.number, name: before.name } });
-  });
-  return { id, deleted: true };
-}
-
 /** A new QR tag, for a lost or damaged sticker: the old one stops working. */
 export async function newTag(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);

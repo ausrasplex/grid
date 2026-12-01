@@ -25,7 +25,7 @@ import {
   type KitSettingsInfo,
   type RequestContext,
 } from "@grid/core";
-import { attachFile, audit, cacheRoot, db, getRenderingSettings, pageDpi, pdfLongestSideInches, readStoredFile, renderPdfPages, saveGeneratedFile, type Prisma, type Tx } from "@grid/db";
+import { attachFile, audit, cacheRoot, db, getRenderingSettings, numberFloor, pageDpi, pdfLongestSideInches, readStoredFile, renderPdfPages, saveGeneratedFile, type Prisma, type Tx } from "@grid/db";
 import { createProject, createQuotingJob, getProject } from "@grid/block-projects";
 import { getSite } from "@grid/block-sites";
 import { emailTrail } from "@grid/block-sending";
@@ -328,10 +328,12 @@ async function ownQuote(tx: Tx, companyId: string, id: string): Promise<QuoteRow
 /** "Q-1001", "Q-1002"… (numbers typed by hand are skipped over). */
 async function nextNumber(tx: Tx, companyId: string, prefix: string) {
   const rows = await tx.quote.findMany({ where: { companyId }, select: { number: true } });
+  // Never one a quote removed for good had (docs/recently-deleted.md "Numbers").
+  const floor = Math.max(1000, await numberFloor(tx, companyId, "quote"));
   const max = rows.reduce((total, row) => {
     const numberPart = Number(row.number.match(/(\d+)\s*$/)?.[1]);
     return Number.isFinite(numberPart) && numberPart > total ? numberPart : total;
-  }, 1000);
+  }, floor);
   return `${prefix}${max + 1}`;
 }
 
@@ -1180,14 +1182,6 @@ export async function withdrawQuote(ctx: RequestContext, id: string) {
   });
   await emit("quotes.withdrawn", { quoteId: id, projectId }, ctx);
   return { id };
-}
-
-export async function deleteDraft(ctx: RequestContext, id: string) {
-  const companyId = requireCompany(ctx);
-  const quote = await ownQuote(db, companyId, id);
-  if (quote.status !== "DRAFT" || quote.revisions.length) throw conflict("Only a draft that was never sent can be deleted. Withdraw it instead.");
-  await db.quote.update({ where: { id }, data: { deletedAt: new Date() } });
-  return { id, deleted: true };
 }
 
 /** /api/files asks this before handing over a quote PDF (sent revisions, and uploaded quotes). */

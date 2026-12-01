@@ -36,14 +36,14 @@ model Company {
   blocks      CompanyBlock[]
 }
 
-/// A named bundle of permission strings. System roles (OWNER, FOREMAN,
+/// A named bundle of permission strings. System roles (ADMIN, OWNER, FOREMAN,
 /// EMPLOYEE, VIEWER) are created for every company and kept in sync with
 /// the blocks' grants; custom roles are edited by the company.
 model Role {
   id          String   @id @default(uuid())
   companyId   String
   name        String
-  /// "OWNER" | "FOREMAN" | "EMPLOYEE" | "VIEWER" for built-in roles, null for custom
+  /// "ADMIN" | "OWNER" | "FOREMAN" | "EMPLOYEE" | "VIEWER" for built-in roles, null for custom
   systemRole  String?
   permissions String[]
   createdAt   DateTime @default(now())
