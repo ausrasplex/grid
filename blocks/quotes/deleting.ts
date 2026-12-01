@@ -50,7 +50,8 @@ export async function deleteQuote(ctx: RequestContext, id: string) {
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: quote.projectId, entityType: "Quote", entityId: id, action: "deleted", diff: { number: quote.number, title: quote.title, status: quote.status } });
     if (quotingJob) await deleteQuotingJob(tx, ctx, quotingJob.id, removedAt);
   });
-  return { id, deleted: true };
+  // Where to go next: back to its job, unless the job went with it (a Quoting job).
+  return { id, deleted: true, jobId: job && !quotingJob ? job.id : null };
 }
 
 export async function restoreQuote(ctx: RequestContext, id: string) {

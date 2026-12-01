@@ -215,7 +215,7 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
                 void other.run(async () => {
                   if (!window.confirm(`Delete ${invoice.number ?? "this voided invoice"}? It's hidden from everyone. An Admin can put it back from Settings › Recently deleted until it's removed for good. Its number is never used again.`)) return;
                   await api(`/invoices/${invoice.id}`, { method: "DELETE" });
-                  window.location.href = "/invoices";
+                  window.location.href = invoice.job ? `/jobs/${invoice.job.id}` : "/invoices";
                 })
               }
             >
