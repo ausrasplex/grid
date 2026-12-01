@@ -9,7 +9,7 @@ export default defineBlock({
   id: "sending",
   name: "Business email",
   version: "1.0.0",
-  description: "Send quotes, invoices and alerts from your business's own email address. Part of the core.",
+  description: "Send quotes, invoices and alerts from your business's own email address, and see when clients open them. Part of the core.",
   required: true,
   dependsOn: ["companies"],
   permissions: [
@@ -21,6 +21,12 @@ export default defineBlock({
   ],
   menus: [{ id: "sending.email", slot: "settings.company", label: "Business email", icon: "mail", href: "/sending", permission: "sending.email.manage", order: 15 }],
   routes: async () => (await import("./routes")).routes,
-  // Settings only (no files): they go with a deleted business.
-  cleanup: async () => ({ purgeCompany: (await import("./service")).purgeCompanyEmail }),
+  // The invisible picture and the links in tracked client emails (docs/business-email.md "Email tracking").
+  publicRoutes: async () => (await import("./public")).publicRoutes,
+  // Settings and tracked emails (no files): they go with a deleted business,
+  // and a deleted job's tracked emails go with it.
+  cleanup: async () => {
+    const [{ purgeCompanyEmail }, { purgeProjectEmails }] = await Promise.all([import("./service"), import("./tracking")]);
+    return { purgeCompany: purgeCompanyEmail, purgeProject: purgeProjectEmails };
+  },
 });

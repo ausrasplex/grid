@@ -64,6 +64,8 @@ const THINGS: Record<string, string> = {
   IconDocumentLink: "manual on an icon",
   SheetSignoffSettings: "sign-off match column",
   CustomTheme: "theme",
+  SentEmail: "client email",
+  EmailTracking: "email tracking",
 };
 
 /** Actions that read as "<did> a <thing>". Anything else reads "<Thing>: <action words>". */
@@ -130,6 +132,38 @@ export function summaryOf(entityType: string, action: string): string {
   const verb = VERBS[action];
   if (verb) return `${verb} ${/^[aeiou]/.test(thing) ? "an" : "a"} ${thing}`;
   return `${capital(thing)}: ${words(action)}`;
+}
+
+/**
+ * Who did it, when it wasn't someone signed in: a client opening an email
+ * (docs/business-email.md "Email tracking") records their address as `client`.
+ */
+export function clientOf(diff: unknown): string | null {
+  if (!diff || typeof diff !== "object" || Array.isArray(diff)) return null;
+  const client = (diff as Record<string, unknown>).client;
+  return typeof client === "string" && client.trim() ? client.trim().slice(0, 120) : null;
+}
+
+/** The words someone types in Activity's search, each one (lower case, no doubles). */
+export function searchWords(search: string): string[] {
+  return [...new Set(search.toLowerCase().split(/\s+/).map((word) => word.trim()).filter(Boolean))].slice(0, 8);
+}
+
+/**
+ * The record types and actions whose plain words contain a search word, so
+ * "photo" finds JobPhoto and "returned" finds "return" (the words the
+ * Activity log shows, not only the names stored).
+ */
+export function plainWordMatches(word: string): { entityTypes: string[]; actions: string[] } {
+  const needle = word.toLowerCase();
+  return {
+    entityTypes: Object.entries(THINGS)
+      .filter(([, thing]) => thing.toLowerCase().includes(needle))
+      .map(([entityType]) => entityType),
+    actions: Object.entries(VERBS)
+      .filter(([, verb]) => verb.toLowerCase().includes(needle))
+      .map(([action]) => action),
+  };
 }
 
 /** A name from the recorded details, if there's an obvious one. */

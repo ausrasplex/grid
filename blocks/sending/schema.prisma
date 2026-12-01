@@ -24,7 +24,73 @@ model CompanyEmail {
   /// test or a real email). Cleared when it works again.
   lastError   String?
   lastErrorAt DateTime?
+  /// Email tracking, the business's privacy switch (docs/business-email.md
+  /// "Email tracking"). On: emails to clients carry the open picture and links
+  /// through Grid. Off: plain emails, and no opens or link clicks recorded,
+  /// even for emails sent while it was on.
+  trackClientEmails Boolean @default(true)
   updatedById String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+}
+
+/// An email to a client that Grid tracks (docs/business-email.md "Email
+/// tracking"): a quote, invoice, handover link, signing code or signed copy.
+/// Shown on the record it's about, and opens go in Settings › Activity.
+model SentEmail {
+  id            String          @id @default(uuid())
+  companyId     String
+  /// The random part of the picture and link addresses in the email.
+  token         String          @unique
+  /// What it's about: the Block and record, e.g. "quotes" and the quote's id.
+  blockId       String
+  recordId      String
+  /// The job it's for, so it goes when the job is deleted.
+  projectId     String?
+  /// What kind of email, in plain words: "Quote", "Signing code", "Invoice".
+  kind          String
+  to            String
+  subject       String
+  /// Null when Grid sent it for the client (a signing code they asked for).
+  sentById      String?
+  sentAt        DateTime        @default(now())
+  /// The email's links, in order. Link number N goes /api/public/sending/l/<token>/N.
+  links         Json            @default("[]")
+  /// Opened with pictures shown (the invisible picture). Some mail apps load
+  /// pictures by themselves (Apple Mail), so this can show without a person.
+  firstOpenedAt DateTime?
+  lastOpenedAt  DateTime?
+  openCount     Int             @default(0)
+  /// A link in it was opened by the client: the surer sign someone read it.
+  /// Link checkers' visits (see SentEmailView.checkerReason) don't count here.
+  firstLinkAt   DateTime?
+  lastLinkAt    DateTime?
+  linkCount     Int             @default(0)
+  /// Visits marked as an email system checking the links, not the client.
+  checkerCount  Int             @default(0)
+  views         SentEmailView[]
+
+  @@index([companyId, blockId, recordId])
+  @@index([projectId])
+}
+
+/// Each time a tracked email was opened, or a link in it.
+model SentEmailView {
+  id        String    @id @default(uuid())
+  emailId   String
+  email     SentEmail @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  /// "OPENED" (the picture) or "LINK".
+  how       String
+  /// Which link, for "LINK".
+  linkIndex Int?
+  ip        String?
+  userAgent String?
+  /// The address's reverse DNS name, e.g. "…protection.outlook.com".
+  hostname      String?
+  /// Why it looks like an email system checking the link rather than the
+  /// client ("Clicked within a minute of sending"). Null: the client.
+  checkerReason String?
+  at        DateTime  @default(now())
+
+  @@index([emailId, at])
 }

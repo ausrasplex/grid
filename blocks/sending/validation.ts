@@ -18,3 +18,6 @@ export const businessEmailSchema = z
 export type BusinessEmailInput = z.infer<typeof businessEmailSchema>;
 
 export const testEmailSchema = z.object({ to: z.string().trim().email("Check the address to send the test to") }).strict();
+
+/** Settings › Business email › Email tracking: the privacy switch. */
+export const emailTrackingSchema = z.object({ on: z.boolean() }).strict();

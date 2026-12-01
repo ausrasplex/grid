@@ -115,6 +115,8 @@ export async function emailShare(ctx: RequestContext, projectId: string, input: 
       `See it any time, or download it again:\n${publicUrl(share.link)}\n\n` +
       `The PDF is attached too.\n\n${sender?.name ?? ""}\n${company?.name ?? ""}`.trim(),
     attachments: [{ filename, content: new Uint8Array(pdf), contentType: "application/pdf" }],
+    // When the client opens it (docs/business-email.md "Email tracking"); shows in Settings › Activity.
+    track: { blockId: MOD, recordId: projectId, kind: "Handover link", projectId, sentById: ctx.userId },
   }, { companyId });
   await db.$transaction(async (tx) => {
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId, entityType: "HandoverShare", entityId: share.id, action: "emailed", diff: { to: input.to } });

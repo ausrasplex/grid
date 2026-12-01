@@ -28,6 +28,7 @@ import {
 import { attachFile, audit, cacheRoot, db, getRenderingSettings, pageDpi, pdfLongestSideInches, readStoredFile, renderPdfPages, saveGeneratedFile, type Prisma, type Tx } from "@grid/db";
 import { createProject, createQuotingJob, getProject } from "@grid/block-projects";
 import { getSite } from "@grid/block-sites";
+import { emailTrail } from "@grid/block-sending";
 import { clientIdsNamed, clientsById, quoteDetails, requireClient, setPreferredTemplate, type ClientRow } from "@grid/block-clients";
 import { createSignRequest, latestSignRequest, maskEmail, revokeSignRequests } from "@grid/block-signatures";
 import { materialIdsMatching, materialsById, priceBookName, requireMaterial, type MaterialChangedEvent, type MaterialRow } from "@grid/block-materials";
@@ -533,6 +534,8 @@ export async function getQuote(ctx: RequestContext, id: string) {
     acceptedOptions: (quote.acceptedOptions as number[] | null) ?? [],
     viewedAt: quote.viewedAt,
     link: await latestSignRequest(ctx, MOD, quote.id, "/q/"),
+    /** Emails to the client about it, and when they were opened (docs/business-email.md "Email tracking"). */
+    emails: await emailTrail(companyId, MOD, quote.id),
     acceptedTotalCents: (await acceptedTotals([quote])).get(quote.currentRevisionId ?? "") ?? null,
     declinedAt: quote.declinedAt,
     declineReason: quote.declineReason,
@@ -1024,6 +1027,8 @@ export async function sendQuote(ctx: RequestContext, id: string, input: SendInpu
         `Total: ${money} incl. ${snapshot.tax.taxName}\nValid until: ${snapshot.validUntil}\n\n` +
         (link ? `View, accept and sign online:\n${link}\n\n` : "") +
         `Reply to this email with any questions.\n\n${snapshot.preparedBy.name}`,
+      // When the client opens it (docs/business-email.md "Email tracking").
+      track: { blockId: MOD, recordId: id, kind: `${snapshot.tax.documentTitle} ${quote.number} Rev ${label}`, projectId: quote.projectId, sentById: ctx.userId },
       attachments: [
         { filename, content: new Uint8Array(pdf), contentType: "application/pdf" },
         // T&C as their own file (docs/quotations-block.md "Terms & conditions files").

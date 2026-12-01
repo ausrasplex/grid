@@ -9,6 +9,7 @@ import { audit, db, saveGeneratedFile, type Prisma, type Tx } from "@grid/db";
 import { getProject } from "@grid/block-projects";
 import { getClient, quoteDetails } from "@grid/block-clients";
 import { acceptedQuotesForJob, formatMoney, taxSettings } from "@grid/block-quotes";
+import { emailTrail } from "@grid/block-sending";
 import { formatNumber, invoiceTotals, isoDay, isOverdue, paymentStatus, type InvoiceSnapshot } from "./maths";
 import type { ApproveInput, LineInput, PaymentInput, SettingsInput, UpdateInput } from "./validation";
 
@@ -285,6 +286,8 @@ export async function getInvoice(ctx: RequestContext, id: string) {
     overdue: isOverdue(invoice.dueDate, invoice.status),
     notes: invoice.notes,
     internalNotes: invoice.internalNotes,
+    /** Emails to the client about it, and when they were opened (docs/business-email.md "Email tracking"). */
+    emails: await emailTrail(companyId, MOD, invoice.id),
     client: client ? { id: client.id, name: client.label, email: client.email ?? client.business?.email ?? null } : null,
     job: job ? { id: job.id, name: job.name, number: (job.references as { label: string; value: string }[] | null)?.find((reference) => reference.label === "Job no.")?.value ?? null } : null,
     lines: invoice.lines.map((line) => ({
@@ -562,6 +565,8 @@ export async function approveInvoice(ctx: RequestContext, id: string, input: App
       replyTo: snapshot.preparedBy.email || undefined,
       subject: email.subject,
       text: email.text,
+      // When the client opens it (docs/business-email.md "Email tracking").
+      track: { blockId: MOD, recordId: id, kind: `Invoice ${snapshot.number}`, projectId: draft.projectId, sentById: ctx.userId },
       attachments: [{ filename: `${snapshot.number}.pdf`, content: new Uint8Array(attachment), contentType: "application/pdf" }],
     }, { companyId });
     await db.$transaction((tx) => logEvent(tx, id, "SENT", ctx.userId, `Emailed to ${input.to}`));
