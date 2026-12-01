@@ -55,8 +55,10 @@ async function Overview({ ctx, look, title, widgetKeysOnHome }: HomeWidgetProps)
  * checked in to, else your visit on right now. Otherwise the day's greeting,
  * with your next visit today under it.
  */
-async function OnSiteNow({ ctx, look, title }: HomeWidgetProps) {
+async function OnSiteNow({ ctx, look, title, widgetKeysOnHome }: HomeWidgetProps) {
   const now = await onSiteNow(ctx);
+  // Nothing on and Today is on this Home: Today's heading is the greeting, so no second card.
+  if (now.state === "free" && widgetKeysOnHome.has("scheduling.today")) return false;
   if (now.state === "here") {
     return (
       <a

@@ -57,7 +57,8 @@ export default async function HomePage() {
 
       {/* Phones: one column. Tablets: two. Computers: three. Wide widgets span two from tablet up. */}
       <div className={cn("grid grid-cols-1 items-stretch sm:grid-cols-2 lg:grid-cols-3", look === "soft" ? "gap-5" : "gap-4 sm:gap-6")}>
-        {drawn.map(({ widget, node }) => (
+        {/* false: the widget left it to another on this Home (On site now's greeting heads Today). */}
+        {drawn.filter(({ node }) => node !== false).map(({ widget, node }) => (
           <div key={widget.placementId} data-widget={widget.widgetKey} className={cn("min-w-0", widget.size === "wide" && "sm:col-span-2")}>
             {node ?? <WidgetCard look={look} title={widget.title} empty="Couldn't load this widget. Try again in a minute." />}
           </div>
