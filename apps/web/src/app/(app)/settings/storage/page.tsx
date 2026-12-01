@@ -19,8 +19,8 @@ export default async function StoragePage() {
   if (!manager && !admin) return <Alert variant="error">Only Owners and Foremen can manage storage.</Alert>;
 
   const settings = await getStorageSettings();
-  // Owners see deleted photos and documents with everything else in Recently deleted; others with storage access, here.
-  const seesRecentlyDeleted = !!ctx.companyId && ctx.permissions.has("companies.deleted.view");
+  // Admins see deleted photos and documents with everything else in Recently deleted; others with storage access, here.
+  const seesRecentlyDeleted = !!ctx.companyId && ctx.permissions.has("companies.deleted.manage");
   const deleted = manager && !seesRecentlyDeleted ? await renderPanels(ctx, "storage.deleted", {}) : [];
   return (
     <>

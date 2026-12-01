@@ -741,7 +741,7 @@ export function QuoteEditor({
         ) : (
           <>
             <SentDetails quote={quote} />
-            {/* Owners: any quote goes to Recently deleted (docs/recently-deleted.md). */}
+            {/* Owners and Admins: any quote goes to Recently deleted (docs/recently-deleted.md). */}
             {permissions.delete && <DeleteQuote id={quote.id} neverSent={false} accepted={quote.status === "ACCEPTED"} />}
           </>
         )}
@@ -1790,7 +1790,7 @@ function DeleteQuote({ id, neverSent, accepted = false }: { id: string; neverSen
   const action = useAction();
   const question = neverSent
     ? "Delete this draft? It was never sent."
-    : `Delete this quote? It's hidden from everyone and its client's link stops working.${accepted ? " Its job stays." : ""} An Owner can put it back from Settings › Recently deleted until it's removed for good.`;
+    : `Delete this quote? It's hidden from everyone and its client's link stops working.${accepted ? " Its job stays." : ""} An Admin can put it back from Settings › Recently deleted until it's removed for good.`;
   return (
     <div className="flex flex-col items-center gap-2">
       <Alert variant="error">{action.error}</Alert>

@@ -14,7 +14,7 @@
 //             its number is never given out again.
 
 import "server-only";
-import { notFound, requireCompany, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
+import { notFound, requireCompany, requirePutBack, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
 import { audit, db, namesById, purgeStoredFile, raiseNumberFloor, storedBytes } from "@grid/db";
 import { removeKitAndDocuments } from "./kit";
 
@@ -33,6 +33,7 @@ export async function deleteAsset(ctx: RequestContext, id: string) {
 
 export async function restoreAsset(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);
+  requirePutBack(ctx);
   const result = await db.$transaction(async (tx) => {
     const asset = await tx.asset.findFirst({ where: { id, companyId, deletedAt: { not: null } }, select: { number: true, name: true, barcode: true } });
     if (!asset) throw notFound("That asset isn't in Recently deleted any more");

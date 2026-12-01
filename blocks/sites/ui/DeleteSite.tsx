@@ -1,6 +1,6 @@
 "use client";
 
-// Delete site (docs/recently-deleted.md): Owners, on Site settings. Only a
+// Delete site (docs/recently-deleted.md): Owners and Admins, on Site settings. Only a
 // site with nothing using it (no jobs, quotes or gear); the server says
 // what's still there. It goes to Recently deleted first.
 
@@ -19,7 +19,7 @@ export function DeleteSite({ siteId, siteName }: { siteId: string; siteName: str
         disabled={action.busy}
         onClick={() =>
           void action.run(async () => {
-            if (!window.confirm(`Delete ${siteName}? It's hidden from everyone. An Owner can put it back from Settings › Recently deleted until it's removed for good.`)) return;
+            if (!window.confirm(`Delete ${siteName}? It's hidden from everyone. An Admin can put it back from Settings › Recently deleted until it's removed for good.`)) return;
             await api(`/sites/${siteId}`, { method: "DELETE" });
             window.location.href = "/sites";
           })

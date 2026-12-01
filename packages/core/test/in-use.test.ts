@@ -2,7 +2,7 @@
 // docs/recently-deleted.md "Only when nothing uses it").
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BlockRegistry, configureApp, defineBlock, freeToRemove, isHttpError, refuseWhileUsed, usageWords, whatUses, type AppServices, type InUseQuery } from "../src/index.ts";
+import { BlockRegistry, PUT_BACK_PERMISSION, configureApp, defineBlock, freeToRemove, isHttpError, refuseWhileUsed, requirePutBack, usageWords, whatUses, type AppServices, type InUseQuery, type RequestContext } from "../src/index.ts";
 
 const asked: InUseQuery[] = [];
 
@@ -86,4 +86,37 @@ test("freeToRemove waits while anything in Recently deleted still points at it",
   assert.equal(await freeToRemove(client), false);
   assert.equal(await freeToRemove({ companyId: "company-1", entityType: "Site", entityId: "site-1" }), false);
   assert.equal(await freeToRemove({ companyId: "company-1", entityType: "Asset", entityId: "asset-1" }), true);
+});
+
+test("Admins get every permission; Owners all but adminOnly ones (Put back)", () => {
+  const companies = defineBlock({
+    id: "companies",
+    name: "Companies",
+    version: "1.0.0",
+    permissions: [
+      { key: "companies.business.delete", label: "Delete the business" },
+      { key: "companies.deleted.manage", label: "See Recently deleted and put things back", adminOnly: true },
+    ],
+  });
+  const quotesWithDelete = defineBlock({
+    id: "quotes",
+    name: "Quotes",
+    version: "1.0.0",
+    permissions: [
+      { key: "quotes.view", label: "See quotes" },
+      { key: "quotes.delete", label: "Delete quotes" },
+    ],
+    grants: { FOREMAN: ["quotes.view"] },
+  });
+  const registry = new BlockRegistry([companies, quotesWithDelete]);
+  assert.deepEqual(registry.grantsFor("ADMIN").sort(), ["companies.business.delete", "companies.deleted.manage", "quotes.delete", "quotes.view"]);
+  assert.deepEqual(registry.grantsFor("OWNER").sort(), ["companies.business.delete", "quotes.delete", "quotes.view"]);
+  assert.deepEqual(registry.grantsFor("FOREMAN"), ["quotes.view"]);
+});
+
+test("Put back needs the Admin permission", () => {
+  const owner = { permissions: new Set(["quotes.delete"]) } as unknown as RequestContext;
+  const admin = { permissions: new Set(["quotes.delete", PUT_BACK_PERMISSION]) } as unknown as RequestContext;
+  assert.throws(() => requirePutBack(owner), (error: unknown) => isHttpError(error) && error.status === 403);
+  requirePutBack(admin);
 });

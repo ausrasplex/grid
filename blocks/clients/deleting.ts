@@ -14,7 +14,7 @@
 //             "Referred by" on other clients just loses the name.
 
 import "server-only";
-import { conflict, freeToRemove, notFound, refuseWhileUsed, requireCompany, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
+import { conflict, freeToRemove, notFound, refuseWhileUsed, requireCompany, requirePutBack, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
 import { audit, db, namesById, removePicture } from "@grid/db";
 
 const MOD = "clients";
@@ -47,6 +47,7 @@ export async function deleteBusiness(ctx: RequestContext, id: string) {
 
 export async function restoreClient(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);
+  requirePutBack(ctx);
   await db.$transaction(async (tx) => {
     const client = await tx.client.findFirst({ where: { id, companyId, deletedAt: { not: null } }, select: { name: true, businessId: true } });
     if (!client) throw notFound("That client isn't in Recently deleted any more");
@@ -61,6 +62,7 @@ export async function restoreClient(ctx: RequestContext, id: string) {
 
 export async function restoreBusiness(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);
+  requirePutBack(ctx);
   await db.$transaction(async (tx) => {
     const business = await tx.clientBusiness.findFirst({ where: { id, companyId, deletedAt: { not: null } }, select: { name: true } });
     if (!business) throw notFound("That business isn't in Recently deleted any more");

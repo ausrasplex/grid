@@ -21,8 +21,8 @@ export default defineBlock({
     { key: "assets.lost.retire", label: "Retire lost gear for good" },
     { key: "assets.inspections.record", label: "Log tests, inspections and services", description: "And book them in" },
     { key: "assets.manage", label: "Add and change assets", description: "Assets, categories and printing tags" },
-    // Owners only (no grants). docs/recently-deleted.md.
-    { key: "assets.delete", label: "Delete and put back assets", description: "Removed for good, with photos and history, once Recently deleted runs out" },
+    // Owners and Admins only (no grants); Put back is Admins only. docs/recently-deleted.md.
+    { key: "assets.delete", label: "Delete assets", description: "Removed for good, with photos and history, once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["assets.view", "assets.custody", "assets.assign", "assets.faults.report", "assets.faults.manage", "assets.inspections.record", "assets.manage"],

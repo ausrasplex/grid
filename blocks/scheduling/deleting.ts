@@ -11,7 +11,7 @@
 //   For good  the nightly clean-up, once Recently deleted runs out.
 
 import "server-only";
-import { conflict, notFound, requireCompany, type CleanupItem, type DeletedItem, type RequestContext } from "@grid/core";
+import { conflict, notFound, requireCompany, requirePutBack, type CleanupItem, type DeletedItem, type RequestContext } from "@grid/core";
 import { audit, db, namesById } from "@grid/db";
 
 const MOD = "scheduling";
@@ -31,6 +31,7 @@ export async function deleteVisit(ctx: RequestContext, visitId: string) {
 
 export async function restoreVisit(ctx: RequestContext, visitId: string) {
   const companyId = requireCompany(ctx);
+  requirePutBack(ctx);
   await db.$transaction(async (tx) => {
     const visit = await tx.visit.findFirst({ where: { id: visitId, companyId, deletedAt: { not: null } }, select: { projectId: true, label: true, startsAt: true } });
     if (!visit) throw notFound("That visit isn't in Recently deleted any more");

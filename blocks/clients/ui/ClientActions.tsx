@@ -53,7 +53,7 @@ export function ClientActions({ client, canRemove }: { client: ClientJson; canRe
             onDelete={
               canRemove
                 ? async () => {
-                    if (!window.confirm(`Delete ${client.name}? Only a client with no jobs, quotes or invoices can be deleted. An Owner can put them back from Settings › Recently deleted.`)) return;
+                    if (!window.confirm(`Delete ${client.name}? Only a client with no jobs, quotes or invoices can be deleted. An Admin can put them back from Settings › Recently deleted.`)) return;
                     try {
                       await api(`/clients/${client.id}`, { method: "DELETE" });
                       window.location.href = "/clients";
@@ -104,7 +104,7 @@ export function BusinessActions({ business, canEdit, canRemove, canAdd }: { busi
                 onDelete={
                   canRemove
                     ? async () => {
-                        if (!window.confirm(`Delete ${business.name}? An Owner can put it back from Settings › Recently deleted.`)) return;
+                        if (!window.confirm(`Delete ${business.name}? An Admin can put it back from Settings › Recently deleted.`)) return;
                         try {
                           await api(`/clients/businesses/${business.id}`, { method: "DELETE" });
                           window.location.href = "/clients";

@@ -4,7 +4,16 @@
 
 import { app } from "./app.ts";
 import type { InUseQuery, LevelUsage } from "./block.ts";
-import { conflict } from "./errors.ts";
+import type { RequestContext } from "./block.ts";
+import { conflict, forbidden } from "./errors.ts";
+
+/** Putting something back from Recently deleted: Admins only by default (docs/recently-deleted.md "Admins"). */
+export const PUT_BACK_PERMISSION = "companies.deleted.manage";
+
+/** Every Block's Put back calls this first. */
+export function requirePutBack(ctx: RequestContext): void {
+  if (!ctx.permissions.has(PUT_BACK_PERMISSION)) throw forbidden("Only an Admin can put things back from Recently deleted.");
+}
 
 export interface InUseLine extends LevelUsage {
   /** The Block that answered, so a caller can leave its own out. */

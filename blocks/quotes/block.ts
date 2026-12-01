@@ -13,8 +13,8 @@ export default defineBlock({
     { key: "quotes.costs.view", label: "See costs and margins", description: "Buy prices in the price list and the margin on each quote" },
     { key: "quotes.pricebook.manage", label: "Change the price list" },
     { key: "quotes.settings.manage", label: "Change tax and currency settings" },
-    // Owners only (no grants). Never-sent drafts can be deleted by whoever can write quotes. docs/recently-deleted.md.
-    { key: "quotes.delete", label: "Delete and put back quotes", description: "Any quote, sent or accepted too, unless an invoice was made from it. Removed for good once Recently deleted runs out" },
+    // Owners and Admins only (no grants); Put back is Admins only. Never-sent drafts can be deleted by whoever can write quotes. docs/recently-deleted.md.
+    { key: "quotes.delete", label: "Delete quotes", description: "Any quote, sent or accepted too, unless an invoice was made from it. Removed for good once Recently deleted runs out" },
   ],
   // The Owner gets everything. Estimators and foreman drafts come with teams.
   grants: {

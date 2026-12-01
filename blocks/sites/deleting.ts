@@ -14,7 +14,7 @@
 //             site notes and QR code go with it.
 
 import "server-only";
-import { conflict, forbidden, freeToRemove, notFound, refuseWhileUsed, requireCompany, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
+import { conflict, forbidden, freeToRemove, notFound, refuseWhileUsed, requireCompany, requirePutBack, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
 import { audit, db, namesById } from "@grid/db";
 
 const MOD = "sites";
@@ -34,6 +34,7 @@ export async function deleteSite(ctx: RequestContext, siteId: string) {
 
 export async function restoreSite(ctx: RequestContext, siteId: string) {
   const companyId = requireCompany(ctx);
+  requirePutBack(ctx);
   await db.$transaction(async (tx) => {
     const site = await tx.site.findFirst({ where: { id: siteId, ownerCompanyId: companyId, deletedAt: { not: null } }, select: { name: true, addressKey: true } });
     if (!site) throw notFound("That site isn't in Recently deleted any more");

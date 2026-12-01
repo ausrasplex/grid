@@ -20,8 +20,8 @@ export default defineBlock({
     { key: "scheduling.visits.book", label: "Book visits", description: "And change, cancel or mark them done" },
     { key: "scheduling.settings", label: "Change booking defaults", description: "The default visit length and working day" },
     { key: "scheduling.everyone.view", label: "See everyone's visits on Home", description: "Home's Today shows the whole business's day, with who each visit is for, not just your own" },
-    // Owners only (no grants). docs/recently-deleted.md.
-    { key: "scheduling.visits.delete", label: "Delete and put back visits", description: "For a visit booked by mistake (Cancel keeps it as history). Removed for good once Recently deleted runs out" },
+    // Owners and Admins only (no grants); Put back is Admins only. docs/recently-deleted.md.
+    { key: "scheduling.visits.delete", label: "Delete visits", description: "For a visit booked by mistake (Cancel keeps it as history). Removed for good once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["scheduling.view", "scheduling.visits.book", "scheduling.settings", "scheduling.everyone.view"],

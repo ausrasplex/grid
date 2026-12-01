@@ -147,7 +147,7 @@ export function CompanySwitcher({ activeCompanyId }: { activeCompanyId: string |
 
       {/* Deleted businesses you own: restorable until the clean-up removes them for good. */}
       {!!deleted.data?.length && (
-        <Section title="Recently deleted" description="Only you and the other Owners see these. Restore one to bring it back for everyone." flush>
+        <Section title="Recently deleted" description="Only you and the other Admins see these. Restore one to bring it back for everyone." flush>
           <List>
             {deleted.data.map((company) => (
               <ListRow

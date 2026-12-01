@@ -59,12 +59,12 @@ export function AssetMenu({ asset, categories, parts, canDelete }: { asset: Asse
           >
             {retired ? <RotateCcw /> : <Archive />} {retired ? "Put back in service" : "Retire asset"}
           </DropdownMenuItem>
-          {/* Owners: Recently deleted first (docs/recently-deleted.md). */}
+          {/* Owners and Admins: Recently deleted first (docs/recently-deleted.md). */}
           {canDelete && (
             <DropdownMenuItem
               variant="destructive"
               onSelect={() => {
-                if (!window.confirm(`Delete Asset No. ${asset.number}, ${asset.name}? It's hidden from everyone and its tag stops finding it. An Owner can put it back from Settings › Recently deleted until it's removed for good. Only for something added by mistake: retire gear you've used.`)) return;
+                if (!window.confirm(`Delete Asset No. ${asset.number}, ${asset.name}? It's hidden from everyone and its tag stops finding it. An Admin can put it back from Settings › Recently deleted until it's removed for good. Only for something added by mistake: retire gear you've used.`)) return;
                 void action.run(async () => (await api(`/assets/${asset.id}`, { method: "DELETE" }), (window.location.href = "/assets")));
               }}
             >

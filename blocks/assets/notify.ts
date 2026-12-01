@@ -11,7 +11,7 @@ export async function tellManagers(companyId: string, exceptUserId: string, mail
   try {
     if (!(await app().mail.configured({ companyId }))) return;
     const members = await db.membership.findMany({
-      where: { companyId, status: "ACTIVE", userId: { not: exceptUserId }, OR: [{ role: { systemRole: "OWNER" } }, { role: { permissions: { has: "assets.faults.manage" } } }] },
+      where: { companyId, status: "ACTIVE", userId: { not: exceptUserId }, OR: [{ role: { systemRole: { in: ["ADMIN", "OWNER"] } } }, { role: { permissions: { has: "assets.faults.manage" } } }] },
       select: { user: { select: { email: true } } },
     });
     for (const member of members) {

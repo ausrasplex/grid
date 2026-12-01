@@ -15,8 +15,8 @@ export default defineBlock({
     { key: "invoices.create", label: "Make and change draft invoices" },
     { key: "invoices.send", label: "Approve and send invoices", description: "Approve, email, add payments and void" },
     { key: "invoices.settings", label: "Change the invoicing settings", description: "Numbers, days to pay, how to pay and Send with" },
-    // Owners only (no grants). Drafts can be deleted by whoever makes them. docs/recently-deleted.md.
-    { key: "invoices.delete", label: "Delete and put back voided invoices", description: "Approved invoices are tax records: only once voided. Removed for good once Recently deleted runs out" },
+    // Owners and Admins only (no grants); Put back is Admins only. Drafts can be deleted by whoever makes them. docs/recently-deleted.md.
+    { key: "invoices.delete", label: "Delete voided invoices", description: "Approved invoices are tax records: only once voided. Removed for good once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["invoices.view", "invoices.create"],

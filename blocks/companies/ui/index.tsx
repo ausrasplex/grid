@@ -22,7 +22,7 @@ export const pages: BlockPages = {
     ) : can(ctx, "companies.activity.view") ? (
       <Activity people={await activityPeople(ctx)} />
     ) : (
-      <Alert variant="error">Only the Owner can see the activity log.</Alert>
+      <Alert variant="error">Only Owners and Admins can see the activity log.</Alert>
     ),
   // Pages whose header shows live counts render their own PageHeader.
   switch: ({ ctx }) => <CompanySwitcher activeCompanyId={ctx.companyId} />,

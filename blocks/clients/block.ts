@@ -13,8 +13,8 @@ export default defineBlock({
     { key: "clients.add", label: "Add clients", description: "When starting a job or writing a quote" },
     { key: "clients.edit", label: "Change client details", description: "Fix names, phones, emails and businesses, and update matches when importing" },
     { key: "clients.manage", label: "Export the list and change lead sources", description: "Download the whole list, share your business card, and the \"How did they find you?\" list" },
-    // Owners only (no grants). docs/recently-deleted.md.
-    { key: "clients.delete", label: "Delete and put back clients", description: "Only a client with no jobs, quotes or invoices, or a business with nobody at it. Removed for good once Recently deleted runs out" },
+    // Owners and Admins only (no grants); Put back is Admins only. docs/recently-deleted.md.
+    { key: "clients.delete", label: "Delete clients", description: "Only a client with no jobs, quotes or invoices, or a business with nobody at it. Removed for good once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["clients.view", "clients.add", "clients.edit"],

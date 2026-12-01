@@ -40,7 +40,7 @@ export function JobVisits({
   defaultLengthMinutes: number;
   canBook: boolean;
   canComplete: boolean;
-  /** Owners: Delete a visit booked by mistake (Recently deleted first). */
+  /** Owners and Admins: Delete a visit booked by mistake (Recently deleted first). */
   canDelete: boolean;
   /** Archived or finished: shown, not changed. */
   readOnly: boolean;
@@ -77,7 +77,7 @@ export function JobVisits({
     });
   const remove = (visit: VisitJson) =>
     action.run(async () => {
-      if (!window.confirm("Delete this visit? Only for one booked by mistake: Cancel keeps it as history. An Owner can put it back from Settings › Recently deleted.")) return;
+      if (!window.confirm("Delete this visit? Only for one booked by mistake: Cancel keeps it as history. An Admin can put it back from Settings › Recently deleted.")) return;
       await api(`/scheduling/visits/${visit.id}`, { method: "DELETE" });
       setPicked(null);
       setVisits((list) => list.filter((entry) => entry.id !== visit.id));

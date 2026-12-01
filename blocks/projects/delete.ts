@@ -10,14 +10,14 @@
 //     already in Recently deleted doesn't count: it goes with the job
 //   - the person types the job's number (or name) and it must match
 //   - it goes to Recently deleted first (Settings › Recently deleted): hidden
-//     from everyone straight away, and an Owner can put it back until
+//     from everyone straight away, and an Admin can put it back until
 //     Recently deleted runs out (Storage settings, 30 days by default); only
 //     then does the nightly clean-up remove it for good, through every
 //     Block's `purgeProject` hook
 // Every step is written to the activity log.
 
 import "server-only";
-import { badRequest, conflict, forbidden, notFound, requireCompany, usageWords, whatUses, type DeletedItem, type RequestContext } from "@grid/core";
+import { badRequest, conflict, forbidden, notFound, requireCompany, requirePutBack, usageWords, whatUses, type DeletedItem, type RequestContext } from "@grid/core";
 import { audit, db, getStorageSettings, namesById, type Prisma } from "@grid/db";
 import { syncSite } from "./service";
 
@@ -134,6 +134,7 @@ export async function recentlyDeleted(ctx: RequestContext): Promise<DeletedItem[
 /** Out of Recently deleted, back as it was. Its client must be there (not deleted) to come back to. */
 export async function undeleteProject(ctx: RequestContext, projectId: string) {
   const companyId = requireCompany(ctx);
+  requirePutBack(ctx);
   await db.$transaction(async (tx) => {
     const project = await tx.project.findFirst({ where: { id: projectId, hostCompanyId: companyId, deletedAt: { not: null } } });
     if (!project) throw notFound("That job isn't in Recently deleted any more");

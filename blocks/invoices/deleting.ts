@@ -15,7 +15,7 @@
 // Recently deleted runs out. A copy already in Xero isn't touched.
 
 import "server-only";
-import { conflict, forbidden, notFound, requireCompany, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
+import { conflict, forbidden, notFound, requireCompany, requirePutBack, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
 import { audit, db, namesById, purgeStoredFile, storedBytes } from "@grid/db";
 import { dropCache } from "./pdf";
 
@@ -41,6 +41,7 @@ export async function deleteInvoice(ctx: RequestContext, id: string) {
 
 export async function restoreInvoice(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);
+  requirePutBack(ctx);
   await db.$transaction(async (tx) => {
     const invoice = await tx.invoice.findFirst({ where: { id, companyId, deletedAt: { not: null } } });
     if (!invoice) throw notFound("That invoice isn't in Recently deleted any more");

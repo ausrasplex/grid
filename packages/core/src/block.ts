@@ -7,7 +7,13 @@ import type { HomeWidgetDef } from "./home-widgets.ts";
 export type Permission = string;
 
 /** Built-in roles every company gets. Companies can add custom roles too. */
-export const SYSTEM_ROLES = ["OWNER", "FOREMAN", "EMPLOYEE", "VIEWER"] as const;
+/**
+ * The built-in roles, highest first. ADMIN gets every permission; OWNER every
+ * one but those marked `adminOnly` (putting things back from Recently
+ * deleted, docs/recently-deleted.md "Admins"). The person who sets up a
+ * business is its Admin; a business always keeps at least one.
+ */
+export const SYSTEM_ROLES = ["ADMIN", "OWNER", "FOREMAN", "EMPLOYEE", "VIEWER"] as const;
 export type SystemRole = (typeof SYSTEM_ROLES)[number];
 
 /** Places in the UI a block can add menu items to. */
@@ -29,6 +35,8 @@ export interface PermissionDef {
   key: Permission;
   label: string;
   description?: string;
+  /** Only the Admin role gets it by default, not Owners (a custom role can still be given it). */
+  adminOnly?: boolean;
 }
 
 export interface MenuItem {
@@ -166,8 +174,8 @@ export interface BlockDefinition {
   /** Block ids this one needs. Disabled automatically if any is off. */
   dependsOn?: string[];
   permissions?: PermissionDef[];
-  /** Which built-in roles get which of this block's permissions. OWNER always gets all. */
-  grants?: Partial<Record<Exclude<SystemRole, "OWNER">, Permission[]>>;
+  /** Which built-in roles get which of this block's permissions. ADMIN always gets all, OWNER all but `adminOnly` ones. */
+  grants?: Partial<Record<Exclude<SystemRole, "ADMIN" | "OWNER">, Permission[]>>;
   menus?: MenuItem[];
   /** Lazy so a block's server code only loads when called. */
   routes?: () => Promise<Routes>;

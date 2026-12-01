@@ -18,7 +18,7 @@
 
 import "server-only";
 import { rm } from "node:fs/promises";
-import { conflict, forbidden, freeToRemove, notFound, refuseWhileUsed, requireCompany, usageWords, whatUses, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
+import { conflict, forbidden, freeToRemove, notFound, refuseWhileUsed, requireCompany, requirePutBack, usageWords, whatUses, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
 import { audit, cacheRoot, db, namesById, purgeStoredFile, raiseNumberFloor, storedBytes, trailingNumber } from "@grid/db";
 import { deleteQuotingJob, restoreQuotingJob } from "@grid/block-projects";
 
@@ -55,6 +55,7 @@ export async function deleteQuote(ctx: RequestContext, id: string) {
 
 export async function restoreQuote(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);
+  requirePutBack(ctx);
   await db.$transaction(async (tx) => {
     const quote = await tx.quote.findFirst({ where: { id, companyId, deletedAt: { not: null } } });
     if (!quote) throw notFound("That quote isn't in Recently deleted any more");

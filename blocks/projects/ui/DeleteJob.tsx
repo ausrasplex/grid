@@ -105,7 +105,7 @@ export function DeleteJob({ jobId, jobName, jobNumber }: { jobId: string; jobNam
             }}
           >
             <p className="text-sm">
-              It disappears for everyone straight away. An Owner can put it back from <em>Settings › Recently deleted</em> for {check?.deletedDays} days, then it&apos;s removed for good. Its job number is never used again.
+              It disappears for everyone straight away. An Admin can put it back from <em>Settings › Recently deleted</em> for {check?.deletedDays} days, then it&apos;s removed for good. Its job number is never used again.
             </p>
             <Field label={`Type ${word}`} value={typed} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(event) => setTyped(event.target.value)} autoFocus />
             <label className="flex min-h-touch items-start gap-3 text-sm">

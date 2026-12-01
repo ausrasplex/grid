@@ -14,8 +14,8 @@ export default defineBlock({
     { key: "projects.create", label: "Start jobs" },
     { key: "projects.edit", label: "Change job details and what a job covers" },
     { key: "projects.complete", label: "Finish, reopen and archive jobs, and see what they store" },
-    // Owners only (no grants). docs/stage-2-projects.md "Deleting a job".
-    { key: "projects.delete", label: "Delete and put back empty jobs", description: "Only a job with nothing in it, set up by mistake. It's removed for good once Recently deleted runs out" },
+    // Owners and Admins only (no grants); Put back is Admins only. docs/stage-2-projects.md "Deleting a job".
+    { key: "projects.delete", label: "Delete empty jobs", description: "Only a job with nothing in it, set up by mistake. It's removed for good once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["projects.view", "projects.create", "projects.edit", "projects.complete"],

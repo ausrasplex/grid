@@ -62,7 +62,7 @@ export function ServerBusinesses() {
               meta={
                 business.deletedAt && business.removedOn
                   ? `Deleted ${when(business.deletedAt)} · removed for good ${when(business.removedOn)}`
-                  : `${business.people} ${business.people === 1 ? "person" : "people"}${business.owners.length ? ` · Owner: ${business.owners.join(", ")}` : ""} · since ${when(business.createdAt)}`
+                  : `${business.people} ${business.people === 1 ? "person" : "people"}${business.owners.length ? ` · Run by ${business.owners.join(", ")}` : ""} · since ${when(business.createdAt)}`
               }
               actions={
                 business.deletedAt ? (

@@ -12,8 +12,8 @@ export default defineBlock({
     { key: "sites.create", label: "Create sites", description: "Managed sites like precincts and centres. House sites are made automatically from a job address." },
     { key: "sites.structure.edit", label: "Change buildings and levels", description: "Only on sites your company looks after" },
     { key: "sites.notes.edit", label: "Edit site notes", description: "Access and hazard notes kept with the address" },
-    // Owners only (no grants). docs/recently-deleted.md.
-    { key: "sites.delete", label: "Delete and put back sites", description: "Only a site with no jobs, quotes or gear on it. Removed for good once Recently deleted runs out" },
+    // Owners and Admins only (no grants); Put back is Admins only. docs/recently-deleted.md.
+    { key: "sites.delete", label: "Delete sites", description: "Only a site with no jobs, quotes or gear on it. Removed for good once Recently deleted runs out" },
   ],
   grants: {
     FOREMAN: ["sites.view", "sites.create", "sites.structure.edit", "sites.notes.edit"],

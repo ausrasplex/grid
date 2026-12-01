@@ -1,5 +1,5 @@
 // Settings › Recently deleted (docs/recently-deleted.md): everything the
-// business deleted that can still be put back, for Owners. Jobs, quotes,
+// business deleted that can still be put back, for Admins. Jobs, quotes,
 // invoices, clients, sites, assets and visits come from each Block's
 // `recentlyDeleted` hook (each checks its own Delete permission); deleted
 // photos and documents are the Blocks' own `storage.deleted` panels. The
@@ -22,7 +22,7 @@ const ORDER = ["Jobs", "Quotes", "Invoices", "Visits", "Clients", "Client busine
 export default async function RecentlyDeletedPage() {
   const ctx = await getContext();
   if (!ctx) redirect("/sign-in");
-  if (!ctx.companyId || !ctx.permissions.has("companies.deleted.view")) return <Alert variant="error">Only Owners can see Recently deleted.</Alert>;
+  if (!ctx.companyId || !ctx.permissions.has("companies.deleted.manage")) return <Alert variant="error">Only an Admin can see Recently deleted.</Alert>;
 
   const settings = await getStorageSettings();
   const items: DeletedItem[] = [];

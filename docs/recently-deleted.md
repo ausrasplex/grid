@@ -1,19 +1,19 @@
 # Recently deleted (decided and built Dec 2026)
 
-Owners can delete jobs, quotes, invoices, clients, sites, assets and visits. Nothing goes straight away: it goes to **Recently deleted** first, where an Owner can put it back. After the set number of days the nightly storage clean-up removes it for good.
+Owners and Admins can delete jobs, quotes, invoices, clients, sites, assets and visits. Nothing goes straight away: it goes to **Recently deleted** first, where an **Admin** can put it back. After the set number of days the nightly storage clean-up removes it for good.
 
 ## What happens when something is deleted
 
 - **Hidden from everyone straight away.** It leaves every list, picker, search, total and Home widget. Its page, `/go` link and QR tag stop finding it, and so does any link a client was sent (a quote's `/q/…`).
-- **Owners see it** in **Settings › Recently deleted** (`/settings/deleted`, permission `companies.deleted.view`), one list per kind of thing, each line with who deleted it, when, and when it goes for good. **Put back** returns it exactly as it was.
+- **Admins see it** in **Settings › Recently deleted** (`/settings/deleted`, permission `companies.deleted.manage`, Admins only), one list per kind of thing, each line with who deleted it, when, and when it goes for good. **Put back** returns it exactly as it was.
 - **Removed for good** by the nightly clean-up once Recently deleted runs out. That's the same setting photos and documents already used: **Settings › Storage**, 30 days by default (server admin). In dry-run mode or with the clean-up off, nothing is removed and the page says so.
 - **Every step is in the activity log:** deleted, put back (`restored_from_deleted`), removed for good.
 
-Deleted photos and documents keep their own lists (`storage.deleted` panels). Owners now see them on Recently deleted with everything else; anyone else with storage access still sees them on Settings › Storage.
+Deleted photos and documents keep their own lists (`storage.deleted` panels). Admins see them on Recently deleted with everything else; anyone else with storage access still sees them on Settings › Storage.
 
 ## Who can delete what
 
-Each Block has its own Delete permission, Owners only by default (no grants), so a custom role can be given just one.
+Each Block has its own Delete permission, Owners and Admins by default (no grants), so a custom role can be given just one. Putting back is one permission for everything, `companies.deleted.manage`, Admins only.
 
 | Thing | Permission | Only when |
 |---|---|---|
@@ -25,6 +25,18 @@ Each Block has its own Delete permission, Owners only by default (no grants), so
 | Site | `sites.delete` | The business looks after it, and it has no jobs (any business's), no quotes, no gear left there, and no other business using it. On Site settings. |
 | Asset | `assets.delete` | Any time (the ⋯ menu). Retire is still the way to put away gear you've used. |
 | Visit | `scheduling.visits.delete` | Any time (the visit on the job page). Cancel is still the everyday way to call one off. |
+
+## Admins (decided and built Dec 2026)
+
+**Admin** is a built-in role above Owner (`SYSTEM_ROLES`: Admin, Owner, Foreman, Employee, Viewer).
+
+- **Admins can do everything.** Owners can do everything except put things back from Recently deleted. That's the one `adminOnly` permission (`companies.deleted.manage`); a Block marks a permission `adminOnly: true` to keep it from Owners by default. So an Owner's delete always has an Admin who can undo it.
+- **Whoever sets up a business is its Admin.** A sole trader stays Admin. In a team, an Admin can make someone else Admin and then change their own role to Owner.
+- **A business always has at least one Admin.** The last Admin can't change their own role, be removed or leave: make someone else Admin first (or delete the business).
+- **Nobody changes someone who can do more than they can.** Only an Admin can make someone an Admin, or change or remove an Admin (an Owner lacks Put back, so the server refuses).
+- **Deleting the business:** Owners and Admins, as before; only an Admin can restore it.
+- **Businesses from before:** every Owner became an Admin (migration `admin_role`), so nobody lost anything. A custom role already called "Admin" was renamed "Admin (custom)".
+- Asset fault and lost-gear emails go to Admins as well as Owners.
 
 ## Only when nothing uses it
 
@@ -45,7 +57,7 @@ Things already in Recently deleted don't count: they go with the job when it's r
 
 ## Putting back
 
-Put back checks again that the thing has somewhere to come back to, and says what to put back first: a job needs its client and site, a quote its client and job, an invoice its job, client and quotes, a visit its job, a client person their business. A quote brings its Quoting job back with it. A site isn't put back if a new site was made at the same address since. An asset whose barcode was linked to another asset in the meantime comes back without one.
+Only an Admin puts things back (every Block's Put back calls `requirePutBack()`). Put back checks again that the thing has somewhere to come back to, and says what to put back first: a job needs its client and site, a quote its client and job, an invoice its job, client and quotes, a visit its job, a client person their business. A quote brings its Quoting job back with it. A site isn't put back if a new site was made at the same address since. An asset whose barcode was linked to another asset in the meantime comes back without one.
 
 ## Removed for good
 
