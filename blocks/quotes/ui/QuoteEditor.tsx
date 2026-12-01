@@ -1800,8 +1800,9 @@ function DeleteQuote({ id, neverSent, accepted = false }: { id: string; neverSen
         disabled={action.busy}
         onClick={async () => {
           if (!window.confirm(question)) return;
-          const result = await action.run(() => api(`/quotes/${id}`, { method: "DELETE" }));
-          if (result) window.location.href = "/quotes";
+          const result = await action.run(() => api<{ jobId: string | null }>(`/quotes/${id}`, { method: "DELETE" }));
+          // Back to the job it was on, if that's still there; otherwise the Quotes list.
+          if (result) window.location.href = result.jobId ? `/jobs/${result.jobId}` : "/quotes";
         }}
       >
         {neverSent ? "Delete draft" : "Delete quote"}
