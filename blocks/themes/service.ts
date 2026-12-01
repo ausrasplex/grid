@@ -214,6 +214,8 @@ export interface AppliedTheme {
   id: string;
   name: string;
   look: Look;
+  /** The built-in theme it was started from (grid, grid-light, soft, soft-dark): picks which G the menus show. */
+  startedFrom: string;
   tokens: ThemeTokens;
 }
 
@@ -227,7 +229,7 @@ export async function appliedTheme(userId: string, setting: unknown): Promise<Ap
   const theme = await db.customTheme.findUnique({ where: { id } }).catch(() => null);
   if (!theme || !(await canSee(userId, theme))) return null;
   const look = lookOf(theme.look);
-  return { id: theme.id, name: theme.name, look, tokens: resolveTokens(theme.keyColours as unknown as KeyColours, look, (theme.overrides ?? {}) as TokenOverrides) };
+  return { id: theme.id, name: theme.name, look, startedFrom: theme.startedFrom, tokens: resolveTokens(theme.keyColours as unknown as KeyColours, look, (theme.overrides ?? {}) as TokenOverrides) };
 }
 
 /** Storage clean-up, when a deleted business is removed for good. */
