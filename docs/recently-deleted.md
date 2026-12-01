@@ -35,7 +35,7 @@ Each Block has its own Delete permission, Owners and Admins by default (no grant
 - **A business always has at least one Admin.** The last Admin can't change their own role, be removed or leave: make someone else Admin first (or delete the business).
 - **Nobody changes someone who can do more than they can.** Only an Admin can make someone an Admin, or change or remove an Admin (an Owner lacks Put back, so the server refuses).
 - **Deleting the business:** Owners and Admins, as before; only an Admin can restore it.
-- **Businesses from before:** every Owner became an Admin (migration `admin_role`), so nobody lost anything. A custom role already called "Admin" was renamed "Admin (custom)".
+- **Businesses from before:** every Owner became an Admin (migration `20261201140000_admin_role`), so nobody lost anything. A custom role already called "Admin" was renamed "Admin (custom)".
 - Asset fault and lost-gear emails go to Admins as well as Owners.
 
 ## Only when nothing uses it
