@@ -114,6 +114,11 @@ export interface QuoteJson {
     verifyCode: string | null;
   } | null;
   declineReason: string | null;
+  voidedAt: string | null;
+  voidReason: string | null;
+  /** "Void and redo": the quote this one replaces, and the one that replaced it. */
+  redoOf: { id: string; number: string } | null;
+  redoneAs: { id: string; number: string } | null;
   /** Emails to the client about it, and when they were opened. */
   emails: TrackedEmailJson[];
   /** Materials markup on this quote; the % only for people who can see costs. */
@@ -741,8 +746,8 @@ export function QuoteEditor({
         ) : (
           <>
             <SentDetails quote={quote} />
-            {/* Owners and Admins: any quote goes to Recently deleted (docs/recently-deleted.md). */}
-            {permissions.delete && <DeleteQuote id={quote.id} neverSent={false} accepted={quote.status === "ACCEPTED"} />}
+            {/* Owners and Admins: finished quotes go to Recently deleted; sent ones are withdrawn and accepted ones voided first (docs/recently-deleted.md). */}
+            {permissions.delete && ["WITHDRAWN", "DECLINED", "EXPIRED", "VOID"].includes(quote.status) && <DeleteQuote id={quote.id} neverSent={false} />}
           </>
         )}
       </Stack>
@@ -1588,6 +1593,7 @@ function Outcome({ quote, permissions, onAnswer, reload }: { quote: QuoteJson; p
   const link = quote.link;
   const signedOnline = quote.acceptedHow === "SIGNED_ONLINE";
   const post = (path: string) => action.run(async () => (await api(`/quotes/${quote.id}/${path}`, { body: {} }), await reload()));
+  const [voidOpen, setVoidOpen] = useState<null | "void" | "redo">(null);
   return (
     <Section>
       <div className="flex flex-col gap-3">
@@ -1644,6 +1650,31 @@ function Outcome({ quote, permissions, onAnswer, reload }: { quote: QuoteJson; p
         )}
         {quote.status === "DECLINED" && <p>Declined{quote.declineReason ? `: ${quote.declineReason}` : "."}</p>}
         {quote.status === "WITHDRAWN" && <p>Withdrawn. The client&apos;s link no longer works.</p>}
+        {quote.status === "VOID" && (
+          <p>
+            Voided{quote.voidedAt ? ` ${when(quote.voidedAt)}` : ""}
+            {quote.voidReason ? `: ${quote.voidReason}` : "."} It stays as a record and no longer counts in totals.
+            {quote.redoneAs && (
+              <>
+                {" "}
+                Redone as{" "}
+                <a className="font-semibold underline underline-offset-4" href={`/quotes/${quote.redoneAs.id}`}>
+                  {quote.redoneAs.number}
+                </a>
+                .
+              </>
+            )}
+          </p>
+        )}
+        {quote.redoOf && (
+          <p className="text-sm text-muted-foreground">
+            Redoing{" "}
+            <a className="font-semibold underline underline-offset-4" href={`/quotes/${quote.redoOf.id}`}>
+              {quote.redoOf.number}
+            </a>
+            , which was voided.
+          </p>
+        )}
         <Alert variant="error">{action.error}</Alert>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           {quote.status === "SENT" && permissions.send && (
@@ -1666,9 +1697,69 @@ function Outcome({ quote, permissions, onAnswer, reload }: { quote: QuoteJson; p
               Withdraw
             </Button>
           )}
+          {/* An accepted quote called off: Void, like an invoice (docs/quotations-block.md "Voiding a quote"). */}
+          {quote.status === "ACCEPTED" && permissions.send && (
+            <>
+              <Button variant="outline" onClick={() => setVoidOpen("void")}>
+                Void
+              </Button>
+              <Button variant="outline" onClick={() => setVoidOpen("redo")}>
+                Void and redo
+              </Button>
+            </>
+          )}
         </div>
       </div>
+      <VoidSheet quote={quote} mode={voidOpen} onClose={() => setVoidOpen(null)} reload={reload} />
     </Section>
+  );
+}
+
+/** Void an accepted quote, or void it and start a new draft copy with the next number. */
+export function VoidSheet({ quote, mode, onClose, reload }: { quote: Pick<QuoteJson, "id" | "number" | "projectId">; mode: null | "void" | "redo"; onClose: () => void; reload: () => unknown }) {
+  const [reason, setReason] = useState("");
+  const voiding = useAction();
+  return (
+    <Sheet open={mode !== null} onOpenChange={(open) => !open && (setReason(""), onClose())}>
+      <SheetContent
+        title={mode === "redo" ? "Void and redo" : `Void ${quote.number}`}
+        description={
+          (mode === "redo" ? "Voids this one and opens a new draft with the same lines and the next quote number, to change and send again." : "It stays as a record, marked Voided.") +
+          (quote.projectId ? " Its job stays as it is." : "") +
+          " It no longer counts in totals, and the client's link says it's been cancelled."
+        }
+        footer={
+          <FormActions>
+            <Button variant="outline" onClick={onClose}>
+              Keep it
+            </Button>
+            <Button
+              variant="destructive"
+              size="lg"
+              disabled={voiding.busy}
+              onClick={() =>
+                void voiding.run(async () => {
+                  const result = await api<{ id: string; redoId: string | null }>(`/quotes/${quote.id}/void`, { body: { reason: reason || null, redo: mode === "redo" } });
+                  if (result.redoId) window.location.href = `/quotes/${result.redoId}`;
+                  else {
+                    await reload();
+                    setReason("");
+                    onClose();
+                  }
+                })
+              }
+            >
+              {voiding.busy ? "Voiding…" : mode === "redo" ? "Void and redo" : "Void"}
+            </Button>
+          </FormActions>
+        }
+      >
+        <div className="flex flex-col gap-4 px-4 pb-4">
+          <Field label="Why (optional)" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Client pulled out, scope changed…" />
+          <Alert variant="error">{voiding.error}</Alert>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -1731,6 +1822,8 @@ const EVENT_LABEL: Record<string, string> = {
   ACCEPTED: "Accepted",
   DECLINED: "Declined",
   WITHDRAWN: "Withdrawn",
+  VOIDED: "Voided",
+  REDO: "Redo of a voided quote",
   JOB_CREATED: "Job made",
 };
 
@@ -1786,11 +1879,11 @@ function SentDetails({ quote }: { quote: QuoteJson }) {
  * Delete: a never-sent draft for whoever writes quotes, any quote for Owners.
  * It goes to Recently deleted (Settings › Recently deleted puts it back).
  */
-function DeleteQuote({ id, neverSent, accepted = false }: { id: string; neverSent: boolean; accepted?: boolean }) {
+export function DeleteQuote({ id, neverSent }: { id: string; neverSent: boolean }) {
   const action = useAction();
   const question = neverSent
     ? "Delete this draft? It was never sent."
-    : `Delete this quote? It's hidden from everyone and its client's link stops working.${accepted ? " Its job stays." : ""} An Admin can put it back from Settings › Recently deleted until it's removed for good.`;
+    : "Delete this quote? It's hidden from everyone and its client's link stops working. An Admin can put it back from Settings › Recently deleted until it's removed for good.";
   return (
     <div className="flex flex-col items-center gap-2">
       <Alert variant="error">{action.error}</Alert>

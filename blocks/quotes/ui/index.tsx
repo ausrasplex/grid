@@ -48,7 +48,7 @@ export const pages: BlockPages = {
     if (id) {
       const [quote, emailReady] = await Promise.all([getQuote(ctx, id), app().mail.configured(ctx.companyId ? { companyId: ctx.companyId } : "server")]);
       // Made outside Grid: the PDF and its answer, no editor.
-      if (quote.uploaded) return <UploadedQuote quote={json<UploadedQuoteJson>(quote)} canAnswer={can(ctx, "quotes.send")} />;
+      if (quote.uploaded) return <UploadedQuote quote={json<UploadedQuoteJson>(quote)} canAnswer={can(ctx, "quotes.send")} canDelete={can(ctx, "quotes.delete")} />;
       // The Take-off section, from the Markups Block when it's on (phase 4c).
       const takeoffProps: QuoteTakeoffPanelProps = { quote: { id: quote.id, number: quote.number, title: quote.title, projectId: quote.projectId } };
       const takeoffPanels = await panels("quote.takeoff", { ...takeoffProps });

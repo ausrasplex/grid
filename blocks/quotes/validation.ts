@@ -180,6 +180,14 @@ export const acceptSchema = z
 
 export const declineSchema = z.object({ reason: z.string().trim().max(2000).optional() }).strict();
 
+/** Void an accepted quote, and optionally redo it as a new draft. */
+export const voidSchema = z
+  .object({
+    reason: z.string().trim().max(2000).nullish().transform((reason) => reason || null),
+    redo: z.boolean().default(false),
+  })
+  .strict();
+
 export type TaxSettingsInput = z.infer<typeof taxSettingsSchema>;
 export type TaxCodeInput = z.infer<typeof taxCodeSchema>;
 export type PriceItemInput = z.infer<typeof priceItemSchema>;

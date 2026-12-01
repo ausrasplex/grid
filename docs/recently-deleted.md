@@ -18,7 +18,7 @@ Each Block has its own Delete permission, Owners and Admins by default (no grant
 | Thing | Permission | Only when |
 |---|---|---|
 | Job | `projects.delete` | It's **empty** (see below), at any status. The business running it, with no other business on it. Typed job number, "I understand", 3-second wait. On the job's Settings page. |
-| Quote | `quotes.delete` | No invoice (not deleted) was made from it. A never-sent draft can still be deleted by anyone who writes quotes (`quotes.create`), as before. |
+| Quote | `quotes.delete` | It's a draft, or withdrawn, declined, expired or **voided** (a sent quote is withdrawn first, an accepted one voided first, like invoices). No invoice (not deleted or voided) was made from it. A never-sent draft can still be deleted by anyone who writes quotes (`quotes.create`), as before. |
 | Invoice | `invoices.delete` | It's **voided**. A draft can be deleted by anyone who makes drafts (`invoices.create`). An approved, sent or paid invoice is a tax record: Void it first. |
 | Client | `clients.delete` | No jobs, quotes or invoices. |
 | Client business | `clients.delete` | Nobody's left at it. |

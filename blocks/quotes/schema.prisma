@@ -9,6 +9,8 @@ enum QuoteStatus {
   DECLINED
   EXPIRED
   WITHDRAWN
+  /// An accepted quote called off afterwards (docs/quotations-block.md "Voiding a quote").
+  VOID
 }
 
 enum PriceItemKind {
@@ -172,6 +174,11 @@ model Quote {
   signRequestId    String?
   declinedAt       DateTime?
   declineReason    String?
+  /// Voided (an accepted quote called off): when and why.
+  voidedAt         DateTime?
+  voidReason       String?
+  /// Made by "Void and redo": the voided quote this one replaces.
+  redoOfId         String?
   currentRevisionId String?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt

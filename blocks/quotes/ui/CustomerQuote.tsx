@@ -11,7 +11,7 @@ import { displayRows, totalsFor, type DisplayRow, type QuoteSnapshot } from "../
 
 export interface CustomerViewJson {
   token: string;
-  state: "open" | "signed" | "declined" | "withdrawn" | "replaced" | "expired";
+  state: "open" | "signed" | "declined" | "withdrawn" | "voided" | "replaced" | "expired";
   business: { name: string; logo: string | null; accent: string; phone: string | null; email: string };
   snapshot: QuoteSnapshot;
   revision: string;
@@ -266,6 +266,8 @@ function StateBanner({ view }: { view: CustomerViewJson }) {
   const text =
     view.state === "withdrawn"
       ? "This quote has been withdrawn."
+      : view.state === "voided"
+        ? "This quote has been cancelled since it was accepted."
       : view.state === "replaced"
         ? "There's a newer version of this quote. Check your email for the latest link."
         : "This quote has passed its valid date.";
