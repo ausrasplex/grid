@@ -26,10 +26,25 @@ type Row = Omit<SiteListRow, "archivedAt" | "lastOpenedAt"> & { archivedAt: stri
 
 const date = (value: string) => new Date(value).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 
+const TABS: readonly SitesTab[] = ["active", "mine", "archived"];
+
 export function SitesList({ solo, canCreateJob, canCreateSite }: { solo: boolean; canCreateJob: boolean; canCreateSite: boolean }) {
   const [tab, setTab] = useState<SitesTab>("active");
   const [searchText, setSearchText] = useState("");
   const [query, setQuery] = useState("");
+  /** The tab and search have been read from the address (so Back to /sites?tab=archived opens Archived). */
+  const [ready, setReady] = useState(false);
+
+  // Coming back (Back from a job or site): the tab and search are in the address, /sites?tab=archived&q=smith.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const fromAddress = params.get("tab") as SitesTab | null;
+    if (fromAddress && TABS.includes(fromAddress) && !(solo && fromAddress === "mine")) setTab(fromAddress);
+    const words = params.get("q") ?? "";
+    setSearchText(words);
+    setQuery(words.trim());
+    setReady(true);
+  }, [solo]);
 
   // Search as you type, without a request per keystroke.
   useEffect(() => {
@@ -37,7 +52,19 @@ export function SitesList({ solo, canCreateJob, canCreateSite }: { solo: boolean
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  const { data, error, loading } = useApi<Row[]>(`/sites?tab=${tab}${query ? `&q=${encodeURIComponent(query)}` : ""}`);
+  // Keep the address in step (replaced, not a new history entry), so Back comes back to this tab and search.
+  useEffect(() => {
+    if (!ready) return;
+    const url = new URL(window.location.href);
+    if (tab === "active") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", tab);
+    if (query) url.searchParams.set("q", query);
+    else url.searchParams.delete("q");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [ready, tab, query]);
+
+  // Wait until the address has been read, so Active doesn't load first and flash.
+  const { data, error, loading } = useApi<Row[]>(ready ? `/sites?tab=${tab}${query ? `&q=${encodeURIComponent(query)}` : ""}` : null);
 
   const tabs: { value: SitesTab; label: string }[] = [
     { value: "active", label: "Active" },
@@ -71,7 +98,7 @@ export function SitesList({ solo, canCreateJob, canCreateSite }: { solo: boolean
             className="flex-1"
           />
         </div>
-        {loading && !data ? (
+        {!ready || (loading && !data) ? (
           <Loading rows={4} />
         ) : error ? (
           <Alert variant="error">{error}</Alert>
