@@ -227,3 +227,12 @@ export function withKits<T extends KitPart>(items: { line: T; index: number }[])
   }
   return entries;
 }
+
+/**
+ * A quote made outside Grid only has a total including tax: split it with
+ * the business's default tax rate (10% GST: $1,100 → $1,000 + $100).
+ */
+export function splitTaxIncluded(totalCents: number, rate: number): { exTaxCents: number; taxCents: number } {
+  const exTaxCents = Math.round(totalCents / (1 + rate));
+  return { exTaxCents, taxCents: totalCents - exTaxCents };
+}
