@@ -21,3 +21,13 @@ export const homeLayoutSchema = z
   .strict();
 
 export type HomeLayoutInput = z.infer<typeof homeLayoutSchema>;
+
+// The Owner's switch for one widget, and its business-wide settings.
+export const widgetSwitchSchema = z
+  .object({
+    isEnabled: z.boolean().optional(),
+    companyWidgetSettings: z.record(z.string(), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
+  })
+  .strict();
+
+export type WidgetSwitchInput = z.infer<typeof widgetSwitchSchema>;
