@@ -46,6 +46,16 @@ export default defineBlock({
       defaultSize: "normal",
       defaultOrder: 30,
     },
+    {
+      id: "scheduling.thisWeek",
+      name: "This week",
+      description: "Monday to Sunday at a glance: each day's visits and any time away.",
+      icon: "calendar",
+      permission: "scheduling.view",
+      sizes: ["wide", "normal"],
+      defaultSize: "wide",
+      defaultOrder: 50,
+    },
   ],
   // "Active • Scheduled" on jobs, from their visits.
   jobSecondStatus: async () => (await import("./service")).secondStatusFor,
