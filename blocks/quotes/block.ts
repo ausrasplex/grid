@@ -5,7 +5,7 @@ export default defineBlock({
   name: "Quotes",
   version: "1.0.0",
   description: "Quick quotes from your phone with a price list, your logo on a proper PDF, emailed to the client. Accepted quotes become jobs.",
-  dependsOn: ["clients", "materials", "sites", "projects", "templates", "signatures", "sending"],
+  dependsOn: ["clients", "materials", "sites", "projects", "templates", "signatures", "sending", "scheduling"],
   permissions: [
     { key: "quotes.view", label: "See quotes" },
     { key: "quotes.create", label: "Write quotes", description: "Draft and change quotes" },
@@ -14,6 +14,8 @@ export default defineBlock({
     { key: "quotes.pricebook.manage", label: "Change the price list" },
     { key: "quotes.settings.manage", label: "Change tax and currency settings" },
     // Owners and Admins only (no grants); Put back is Admins only. Never-sent drafts can be deleted by whoever can write quotes. docs/recently-deleted.md.
+    // Owners and Admins only (no grants): money the business makes. docs/home-widgets.md.
+    { key: "quotes.earnings.view", label: "See earnings", description: "This week's earnings on Home: accepted quotes of jobs finished this week, ex tax, and the weekly goal" },
     { key: "quotes.delete", label: "Delete quotes", description: "Any quote, sent or accepted too, unless an invoice was made from it. Removed for good once Recently deleted runs out" },
   ],
   // The Owner gets everything. Estimators and foreman drafts come with teams.
@@ -40,6 +42,17 @@ export default defineBlock({
       permission: "quotes.view",
       sizes: ["normal"],
       defaultSize: "normal",
+    },
+    {
+      id: "quotes.earnings",
+      name: "This week's earnings",
+      description: "Accepted quotes of jobs finished this week, ex GST, against the business's weekly goal.",
+      icon: "dollar",
+      permission: "quotes.earnings.view",
+      sizes: ["normal", "wide"],
+      defaultSize: "normal",
+      defaultOrder: 70,
+      companySettings: [{ key: "weeklyEarningsGoal", label: "Weekly goal (ex GST)", type: "money", minimum: 0, defaultValue: null }],
     },
   ],
   // Deleted quotes once Recently deleted runs out, and deleting a whole business.
