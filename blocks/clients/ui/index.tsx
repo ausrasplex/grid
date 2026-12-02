@@ -127,7 +127,7 @@ async function ClientPage({ ctx, clientId, panels }: { ctx: RequestContext; clie
       />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <Stack>
-          {client.removed && <Alert>This client is in Recently deleted, hidden from everyone else. An Admin can put them back from Settings › Recently deleted.</Alert>}
+          {client.removed && <Alert variant="notice" heading="In Recently deleted">This client is hidden from everyone else. An Admin can put them back from Settings › Recently deleted.</Alert>}
           {others.length > 0 ? (
             others
           ) : (
@@ -164,7 +164,7 @@ async function BusinessPage({ ctx, businessId, panels }: { ctx: RequestContext; 
       />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <Stack>
-          {business.removed && <Alert>This business is in Recently deleted, hidden from everyone else. An Admin can put it back from Settings › Recently deleted.</Alert>}
+          {business.removed && <Alert variant="notice" heading="In Recently deleted">This business is hidden from everyone else. An Admin can put it back from Settings › Recently deleted.</Alert>}
           <Section title="People" description="Quotes and jobs go to a person here. Their own phone and email come first; the business's fill the gaps." flush>
             {people.length === 0 ? (
               <p className="px-4 pb-4 text-muted-foreground sm:px-5">Nobody added yet. Add the people you deal with, like the Project Manager or a Service Technician.</p>
