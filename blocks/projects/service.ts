@@ -4,7 +4,7 @@
 // ACTIVE or COMPLETED. In 2a that's always the host; 2b adds invited
 // companies down the contract chain.
 
-import { app, badRequest, conflict, forbidden, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type JobSecondStatus, type LevelUsage, type RequestContext, type WhereNow } from "@grid/core";
+import { app, badRequest, conflict, forbidden, notFound, requireCompany, titleCase, type JobLeftover, type JobLeftoversHook, type JobSecondStatus, type LevelUsage, type RequestContext, type WhereNow } from "@grid/core";
 import { audit, db, ensureRouteCode, numberFloor, type Prisma, type Tx } from "@grid/db";
 import {
   addressKey,
@@ -171,7 +171,8 @@ export async function createProject(ctx: RequestContext, input: CreateProjectInp
       data: {
         siteId,
         hostCompanyId: companyId,
-        name: input.name,
+        // Job names in title case, however they came in (typed, or a quote's title).
+        name: titleCase(input.name),
         clientId: client?.id ?? null,
         clientName: client?.label ?? null,
         description: input.description || null,
@@ -703,7 +704,7 @@ export async function updateProject(ctx: RequestContext, projectId: string, inpu
     await tx.project.update({
       where: { id: projectId },
       data: {
-        name: input.name,
+        name: input.name === undefined ? undefined : titleCase(input.name),
         ...(client === undefined ? {} : { clientId: client?.id ?? null, clientName: client?.label ?? null }),
         description: input.description === undefined ? undefined : input.description || null,
         leadSourceId: input.leadSourceId,

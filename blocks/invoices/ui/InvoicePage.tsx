@@ -202,7 +202,11 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
           </Alert>
         )}
         <Alert variant="error">{other.error}</Alert>
-        {invoice.status === "VOID" && <Alert>Voided{invoice.voidReason ? `: ${invoice.voidReason}` : ""}. It stays on the list as a record.</Alert>}
+        {invoice.status === "VOID" && (
+          <Alert variant="notice" heading="Voided">
+            {invoice.voidReason ? `Reason: ${invoice.voidReason}. ` : ""}It stays on the list as a record.
+          </Alert>
+        )}
         {/* Owners and Admins: a voided invoice can go to Recently deleted; its number is never used again (docs/recently-deleted.md). */}
         {invoice.status === "VOID" && canDelete && (
           <div className="flex flex-col items-center gap-2">
@@ -342,12 +346,14 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
               (invoice.status === "SENT" || invoice.status === "PART_PAID") && (
                 <Button
                   variant="outline"
+                  size="icon"
+                  aria-label="Add payment"
                   onClick={() => {
                     setPayment({ amount: (invoice.owingCents / 100).toFixed(2), paidOn: todayIso(), method: "Bank transfer", reference: "" });
                     setPaymentOpen(true);
                   }}
                 >
-                  <Plus /> Add payment
+                  <Plus />
                 </Button>
               )
             }

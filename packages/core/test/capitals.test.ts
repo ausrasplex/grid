@@ -41,3 +41,8 @@ test("card titles in title case", () => {
   assert.equal(titleCase("Storage: of this job"), "Storage: Of This Job");
   assert.equal(titleCase("How this job came in"), "How This Job Came In");
 });
+
+test("titleCase on job names keeps trade capitals", () => {
+  assert.equal(titleCase("switchboard upgrade and smoke alarms"), "Switchboard Upgrade and Smoke Alarms");
+  assert.equal(titleCase("LED downlights to level 2"), "LED Downlights to Level 2");
+});
