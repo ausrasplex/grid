@@ -2,6 +2,10 @@
 // map when a block needs a new one. Unknown names fall back to a dot.
 import {
   Archive,
+  Copy,
+  GripVertical,
+  Minus,
+  SlidersHorizontal,
   CalendarDays,
   History,
   IdCard,
@@ -98,6 +102,10 @@ export const ICONS: Record<string, LucideIcon> = {
   "log-out": LogOut,
   map: MapIcon,
   more: MoreHorizontal,
+  grip: GripVertical,
+  minus: Minus,
+  copy: Copy,
+  sliders: SlidersHorizontal,
   package: Package,
   palette: Palette,
   puzzle: Puzzle,

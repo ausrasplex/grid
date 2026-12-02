@@ -1,6 +1,7 @@
 import { can } from "@grid/core";
-import { Alert, Button, Icon, PageHeader, Stack, WidgetCard, buttonVariants, cn } from "@grid/ui";
-import { homeLayout } from "@grid/block-home";
+import { Alert, Button, Icon, PageHeader, Stack, buttonVariants, cn } from "@grid/ui";
+import { homeLayout, homeWidgetChoices } from "@grid/block-home";
+import { HomeEditor } from "@grid/block-home/editor";
 import { getContext } from "@/lib/context";
 import { drawHomeWidgets } from "@/blocks";
 
@@ -29,7 +30,7 @@ export default async function HomePage() {
   // else the business's default, else Grid's built-in Home. The greeting and
   // New job stay fixed above them.
   const look = ctx.user.look === "soft" ? "soft" : "grid";
-  const layout = await homeLayout(ctx);
+  const [layout, choices] = await Promise.all([homeLayout(ctx), homeWidgetChoices(ctx)]);
   const drawn = await drawHomeWidgets(ctx, layout.widgets, look);
   const canStart = can(ctx, "projects.create");
   const newJob = canStart ? (
@@ -55,15 +56,21 @@ export default async function HomePage() {
         <PageHeader title={`G'day, ${firstName}`} meta={new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" })} actions={newJob} />
       )}
 
-      {/* Phones: one column. Tablets: two. Computers: three. Wide widgets span two from tablet up. */}
-      <div className={cn("grid grid-cols-1 items-stretch sm:grid-cols-2 lg:grid-cols-3", look === "soft" ? "gap-5" : "gap-4 sm:gap-6")}>
-        {/* false: the widget left it to another on this Home (On site now's greeting heads Today). */}
-        {drawn.filter(({ node }) => node !== false).map(({ widget, node }) => (
-          <div key={widget.placementId} data-widget={widget.widgetKey} className={cn("min-w-0", widget.size === "wide" && "sm:col-span-2")}>
-            {node ?? <WidgetCard look={look} title={widget.title} empty="Couldn't load this widget. Try again in a minute." />}
-          </div>
-        ))}
-      </div>
+      {/* Phones: one column. Tablets: two. Computers: three. Wide widgets span two from tablet up. Edit Home at the bottom. */}
+      <HomeEditor
+        look={look}
+        source={layout.source}
+        choices={choices}
+        widgets={drawn.map(({ widget, node }) => ({
+          placementId: widget.placementId,
+          widgetKey: widget.widgetKey,
+          title: widget.title,
+          customTitle: widget.customTitle,
+          size: widget.size,
+          settings: widget.settings,
+          node,
+        }))}
+      />
     </div>
   );
 }

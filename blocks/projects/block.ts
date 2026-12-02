@@ -43,7 +43,7 @@ export default defineBlock({
     {
       id: "projects.onSiteNow",
       name: "On site now",
-      description: "The job you were last on, to carry on where you left off.",
+      description: "The visit you're on right now, with Carry on; a greeting when nothing's on.",
       icon: "pin",
       permission: "projects.view",
       sizes: ["normal", "wide"],
