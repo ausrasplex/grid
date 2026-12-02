@@ -5,6 +5,7 @@ const THINGS: Record<string, string> = {
   Project: "job",
   ProjectCover: "job's areas",
   Company: "business",
+  HomeLayout: "Home layout",
   ClientBusiness: "client business",
   Membership: "member",
   PhotoComment: "photo note",

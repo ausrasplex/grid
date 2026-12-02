@@ -1,6 +1,6 @@
 # Home widgets
 
-Status: agreed Nov 2026. **Part 1 built** (see "What part 1 built"); edit mode, Settings › Widgets, This week and Earnings still to come. The planning record is the Grid project's `blocks/home-widgets-plan.md`; this doc is the one to keep up to date.
+Status: agreed Nov 2026. **Parts 1 and 2 built** (see "What part 1 built" and "What part 2 built"); Settings › Widgets, This week and Earnings still to come. The planning record is the Grid project's `blocks/home-widgets-plan.md`; this doc is the one to keep up to date.
 
 Home is made of **widgets** each person picks, arranges and sizes. Every Block can offer widgets. The greeting, the date and **New job** stay fixed at the top; everything under them is a widget.
 
@@ -83,15 +83,14 @@ Keeps the layouts and offers Needs attention and Shortcuts. Tables (`blocks/home
 - `CompanyHomeDefaultPlacement`: the business's default Home, same shape plus `updatedByUserId`.
 - `CompanyHomeWidgetSetting`: per business per widget: `isEnabled` (the Owner's switch) and `companyWidgetSettings` (e.g. `weeklyEarningsGoal`).
 
-`homeLayout(ctx)` (`blocks/home/service.ts`) picks the person's own layout, else the business default, else the built-in Home, and `widgetsToDraw` (`blocks/home/layout.ts`, tested) applies the checks above. API: `GET /api/home/layout`. Deleting a business removes its rows (`purgeCompany`).
+`homeLayout(ctx)` (`blocks/home/service.ts`) picks the person's own layout, else the business default, else the built-in Home, and `widgetsToDraw` (`blocks/home/layout.ts`, tested) applies the checks above. API: `GET /api/home/layout`, `PUT /api/home/layout` (edit mode's Done), `POST /api/home/layout/reset` and `GET /api/home/widgets` (the Add sheet). Everyone edits only their own Home, so these need no permission beyond being in the business. Saving and resetting write the activity log ("Home layout"). Deleting a business removes its rows (`purgeCompany`).
 
 ## Still to build
 
-1. **Edit mode** — "Edit Home" at the bottom of Home; each widget gets a drag handle, a "–" and a ⋯ menu (Settings, Move up, Move down, Size, Duplicate, Remove). **+ Add widget** opens a sheet grouped by Block, with "On Home" / "On Home ×2", locked widgets ("Install Quoting to unlock"), and hides what the Owner switched off or the person can't see. Remove has no confirm, just Undo. Drag on tablet and computer; handle or Move up/down on phones. **Reset to default** gives the business default, else the built-in Home. Saving keeps the rows of widgets the person can't see right now.
-2. **Settings › Widgets** (Owner) — the default Home (edited like edit mode, copies allowed; new members start with it), an on/off switch per widget, and business-wide settings (the weekly earnings goal).
-3. **This week** (`scheduling.thisWeek`) — the week's visits, Wide; on phones the 7-day list from the week view; shows Away blocks and weekends.
-4. **This week's earnings** (`quotes.earnings`) — see the Grid project's `blocks/home-widgets-plan.md`: accepted quotes ex GST in the week their work was finished, a GST row, the Owner's weekly goal, finished jobs with no accepted quote as $0 with a note; variation rules after the Quotes update.
-5. **Analytics tiles** when the Analytics Block is built.
+1. **Settings › Widgets** (Owner) — the default Home (edited like edit mode, copies allowed; new members start with it), an on/off switch per widget, and business-wide settings (the weekly earnings goal).
+2. **This week** (`scheduling.thisWeek`) — the week's visits, Wide; on phones the 7-day list from the week view; shows Away blocks and weekends.
+3. **This week's earnings** (`quotes.earnings`) — see the Grid project's `blocks/home-widgets-plan.md`: accepted quotes ex GST in the week their work was finished, a GST row, the Owner's weekly goal, finished jobs with no accepted quote as $0 with a note; variation rules after the Quotes update.
+4. **Analytics tiles** when the Analytics Block is built.
 
 ## What part 1 built
 
@@ -100,3 +99,22 @@ Keeps the layouts and offers Needs attention and Shortcuts. Tables (`blocks/home
 - Widgets from today's Home: Overview, On site now (where you're booked or checked in, else the day's greeting and your next visit, which heads Today instead when Today is on the same Home: `docs/stage-2-projects.md` "On site now"), Active jobs and Active jobs (number) (Jobs), Today (Scheduling), Quotes out (Quotes), Wallet and Tickets running out (Wallet), Tools and gear (Assets).
 - Home draws the person's widgets in both looks; `drawHomeWidgets` in `apps/web/src/blocks.tsx`.
 - Nobody has a saved layout yet, so everyone sees the built-in Home. The Grid look now also shows Overview and Needs attention; the Soft look also shows On site now and Today; the Soft hero card's three tiles are now widgets in Add widget (not on the built-in Home).
+
+## Edit mode
+
+- **Edit Home** sits under the widgets. In edit mode a note at the top says nothing changes until Done, and **Cancel** and **Done** stay pinned at the bottom of the screen.
+- Each widget gets a bar on top: a **drag handle**, its name, a **⋯** menu and a red **–** to remove it. What the widget shows is dimmed underneath and can't be tapped.
+- **Drag** by the handle with a mouse or a finger, on any screen size; with a keyboard, Space on the handle then the arrow keys. **⋯** has Settings, Move up, Move down, Make it wide / Make it normal size (only for widgets that come in both), Duplicate (only for widgets that allow copies; the copy goes straight after the original) and Remove.
+- **Remove** has no confirm: "Removed “Today” · Undo" shows for a few seconds.
+- **+ Add widget** opens a sheet grouped by Block with each widget's icon and description, "On Home" or "On Home ×2", single-copy widgets already on Home greyed out, and widgets of Blocks that are off greyed with "Add Quotes from the Store to unlock this." Widgets the Owner switched off or the person can't see aren't listed. New widgets go to the bottom.
+- **⋯ → Settings**: a **Name** of its own (empty, or the widget's own name, means the widget's own title; up to 60 characters) and the widget's settings, drawn by type: a list for choices, a switch for on/off, a box for numbers and money (typed in dollars, kept in cents).
+- Only the server can draw a widget, so one added, copied or with changed settings shows "Shows here when you press Done." until then. A widget that's handing its spot to another right now (On site now while its greeting heads Today) shows that it is, so it can still be moved or removed.
+- **Done** saves the whole Home in the order shown and draws it again. The server checks it all again: widgets the person can't add are dropped, second copies of single-copy widgets dropped, sizes and settings checked, names trimmed. Widgets on their Home they can't see right now (Block off, switched off by the Owner, no permission) aren't in edit mode and aren't touched, so they come back to the same spot.
+- **Reset to default** asks first ("Your own layout goes"), then drops the person's own Home so they get the business default, else the built-in Home. Someone already on the default just gets this edit undone.
+
+## What part 2 built
+
+- Edit mode as above: `blocks/home/ui/HomeEditor.tsx` (exported as `@grid/block-home/editor`), with drag from `@dnd-kit` like the template editor. Home's page draws the widgets on the server and hands them to it.
+- `widgetChoices` and `placementsToSave` in `blocks/home/layout.ts` (tested), `saveHomeLayout`, `resetHomeLayout` and `homeWidgetChoices` in the service, the new routes, and "Home layout" in the activity log.
+- New icons in `@grid/ui`: `grip`, `minus`, `copy`, `sliders`.
+

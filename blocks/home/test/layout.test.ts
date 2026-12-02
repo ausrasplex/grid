@@ -111,3 +111,52 @@ test("the built-in Home has no saved ids: each widget's key stands in", () => {
   const drawn = widgetsToDraw(registry, owner, [{ id: null, widgetKey: "home.needsAttention", size: "normal", widgetSettings: {} }], new Map());
   assert.equal(drawn[0]!.placementId, "home.needsAttention");
 });
+
+test("the Add sheet: what this person could add, and locked widgets of Blocks that are off", async () => {
+  const { widgetChoices } = await import("../layout.ts");
+  const someone = { ...owner, enabledBlocks: new Set(["home"]), permissions: new Set<string>() };
+  const choices = widgetChoices(registry, someone, new Map());
+  assert.deepEqual(
+    choices.map((choice) => [choice.widgetKey, choice.status]),
+    [
+      ["home.needsAttention", "available"],
+      ["home.shortcuts", "available"],
+      ["quotes.earnings", "locked"],
+      ["quotes.topClients", "locked"],
+    ],
+  );
+  // Quotes on but no permission for earnings: earnings isn't offered at all.
+  const quotesOn = widgetChoices(registry, { ...someone, enabledBlocks: new Set(["home", "quotes"]) }, new Map());
+  assert.deepEqual(quotesOn.map((choice) => choice.widgetKey), ["home.needsAttention", "home.shortcuts", "quotes.topClients"]);
+  // Switched off by the Owner: not offered.
+  const switchedOff = widgetChoices(registry, owner, new Map([["home.shortcuts", { isEnabled: false, companyWidgetSettings: {} }]]));
+  assert.equal(switchedOff.some((choice) => choice.widgetKey === "home.shortcuts"), false);
+  assert.deepEqual(switchedOff.find((choice) => choice.widgetKey === "quotes.topClients")!.settings.map((setting) => setting.key), ["topListLimit"]);
+});
+
+test("saving: only widgets the person may add, one copy where only one is allowed, checked sizes, settings and names", async () => {
+  const { placementsToSave } = await import("../layout.ts");
+  const saved = placementsToSave(
+    registry,
+    { ...owner, permissions: new Set() },
+    [
+      { id: "p1", widgetKey: "home.shortcuts", size: "wide", widgetSettings: {} },
+      { id: null, widgetKey: "home.shortcuts", size: "normal" },
+      { id: null, widgetKey: "quotes.earnings", size: "normal" }, // no permission
+      { id: null, widgetKey: "gone.widget", size: "normal" },
+      { id: "p2", widgetKey: "quotes.topClients", size: "normal", customTitle: "  My best clients  ", widgetSettings: { topListLimit: 10, extra: 1 } },
+      { id: null, widgetKey: "quotes.topClients", size: "normal", customTitle: "Top clients", widgetSettings: { topListLimit: 4 } },
+    ],
+    new Map(),
+  );
+  assert.deepEqual(saved, [
+    { id: "p1", widgetKey: "home.shortcuts", customTitle: null, size: "normal", widgetSettings: {} },
+    { id: "p2", widgetKey: "quotes.topClients", customTitle: "My best clients", size: "normal", widgetSettings: { topListLimit: 10 } },
+    // Named the same as the widget: no name of its own. 4 isn't a choice: back to 3.
+    { id: null, widgetKey: "quotes.topClients", customTitle: null, size: "normal", widgetSettings: { topListLimit: 3 } },
+  ]);
+  const switchedOff = placementsToSave(registry, owner, [{ id: null, widgetKey: "home.shortcuts", size: "normal" }], new Map([["home.shortcuts", { isEnabled: false, companyWidgetSettings: {} }]]));
+  assert.deepEqual(switchedOff, []);
+  const longName = placementsToSave(registry, owner, [{ id: null, widgetKey: "quotes.topClients", size: "normal", customTitle: "x".repeat(100) }], new Map());
+  assert.equal(longName[0]!.customTitle!.length, 60);
+});
