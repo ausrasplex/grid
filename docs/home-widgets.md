@@ -1,6 +1,6 @@
 # Home widgets
 
-Status: agreed Nov 2026. **Parts 1 and 2 built** (see "What part 1 built" and "What part 2 built"); Settings › Widgets, This week and Earnings still to come. The planning record is the Grid project's `blocks/home-widgets-plan.md`; this doc is the one to keep up to date.
+Status: agreed Nov 2026. **Parts 1–3 built** (see "What part 1 built", "What part 2 built" and "What part 3 built"); This week and Earnings still to come. The planning record is the Grid project's `blocks/home-widgets-plan.md`; this doc is the one to keep up to date.
 
 Home is made of **widgets** each person picks, arranges and sizes. Every Block can offer widgets. The greeting, the date and **New job** stay fixed at the top; everything under them is a widget.
 
@@ -87,10 +87,9 @@ Keeps the layouts and offers Needs attention and Shortcuts. Tables (`blocks/home
 
 ## Still to build
 
-1. **Settings › Widgets** (Owner) — the default Home (edited like edit mode, copies allowed; new members start with it), an on/off switch per widget, and business-wide settings (the weekly earnings goal).
-2. **This week** (`scheduling.thisWeek`) — the week's visits, Wide; on phones the 7-day list from the week view; shows Away blocks and weekends.
-3. **This week's earnings** (`quotes.earnings`) — see the Grid project's `blocks/home-widgets-plan.md`: accepted quotes ex GST in the week their work was finished, a GST row, the Owner's weekly goal, finished jobs with no accepted quote as $0 with a note; variation rules after the Quotes update.
-4. **Analytics tiles** when the Analytics Block is built.
+1. **This week** (`scheduling.thisWeek`) — the week's visits, Wide; on phones the 7-day list from the week view; shows Away blocks and weekends.
+2. **This week's earnings** (`quotes.earnings`) — see the Grid project's `blocks/home-widgets-plan.md`: accepted quotes ex GST in the week their work was finished, a GST row, the Owner's weekly goal, finished jobs with no accepted quote as $0 with a note; variation rules after the Quotes update.
+3. **Analytics tiles** when the Analytics Block is built.
 
 ## What part 1 built
 
@@ -118,4 +117,21 @@ Keeps the layouts and offers Needs attention and Shortcuts. Tables (`blocks/home
 - Edit mode as above: `blocks/home/ui/HomeEditor.tsx` (exported as `@grid/block-home/editor`), with drag from `@dnd-kit` like the template editor. Home's page draws the widgets on the server and hands them to it.
 - `widgetChoices` and `placementsToSave` in `blocks/home/layout.ts` (tested), `saveHomeLayout`, `resetHomeLayout` and `homeWidgetChoices` in the service, the new routes, and "Home layout" in the activity log.
 - New icons in `@grid/ui`: `grip`, `minus`, `copy`, `sliders`.
+
+## Settings › Widgets (Owner)
+
+At `/settings/widgets`, under the business's settings. Owners and Admins only: the permission **Set up the business's Home widgets** (`home.widgets.manage`) has no grants, so Foremen and others don't get it unless the Owner gives it to a custom role.
+
+- **Default Home**: says whether the business uses Grid's built-in Home or its own, with the widgets in it, and **Edit the default Home** (`/settings/widgets/default`). That's the same edit mode as Home, always on, with widgets drawn as they look for the Owner. Done saves it and goes back to Settings › Widgets; Cancel goes back without saving. **Back to Grid's built-in Home** (asks first) drops the business's own default. New members, and anyone who presses Reset to default, get it. Nobody's own Home changes when the default changes.
+- **Widgets**: every widget in Grid, grouped by Block, with a switch each. Off: nobody in the business can add it and it leaves every Home (rows are kept, so switching it back on returns it to the same spots with the same settings). A widget whose Block is off says "Add <Block> from the Store to use it"; its switch still saves for when the Block is added.
+- **Business-wide settings**: a switched-on widget with `companySettings` shows them under its switch with Save (the weekly earnings goal will be the first). Money is typed in dollars and kept in cents; empty means not set.
+- Every change writes the activity log: "business default Home" (added, changed, reset) and "Home widget" (turned on, turned off, changed).
+
+## What part 3 built
+
+- Settings › Widgets (`apps/web/src/app/(app)/settings/widgets`, `blocks/home/ui/WidgetsSettings.tsx` as `@grid/block-home/settings`) and the default Home editor (`HomeEditor` with `target="business"`).
+- The `home.widgets.manage` permission and the "Widgets" menu item in the business's settings.
+- Service: `businessDefaultLayout`, `saveBusinessDefault`, `resetBusinessDefault`, `listWidgetSwitches`, `saveWidgetSwitch`; `widgetSwitches` in `layout.ts` (tested). Routes: `GET/PUT /api/home/default`, `POST /api/home/default/reset`, `GET /api/home/switches`, `PUT /api/home/switches/:widgetKey`.
+- `SettingField` (`blocks/home/ui/SettingField.tsx`), shared by ⋯ → Settings and Settings › Widgets.
+- Activity log words "Turned on" and "Reset"; edit mode's log actions now read "Added" and "Changed".
 

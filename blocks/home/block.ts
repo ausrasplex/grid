@@ -13,6 +13,15 @@ export default defineBlock({
   required: true,
   dependsOn: ["users", "companies"],
   routes: async () => (await import("./routes")).routes,
+  permissions: [
+    {
+      key: "home.widgets.manage",
+      label: "Set up the business's Home widgets",
+      description: "Settings › Widgets: the default Home new members start with, switch widgets off for everyone, and business-wide widget settings like the weekly earnings goal",
+    },
+  ],
+  // Owners and Admins only (no grants).
+  menus: [{ id: "home.widgets", slot: "settings.company", label: "Widgets", icon: "grid", href: "/settings/widgets", permission: "home.widgets.manage", order: 15 }],
   homeWidgets: [
     {
       id: "home.needsAttention",

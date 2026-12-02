@@ -160,3 +160,27 @@ test("saving: only widgets the person may add, one copy where only one is allowe
   const longName = placementsToSave(registry, owner, [{ id: null, widgetKey: "quotes.topClients", size: "normal", customTitle: "x".repeat(100) }], new Map());
   assert.equal(longName[0]!.customTitle!.length, 60);
 });
+
+test("Settings › Widgets: every widget with the business's switch and checked settings", async () => {
+  const { widgetSwitches } = await import("../layout.ts");
+  const switches = widgetSwitches(
+    registry,
+    { enabledBlocks: new Set(["home"]) },
+    new Map([
+      ["home.shortcuts", { isEnabled: false, companyWidgetSettings: {} }],
+      ["quotes.earnings", { isEnabled: true, companyWidgetSettings: { weeklyEarningsGoal: 600000, junk: 1 } }],
+    ]),
+  );
+  assert.deepEqual(
+    switches.map((item) => [item.widgetKey, item.blockIsOn, item.isEnabled]),
+    [
+      ["home.needsAttention", true, true],
+      ["home.shortcuts", true, false],
+      ["quotes.earnings", false, true],
+      ["quotes.topClients", false, true],
+    ],
+  );
+  const earnings = switches.find((item) => item.widgetKey === "quotes.earnings")!;
+  assert.deepEqual(earnings.companySettingValues, { weeklyEarningsGoal: 600000 });
+  assert.deepEqual(earnings.companySettings.map((setting) => setting.key), ["weeklyEarningsGoal"]);
+});

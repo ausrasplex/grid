@@ -6,7 +6,7 @@
 // Nothing is saved until Done. New or copied widgets show a placeholder
 // until then, because only the server can draw them.
 
-import { useMemo, useRef, useState, useEffect, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
@@ -19,7 +19,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { WIDGET_SIZE_COLUMNS, type WidgetSettingDef, type WidgetSettings, type WidgetSize } from "@grid/core";
+import { WIDGET_SIZE_COLUMNS, type WidgetSettings, type WidgetSize } from "@grid/core";
 import {
   Alert,
   Button,
@@ -30,17 +30,15 @@ import {
   DropdownMenuTrigger,
   Field,
   Icon,
-  Label,
-  SelectField,
   Sheet,
   SheetContent,
-  Switch,
   WidgetCard,
   api,
   cn,
   newId,
 } from "@grid/ui";
 import type { WidgetChoice } from "../layout";
+import { SettingField } from "./SettingField";
 
 /** How wide each size is in Home's grid: one, two or three columns (two on tablets, one on phones). */
 const SIZE_SPAN: Record<WidgetSize, string> = { normal: "", wide: "sm:col-span-2", full: "sm:col-span-2 lg:col-span-3" };
@@ -81,15 +79,33 @@ export function HomeEditor({
   source,
   widgets,
   choices,
+  target = "mine",
 }: {
   look: "grid" | "soft";
   /** Where the widgets came from: the person's own Home, the business default, or Grid's built-in Home. */
   source: "mine" | "business" | "builtIn";
   widgets: DrawnWidget[];
   choices: WidgetChoice[];
+  /** "mine": the person's own Home. "business": the business's default Home (Settings › Widgets, always editing). */
+  target?: "mine" | "business";
 }) {
   const router = useRouter();
-  const [draft, setDraft] = useState<DraftWidget[] | null>(null);
+  const forBusiness = target === "business";
+  // Saved rows of what's being edited keep their ids; anything drawn from a default starts new.
+  const ownSource = forBusiness ? "business" : "mine";
+  const toDraft = (): DraftWidget[] =>
+    widgets.map((widget) => ({
+      key: widget.placementId,
+      savedId: source === ownSource ? widget.placementId : null,
+      widgetKey: widget.widgetKey,
+      title: widget.title,
+      customTitle: widget.customTitle,
+      size: widget.size,
+      settings: widget.settings,
+      node: widget.node,
+      isNew: false,
+    }));
+  const [draft, setDraft] = useState<DraftWidget[] | null>(forBusiness ? toDraft : null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -101,26 +117,16 @@ export function HomeEditor({
 
   const startEditing = () => {
     setError(null);
-    setDraft(
-      widgets.map((widget) => ({
-        key: widget.placementId,
-        savedId: source === "mine" ? widget.placementId : null,
-        widgetKey: widget.widgetKey,
-        title: widget.title,
-        customTitle: widget.customTitle,
-        size: widget.size,
-        settings: widget.settings,
-        node: widget.node,
-        isNew: false,
-      })),
-    );
+    setDraft(toDraft());
   };
 
   const stopEditing = () => {
-    setDraft(null);
     setRemoved(null);
     setAdding(false);
     setSettingsFor(null);
+    // The business default is only ever edited: leaving goes back to Settings › Widgets.
+    if (forBusiness) return router.push("/settings/widgets");
+    setDraft(null);
   };
 
   const save = async () => {
@@ -128,7 +134,7 @@ export function HomeEditor({
     setSaving(true);
     setError(null);
     try {
-      await api("/home/layout", {
+      await api(forBusiness ? "/home/default" : "/home/layout", {
         method: "PUT",
         body: {
           placements: draft.map((widget) => ({
@@ -143,7 +149,7 @@ export function HomeEditor({
       stopEditing();
       router.refresh();
     } catch {
-      setError("Couldn't save your Home. Check your connection and press Done again.");
+      setError(forBusiness ? "Couldn't save the default Home. Check your connection and press Done again." : "Couldn't save your Home. Check your connection and press Done again.");
     } finally {
       setSaving(false);
     }
@@ -153,7 +159,7 @@ export function HomeEditor({
     setSaving(true);
     setError(null);
     try {
-      await api("/home/layout/reset", { method: "POST" });
+      await api(forBusiness ? "/home/default/reset" : "/home/layout/reset", { method: "POST" });
       setConfirmingReset(false);
       stopEditing();
       router.refresh();
@@ -239,9 +245,11 @@ export function HomeEditor({
   return (
     <>
       <div className="rounded-xl bg-primary/10 px-4 py-3 text-sm">
-        <p className="font-semibold">Editing your Home</p>
+        <p className="font-semibold">{forBusiness ? "Editing the business's default Home" : "Editing your Home"}</p>
         <p className="text-muted-foreground">
-          Drag widgets by their handle to move them, or drag a widget's right edge to make it wider or narrower. ⋯ also moves, sizes, copies and sets them up. Nothing changes until you press Done.
+          {forBusiness
+            ? "New members start with this, and Reset to default brings it back. Widgets show as they look for you. Drag by the handle to move, or a widget's right edge to resize. Nothing changes until you press Done."
+            : "Drag widgets by their handle to move them, or drag a widget's right edge to make it wider or narrower. ⋯ also moves, sizes, copies and sets them up. Nothing changes until you press Done."}
         </p>
       </div>
       {error && <Alert variant="error">{error}</Alert>}
@@ -277,7 +285,7 @@ export function HomeEditor({
           <Icon name="plus" /> Add widget
         </Button>
         <Button variant="ghost" className="text-muted-foreground" onClick={() => setConfirmingReset(true)} disabled={saving}>
-          <Icon name="reopen" /> Reset to default
+          <Icon name="reopen" /> {forBusiness ? "Back to Grid's built-in Home" : "Reset to default"}
         </Button>
       </div>
 
@@ -312,14 +320,32 @@ export function HomeEditor({
       <Sheet open={confirmingReset} onOpenChange={(open) => !open && setConfirmingReset(false)}>
         <SheetContent
           desktop="dialog"
-          title="Reset Home to the default?"
-          description={source === "mine" ? "Your own layout goes, and you get the business's default Home." : "You already have the default Home. This undoes the changes in this edit."}
+          title={forBusiness ? "Go back to Grid's built-in Home?" : "Reset Home to the default?"}
+          description={
+            forBusiness
+              ? "The business's own default goes, and new members start with Grid's built-in Home. Nobody's own Home changes."
+              : source === "mine"
+                ? "Your own layout goes, and you get the business's default Home."
+                : "You already have the default Home. This undoes the changes in this edit."
+          }
           footer={
             <div className="flex gap-2">
               <Button variant="ghost" className="flex-1" onClick={() => setConfirmingReset(false)}>
-                Keep mine
+                {forBusiness ? "Keep it" : "Keep mine"}
               </Button>
-              <Button variant="destructive" className="flex-1" onClick={source === "mine" ? reset : () => { setConfirmingReset(false); startEditing(); }} disabled={saving}>
+              <Button
+                variant="destructive"
+                className="flex-1"
+                onClick={
+                  source === ownSource
+                    ? reset
+                    : () => {
+                        setConfirmingReset(false);
+                        startEditing();
+                      }
+                }
+                disabled={saving}
+              >
                 Reset
               </Button>
             </div>
@@ -345,8 +371,10 @@ function EditableGrid({ draft, gap, onReorder, children }: { draft: DraftWidget[
     const to = draft.findIndex((widget) => widget.key === over.id);
     if (from >= 0 && to >= 0) onReorder(arrayMove(draft, from, to));
   };
+  // A fixed id, so the drag's screen-reader ids are the same on the server and in the browser.
+  const dragId = useId();
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <DndContext id={dragId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={draft.map((widget) => widget.key)} strategy={rectSortingStrategy}>
         <div className={cn("grid grid-cols-1 items-stretch sm:grid-cols-2 lg:grid-cols-3", gap)}>{children}</div>
       </SortableContext>
@@ -679,49 +707,6 @@ function WidgetSettingsSheet({
         </div>
       </SheetContent>
     </Sheet>
-  );
-}
-
-/** One of a widget's settings, drawn by its type. */
-function SettingField({ setting, value, onChange }: { setting: WidgetSettingDef; value: WidgetSettings[string]; onChange: (value: WidgetSettings[string]) => void }) {
-  if (setting.type === "choice") {
-    const options = setting.options ?? [];
-    return (
-      <SelectField
-        label={setting.label}
-        options={options.map((option) => ({ value: String(option.value), label: option.label }))}
-        value={String(value ?? "")}
-        onChange={(event) => {
-          const picked = options.find((option) => String(option.value) === event.target.value);
-          if (picked) onChange(picked.value);
-        }}
-      />
-    );
-  }
-  if (setting.type === "toggle") {
-    return (
-      <div className="flex min-h-touch items-center justify-between gap-3">
-        <Label htmlFor={`setting-${setting.key}`}>{setting.label}</Label>
-        <Switch id={`setting-${setting.key}`} checked={value === true} onCheckedChange={(checked) => onChange(checked)} />
-      </div>
-    );
-  }
-  // Money is kept in cents and typed in dollars.
-  const isMoney = setting.type === "money";
-  const shown = typeof value === "number" ? String(isMoney ? value / 100 : value) : "";
-  return (
-    <Field
-      label={setting.label}
-      inputMode="decimal"
-      value={shown}
-      placeholder={isMoney ? "Not set" : undefined}
-      onChange={(event) => {
-        const typed = event.target.value.trim();
-        if (!typed) return onChange(setting.defaultValue);
-        const number = Number(typed);
-        if (Number.isFinite(number)) onChange(isMoney ? Math.round(number * 100) : number);
-      }}
-    />
   );
 }
 
