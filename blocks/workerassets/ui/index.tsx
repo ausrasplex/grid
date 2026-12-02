@@ -120,7 +120,7 @@ async function AssetPage({ ctx, assetId }: { ctx: RequestContext; assetId: strin
         <AssetMenu asset={json<AssetJson>(asset)} />
       </TitleRow>
       <Stack>
-        {asset.archived && <Alert>Archived: it&apos;s off your list, with its history kept. Its tag still opens this page. Put it back from the ⋯ menu.</Alert>}
+        {asset.archived && <Alert variant="notice" heading="Archived">It&apos;s off your list, with its history kept. Its tag still opens this page. Put it back from the ⋯ menu.</Alert>}
         {overdue.length > 0 && (
           <div role="alert" className="rounded-xl bg-destructive/15 p-4">
             <p className="text-lg font-bold">{overdue.map((routine) => routine.name).join(" and ")} overdue</p>

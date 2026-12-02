@@ -106,7 +106,7 @@ export function HandoverList({
         }
       />
       <Stack>
-        {view.job.archived && <Alert>This job is archived. The client&apos;s link keeps working.</Alert>}
+        {view.job.archived && <Alert variant="notice" heading="Job archived">The client&apos;s link keeps working.</Alert>}
         {canShare && <ShareCard projectId={jobId} hasClient={!!view.job.clientId} />}
 
         {view.lines.length === 0 ? (

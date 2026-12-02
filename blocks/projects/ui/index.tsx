@@ -394,16 +394,16 @@ async function JobPage({
       <div className="flex flex-col gap-4 sm:gap-6 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_26rem] [&_[data-slot=card]]:rounded-xl">
       <Stack>
         {job.status === "QUOTING" && (
-          <Alert>Quoting{job.quoteNumber ? ` for ${job.quoteNumber}` : ""}: it becomes a job when the quote is accepted. Upload plans and place icons for the take-off; it stays out of the Sites list until then.</Alert>
+          <Alert variant="notice" heading={job.quoteNumber ? `Quoting for ${job.quoteNumber}` : "Quoting"}>It becomes a job when the quote is accepted. Upload plans and place icons for the take-off; it stays out of the Sites list until then.</Alert>
         )}
-        {job.status === "NOT_WON" && <Alert>Not won{job.quoteNumber ? `: ${job.quoteNumber}` : ""} was declined or withdrawn. Its plans are kept in case the client comes back; revising the quote picks it up again.</Alert>}
+        {job.status === "NOT_WON" && <Alert variant="notice" heading="Not won">{job.quoteNumber ? `${job.quoteNumber} was` : "The quote was"} declined or withdrawn. Its plans are kept in case the client comes back; revising the quote picks it up again.</Alert>}
         {job.archivedAt ? (
           <Alert variant="notice" heading={`Archived on ${date(job.archivedAt)}`}>
             Plans and documents are drawn again when you open them, for a quick look, and removed again after a while. Restore it to keep them, or reopen it to carry on.
           </Alert>
         ) : (
           job.status === "COMPLETED" &&
-          job.completedAt && <Alert>Finished on {date(job.completedAt)}. It's listed under earlier jobs at {site.name}; reopen it to carry on.</Alert>
+          job.completedAt && <Alert variant="notice" heading={`Finished on ${date(job.completedAt)}`}>It&apos;s listed under earlier jobs at {site.name}; reopen it to carry on.</Alert>
         )}
 
         {/* Quick buttons: what you reach for when you pull up (docs/stage-2-projects.md "Job page layout"). */}

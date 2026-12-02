@@ -5,7 +5,7 @@
 // with its history. For a managed site, pick the buildings and levels.
 
 import { useEffect, useState } from "react";
-import { emptyAddress, formatAddress, isEmptyAddress } from "@grid/core";
+import { emptyAddress, formatAddress, isEmptyAddress, titleCase } from "@grid/core";
 import { AddressField, Alert, Button, Field, FormActions, Icon, PageHeader, Section, Stack, api, useAction, useApi } from "@grid/ui";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
 import { CoversPicker, type Cover } from "./CoversPicker";
@@ -129,7 +129,7 @@ export function NewJobForm({
 
           <Section title="The job">
             <div className="flex flex-col gap-4">
-              <Field label="Job name" placeholder="e.g. Switchboard upgrade" value={name} onChange={(event) => setName(event.target.value)} required />
+              <Field label="Job name" placeholder="e.g. Switchboard upgrade" value={name} onChange={(event) => setName(event.target.value)} onBlur={() => setName((current) => titleCase(current))} required />
               {clients.canPick && (
                 <ClientPicker
                   value={client}

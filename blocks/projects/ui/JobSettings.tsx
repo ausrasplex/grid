@@ -2,6 +2,7 @@
 
 // Job settings: details (with how the job came in), job number and Covers.
 
+import { titleCase } from "@grid/core";
 import { useState } from "react";
 import { Alert, Button, Field, FormActions, Section, SelectField, Stack, api, useAction } from "@grid/ui";
 import { ClientPicker } from "@grid/block-clients/components";
@@ -57,7 +58,7 @@ export function JobSettings({ job, site, clients, leadSources }: Props) {
         <Stack>
           <Section title="Details">
             <div className="flex flex-col gap-4">
-              <Field label="Job name" value={name} onChange={(event) => setName(event.target.value)} required />
+              <Field label="Job name" value={name} onChange={(event) => setName(event.target.value)} onBlur={() => setName((current) => titleCase(current))} required />
               {clients.canPick ? (
                 <ClientPicker value={client} onChange={setClient} canAdd={clients.canAdd} />
               ) : (

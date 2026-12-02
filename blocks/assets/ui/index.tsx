@@ -163,7 +163,7 @@ async function AssetPage({ ctx, assetId }: { ctx: RequestContext; assetId: strin
             {!loss.retired && can(ctx, "assets.lost.retire") && <RetireLost assetId={asset.id} />}
           </div>
         )}
-        {asset.status === "RETIRED" && !loss && <Alert>Retired: it&apos;s off the list, with its history kept. Its tag still opens this page. Put it back in service from the ⋯ menu.</Alert>}
+        {asset.status === "RETIRED" && !loss && <Alert variant="notice" heading="Retired">It&apos;s off the list, with its history kept. Its tag still opens this page. Put it back in service from the ⋯ menu.</Alert>}
 
         {/* Summary: what it is, and the links people reach for (Docket's summary line) */}
         <div className="flex flex-wrap items-center gap-3">
