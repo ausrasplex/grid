@@ -37,6 +37,12 @@ model InvoiceSettings {
   /// A few words at the bottom of every invoice ("Thanks for your business").
   footerNote      String?
   sendWith        InvoiceSendWith @default(GRID)
+  /// Email the client a receipt, PDF attached, when an invoice is paid in full.
+  receiptOnPaid   Boolean         @default(true)
+  /// "Receipt": the receipt PDF's title.
+  receiptTitle    String          @default("Receipt")
+  /// Said in the receipt email instead of the standard thank-you.
+  receiptMessage  String?
   updatedAt       DateTime        @updatedAt
 }
 
@@ -82,6 +88,10 @@ model Invoice {
   redoOfId         String?
   /// The made-automatically draft from a finished job.
   autoMade         Boolean         @default(false)
+  /// The receipt emailed once it was paid in full (the last one, if sent again).
+  /// Set means the automatic one has gone: paid again later never sends another.
+  receiptSentAt    DateTime?
+  receiptSentTo    String?
 
   /// The copy in an accounting system (the xero Block): "xero".
   externalProvider String?
@@ -161,7 +171,7 @@ model InvoicePayment {
 model InvoiceEvent {
   id       String   @id @default(uuid())
   invoiceId String
-  /// CREATED | APPROVED | SENT | WAITING | PAYMENT | PAID | VOIDED | EXTERNAL | REDO
+  /// CREATED | APPROVED | SENT | WAITING | PAYMENT | PAID | RECEIPT | VOIDED | EXTERNAL | REDO
   type     String
   byUserId String?
   note     String?

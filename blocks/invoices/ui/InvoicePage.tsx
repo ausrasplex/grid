@@ -5,7 +5,7 @@
 // how it's going in Xero.
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, FileText, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, FileText, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
 import {
   Alert,
   Button,
@@ -144,6 +144,11 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
   const [reason, setReason] = useState("");
   const voiding = useAction();
   const other = useAction();
+
+  // ---- the receipt (paid invoices) ----
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [receiptTo, setReceiptTo] = useState("");
+  const sendingReceipt = useAction();
 
   const external = invoice.external;
   const inXero = invoice.sendWith === "XERO" || invoice.sendWith === "GRID_COPY_XERO";
@@ -386,6 +391,47 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
           </Section>
         )}
 
+        {invoice.status === "PAID" && (
+          <Section
+            title={invoice.receipt.title}
+            actions={
+              <Button variant="outline" size="icon" aria-label={`Download the ${invoice.receipt.title.toLowerCase()}`} asChild>
+                <a href={`/api/invoices/${invoice.id}/receipt/pdf`} download>
+                  <Download />
+                </a>
+              </Button>
+            }
+          >
+            <div className="flex flex-col gap-3">
+              <p className="text-sm">
+                {invoice.receipt.sentAt ? (
+                  <>
+                    Emailed to <strong>{invoice.receipt.sentTo}</strong> on{" "}
+                    {new Date(invoice.receipt.sentAt).toLocaleString("en-AU", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}.
+                  </>
+                ) : invoice.receipt.automatic ? (
+                  "Not emailed yet. It goes by itself in a moment; if it can't, History says why."
+                ) : (
+                  "Not emailed. Receipts don't go by themselves (Settings › Invoicing)."
+                )}
+              </p>
+              {canSend && (
+                <div>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setReceiptTo(invoice.receipt.sentTo ?? invoice.sentTo ?? invoice.client?.email ?? "");
+                      setReceiptOpen(true);
+                    }}
+                  >
+                    <Send /> {invoice.receipt.sentAt ? "Send again…" : "Send receipt…"}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </Section>
+        )}
+
         {editable && (
           <>
             <Alert variant="error">{save.error}</Alert>
@@ -542,6 +588,38 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
             <Field label="How" value={payment.method} onChange={(event) => setPayment({ ...payment, method: event.target.value })} placeholder="Bank transfer, card, cash" />
             <Field label="Reference (optional)" value={payment.reference} onChange={(event) => setPayment({ ...payment, reference: event.target.value })} />
             <Alert variant="error">{pay.error}</Alert>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Send the receipt (again) */}
+      <Sheet open={receiptOpen} onOpenChange={setReceiptOpen}>
+        <SheetContent
+          title={invoice.receipt.sentAt ? `Send the ${invoice.receipt.title.toLowerCase()} again` : `Send the ${invoice.receipt.title.toLowerCase()}`}
+          description="Emailed with the PDF attached, saying it's paid in full."
+          footer={
+            <FormActions>
+              <Button variant="outline" onClick={() => setReceiptOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="lg"
+                disabled={sendingReceipt.busy}
+                onClick={() =>
+                  void sendingReceipt.run(async () => {
+                    setInvoice(await api<InvoiceJson>(`/invoices/${invoice.id}/receipt`, { method: "POST", body: receiptTo.trim() ? { to: receiptTo.trim() } : {} }));
+                    setReceiptOpen(false);
+                  })
+                }
+              >
+                {sendingReceipt.busy ? "Sending…" : "Send"}
+              </Button>
+            </FormActions>
+          }
+        >
+          <div className="flex flex-col gap-4 px-4 pb-4">
+            <Field label="To" type="email" value={receiptTo} onChange={(event) => setReceiptTo(event.target.value)} required />
+            <Alert variant="error">{sendingReceipt.error}</Alert>
           </div>
         </SheetContent>
       </Sheet>

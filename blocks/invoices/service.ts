@@ -81,6 +81,9 @@ export async function getSettings(ctx: RequestContext) {
     paymentDetails: settings.paymentDetails,
     footerNote: settings.footerNote,
     sendWith: settings.sendWith,
+    receiptOnPaid: settings.receiptOnPaid,
+    receiptTitle: settings.receiptTitle,
+    receiptMessage: settings.receiptMessage,
     /** The Xero choices only show while the Xero Block is on. */
     xeroAvailable: ctx.enabledBlocks.has("xero"),
     xeroDefaultPrefix: XERO_DEFAULT_PREFIX,
@@ -310,6 +313,8 @@ export async function getInvoice(ctx: RequestContext, id: string) {
     payments: invoice.payments.map((payment) => ({ id: payment.id, amountCents: cents(payment.amount), paidOn: isoDay(payment.paidOn), method: payment.method, reference: payment.reference, source: payment.source })),
     sentAt: invoice.sentAt,
     sentTo: invoice.sentTo,
+    /** The receipt emailed when it was paid (docs/invoices-block.md §3a), and whether one goes by itself. */
+    receipt: { sentAt: invoice.receiptSentAt, sentTo: invoice.receiptSentTo, title: settings.receiptTitle, automatic: settings.receiptOnPaid },
     voidedAt: invoice.voidedAt,
     voidReason: invoice.voidReason,
     hasPdf: !!invoice.pdfFileId,

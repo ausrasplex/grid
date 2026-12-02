@@ -1,4 +1,4 @@
-import { defineBlock } from "@grid/core";
+import { app, defineBlock } from "@grid/core";
 
 // Invoices (docs/invoices-block.md): tax invoices from finished jobs and
 // their accepted quotes, approved by the Owner, numbered, emailed with the
@@ -7,13 +7,13 @@ export default defineBlock({
   id: "invoices",
   name: "Invoices",
   version: "1.0.0",
-  description: "Tax invoices from your finished jobs and accepted quotes: a draft is ready when you finish the job, you check it and send it with your logo on the PDF, and track what's been paid. Works with Xero if you use it.",
+  description: "Tax invoices from your finished jobs and accepted quotes: a draft is ready when you finish the job, you check it and send it with your logo on the PDF, and track what's been paid. Clients get a receipt when it's paid. Works with Xero if you use it.",
   // Quotes: tax settings, tax codes, the money maths and what each job's quotes agreed.
   dependsOn: ["projects", "clients", "quotes", "templates", "sending"],
   permissions: [
     { key: "invoices.view", label: "See invoices" },
     { key: "invoices.create", label: "Make and change draft invoices" },
-    { key: "invoices.send", label: "Approve and send invoices", description: "Approve, email, add payments and void" },
+    { key: "invoices.send", label: "Approve and send invoices", description: "Approve, email, add payments, send receipts and void" },
     { key: "invoices.settings", label: "Change the invoicing settings", description: "Numbers, days to pay, how to pay and Send with" },
     // Owners and Admins only (no grants); Put back is Admins only. Drafts can be deleted by whoever makes them. docs/recently-deleted.md.
     { key: "invoices.delete", label: "Delete voided invoices", description: "Approved invoices are tax records: only once voided. Removed for good once Recently deleted runs out" },
@@ -38,9 +38,20 @@ export default defineBlock({
   // A job, client or quote with invoices isn't deleted (docs/recently-deleted.md).
   inUse: async () => (await import("./deleting")).inUse,
   recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
+  jobs: async () => ({
+    // A paid invoice's receipt, emailed to the client (Settings › Invoicing › Email a receipt when paid).
+    "invoices.receipt": {
+      handler: async (data) => (await import("./receipts")).autoReceipt(String(data.companyId), String(data.invoiceId)),
+      retryLimit: 2,
+    },
+  }),
   on: {
     // A finished job gets its draft (Settings › Invoicing › Make a draft when a job is finished).
     "projects.completed": async (payload, meta) => (await import("./service")).jobCompleted(payload as { projectId: string }, meta),
+    // Paid in full, in Grid or read back from Xero: the receipt goes in the background (PDF and email take a few seconds).
+    "invoices.paid": async (payload, meta) => {
+      if (meta.companyId) await app().jobs.send("invoices.receipt", { companyId: meta.companyId, invoiceId: (payload as { invoiceId: string }).invoiceId });
+    },
   },
   emits: ["invoices.created", "invoices.approved", "invoices.retry", "invoices.voided", "invoices.paid"],
 });

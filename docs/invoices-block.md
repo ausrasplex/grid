@@ -46,6 +46,20 @@ Rules that keep it from getting messy:
 - **Sent invoices don't change.** To fix one: **Void and redo** voids it (and its Xero copy) and opens a new draft with the same lines. An invoice with payments can't be voided, in Grid or Xero: it's locked.
 - **Due date**: issue date + *Settings › Invoicing › Days to pay* (14), changeable per invoice. Overdue shows on the list.
 
+### 3a. Receipts (decided and built Dec 2026)
+
+When an invoice is **paid in full**, the client is emailed a receipt with its PDF attached, by itself.
+
+- **Whatever made it paid**: the last payment added by hand (Send with Grid) or Xero telling Grid it's paid (webhook or the 30-minute check). Both emit `invoices.paid`; the Block's own listener queues `invoices.receipt` (background, so adding a payment doesn't wait on Chromium and the email).
+- **Once per invoice, automatically.** `Invoice.receiptSentAt` is claimed before sending, so Xero's webhook and its check arriving together never send two. Paid, a payment taken off, then paid again doesn't send a second. A failed send clears the claim, says why in History and the job tries again (2 more tries).
+- **Who to**: where the invoice was emailed (`sentTo`), else the client's email. None, or email not set up: nothing is sent and History says why.
+- **Grid sends it in every Send with mode**, from the business's email (Settings › Business email), with email tracking like the invoice: it shows on the invoice's Emails card. Xero doesn't send receipts by itself, so there's no doubling up.
+- **Part payments get no receipt** (later, if wanted).
+- **The PDF**: titled *Receipt* (changeable), stamped PAID, the same shell as the invoice; who paid, the job, each payment (date, how, reference, amount), the invoice's total and the GST it included, Paid and *Still owing $0.00*. Not kept as a file: drawn from the frozen snapshot and the payments when it's sent or downloaded.
+- **The email**: "Receipt for INV-0007: <job>", a thank-you (or the business's own message), the amount paid incl. GST and the day.
+- **On the invoice** (paid only): a Receipt card with where and when it was emailed, **Send receipt…** / **Send again…** (`invoices.send`, any address) and Download.
+- **Settings › Invoicing › Receipts**: *Email a receipt when it's paid* (on by default), the title, and an optional message.
+
 The PDF is titled *Tax invoice* (changeable), with the business's name, ABN and logo, the client (and their ABN when known), the issue and due dates, each line with its tax label, the tax total, and *How to pay* (the business's own bank details, written in Settings › Invoicing). It uses the built-in layout; a template in Settings › Document templates is later.
 
 ## 4. Xero: connecting
@@ -86,7 +100,7 @@ These are business settings in the app, not environment variables: nothing new i
 
 - `invoices.view`: see invoices (Owner; Foreman by default).
 - `invoices.create`: make and change drafts (Owner, Foreman).
-- `invoices.send`: approve, send, add payments, void (Owner).
+- `invoices.send`: approve, send, add payments, send receipts, void (Owner).
 - `invoices.settings`: Settings › Invoicing (Owner).
 - `xero.manage`: Settings › Xero (Owner).
 
@@ -98,6 +112,7 @@ These are business settings in the app, not environment variables: nothing new i
 
 ## 8. Later
 
+- A receipt for each part payment (only paid in full gets one now).
 - Overdue reminder emails for Send with Grid.
 - The client's private invoice link (`/i/<token>`), like a quote's.
 - Invoice templates in Settings › Document templates (`invoices.invoice` document type).

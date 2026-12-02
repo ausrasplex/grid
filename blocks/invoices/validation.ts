@@ -26,6 +26,9 @@ export const settingsSchema = z
     paymentDetails: optText(2000),
     footerNote: optText(500),
     sendWith: z.enum(SEND_WITH),
+    receiptOnPaid: z.boolean(),
+    receiptTitle: z.string().trim().min(1).max(40),
+    receiptMessage: optText(2000),
   })
   .strict();
 export type SettingsInput = z.infer<typeof settingsSchema>;
@@ -76,6 +79,9 @@ export const paymentSchema = z
   })
   .strict();
 export type PaymentInput = z.infer<typeof paymentSchema>;
+
+/** Send receipt: to someone else than where the invoice went, if given. */
+export const receiptSchema = z.object({ to: z.string().trim().email("That email address doesn't look right").optional() }).strict();
 
 export const voidSchema = z.object({ reason: optText(500), redo: z.boolean().default(false) }).strict();
 
