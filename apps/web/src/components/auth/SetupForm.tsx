@@ -84,7 +84,7 @@ function Choice({ selected, onSelect, tall, children }: { selected: boolean; onS
       className={cn(
         "relative flex min-h-touch items-center gap-2 rounded-lg border-2 bg-muted/40 px-3 py-2 text-left transition-colors",
         tall && "flex-col items-start gap-1 p-4",
-        selected ? "border-primary bg-accent text-accent-foreground" : "border-transparent hover:bg-muted",
+        selected ? "border-primary bg-accent text-accent-foreground" : "border-transparent hover:bg-hover",
       )}
     >
       {children}

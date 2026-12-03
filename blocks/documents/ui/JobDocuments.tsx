@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, FolderPlus, Library, MoreHorizontal, Upload } from "lucide-react";
-import { ActionButton, Alert, Badge, Button, EmptyState, Field, FormActions, List, PageHeader, SearchInput, Section, SelectField, Sheet, SheetContent, Stack, api, useAction } from "@grid/ui";
+import { ActionButton, Alert, Badge, Button, EmptyState, Field, FormActions, List, PageHeader, SearchInput, Section, SelectField, Sheet, SheetContent, Stack, api, useAction, cn, pickerLines } from "@grid/ui";
 import { UPLOAD_ACCEPT } from "../kinds";
 import { DuplicatesAlert, addedMessage } from "./DocumentsHome";
 import { SearchResults } from "./SearchResults";
@@ -349,13 +349,13 @@ function FromLibrarySheet({
           ) : shown.length === 0 ? (
             <p className="text-sm text-muted-foreground">{rows.length ? "Nothing matches." : "The library is empty."}</p>
           ) : (
-            <ul className="-mx-4 divide-y border-y">
+            <ul className={cn("-mx-3 border-y", pickerLines)}>
               {shown.map((row) => (
                 <li key={row.id}>
                   <button
                     type="button"
                     disabled={action.busy}
-                    className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-left hover:bg-muted"
+                    className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-left hover:bg-hover"
                     onClick={() =>
                       void action.run(async () => {
                         await api(`/documents/doc/${row.id}/links`, { body: { projectId, folderId: folderId === NONE ? null : folderId } });

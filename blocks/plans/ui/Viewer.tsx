@@ -13,24 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { LEVEL_NAMES, PLAN_LEVELS, PLAN_LEVEL_DISK, PLAN_LEVEL_SIZES, type PlanLevel } from "@grid/db/render-levels";
 import type OpenSeadragonType from "openseadragon";
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, Eye, EyeOff, FileDown, Info, Layers, Loader2, Maximize, Minus, Plus, RotateCw } from "lucide-react";
-import {
-  Alert,
-  Badge,
-  Button,
-  Field,
-  FormActions,
-  PlanOverlayProvider,
-  Scroller,
-  SelectField,
-  Sheet,
-  SheetContent,
-  api,
-  cn,
-  useAction,
-  type PlanOverlayValue,
-  type PlanPointer,
-  type PlanView,
-} from "@grid/ui";
+import { Alert, Badge, Button, Field, FormActions, PlanOverlayProvider, Scroller, SelectField, Sheet, SheetContent, api, cn, useAction, type PlanOverlayValue, type PlanPointer, type PlanView, pickerLines } from "@grid/ui";
 import { DISCIPLINES, disciplineName } from "../parse";
 import { LayersPanel, useSheetLayers, type LayerJson } from "./Layers";
 
@@ -478,10 +461,10 @@ export function Viewer({
 
       <Sheet open={panel === "set"} onOpenChange={(open) => !open && setPanel(null)}>
         <SheetContent title="Sheets" description={jobName}>
-          <ul className="divide-y rounded-lg border">
+          <ul className={cn("rounded-lg border", pickerLines)}>
             {sheet.set.map((entry) => (
               <li key={entry.id}>
-                <a href={`/plans/sheet/${entry.id}`} aria-current={entry.id === sheet.id ? "page" : undefined} className={cn("flex min-h-touch-lg flex-col justify-center px-3 py-2 hover:bg-muted", entry.id === sheet.id && "bg-muted")}>
+                <a href={`/plans/sheet/${entry.id}`} aria-current={entry.id === sheet.id ? "page" : undefined} className={cn("flex min-h-touch-lg flex-col justify-center px-3 py-2 hover:bg-hover", entry.id === sheet.id && "bg-muted")}>
                   <span className="font-semibold">{entry.number}</span>
                   <span className="truncate text-sm text-muted-foreground">{entry.title || disciplineName(entry.discipline)}</span>
                 </a>

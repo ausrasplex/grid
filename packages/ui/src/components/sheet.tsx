@@ -152,7 +152,7 @@ export function SheetContent({
           className={cn("flex items-center justify-between gap-2 px-4", layout === "bottom" ? "pt-2" : "pt-3", draggable?.className)}
         >
           <SheetPrimitive.Title className="text-lg font-semibold">{title}</SheetPrimitive.Title>
-          <SheetPrimitive.Close ref={closeRef} className="inline-flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-muted" aria-label="Close">
+          <SheetPrimitive.Close ref={closeRef} className="inline-flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-hover" aria-label="Close">
             <X className="size-5" />
           </SheetPrimitive.Close>
         </div>

@@ -21,7 +21,7 @@ export default defineBlock({
     EMPLOYEE: ["handover.view", "handover.edit"],
     VIEWER: ["handover.view"],
   },
-  menus: [{ id: "handover.settings", slot: "settings.company", label: "Handover", icon: "clipboard", href: "/handover/settings", permission: "handover.settings", order: 52 }],
+  menus: [{ id: "handover.settings", group: "Jobs", keywords: ["fixtures", "finishes", "schedule", "client link"], slot: "settings.company", label: "Handover", icon: "clipboard", href: "/handover/settings", permission: "handover.settings", order: 52 }],
   routes: async () => (await import("./routes")).routes,
   // The client's link (/h/<token>): its PDF and pictures.
   publicRoutes: async () => (await import("./public")).publicRoutes,

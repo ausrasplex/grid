@@ -115,7 +115,7 @@ export function Roles({ canManage }: { canManage: boolean }) {
                   return (
                     <li key={permission.key}>
                       {/* Whole row is the tap target */}
-                      <label htmlFor={id} className="flex min-h-touch-lg cursor-pointer items-start gap-3 px-4 py-3 active:bg-muted sm:px-5">
+                      <label htmlFor={id} className="flex min-h-touch-lg cursor-pointer items-start gap-3 px-4 py-3 active:bg-hover sm:px-5">
                         <Checkbox
                           id={id}
                           className="mt-0.5"

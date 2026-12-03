@@ -157,7 +157,7 @@ function IconButton({ label, disabled, onClick, children }: { label: string; dis
       title={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex size-touch items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 [&_svg]:size-4"
+      className="flex size-touch items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground disabled:opacity-30 [&_svg]:size-4"
     >
       {children}
     </button>

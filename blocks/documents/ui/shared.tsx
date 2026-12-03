@@ -136,7 +136,7 @@ export function documentMeta(row: DocumentRowJson, extra?: string | null) {
 export function DocumentLink({ row, meta, badge, after }: { row: DocumentRowJson; meta?: string | null; badge?: ReactNode; after?: ReactNode }) {
   return (
     <li className="flex items-center">
-      <a href={`/documents/doc/${row.id}`} className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted active:bg-muted sm:px-5">
+      <a href={`/documents/doc/${row.id}`} className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-hover active:bg-hover sm:px-5">
         <span className="paper flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-white text-neutral-500">
           {row.status === "PENDING" ? (
             <Loader2 aria-label="Getting it ready" className="size-5 animate-spin" />
@@ -174,7 +174,7 @@ export function Chips<T extends string>({ label, items, value, onChange }: { lab
           onClick={() => onChange(item.value)}
           className={cn(
             "min-h-touch shrink-0 rounded-full border px-4 text-sm font-semibold whitespace-nowrap",
-            value === item.value ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted",
+            value === item.value ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-hover",
           )}
         >
           {item.label} {item.count !== undefined && <span className="opacity-70">{item.count}</span>}

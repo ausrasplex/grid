@@ -32,7 +32,7 @@ export default defineBlock({
   menus: [
     { id: "assets.list", slot: "sidebar.main", label: "Assets", icon: "wrench", href: "/assets", permission: "assets.view", prominence: "main", order: 45 },
     { id: "assets.faults", slot: "sidebar.main", label: "Faults", icon: "wrench", href: "/assets/faults", permission: "assets.faults.manage", order: 46 },
-    { id: "assets.categories", slot: "settings.company", label: "Asset categories", icon: "wrench", href: "/assets/categories", permission: "assets.manage", order: 58 },
+    { id: "assets.categories", group: "Materials & assets", keywords: ["equipment", "tools", "test and tag", "reminders", "fields"], slot: "settings.company", label: "Asset categories", icon: "wrench", href: "/assets/categories", permission: "assets.manage", order: 58 },
   ],
   routes: async () => (await import("./routes")).routes,
   homeWidgets: [

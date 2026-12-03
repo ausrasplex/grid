@@ -5,7 +5,7 @@
 // shared charger. A link shows on both tools.
 import { useState } from "react";
 import { Link2, Plus, X } from "lucide-react";
-import { Alert, Button, SearchInput, Section, Sheet, SheetContent, api, useAction } from "@grid/ui";
+import { Alert, Button, SearchInput, Section, Sheet, SheetContent, api, useAction, cn, pickerLines } from "@grid/ui";
 import { AssetTile } from "./shared";
 
 export interface LinkedJson {
@@ -66,14 +66,14 @@ function PickSheet({ assetId, others, onClose }: { assetId: string; others: Link
       <SheetContent title="Link a tool" description="Pick the tool it's used with.">
         <div className="flex flex-col gap-3 px-2">
           <SearchInput label="Search your tools" placeholder="Name, number, make" value={query} onChange={(event) => setQuery(event.target.value)} />
-          <div className="flex flex-col">
+          <div className={cn("flex flex-col", pickerLines)}>
             {shown.map((tool) => (
               <button
                 key={tool.id}
                 type="button"
                 disabled={action.busy}
                 onClick={() => void action.run(async () => (await api(`/workerassets/${assetId}/works-with`, { body: { otherId: tool.id } }), window.location.reload()))}
-                className="flex min-h-touch items-center gap-3 border-t py-2 text-left first:border-t-0 hover:bg-muted/60"
+                className="flex min-h-touch items-center gap-3 px-3 py-2 text-left hover:bg-hover"
               >
                 <AssetTile icon={tool.categoryIcon} photoFileId={tool.photoFileId} className="size-10" />
                 <span className="flex min-w-0 flex-1 flex-col">

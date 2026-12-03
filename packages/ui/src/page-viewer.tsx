@@ -286,7 +286,7 @@ export function PageViewer({
                     // After the sheet closes, so the page can scroll.
                     setTimeout(() => goTo(index + 1), 50);
                   }}
-                  className={cn("flex w-full flex-col items-center gap-1 rounded-md p-1 text-xs font-semibold hover:bg-muted", current === index + 1 && "ring-2 ring-primary")}
+                  className={cn("flex w-full flex-col items-center gap-1 rounded-md p-1 text-xs font-semibold hover:bg-hover", current === index + 1 && "ring-2 ring-primary")}
                   aria-label={`Page ${index + 1}`}
                 >
                   <span className="paper block w-full overflow-hidden rounded bg-white" style={page.width && page.height ? { aspectRatio: `${page.width} / ${page.height}` } : undefined}>

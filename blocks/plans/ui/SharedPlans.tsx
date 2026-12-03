@@ -92,7 +92,7 @@ export function SharedPlans({ view }: { view: SharedPlansJson }) {
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {view.sheets.map((entry) => (
             <li key={entry.id}>
-              <button type="button" onClick={() => open(entry.id)} className="flex w-full min-h-touch-lg items-center gap-3 rounded-xl bg-card p-3 text-left shadow-sm hover:bg-muted">
+              <button type="button" onClick={() => open(entry.id)} className="flex w-full min-h-touch-lg items-center gap-3 rounded-xl bg-card p-3 text-left shadow-sm hover:bg-hover">
                 {entry.ready ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={`${base}/${entry.id}/tiles/${entry.versionId}/thumb.jpg`} alt="" className="size-16 shrink-0 rounded-md border bg-white object-contain" loading="lazy" />

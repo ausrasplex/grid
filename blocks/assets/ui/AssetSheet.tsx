@@ -54,7 +54,7 @@ export function Photos({ ids, onChange, onError, label = "Photos" }: { ids: stri
         <button
           type="button"
           onClick={() => picker.current?.click()}
-          className="flex size-24 flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-input bg-muted/40 text-sm text-muted-foreground hover:bg-muted"
+          className="flex size-24 flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-input bg-muted/40 text-sm text-muted-foreground hover:bg-hover"
         >
           <Camera className="size-5" />
           {busy ? "Uploading…" : "Add photo"}

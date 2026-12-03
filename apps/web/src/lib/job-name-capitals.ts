@@ -1,19 +1,57 @@
-// Job names are kept in title case (decided Dec 2026, UI Tweaks): "switchboard
-// upgrade" is saved as "Switchboard Upgrade". New and renamed jobs get it in
-// the projects service; this brings jobs named before then up to date when the
-// server starts. Runs every start but only touches names that change, so after
-// the first start it does nothing. (docs/visual-style.md "Job names")
+// Names are kept with capitals (decided Nov–Dec 2026, UI Tweaks):
+//   title case ("switchboard upgrade" → "Switchboard Upgrade"): job names,
+//     quote titles, and site, building and level names;
+//   capital first letters ("sam smith" → "Sam Smith"): people's names,
+//     client and client business names, and the business's own name.
+// New and changed names get it as they're saved; this brings names saved
+// before then up to date when the server starts. Runs every start but only
+// touches names that change, so after the first start it does nothing.
+// (docs/visual-style.md "Job names", docs/quotations-block.md §1)
 import "server-only";
-import { titleCase } from "@grid/core";
+import { capitalWords, capitalWordsOrNull, titleCase } from "@grid/core";
 import { db } from "@grid/db";
 
-export async function capitaliseJobNames(): Promise<number> {
+/** Saves each row's name when the capitals change it. Says how many changed. */
+async function tidy<Row extends { id: string }>(rows: Row[], fix: (row: Row) => Partial<Row> | null, save: (id: string, change: Partial<Row>) => Promise<unknown>): Promise<number> {
   let changed = 0;
-  for (const job of await db.project.findMany({ select: { id: true, name: true } })) {
-    const name = titleCase(job.name);
-    if (name === job.name) continue;
-    await db.project.update({ where: { id: job.id }, data: { name } });
+  for (const row of rows) {
+    const change = fix(row);
+    if (!change) continue;
+    await save(row.id, change);
     changed++;
   }
   return changed;
+}
+
+/** One name field: the change, or null when it's already right. */
+const named = <Row extends { name: string }>(row: Row, capitals: (text: string) => string) => {
+  const name = capitals(row.name);
+  return name === row.name ? null : ({ name } as Partial<Row>);
+};
+
+export async function capitaliseJobNames(): Promise<number> {
+  const counts = await Promise.all([
+    tidy(await db.project.findMany({ select: { id: true, name: true } }), (row) => named(row, titleCase), (id, data) => db.project.update({ where: { id }, data })),
+    tidy(
+      await db.quote.findMany({ select: { id: true, title: true } }),
+      (row) => (titleCase(row.title) === row.title ? null : { title: titleCase(row.title) }),
+      (id, data) => db.quote.update({ where: { id }, data }),
+    ),
+    tidy(await db.site.findMany({ select: { id: true, name: true } }), (row) => named(row, titleCase), (id, data) => db.site.update({ where: { id }, data })),
+    tidy(await db.building.findMany({ select: { id: true, name: true } }), (row) => named(row, titleCase), (id, data) => db.building.update({ where: { id }, data })),
+    tidy(await db.level.findMany({ select: { id: true, name: true } }), (row) => named(row, titleCase), (id, data) => db.level.update({ where: { id }, data })),
+    tidy(await db.user.findMany({ select: { id: true, name: true } }), (row) => named(row, capitalWords), (id, data) => db.user.update({ where: { id }, data })),
+    tidy(await db.company.findMany({ select: { id: true, name: true } }), (row) => named(row, capitalWords), (id, data) => db.company.update({ where: { id }, data })),
+    tidy(
+      await db.client.findMany({ select: { id: true, name: true, contactName: true } }),
+      (row) => {
+        const name = capitalWords(row.name);
+        const contactName = capitalWordsOrNull(row.contactName);
+        return name === row.name && contactName === row.contactName ? null : { name, contactName };
+      },
+      (id, data) => db.client.update({ where: { id }, data }),
+    ),
+    tidy(await db.clientBusiness.findMany({ select: { id: true, name: true } }), (row) => named(row, capitalWords), (id, data) => db.clientBusiness.update({ where: { id }, data })),
+  ]);
+  return counts.reduce((total, count) => total + count, 0);
 }

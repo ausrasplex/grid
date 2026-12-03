@@ -89,7 +89,7 @@ export function SelectRow({
 }) {
   return (
     <li>
-      <label className={cn("flex min-h-touch-lg cursor-pointer items-center gap-3 px-4 py-2 hover:bg-muted sm:px-5", checked && "bg-accent/40")}>
+      <label className={cn("flex min-h-touch-lg cursor-pointer items-center gap-3 px-4 py-2 hover:bg-hover sm:px-5", checked && "bg-accent/40")}>
         <input type="checkbox" className="size-5 shrink-0 accent-[var(--color-primary)]" checked={checked} onChange={(event) => onChange(event.target.checked)} />
         <span className="size-14 shrink-0 overflow-hidden rounded-md bg-muted">{media}</span>
         <span className="min-w-0 flex-1">

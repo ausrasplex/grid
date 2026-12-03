@@ -6,7 +6,7 @@
 // by hand are listed but never touched.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Alert, Button, Checkbox, FormActions, Sheet, SheetContent, api, groupLabel, useAction } from "@grid/ui";
+import { Alert, Button, Checkbox, FormActions, Sheet, SheetContent, api, groupLabel, useAction, cn, pickerLines } from "@grid/ui";
 import { MaterialPicture } from "@grid/block-materials/components";
 import { finishLine } from "./shared";
 
@@ -44,10 +44,10 @@ function Row({ material, room, children, choice, ticked, onTick }: { material: M
       </span>
     </>
   );
-  if (!choice) return <li className="flex items-center gap-3 px-4 py-3">{body}</li>;
+  if (!choice) return <li className="flex items-center gap-3 px-3 py-3">{body}</li>;
   return (
     <li>
-      <label className="flex min-h-touch cursor-pointer items-center gap-3 px-4 py-3 hover:bg-muted">
+      <label className="flex min-h-touch cursor-pointer items-center gap-3 px-3 py-3 hover:bg-hover">
         <Checkbox checked={ticked} onCheckedChange={onTick} aria-label={material.name} />
         {body}
       </label>
@@ -60,7 +60,7 @@ function Group({ title, note, children }: { title: string; note?: string; childr
     <section className="flex flex-col gap-1">
       <h3 className={groupLabel}>{title}</h3>
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
-      <ul className="divide-y overflow-hidden rounded-xl border">{children}</ul>
+      <ul className={cn("overflow-hidden rounded-xl border", pickerLines)}>{children}</ul>
     </section>
   );
 }

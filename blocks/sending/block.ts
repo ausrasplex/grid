@@ -19,7 +19,7 @@ export default defineBlock({
       description: "The email server quotes, invoices and alerts are sent from. Owners by default",
     },
   ],
-  menus: [{ id: "sending.email", slot: "settings.company", label: "Business email", icon: "mail", href: "/sending", permission: "sending.email.manage", order: 15 }],
+  menus: [{ id: "sending.email", group: "Company", keywords: ["SMTP", "email server", "domain", "tracking", "from address"], slot: "settings.company", label: "Business email", icon: "mail", href: "/sending", permission: "sending.email.manage", order: 15 }],
   routes: async () => (await import("./routes")).routes,
   // The invisible picture and the links in tracked client emails (docs/business-email.md "Email tracking").
   publicRoutes: async () => (await import("./public")).publicRoutes,

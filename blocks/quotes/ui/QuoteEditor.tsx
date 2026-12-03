@@ -7,27 +7,7 @@
 import { addressOf, isEmptyAddress, type Address } from "@grid/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Copy, FileText, FolderInput, ListPlus, Package, Plus, Send, Star, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
-import { AddressField, Alert,
-  Badge,
-  Button,
-  Checkbox,
-  Field,
-  FormActions,
-  Label,
-  PageHeader,
-  SearchInput,
-  Section,
-  Segmented,
-  SelectField,
-  Sheet,
-  SheetContent,
-  Stack,
-  Switch,
-  api,
-  cn,
-  useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue,
-  rowLines,
-} from "@grid/ui";
+import { AddressField, Alert, Badge, Button, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, rowLines, pickerLines } from "@grid/ui";
 import { calculate, formatMoney, groupBySection, markedUpUnitCents, markupFor, withKits } from "../money";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
 import { StatusBadge } from "./StatusBadge";
@@ -490,7 +470,7 @@ export function QuoteEditor({
         type="button"
         disabled={!draft}
         onClick={() => setEditing(line)}
-        className="flex w-full items-start gap-3 bg-card px-4 py-3 text-left enabled:hover:bg-muted enabled:active:bg-muted sm:px-5"
+        className="flex w-full items-start gap-3 bg-card px-4 py-3 text-left enabled:hover:bg-hover enabled:active:bg-hover sm:px-5"
       >
         <span className="min-w-0 flex-1">
           <span className="block font-medium whitespace-pre-line">{line.description || <em className="text-muted-foreground">No description</em>}</span>
@@ -1307,7 +1287,7 @@ function SectionSheet({ line, sections, onPick, onClose }: { line: LineJson; sec
                 <button
                   type="button"
                   onClick={() => onPick(choice.value)}
-                  className={cn("flex min-h-touch w-full items-center justify-between gap-3 rounded-md bg-muted/50 px-4 text-left hover:bg-muted", choice.value === current && "font-semibold ring-2 ring-primary")}
+                  className={cn("flex min-h-touch w-full items-center justify-between gap-3 rounded-md bg-muted/50 px-4 text-left hover:bg-hover", choice.value === current && "font-semibold ring-2 ring-primary")}
                 >
                   {choice.label}
                   {choice.value === current && <span className="text-sm text-muted-foreground">Now</span>}
@@ -1373,7 +1353,7 @@ function AddLineSheet({
               <button
                 type="button"
                 onClick={choice.onClick}
-                className="flex min-h-touch w-full items-center gap-3 rounded-md bg-muted/50 px-4 py-3 text-left hover:bg-muted active:bg-muted"
+                className="flex min-h-touch w-full items-center gap-3 rounded-md bg-muted/50 px-4 py-3 text-left hover:bg-hover active:bg-hover"
               >
                 {choice.icon}
                 <span className="min-w-0">
@@ -1445,13 +1425,13 @@ function PriceBookPicker({
               { value: "MATERIAL", label: "Materials" },
             ]}
           />
-          <ul className="divide-y rounded-lg border">
+          <ul className={cn("rounded-lg border", pickerLines)}>
             {items?.map((item) => (
               <li key={item.id}>
                 <button
                   type="button"
                   onClick={() => (onPick(item), setAdded((currentAdded) => [...currentAdded, item.id]))}
-                  className="flex min-h-touch-lg w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted active:bg-muted"
+                  className="flex min-h-touch-lg w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover active:bg-hover"
                 >
                   {item.favourite && <Star aria-label="Favourite" className="size-4 shrink-0 fill-current text-warning" />}
                   <span className="min-w-0 flex-1">
@@ -1857,7 +1837,8 @@ function SentDetails({ quote }: { quote: QuoteJson }) {
         </Section>
       )}
       <Section flush title="History">
-        <ul className={rowLines}>
+        {/* Room under the last entry (Dec 2026). */}
+        <ul className={cn(rowLines, "pb-3")}>
           {quote.events.map((event, index) => (
             <li key={index} className="px-4 py-2 text-sm sm:px-5">
               <span className="font-medium">{EVENT_LABEL[event.type] ?? event.type}</span>

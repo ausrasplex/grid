@@ -115,7 +115,7 @@ export function Checklist({
               done.map(row)
             ) : (
               <li>
-                <button type="button" onClick={() => setShowDone(true)} className="flex min-h-touch w-full items-center px-4 text-sm font-semibold text-muted-foreground hover:bg-muted sm:px-5">
+                <button type="button" onClick={() => setShowDone(true)} className="flex min-h-touch w-full items-center px-4 text-sm font-semibold text-muted-foreground hover:bg-hover sm:px-5">
                   Done ({done.length})
                 </button>
               </li>
@@ -171,7 +171,7 @@ function TickRow({ item, onTick, disabled }: { item: ChecklistItemJson; onTick: 
         aria-checked={done}
         disabled={disabled}
         onClick={onTick}
-        className="flex min-h-touch w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent sm:px-5"
+        className="flex min-h-touch w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-hover disabled:cursor-default disabled:hover:bg-transparent sm:px-5"
       >
         <span
           aria-hidden

@@ -25,7 +25,7 @@ export function InvoiceRow({ row, currency, locale }: { row: InvoiceRowJson; cur
   const owing = row.totalCents - row.paidCents;
   return (
     <li>
-      <a href={`/invoices/${row.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 transition-colors hover:bg-muted active:bg-muted sm:px-5">
+      <a href={`/invoices/${row.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 transition-colors hover:bg-hover active:bg-hover sm:px-5">
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="truncate font-semibold">{row.number ? `${row.number} · ${row.title}` : row.title}</span>

@@ -203,7 +203,7 @@ export function PhotoPins({ projectId, jobName, initial, canAdd }: { projectId: 
           <div data-plan-card="" className="pointer-events-auto absolute right-[4.5rem] bottom-2 left-2 mx-auto flex max-w-md flex-col gap-2 rounded-xl bg-card p-3 text-card-foreground shadow-lg">
             <div className="flex items-center justify-between gap-2">
               <p className="font-semibold">Pin a photo here</p>
-              <button type="button" onClick={() => setTool(null)} className="-m-1 flex size-11 items-center justify-center rounded-md hover:bg-muted" aria-label="Cancel">
+              <button type="button" onClick={() => setTool(null)} className="-m-1 flex size-11 items-center justify-center rounded-md hover:bg-hover" aria-label="Cancel">
                 <X className="size-5" />
               </button>
             </div>

@@ -108,7 +108,7 @@ function OurCard({ format, canSeeTeam, onBack }: { format: Format; canSeeTeam: b
         <ul className="flex flex-col">
           {members.map((member) => (
             <li key={member.membershipId}>
-              <label className="flex min-h-touch items-center gap-3 rounded-md px-1 hover:bg-muted">
+              <label className="flex min-h-touch items-center gap-3 rounded-md px-1 hover:bg-hover">
                 <Checkbox checked={picked.has(member.membershipId)} onCheckedChange={(state) => toggle(member.membershipId, state === true)} />
                 <Avatar name={member.user.name} src={member.user.avatarUrl} className="size-9 text-xs" />
                 <span className="min-w-0 flex-1">

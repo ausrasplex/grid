@@ -93,12 +93,13 @@ async function OnSiteNow({ ctx, look, title, widgetKeysOnHome }: HomeWidgetProps
       </WidgetCard>
     );
   }
-  const padding = look === "soft" ? "px-5" : "px-4 sm:px-6";
+  // 6px in from the card's edges with rounded corners, so its hover is a block inside the card (Dec 2026).
+  const padding = look === "soft" ? "mx-1.5 mb-1.5 px-3.5" : "mx-1.5 mb-1.5 px-2.5 sm:px-4.5";
   // Nothing on: no "On site now" title; the day's greeting is the heading ("Smoko?") with its message under it.
   return (
     <WidgetCard look={look} title={now.greeting.title} subtitle={now.greeting.message}>
       {now.next ? (
-        <a href={now.next.href} className={cn("flex min-h-touch-lg items-center gap-3 border-t py-3 hover:bg-muted", padding)}>
+        <a href={now.next.href} className={cn("flex min-h-touch-lg items-center gap-3 rounded-lg py-3 hover:bg-hover", padding)}>
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-sm font-bold text-primary">
             <Icon name="calendar" className="size-5" />
           </span>
@@ -118,7 +119,7 @@ async function OnSiteNow({ ctx, look, title, widgetKeysOnHome }: HomeWidgetProps
 }
 
 async function ActiveJobs({ ctx, look, title, size }: HomeWidgetProps) {
-  const [jobs, counts] = await Promise.all([myActiveJobs(ctx, size === "wide" ? 8 : 6), activeJobCounts(ctx)]);
+  const [jobs, counts] = await Promise.all([myActiveJobs(ctx, size === "normal" ? 6 : 8), activeJobCounts(ctx)]);
   return (
     <WidgetCard
       look={look}

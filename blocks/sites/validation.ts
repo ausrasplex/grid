@@ -1,7 +1,10 @@
 import { z } from "zod";
-import { formatAddress, toAddress } from "@grid/core";
+import { formatAddress, titleCase, toAddress } from "@grid/core";
 
-const name = z.string().trim().min(1).max(120);
+/** Site and building names in title case (decided Dec 2026): "riverside precinct" → "Riverside Precinct". */
+const name = z.string().trim().min(1).max(120).transform(titleCase);
+/** Level names the same: "level 1" → "Level 1". */
+const levelName = z.string().trim().min(1).max(60).transform(titleCase);
 /** An address in parts ({ street, suburb, state, postcode… }), or one line that's split up. */
 const address = z
   .union([z.string(), z.record(z.string(), z.unknown())])
@@ -29,7 +32,7 @@ export const renameSchema = z.object({ name }).strict();
 export const addLevelsSchema = z
   .object({
     /** Top first, e.g. ["Roof", "Level 7", … "Ground"]. */
-    names: z.array(z.string().trim().min(1).max(60)).min(1).max(150),
+    names: z.array(levelName).min(1).max(150),
     position: z.enum(["above", "below"]).default("above"),
     /** What the new level is used for (one level at a time). */
     use: z.string().trim().max(40).nullable().optional(),
@@ -38,7 +41,7 @@ export const addLevelsSchema = z
 
 export const updateLevelSchema = z
   .object({
-    name: z.string().trim().min(1).max(60),
+    name: levelName,
     shortName: z.string().trim().max(8).optional(),
     /** "Plant room", "Retail"…; empty clears it. */
     use: z.string().trim().max(40).nullable().optional(),
@@ -51,7 +54,7 @@ export const moveLevelSchema = z.object({ direction: z.enum(["up", "down"]) }).s
 export const levelsUseSchema = z
   .object({
     levelIds: z.array(z.string().uuid()).max(500).optional(),
-    names: z.array(z.string().trim().min(1).max(60)).max(500).optional(),
+    names: z.array(levelName).max(500).optional(),
     /** "Car park"; empty or null clears it. */
     use: z.string().trim().max(40).nullable(),
   })

@@ -70,7 +70,7 @@ export function CoversPicker({ buildings, value, onChange }: { buildings: Buildi
                         }
                         className={cn(
                           "h-10 min-w-12 rounded-md border-2 px-3 text-sm font-bold",
-                          on ? "border-primary bg-accent text-accent-foreground" : "border-transparent bg-muted hover:bg-muted/70",
+                          on ? "border-primary bg-accent text-accent-foreground" : "border-transparent bg-muted hover:bg-hover",
                         )}
                       >
                         {level.shortName}
@@ -100,7 +100,7 @@ function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; c
       onClick={onClick}
       className={cn(
         "flex min-h-touch w-full items-center gap-3 rounded-lg border-2 px-3 py-2 text-left",
-        on ? "border-primary bg-accent text-accent-foreground" : "border-transparent bg-muted hover:bg-muted/70",
+        on ? "border-primary bg-accent text-accent-foreground" : "border-transparent bg-muted hover:bg-hover",
       )}
     >
       <span className={cn("flex size-6 shrink-0 items-center justify-center rounded border-2", on ? "border-primary bg-primary text-primary-foreground" : "border-input")}>

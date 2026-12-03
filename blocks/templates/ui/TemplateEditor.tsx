@@ -727,7 +727,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
         <SheetContent side="right" title="History" description="Every save is kept. Documents already sent keep the version they were made with.">
           <ul className="flex flex-col gap-1 px-2">
             {template.versions.map((version) => (
-              <li key={version.id} className="flex flex-wrap items-center gap-2 rounded-lg p-2 hover:bg-muted">
+              <li key={version.id} className="flex flex-wrap items-center gap-2 rounded-lg p-2 hover:bg-hover">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">
                     Version {version.number}

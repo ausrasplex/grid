@@ -123,7 +123,7 @@ function PaletteItem({ element, onAdd }: { element: ElementMeta; onAdd: () => vo
       {...attributes}
       onClick={onAdd}
       title={`${element.description}. Tap to add, or drag into the outline.`}
-      className={cn("flex min-h-touch touch-none items-center gap-2 rounded-lg border bg-card px-2 py-1 text-left text-sm hover:bg-muted", isDragging && "opacity-50")}
+      className={cn("flex min-h-touch touch-none items-center gap-2 rounded-lg border bg-card px-2 py-1 text-left text-sm hover:bg-hover", isDragging && "opacity-50")}
     >
       <ElementIcon name={element.icon} className="text-muted-foreground" />
       <span className="min-w-0 flex-1 leading-tight font-medium">{element.label}</span>
@@ -152,7 +152,7 @@ function SortableRow({
   const summary = summaryOf(node);
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn(isDragging && "opacity-40")}>
-      <div className={cn("flex items-center rounded-lg", selected ? "bg-primary/15 ring-1 ring-primary" : "hover:bg-muted")}>
+      <div className={cn("flex items-center rounded-lg", selected ? "bg-primary/15 ring-1 ring-primary" : "hover:bg-hover")}>
         <span {...listeners} {...attributes} aria-label={`Move ${meta?.label ?? node.type}`} className="flex h-touch w-8 shrink-0 cursor-grab touch-none items-center justify-center text-muted-foreground">
           <GripVertical className="size-4" />
         </span>

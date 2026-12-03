@@ -59,7 +59,7 @@ export function KitHeader({
 }) {
   const first = lines[0]!;
   return (
-    <button type="button" disabled={disabled} onClick={onOpen} className="flex w-full items-start gap-3 bg-muted/40 px-4 py-3 text-left enabled:hover:bg-muted enabled:active:bg-muted sm:px-5">
+    <button type="button" disabled={disabled} onClick={onOpen} className="flex w-full items-start gap-3 bg-muted/40 px-4 py-3 text-left enabled:hover:bg-hover enabled:active:bg-hover sm:px-5">
       <Package className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">

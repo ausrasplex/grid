@@ -19,7 +19,7 @@ export default defineBlock({
   grants: {
     FOREMAN: ["clients.view", "clients.add", "clients.edit"],
   },
-  menus: [{ id: "clients.list", slot: "settings.company", label: "Clients", icon: "users", href: "/clients", permission: "clients.view", order: 45 }],
+  menus: [{ id: "clients.list", group: "Clients & quotes", keywords: ["customers", "contacts", "lead sources", "import", "export"], slot: "settings.company", label: "Clients", icon: "users", href: "/clients", permission: "clients.view", order: 45 }],
   routes: async () => (await import("./routes")).routes,
   // Deleted clients once Recently deleted runs out, and deleting a whole business.
   cleanup: async () => {

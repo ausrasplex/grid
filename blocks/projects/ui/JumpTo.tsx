@@ -89,7 +89,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 function Row({ result, highlight }: { result: SearchResult; highlight?: boolean }) {
   return (
     <li>
-      <a href={result.href} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted active:bg-muted sm:px-5">
+      <a href={result.href} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-hover active:bg-hover sm:px-5">
         <RowIcon>
           <Icon name={result.type === "job" ? "job" : "map"} />
         </RowIcon>

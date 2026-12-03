@@ -114,7 +114,7 @@ function TimeOff({ initial, today }: { initial: LeaveJson[]; today: string }) {
         <ul className={rowLines}>
           {entries.map((entry) => (
             <li key={entry.id}>
-              <button type="button" onClick={() => setEditing(entry)} className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted sm:px-6">
+              <button type="button" onClick={() => setEditing(entry)} className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-3 text-left hover:bg-hover sm:px-6">
                 <Plane className="size-5 shrink-0 text-muted-foreground" aria-hidden />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-semibold">{partText(entry)}</span>

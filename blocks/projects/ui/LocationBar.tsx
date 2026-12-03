@@ -157,7 +157,7 @@ function CrumbButton({ label, current, muted, icon, onClick, ariaLabel }: { labe
       aria-label={ariaLabel}
       aria-current={current ? "location" : undefined}
       className={cn(
-        "flex h-10 shrink-0 items-center gap-1 rounded-md px-2 font-semibold whitespace-nowrap transition-colors hover:bg-muted",
+        "flex h-10 shrink-0 items-center gap-1 rounded-md px-2 font-semibold whitespace-nowrap transition-colors hover:bg-hover",
         current ? "text-foreground" : "text-muted-foreground",
         muted && "italic",
       )}
@@ -250,7 +250,7 @@ function ItemList({ items }: { items: PickItem[] }) {
           <a
             href={item.href}
             aria-current={item.selected ? "true" : undefined}
-            className={cn("flex min-h-touch items-center gap-3 rounded-lg px-3 py-2 hover:bg-muted", item.selected && "bg-accent text-accent-foreground")}
+            className={cn("flex min-h-touch items-center gap-3 rounded-lg px-3 py-2 hover:bg-hover", item.selected && "bg-accent text-accent-foreground")}
           >
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2 font-semibold">
@@ -325,7 +325,7 @@ function SitePicker({ site, iconOnly }: { site: Props["site"]; iconOnly: boolean
             selected: option.id === site.id,
           }))}
         />
-        <a href="/sites" className="flex min-h-touch items-center gap-2 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-muted">
+        <a href="/sites" className="flex min-h-touch items-center gap-2 rounded-lg px-3 text-sm font-semibold text-primary hover:bg-hover">
           All sites, including archived <Badge className="ml-auto">Sites</Badge>
         </a>
       </div>

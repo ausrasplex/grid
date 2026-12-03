@@ -19,7 +19,7 @@ export async function JobRows({ ctx, title, jobs: plainJobs, empty, showSite }: 
         <List>
           {jobs.map((job) => (
             <li key={job.id}>
-              <a href={`/jobs/${job.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted active:bg-muted sm:px-5">
+              <a href={`/jobs/${job.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-hover active:bg-hover sm:px-5">
                 <RowIcon>
                   <Icon name={job.status === "COMPLETED" ? "done" : "job"} />
                 </RowIcon>

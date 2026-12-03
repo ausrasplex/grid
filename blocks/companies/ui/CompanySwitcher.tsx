@@ -25,7 +25,7 @@ interface MyCompany {
   membershipId: string;
   status: "ACTIVE" | "INVITED";
   role: string;
-  company: { id: string; name: string; tradeProfile: string };
+  company: { id: string; name: string; tradeProfile: string; pictureUrl: string | null };
 }
 
 /** A business you own that was deleted and can still be restored. */
@@ -133,7 +133,7 @@ export function CompanySwitcher({ activeCompanyId }: { activeCompanyId: string |
               return (
                 <TapRow
                   key={membership.membershipId}
-                  leading={<Avatar name={membership.company.name} className="rounded-xl" />}
+                  leading={<Avatar name={membership.company.name} src={membership.company.pictureUrl} className="rounded-xl" />}
                   title={membership.company.name}
                   meta={`${tradeLabel(membership.company.tradeProfile)} · ${membership.role}`}
                   badges={current ? <Badge variant="success">Current</Badge> : undefined}

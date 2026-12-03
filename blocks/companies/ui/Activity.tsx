@@ -115,7 +115,7 @@ export function Activity({ people }: { people: { id: string; name: string }[] })
                       type="button"
                       aria-expanded={open === row.id}
                       onClick={() => setOpen(open === row.id ? null : row.id)}
-                      className="flex min-h-touch-lg w-full flex-col gap-0.5 px-4 py-3 text-left hover:bg-muted sm:px-5"
+                      className="flex min-h-touch-lg w-full flex-col gap-0.5 px-4 py-3 text-left hover:bg-hover sm:px-5"
                     >
                       <span className="flex flex-wrap items-baseline gap-x-2">
                         <span className="font-semibold">{row.summary}</span>

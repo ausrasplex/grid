@@ -71,6 +71,17 @@
   --card-radius: var(--corner-xl); /* the Card component */
 }
 
+/* Hover (hover:bg-hover): the text colour laid thinly over whatever is
+ * underneath, so it darkens light themes and lightens dark ones, and always
+ * stands apart from both the card and the page (Dec 2026: bg-muted was
+ * almost the page colour in the Soft themes, so hovered rows looked like a
+ * line through the card). Set again on paper, which has its own text colour.
+ * Every theme, including ones people make, gets it from --foreground. */
+:root,
+.paper {
+  --hover: color-mix(in srgb, var(--foreground) 11%, transparent);
+}
+
 /* ---------- Optional light theme (concept A palette) ----------
  * Also applied to "paper" areas that stay light in every theme:
  * plan drawings, PDF pages, the template designer's page, signing
@@ -293,6 +304,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-hover: var(--hover);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -357,6 +369,18 @@
   :focus-visible {
     outline: 2px solid var(--color-ring);
     outline-offset: 2px;
+  }
+  /* Anything you can click shows the pointing hand (Tailwind v4 dropped it
+     from buttons). A cursor-… class still wins, e.g. cursor-grab. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="menuitem"]:not([data-disabled]),
+  [role="option"]:not([data-disabled]),
+  [role="tab"],
+  summary,
+  label:has(input[type="checkbox"], input[type="radio"]),
+  select {
+    cursor: pointer;
   }
 
   /* Soft look: links and buttons ease their hover colour over 0.15s, as Docket does. */

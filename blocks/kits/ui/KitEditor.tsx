@@ -8,27 +8,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, FileText, Hammer, Package, Plus, Receipt, Trash2 } from "lucide-react";
-import {
-  Alert,
-  Badge,
-  Button,
-  Checkbox,
-  Field,
-  FormActions,
-  Label,
-  List,
-  PageHeader,
-  SearchInput,
-  Section,
-  Segmented,
-  SelectField,
-  Sheet,
-  SheetContent,
-  Stack,
-  TapRow,
-  api,
-  useAction,
-} from "@grid/ui";
+import { Alert, Badge, Button, Checkbox, Field, FormActions, Label, List, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, TapRow, api, useAction, cn, pickerLines } from "@grid/ui";
 import { formatMoney } from "@grid/block-quotes/money";
 import { marginLow, priceKit, type ItemPrice, type KitLineKind } from "../pricing";
 
@@ -516,12 +496,12 @@ function LineSheet({
               ) : (
                 <>
                   <SearchInput label="Search materials" placeholder="Search your price list" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
-                  <ul className="flex max-h-64 flex-col divide-y overflow-y-auto rounded-md border">
+                  <ul className={cn("flex max-h-64 flex-col overflow-y-auto rounded-md border", pickerLines)}>
                     {matches.map((item) => (
                       <li key={item.id}>
                         <button
                           type="button"
-                          className="flex min-h-touch w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-muted"
+                          className="flex min-h-touch w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-hover"
                           onClick={() => setDraft({ ...draft, priceItemId: item.id, unit: item.unit })}
                         >
                           <span className="min-w-0 truncate">{item.name}</span>
@@ -653,12 +633,12 @@ function FromQuoteSheet({ onClose, onPick }: { onClose: () => void; onPick: (lin
           {!quote ? (
             <>
               <SearchInput label="Search quotes" placeholder="Number or what it's for" value={query} onChange={(event) => setQuery(event.target.value)} />
-              <ul className="flex max-h-80 flex-col divide-y overflow-y-auto rounded-md border">
+              <ul className={cn("flex max-h-80 flex-col overflow-y-auto rounded-md border", pickerLines)}>
                 {shown.map((row) => (
                   <li key={row.id}>
                     <button
                       type="button"
-                      className="flex min-h-touch w-full flex-col px-3 py-2 text-left hover:bg-muted"
+                      className="flex min-h-touch w-full flex-col px-3 py-2 text-left hover:bg-hover"
                       onClick={() =>
                         void action.run(async () => {
                           const loaded = await api<QuoteLinesJson>(`/quotes/${row.id}`);

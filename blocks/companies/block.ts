@@ -43,6 +43,8 @@ export default defineBlock({
     { id: "companies.switcher", slot: "header.actions", label: "Switch company", icon: "building", href: "/business/switch", order: 10 },
     {
       id: "companies.storage",
+      group: "Company",
+      keywords: ["space", "files", "disk", "photos"],
       slot: "settings.company",
       label: "Storage",
       icon: "archive",
@@ -52,6 +54,8 @@ export default defineBlock({
     },
     {
       id: "companies.deleted",
+      group: "Company",
+      keywords: ["bin", "trash", "restore", "put back", "undo delete"],
       slot: "settings.company",
       label: "Recently deleted",
       icon: "trash",
@@ -59,9 +63,11 @@ export default defineBlock({
       permission: "companies.deleted.manage",
       order: 61,
     },
-    { id: "companies.details", slot: "settings.company", label: "Company details", soloLabel: "Business details", icon: "building", href: "/business/details", order: 10 },
+    { id: "companies.details", group: "Company", keywords: ["ABN", "name", "address", "picture", "logo", "phone"], slot: "settings.company", label: "Company details", soloLabel: "Business details", icon: "building", href: "/business/details", order: 10 },
     {
       id: "companies.members",
+      group: "Company",
+      keywords: ["team", "staff", "employees", "invite", "people"],
       slot: "settings.company",
       label: "Members",
       icon: "users",
@@ -72,6 +78,8 @@ export default defineBlock({
     },
     {
       id: "companies.roles",
+      group: "Company",
+      keywords: ["permissions", "access", "admin", "owner", "foreman", "apprentice"],
       slot: "settings.company",
       label: "Roles",
       icon: "shield",
@@ -83,6 +91,8 @@ export default defineBlock({
     {
       // While solo, Members and Roles are hidden; this is the way in.
       id: "companies.addTeam",
+      group: "Company",
+      keywords: ["team", "invite", "employee", "staff"],
       slot: "settings.company",
       label: "Add a team member",
       icon: "users",
@@ -93,6 +103,8 @@ export default defineBlock({
     },
     {
       id: "companies.activity",
+      group: "Company",
+      keywords: ["audit", "log", "history", "who changed"],
       slot: "settings.company",
       label: "Activity",
       icon: "history",
@@ -102,6 +114,8 @@ export default defineBlock({
     },
     {
       id: "companies.store",
+      group: "Company",
+      keywords: ["blocks", "features", "add-ons", "turn on", "turn off"],
       slot: "settings.company",
       label: "Store",
       icon: "puzzle",

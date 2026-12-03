@@ -515,7 +515,7 @@ function IconLibrary({ lookup, onPick, canManage }: { lookup: IconLookup; onPick
               <ul className="grid grid-cols-3 gap-1 px-2 pb-2 sm:grid-cols-4">
                 {icons.map((entry) => (
                   <li key={entry.key}>
-                    <button type="button" onClick={() => onPick(entry.key)} className="flex min-h-touch-lg w-full flex-col items-center gap-1 rounded-md p-2 text-center text-xs hover:bg-muted">
+                    <button type="button" onClick={() => onPick(entry.key)} className="flex min-h-touch-lg w-full flex-col items-center gap-1 rounded-md p-2 text-center text-xs hover:bg-hover">
                       <span className="paper flex size-10 items-center justify-center rounded-md bg-white">
                         <IconGlyph icon={entry} colour={trade.colour} className="size-8" />
                       </span>

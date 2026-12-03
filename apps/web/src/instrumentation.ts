@@ -28,13 +28,13 @@ export async function register() {
   } catch (error) {
     console.error("[startup] couldn't split existing addresses", error);
   }
-  // Job names typed before Grid kept them in title case.
+  // Names typed before Grid kept them with capitals (jobs, quotes, sites, buildings, levels, people, clients, businesses).
   try {
     const { capitaliseJobNames } = await import("./lib/job-name-capitals");
     const changed = await capitaliseJobNames();
-    if (changed) console.log(`[startup] put ${changed} job name(s) in title case`);
+    if (changed) console.log(`[startup] put capitals on ${changed} name(s) (jobs, quotes, sites, people, clients)`);
   } catch (error) {
-    console.error("[startup] couldn't put job names in title case", error);
+    console.error("[startup] couldn't put capitals on saved names", error);
   }
   // Scheduled jobs (storage clean-up). Failing to start them mustn't stop the app.
   try {

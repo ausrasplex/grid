@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { toOptionalAddress } from "@grid/core";
+import { titleCase, toOptionalAddress } from "@grid/core";
 import { SWIPE_ACTIONS } from "./swipe";
 
 const uuid = z.string().uuid();
@@ -66,7 +66,7 @@ export const priceItemSchema = z
 
 export const createQuoteSchema = z
   .object({
-    title: z.string().trim().min(1).max(200),
+    title: z.string().trim().min(1).max(200).transform(titleCase),
     clientId: uuid.nullable().optional(),
     siteAddress: optAddress,
     projectId: uuid.nullable().optional(),
@@ -81,7 +81,7 @@ export const createQuoteSchema = z
 export const uploadQuoteSchema = z
   .object({
     fileId: uuid,
-    title: z.string().trim().min(1, "Say what the quote is for").max(200),
+    title: z.string().trim().min(1, "Say what the quote is for").max(200).transform(titleCase),
     /** The number on the PDF; blank takes the next one (Q-1005). */
     number: optText(40),
     clientId: uuid.nullable().optional(),
@@ -134,7 +134,7 @@ export const lineSchema = z
 
 export const updateQuoteSchema = z
   .object({
-    title: z.string().trim().min(1).max(200),
+    title: z.string().trim().min(1).max(200).transform(titleCase),
     clientId: uuid.nullable(),
     siteAddress: optAddress,
     clientView: z.enum(["ITEMISED", "SECTIONS", "LUMP"]),

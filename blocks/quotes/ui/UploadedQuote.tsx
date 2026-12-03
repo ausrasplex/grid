@@ -33,7 +33,7 @@ export function UploadedQuote({ quote, canAnswer, canDelete }: { quote: Uploaded
       <Stack>
         <a
           href={`/quotes/${quote.id}/pdf`}
-          className="flex min-h-touch-lg items-center gap-3 rounded-xl bg-card px-4 py-3 hover:bg-muted sm:px-5"
+          className="flex min-h-touch-lg items-center gap-3 rounded-xl bg-card px-4 py-3 hover:bg-hover sm:px-5"
         >
           <FileText className="size-6 shrink-0 text-primary" />
           <span className="min-w-0 flex-1">

@@ -19,7 +19,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { WidgetSettingDef, WidgetSettings, WidgetSize } from "@grid/core";
+import { WIDGET_SIZE_COLUMNS, type WidgetSettingDef, type WidgetSettings, type WidgetSize } from "@grid/core";
 import {
   Alert,
   Button,
@@ -41,6 +41,12 @@ import {
   newId,
 } from "@grid/ui";
 import type { WidgetChoice } from "../layout";
+
+/** How wide each size is in Home's grid: one, two or three columns (two on tablets, one on phones). */
+const SIZE_SPAN: Record<WidgetSize, string> = { normal: "", wide: "sm:col-span-2", full: "sm:col-span-2 lg:col-span-3" };
+
+/** What each size is called in the ⋯ menu. */
+const SIZE_NAMES: Record<WidgetSize, string> = { normal: "Normal size", wide: "Wide", full: "Full width" };
 
 /** One widget as Home drew it. */
 export interface DrawnWidget {
@@ -167,7 +173,7 @@ export function HomeEditor({
           {widgets
             .filter((widget) => widget.node !== false)
             .map((widget) => (
-              <div key={widget.placementId} data-widget={widget.widgetKey} className={cn("min-w-0", widget.size === "wide" && "sm:col-span-2")}>
+              <div key={widget.placementId} data-widget={widget.widgetKey} className={cn("min-w-0", SIZE_SPAN[widget.size])}>
                 {widget.node ?? <WidgetCard look={look} title={widget.title} empty="Couldn't load this widget. Try again in a minute." />}
               </div>
             ))}
@@ -234,7 +240,9 @@ export function HomeEditor({
     <>
       <div className="rounded-xl bg-primary/10 px-4 py-3 text-sm">
         <p className="font-semibold">Editing your Home</p>
-        <p className="text-muted-foreground">Drag widgets by their handle, or use ⋯ to move, size, copy or set them up. Nothing changes until you press Done.</p>
+        <p className="text-muted-foreground">
+          Drag widgets by their handle to move them, or drag a widget's right edge to make it wider or narrower. ⋯ also moves, sizes, copies and sets them up. Nothing changes until you press Done.
+        </p>
       </div>
       {error && <Alert variant="error">{error}</Alert>}
 
@@ -242,7 +250,7 @@ export function HomeEditor({
         {draft.map((widget, index) => {
           const choice = choiceOf.get(widget.widgetKey);
           return (
-            <EditableWidget key={widget.key} widget={widget} look={look}>
+            <EditableWidget key={widget.key} widget={widget} look={look} sizes={choice?.sizes ?? [widget.size]} onSize={(size) => update(widget.key, { size })}>
               <WidgetToolbar
                 title={widget.customTitle ?? widget.title}
                 canMoveUp={index > 0}
@@ -346,8 +354,110 @@ function EditableGrid({ draft, gap, onReorder, children }: { draft: DraftWidget[
   );
 }
 
-/** One widget in edit mode: its toolbar, then what it shows (dimmed, can't be tapped). */
-function EditableWidget({ widget, look, children }: { widget: DraftWidget; look: "grid" | "soft"; children: ReactNode }) {
+/**
+ * The allowed size nearest to a number of columns, on a grid this many
+ * columns across. On a two-column grid "wide" and "full" look the same, so
+ * the one it already is stays.
+ */
+function sizeForColumns(columns: number, gridColumns: number, sizes: WidgetSize[], current: WidgetSize): WidgetSize {
+  const columnsOf = (size: WidgetSize) => Math.min(WIDGET_SIZE_COLUMNS[size], gridColumns);
+  const ranked = [...sizes].sort(
+    (first, second) =>
+      Math.abs(columnsOf(first) - columns) - Math.abs(columnsOf(second) - columns) ||
+      Number(second === current) - Number(first === current) ||
+      WIDGET_SIZE_COLUMNS[first] - WIDGET_SIZE_COLUMNS[second],
+  );
+  return ranked[0] ?? current;
+}
+
+/**
+ * Drag the right edge of a widget to resize it (decided Dec 2026): it snaps
+ * to whole columns as you go, to the sizes the widget comes in. With a
+ * keyboard, the arrow keys on the edge make it narrower or wider. Tablets
+ * and up only: phones show every widget full width.
+ */
+function ResizeEdge({ title, sizes, size, onSize }: { title: string; sizes: WidgetSize[]; size: WidgetSize; onSize: (size: WidgetSize) => void }) {
+  const [resizing, setResizing] = useState(false);
+  const start = useRef<{ pointerX: number; width: number; columnWidth: number; columnGap: number; gridColumns: number } | null>(null);
+  if (sizes.length < 2) return null;
+
+  const begin = (pointerEvent: React.PointerEvent<HTMLDivElement>) => {
+    const widgetBox = pointerEvent.currentTarget.closest<HTMLElement>("[data-widget]");
+    const grid = widgetBox?.parentElement;
+    if (!widgetBox || !grid) return;
+    const gridStyle = getComputedStyle(grid);
+    const gridColumns = gridStyle.gridTemplateColumns.split(" ").filter(Boolean).length;
+    const columnGap = parseFloat(gridStyle.columnGap) || 0;
+    const columnWidth = (grid.clientWidth - columnGap * (gridColumns - 1)) / gridColumns;
+    start.current = { pointerX: pointerEvent.clientX, width: widgetBox.getBoundingClientRect().width, columnWidth, columnGap, gridColumns };
+    pointerEvent.currentTarget.setPointerCapture(pointerEvent.pointerId);
+    setResizing(true);
+  };
+
+  const follow = (pointerEvent: React.PointerEvent<HTMLDivElement>) => {
+    const from = start.current;
+    if (!from) return;
+    const wanted = from.width + (pointerEvent.clientX - from.pointerX);
+    const columns = Math.min(from.gridColumns, Math.max(1, Math.round((wanted + from.columnGap) / (from.columnWidth + from.columnGap))));
+    const next = sizeForColumns(columns, from.gridColumns, sizes, size);
+    if (next !== size) onSize(next);
+  };
+
+  const finish = () => {
+    start.current = null;
+    setResizing(false);
+  };
+
+  const step = (direction: -1 | 1) => {
+    const index = sizes.indexOf(size);
+    const next = sizes[Math.min(sizes.length - 1, Math.max(0, index + direction))];
+    if (next && next !== size) onSize(next);
+  };
+
+  return (
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label={`Width of ${title}`}
+      aria-valuemin={0}
+      aria-valuemax={sizes.length - 1}
+      aria-valuenow={sizes.indexOf(size)}
+      aria-valuetext={SIZE_NAMES[size]}
+      title="Drag to make it wider or narrower"
+      onPointerDown={begin}
+      onPointerMove={follow}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+      onKeyDown={(keyEvent) => {
+        if (keyEvent.key === "ArrowRight" || keyEvent.key === "ArrowUp") {
+          keyEvent.preventDefault();
+          step(1);
+        } else if (keyEvent.key === "ArrowLeft" || keyEvent.key === "ArrowDown") {
+          keyEvent.preventDefault();
+          step(-1);
+        }
+      }}
+      className="group absolute top-11 right-0 bottom-0 z-20 hidden w-4 cursor-ew-resize touch-none items-center justify-center sm:flex"
+    >
+      <span className={cn("h-12 w-1.5 rounded-full bg-primary/50 transition-colors group-hover:bg-primary", resizing && "bg-primary")} />
+    </div>
+  );
+}
+
+/** One widget in edit mode: its toolbar, then what it shows (dimmed, can't be tapped), with its right edge to drag for size. */
+function EditableWidget({
+  widget,
+  look,
+  sizes,
+  onSize,
+  children,
+}: {
+  widget: DraftWidget;
+  look: "grid" | "soft";
+  sizes: WidgetSize[];
+  onSize: (size: WidgetSize) => void;
+  children: ReactNode;
+}) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: widget.key });
   return (
     <div
@@ -355,12 +465,13 @@ function EditableWidget({ widget, look, children }: { widget: DraftWidget; look:
       data-widget={widget.widgetKey}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
-        "flex min-w-0 flex-col overflow-hidden ring-2 ring-primary/40 ring-dashed",
+        "relative flex min-w-0 flex-col overflow-hidden ring-2 ring-primary/40 ring-dashed",
         look === "soft" ? "rounded-[24px]" : "rounded-xl",
-        widget.size === "wide" && "sm:col-span-2",
-        isDragging && "relative z-10 opacity-80 shadow-xl",
+        SIZE_SPAN[widget.size],
+        isDragging && "z-10 opacity-80 shadow-xl",
       )}
     >
+      <ResizeEdge title={widget.customTitle ?? widget.title} sizes={sizes} size={widget.size} onSize={onSize} />
       <div className="flex items-center gap-1 bg-muted/60 pr-1">
         <button
           type="button"
@@ -436,9 +547,16 @@ function WidgetToolbar({
             <Icon name="arrow-down" /> Move down
           </DropdownMenuItem>
           {sizes.length > 1 && (
-            <DropdownMenuItem onSelect={() => onSize(size === "wide" ? "normal" : "wide")}>
-              <Icon name="grid" /> {size === "wide" ? "Make it normal size" : "Make it wide"}
-            </DropdownMenuItem>
+            <>
+              <DropdownMenuSeparator />
+              {sizes.map((choice) => (
+                <DropdownMenuItem key={choice} onSelect={() => onSize(choice)}>
+                  <Icon name="grid" /> <span className="flex-1">{SIZE_NAMES[choice]}</span>
+                  {choice === size && <Icon name="check" className="text-primary" />}
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuSeparator />
+            </>
           )}
           {canCopy && (
             <DropdownMenuItem onSelect={onCopy}>
@@ -492,7 +610,7 @@ function AddWidgetSheet({
                         type="button"
                         disabled={locked || full}
                         onClick={() => onAdd(choice)}
-                        className="flex min-h-touch w-full items-start gap-3 rounded-md px-2 py-2.5 text-left hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent"
+                        className="flex min-h-touch w-full items-start gap-3 rounded-md px-2 py-2.5 text-left hover:bg-hover disabled:cursor-default disabled:hover:bg-transparent"
                       >
                         <span className={cn("mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted", locked && "opacity-50")}>
                           <Icon name={choice.icon} className="size-5" />

@@ -11,7 +11,7 @@ export default defineBlock({
   description: "Connect your Xero: approved invoices go straight into Xero, and when they're paid there, Grid shows it on the job.",
   dependsOn: ["invoices", "quotes"],
   permissions: [{ key: "xero.manage", label: "Connect and set up Xero", description: "The Xero app, Connect and Disconnect, and matching tax rates and accounts" }],
-  menus: [{ id: "xero.settings", slot: "settings.company", label: "Xero", icon: "link", href: "/xero/settings", permission: "xero.manage", order: 55 }],
+  menus: [{ id: "xero.settings", group: "Finance", keywords: ["accounting", "sync", "connect"], slot: "settings.company", label: "Xero", icon: "link", href: "/xero/settings", permission: "xero.manage", order: 55 }],
   routes: async () => (await import("./routes")).routes,
   publicRoutes: async () => (await import("./public")).publicRoutes,
   cleanup: async () => {

@@ -33,7 +33,7 @@ export function DropdownMenuItem({ className, variant = "default", ...props }: R
     <MenuPrimitive.Item
       data-variant={variant}
       className={cn(
-        "relative flex min-h-touch cursor-default items-center gap-2.5 rounded-md px-3 text-sm font-semibold outline-hidden select-none",
+        "relative flex min-h-touch cursor-pointer items-center gap-2.5 rounded-md px-3 text-sm font-semibold outline-hidden select-none",
         "focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         "data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",

@@ -57,7 +57,7 @@ export function EditablePicture({
 }) {
   const picker = useRef<HTMLInputElement>(null);
   const corner =
-    "absolute bottom-0 flex size-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm ring-2 ring-background transition hover:bg-muted disabled:opacity-50 after:absolute after:-inset-1.5 after:content-[''] [&_svg]:size-4";
+    "absolute bottom-0 flex size-9 items-center justify-center rounded-full border bg-card text-foreground shadow-sm ring-2 ring-background transition hover:bg-hover disabled:opacity-50 after:absolute after:-inset-1.5 after:content-[''] [&_svg]:size-4";
   return (
     <div className={cn("relative size-24 shrink-0", className)}>
       <Avatar name={name} src={src} className={cn("size-full text-3xl transition", busy && "opacity-60")} />

@@ -130,7 +130,7 @@ export function Pill({ on, onClick, children }: { on: boolean; onClick: () => vo
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={cn("flex min-h-touch items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors [&_svg]:size-4", on ? "bg-primary text-primary-foreground" : "border border-input bg-card hover:bg-muted")}
+      className={cn("flex min-h-touch items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors [&_svg]:size-4", on ? "bg-primary text-primary-foreground" : "border border-input bg-card hover:bg-hover")}
     >
       {children}
     </button>

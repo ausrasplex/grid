@@ -182,7 +182,7 @@ export function PlansList({
                     onClick={() => setDiscipline(code)}
                     className={cn(
                       "min-h-touch shrink-0 rounded-full border px-4 text-sm font-semibold whitespace-nowrap",
-                      discipline === code ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted",
+                      discipline === code ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-hover",
                     )}
                   >
                     {code === "ALL" ? "All" : disciplineName(code)} <span className="opacity-70">{count}</span>

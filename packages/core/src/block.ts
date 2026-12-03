@@ -72,7 +72,21 @@ export interface MenuItem {
    * highlighted inside a job: activeFor: ["/jobs"].
    */
   activeFor?: string[];
+  /**
+   * settings.company only: the heading it sits under on the Settings page
+   * (Dec 2026), one of SETTINGS_GROUPS. Left out, it goes under "Other".
+   */
+  group?: SettingsGroup;
+  /**
+   * Settings pages only: other words people might search the Settings page
+   * for, e.g. ["GST", "ABN"] for Tax & currency.
+   */
+  keywords?: string[];
 }
+
+/** The headings a business's settings sit under on the Settings page, in this order (Dec 2026). */
+export const SETTINGS_GROUPS = ["Company", "Clients & quotes", "Finance", "Jobs", "Materials & assets"] as const;
+export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 
 /** Who is making a request, resolved once per request by the app. */
 export interface RequestContext {

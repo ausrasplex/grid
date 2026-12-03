@@ -93,7 +93,7 @@ export function CustomerQuote({ view }: { view: CustomerViewJson }) {
         <StateBanner view={view} />
 
         {snapshot.termsFile && (
-          <a href={`/api/public/quotes/q/${view.token}/terms`} target="_blank" rel="noopener" className="inline-flex min-h-touch items-center gap-2 self-start rounded-lg border bg-card px-3 text-sm font-semibold hover:bg-muted">
+          <a href={`/api/public/quotes/q/${view.token}/terms`} target="_blank" rel="noopener" className="inline-flex min-h-touch items-center gap-2 self-start rounded-lg border bg-card px-3 text-sm font-semibold hover:bg-hover">
             <FileText className="size-4" /> Terms &amp; conditions: {snapshot.termsFile.name} (PDF)
           </a>
         )}
@@ -390,7 +390,7 @@ function AcceptPanel({ view, chosen, total, onCancel }: { view: CustomerViewJson
               <span>I agree to sign this {doc} electronically.</span>
             </label>
             {view.snapshot.termsFile && (
-              <a href={`/api/public/quotes/q/${view.token}/terms`} target="_blank" rel="noopener" className="inline-flex min-h-touch items-center gap-2 self-start rounded-lg border px-3 text-sm font-semibold hover:bg-muted">
+              <a href={`/api/public/quotes/q/${view.token}/terms`} target="_blank" rel="noopener" className="inline-flex min-h-touch items-center gap-2 self-start rounded-lg border px-3 text-sm font-semibold hover:bg-hover">
                 <FileText className="size-4" /> Read the Terms &amp; conditions ({view.snapshot.termsFile.name}, PDF)
               </a>
             )}

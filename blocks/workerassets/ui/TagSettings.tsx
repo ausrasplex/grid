@@ -25,7 +25,7 @@ export function TagSettings({ initial, name }: { initial: TagSettingsJson; name:
   return (
     <>
       <div className="mb-4 flex items-center gap-3 sm:mb-6">
-        <a href="/my-assets" aria-label="Back to My Assets" className="flex size-touch shrink-0 items-center justify-center rounded-full bg-card hover:bg-muted">
+        <a href="/my-assets" aria-label="Back to My Assets" className="flex size-touch shrink-0 items-center justify-center rounded-full bg-card hover:bg-hover">
           <ChevronLeft className="size-5" />
         </a>
         <h1 className="min-w-0 flex-1 truncate text-2xl font-bold tracking-tight sm:text-3xl">Tag settings</h1>

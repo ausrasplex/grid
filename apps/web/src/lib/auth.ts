@@ -17,6 +17,7 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { magicLink } from "better-auth/plugins";
 import { db } from "@grid/db";
+import { capitalWords } from "@grid/core";
 import { sendMail } from "./mail";
 
 const DAY = 60 * 60 * 24;
@@ -100,12 +101,17 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
+        // Names get capital first letters (decided Dec 2026): "sam smith" → "Sam Smith".
+        before: async (user) => ({ data: { ...user, name: capitalWords(user.name ?? "") } }),
         // The first person on a fresh server becomes its admin.
         after: async (user) => {
           if ((await db.user.count()) === 1) {
             await db.user.update({ where: { id: user.id }, data: { serverAdmin: true } });
           }
         },
+      },
+      update: {
+        before: async (user) => (typeof user.name === "string" ? { data: { ...user, name: capitalWords(user.name) } } : undefined),
       },
     },
   },

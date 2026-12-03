@@ -121,7 +121,7 @@ export function SitesList({ solo, canCreateJob, canCreateSite }: { solo: boolean
                 <li key={site.id}>
                   <a
                     href={`/sites/${site.id}`}
-                    className="flex min-h-touch-lg items-center gap-3 px-4 py-3 transition-colors hover:bg-muted active:bg-muted sm:px-5"
+                    className="flex min-h-touch-lg items-center gap-3 px-4 py-3 transition-colors hover:bg-hover active:bg-hover sm:px-5"
                   >
                     <RowIcon>
                       <Icon name={site.kind === "MANAGED" ? "building" : "home"} />

@@ -265,7 +265,7 @@ function ItemSheet({
           ) : (
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium">Material</span>
-              <button type="button" onClick={() => setPicking(true)} className="flex min-h-touch-lg w-full items-center gap-3 rounded-lg bg-muted px-3 py-2 text-left hover:bg-muted/70">
+              <button type="button" onClick={() => setPicking(true)} className="flex min-h-touch-lg w-full items-center gap-3 rounded-lg bg-muted px-3 py-2 text-left hover:bg-hover">
                 {material ? (
                   <>
                     <MaterialPicture material={material} className="size-10" />

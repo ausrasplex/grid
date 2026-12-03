@@ -180,7 +180,7 @@ export function JobsTable({
                 <List>
                   {shown.map((row) => (
                     <li key={row.id}>
-                      <a href={`/jobs/${row.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted active:bg-muted">
+                      <a href={`/jobs/${row.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-hover active:bg-hover">
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
                             <span className="truncate font-semibold">{row.name}</span>
@@ -222,7 +222,7 @@ export function JobsTable({
                   </thead>
                   <tbody className="divide-y">
                     {shown.map((row) => (
-                      <tr key={row.id} className="cursor-pointer hover:bg-muted" onClick={() => (window.location.href = `/jobs/${row.id}`)}>
+                      <tr key={row.id} className="cursor-pointer hover:bg-hover" onClick={() => (window.location.href = `/jobs/${row.id}`)}>
                         <td className="max-w-72 px-3 py-2">
                           <a href={`/jobs/${row.id}`} className="block truncate font-semibold" onClick={(event) => event.stopPropagation()}>
                             {row.name}

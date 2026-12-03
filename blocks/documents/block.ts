@@ -20,7 +20,7 @@ export default defineBlock({
   },
   menus: [
     { id: "documents.list", slot: "sidebar.main", label: "Documents", icon: "file", href: "/documents", permission: "documents.view", prominence: "main", order: 40 },
-    { id: "documents.settings", slot: "settings.company", label: "Document libraries", icon: "file", href: "/documents/settings", permission: "documents.libraries.manage", order: 55 },
+    { id: "documents.settings", group: "Jobs", keywords: ["libraries", "folders", "files", "manuals"], slot: "settings.company", label: "Document libraries", icon: "file", href: "/documents/settings", permission: "documents.libraries.manage", order: 55 },
   ],
   routes: async () => (await import("./routes")).routes,
   routeTargets: {

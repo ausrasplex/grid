@@ -265,7 +265,7 @@ function PhotoPicker({
       <button
         type="button"
         onClick={() => picker.current?.click()}
-        className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-input bg-muted/40 hover:bg-muted"
+        className="flex size-28 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-input bg-muted/40 hover:bg-hover"
         aria-label={fileId ? "Change the photo" : "Add a photo"}
       >
         {busy ? (

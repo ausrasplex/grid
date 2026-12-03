@@ -140,7 +140,7 @@ export function DocumentsHome({
         actions={
           <>
             {permissions.manageLibraries && (
-              <a href="/documents/settings" aria-label="Document libraries" title="Document libraries" className="flex size-touch items-center justify-center rounded-(--radius-button) border border-input bg-card hover:bg-muted">
+              <a href="/documents/settings" aria-label="Document libraries" title="Document libraries" className="flex size-touch items-center justify-center rounded-(--radius-button) border border-input bg-card hover:bg-hover">
                 <Settings className="size-5" />
               </a>
             )}

@@ -11,7 +11,7 @@ export const homeLayoutSchema = z
             id: z.string().max(100).nullish(),
             widgetKey: z.string().min(1).max(100),
             customTitle: z.string().max(200).nullish(),
-            size: z.enum(["normal", "wide"]),
+            size: z.enum(["normal", "wide", "full"]),
             widgetSettings: z.record(z.string(), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).default({}),
           })
           .strict(),

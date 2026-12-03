@@ -64,7 +64,7 @@ export function AttentionRow({
 }) {
   return (
     <li>
-      <a href={href} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted active:bg-muted sm:px-6">
+      <a href={href} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-hover active:bg-hover sm:px-6">
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-semibold">{title}</span>
@@ -136,7 +136,7 @@ export function WidgetCard({
             href={href}
             className={cn(
               "-my-1 inline-flex min-h-touch shrink-0 items-center gap-1 text-sm font-semibold",
-              look === "soft" ? "rounded-full border border-border px-4 hover:bg-muted" : "text-primary hover:underline",
+              look === "soft" ? "rounded-full border border-border px-4 hover:bg-hover" : "text-primary hover:underline",
             )}
           >
             {linkLabel}
