@@ -61,8 +61,9 @@ export function BrandChips({
   if (!brands.length) return null;
   const chips: { value: BrandFilter; label: string; count?: number }[] = [
     { value: "ALL", label: "All brands" },
-    ...brands.map((brand) => ({ value: brand.id, label: brand.name, count: counts ? brand.materials : undefined })),
+    // Up front, so it's in reach with hundreds of brands from a supplier's file.
     { value: "none", label: "No brand" },
+    ...brands.map((brand) => ({ value: brand.id, label: brand.name, count: counts ? brand.materials : undefined })),
   ];
   return (
     <Section

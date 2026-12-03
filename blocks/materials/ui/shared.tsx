@@ -21,8 +21,28 @@ export interface MaterialJson {
   photoFileId: string | null;
   swatch: string | null;
   notes: string | null;
+  categoryId: string | null;
+  /** "Cable › TPS". */
+  category: string | null;
+  /** Per unit, ex tax. Null when there's none or it isn't shown to this person. */
+  cost: number | null;
+  unit: string;
+  supplierId: string | null;
+  supplier: string | null;
+  barcode: string | null;
   removed: boolean;
 }
+
+/** A category as the browser gets it (CategoryRow). */
+export interface CategoryJson {
+  id: string;
+  name: string;
+  parentId: string | null;
+  path: string;
+  materials: number;
+}
+
+export { formatCost } from "../words";
 
 /** A brand as the browser gets it (BrandRow from the service). */
 export interface BrandJson {

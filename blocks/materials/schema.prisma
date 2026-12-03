@@ -68,6 +68,24 @@ model Material {
   notes            String?
   /// Later: the server-wide product catalogue's model (docs/documents-block.md).
   catalogueModelId String?
+  /// Where it sits in the business's categories ("Cable › TPS"), to find it faster.
+  categoryId       String?
+  category         MaterialCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  /// What one unit costs you, ex tax: the "buy from" supplier's trade price
+  /// (else their list price), or typed in when there's no supplier. Up to 4
+  /// decimals (cable by the metre). Markups are never kept here: they belong
+  /// to the quote, Kit, line or job (docs/materials-block.md §6).
+  cost             Decimal?          @db.Decimal(14, 4)
+  /// "each", "m", "pack"…
+  unit             String            @default("each")
+  /// The supplier its cost comes from. Null: typed in by hand.
+  supplierId       String?
+  supplier         MaterialSupplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  costUpdatedAt    DateTime?
+  /// The barcode (EAN/GTIN) from a supplier's file, kept for product scanning later.
+  barcode          String?
+  supplierPrices   MaterialSupplierPrice[]
+  costHistory      MaterialCostHistory[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   deletedAt        DateTime?
@@ -75,4 +93,108 @@ model Material {
   @@index([companyId, trade])
   @@index([brandId])
   @@index([familyId])
+  @@index([categoryId])
+  @@index([companyId, model])
+}
+
+/// The business's categories for materials, two deep at most: "Cable" and
+/// "Cable › TPS". Made by hand or by a supplier's file.
+model MaterialCategory {
+  id        String             @id @default(uuid())
+  companyId String
+  name      String
+  parentId  String?
+  parent    MaterialCategory?  @relation("MaterialCategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  MaterialCategory[] @relation("MaterialCategoryTree")
+  sort      Int                @default(0)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  deletedAt DateTime?
+  materials Material[]
+
+  @@index([companyId, parentId])
+}
+
+/// A wholesaler you buy from (Middy's, Rexel, L&H…), with the columns of
+/// their price list file remembered so the next import is one tap.
+model MaterialSupplier {
+  id           String                  @id @default(uuid())
+  companyId    String
+  name         String
+  /// Your account number with them.
+  account      String?
+  /// The file's columns: which heading is the code, description, trade price…
+  /// (ImportMapping in import.ts), and whether its prices include GST.
+  mapping      Json?
+  lastImportAt DateTime?
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+  deletedAt    DateTime?
+  prices       MaterialSupplierPrice[]
+  materials    Material[]
+  imports      MaterialImport[]
+
+  @@index([companyId])
+}
+
+/// One supplier's price for one material, by the supplier's own code. A
+/// material can have prices from several suppliers; its cost comes from the
+/// one it's bought from.
+model MaterialSupplierPrice {
+  id          String           @id @default(uuid())
+  companyId   String
+  supplierId  String
+  supplier    MaterialSupplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  materialId  String
+  material    Material         @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  /// The supplier's item code: how the next file finds it.
+  code        String
+  /// Their description, as in the file.
+  description String?
+  /// Per one unit, ex tax (a price "per 100" is divided down).
+  tradePrice  Decimal?         @db.Decimal(14, 4)
+  listPrice   Decimal?         @db.Decimal(14, 4)
+  unit        String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([supplierId, code])
+  @@index([materialId])
+}
+
+/// Each change of a material's cost: when, from what, and why.
+model MaterialCostHistory {
+  id         String    @id @default(uuid())
+  companyId  String
+  materialId String
+  material   Material  @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  supplierId String?
+  cost       Decimal?  @db.Decimal(14, 4)
+  previous   Decimal?  @db.Decimal(14, 4)
+  /// MANUAL | IMPORT | SUPPLIER (the "buy from" supplier changed).
+  source     String
+  importId   String?
+  userId     String?
+  at         DateTime  @default(now())
+
+  @@index([materialId, at])
+}
+
+/// A supplier price list brought in: what it did, for Settings › Suppliers.
+model MaterialImport {
+  id         String           @id @default(uuid())
+  companyId  String
+  supplierId String
+  supplier   MaterialSupplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  fileName   String?
+  rows       Int
+  added      Int
+  linked     Int
+  updated    Int
+  unchanged  Int
+  skipped    Int
+  userId     String?
+  createdAt  DateTime         @default(now())
+
+  @@index([supplierId, createdAt])
 }

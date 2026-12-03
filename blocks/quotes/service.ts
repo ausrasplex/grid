@@ -32,7 +32,7 @@ import { getSite } from "@grid/block-sites";
 import { emailTrail } from "@grid/block-sending";
 import { clientIdsNamed, clientsById, quoteDetails, requireClient, setPreferredTemplate, type ClientRow } from "@grid/block-clients";
 import { createSignRequest, latestSignRequest, maskEmail, revokeSignRequests } from "@grid/block-signatures";
-import { materialIdsMatching, materialsById, priceBookName, requireMaterial, type MaterialChangedEvent, type MaterialRow } from "@grid/block-materials";
+import { materialCosts, materialIdsMatching, materialsById, priceBookName, requireMaterial, type MaterialChangedEvent, type MaterialCostsChangedEvent, type MaterialRow } from "@grid/block-materials";
 import { calculate, formatMoney, type LineInput, type Settings as MathSettings, type TaxRate } from "./money";
 import { totalsFor, type QuoteSnapshot } from "./snapshot";
 import type { QuoteDocData } from "./doc/values";
@@ -223,6 +223,7 @@ function priceItemView(item: PriceItemRecord, material: MaterialRow | undefined,
     supplierCode: item.supplierCode,
     favourite: item.favourite,
     materialId: item.materialId,
+    costFromMaterials: material?.cost != null,
     brand: material?.brand ?? null,
     model: material?.model ?? null,
     photoFileId: material?.photoFileId ?? null,
@@ -279,7 +280,9 @@ export async function savePriceItem(ctx: RequestContext, id: string | null, inpu
       name = priceBookName(material);
     }
     if (!name) throw badRequest("Give the item a name");
-    const data = { ...input, name, materialId };
+    // A material with a cost in Materials gives the item its cost (docs/materials-block.md §6).
+    const fromMaterials = materialId ? (await materialCosts(companyId, [materialId])).get(materialId)?.cost : null;
+    const data = { ...input, name, materialId, ...(fromMaterials != null ? { cost: Math.round(fromMaterials * 100) / 100 } : {}) };
     let item;
     if (id) {
       const result = await tx.priceItem.updateMany({ where: { id, companyId, deletedAt: null }, data });
@@ -299,6 +302,25 @@ export async function deletePriceItem(ctx: RequestContext, id: string) {
   const result = await db.priceItem.updateMany({ where: { id, companyId, deletedAt: null }, data: { deletedAt: new Date() } });
   if (!result.count) throw notFound("Price list item not found");
   return { id, deleted: true };
+}
+
+/**
+ * "materials.costsChanged": material items take their material's cost, to the
+ * cent (a supplier's file, typed in Materials, or a new "buy from").
+ * Quotes already made keep their own copies.
+ */
+export async function materialCostsChanged(payload: MaterialCostsChangedEvent) {
+  const costs = await materialCosts(payload.companyId, payload.materialIds);
+  const changed = [...costs].flatMap(([id, entry]) => (entry.cost == null ? [] : [{ id, cost: Math.round(entry.cost * 100) / 100 }]));
+  for (let start = 0; start < changed.length; start += 1000) {
+    const batch = changed.slice(start, start + 1000);
+    await db.$executeRaw`
+      UPDATE "PriceItem" AS item
+      SET "cost" = changed."cost", "updatedAt" = NOW()
+      FROM UNNEST(${batch.map((entry) => entry.id)}::text[], ${batch.map((entry) => entry.cost)}::numeric[]) AS changed("materialId", "cost")
+      WHERE item."materialId" = changed."materialId" AND item."companyId" = ${payload.companyId} AND item."kind" = 'MATERIAL' AND item."deletedAt" IS NULL
+        AND item."cost" IS DISTINCT FROM changed."cost"`;
+  }
 }
 
 /** "materials.changed": a material item's name follows its material (search and quote lines use it). */

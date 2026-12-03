@@ -15,6 +15,8 @@ export {
   type MaterialRow,
   type BrandRow,
   type MaterialChangedEvent,
+  materialCosts,
+  type MaterialCostsChangedEvent,
 } from "./service";
 export { MATERIAL_TRADES, tradeName, tradeForCompany } from "./trades";
 export { priceBookName, materialMeta } from "./words";
