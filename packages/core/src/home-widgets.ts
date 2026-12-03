@@ -5,8 +5,15 @@
 
 import type { Permission, RequestContext } from "./block.ts";
 
-export type WidgetSize = "normal" | "wide";
-export const WIDGET_SIZES: readonly WidgetSize[] = ["normal", "wide"];
+/**
+ * normal: one column; wide: two; full: the whole row (three columns on
+ * desktop, two on tablets). Phones show every widget full width.
+ */
+export type WidgetSize = "normal" | "wide" | "full";
+export const WIDGET_SIZES: readonly WidgetSize[] = ["normal", "wide", "full"];
+
+/** How many columns each size takes, at most (Home's grid has three on desktop). */
+export const WIDGET_SIZE_COLUMNS: Record<WidgetSize, number> = { normal: 1, wide: 2, full: 3 };
 
 /** One setting a widget offers: per copy (⋯ → Settings) or per business (Settings → Widgets). */
 export interface WidgetSettingDef {
@@ -37,7 +44,7 @@ export interface HomeWidgetDef {
   permission?: Permission;
   /** Can be put on Home more than once (each copy with its own settings). Default false. */
   allowsMultipleCopies?: boolean;
-  /** Sizes it can be. Phones show every widget full width. */
+  /** Sizes it can be (every widget can be "full" as well). Phones show every widget full width. */
   sizes: WidgetSize[];
   defaultSize: WidgetSize;
   /** Settings each copy has. */
@@ -124,9 +131,17 @@ export function widgetTitle(widget: HomeWidgetDef, settings: WidgetSettings, cus
   return widget.titleFor ? widget.titleFor(settings) : widget.name;
 }
 
+/**
+ * The sizes a copy can be: the widget's own, and full width for every
+ * widget (decided Dec 2026), smallest first.
+ */
+export function widgetSizes(widget: Pick<HomeWidgetDef, "sizes">): WidgetSize[] {
+  return WIDGET_SIZES.filter((size) => size === "full" || widget.sizes.includes(size));
+}
+
 /** The size to draw a copy at: what's saved if the widget allows it, else its default. */
 export function widgetSize(widget: HomeWidgetDef, saved: unknown): WidgetSize {
-  return widget.sizes.includes(saved as WidgetSize) ? (saved as WidgetSize) : widget.defaultSize;
+  return widgetSizes(widget).includes(saved as WidgetSize) ? (saved as WidgetSize) : widget.defaultSize;
 }
 
 /**

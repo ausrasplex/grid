@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowLeft, Link2, X } from "lucide-react";
-import { ActionButton, Alert, Button, EmptyState, List, PageHeader, SearchInput, Section, Sheet, SheetContent, Stack, api, useAction } from "@grid/ui";
+import { ActionButton, Alert, Button, EmptyState, List, PageHeader, SearchInput, Section, Sheet, SheetContent, Stack, api, useAction, cn, pickerLines } from "@grid/ui";
 import { DocumentLink, matches, type DocumentRowJson } from "./shared";
 
 export function IconDocuments({ iconKey, initial, canEdit }: { iconKey: string; initial: DocumentRowJson[]; canEdit: boolean }) {
@@ -94,7 +94,7 @@ function LibraryPicker({ already, onPick, onClose }: { already: Set<string>; onP
       <SheetContent title="Link a manual" description="From your libraries. It stays in its library; this only links it to the icon." desktop="dialog">
         <div className="flex flex-col gap-3 px-4 pb-4">
           <SearchInput label="Search the library" placeholder="Title, manufacturer or model" value={query} onChange={(event) => setQuery(event.target.value)} />
-          <ul className="flex flex-col divide-y rounded-lg border">
+          <ul className={cn("flex flex-col rounded-lg border", pickerLines)}>
             {shown.map((row) => (
               <li key={row.id}>
                 <button type="button" disabled={action.busy} onClick={() => void action.run(() => onPick(row.id))} className="flex min-h-touch-lg w-full flex-col items-start px-3 py-2 text-left hover:bg-hover">

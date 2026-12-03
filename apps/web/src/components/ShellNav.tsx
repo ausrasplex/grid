@@ -29,10 +29,26 @@
 // opens. Phones: the Grid mark at the top left, and a white bottom bar whose
 // current item is a tinted tile, with the round centre button raised.
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { Crumbs, Icon, Scroller, Sheet, SheetContent, SheetTrigger, cn, type Look } from "@grid/ui";
+import {
+  Avatar,
+  Crumbs,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Icon,
+  Scroller,
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+  api,
+  cn,
+  type Look,
+} from "@grid/ui";
 import { authClient } from "@/lib/auth-client";
 import { GridThemeMark } from "@/components/GridThemeMark";
 
@@ -60,7 +76,7 @@ interface Props {
   /** Pages reached from Settings: they get a "Settings › Clients" breadcrumb. */
   settings: NavItem[];
   user: { name: string; email: string; avatarUrl: string | null };
-  company: { name: string; role: string } | null;
+  company: { id: string; name: string; role: string } | null;
   /** Grid (concept C) or the Soft trial look. */
   look?: Look;
   /** Show the graphite and yellow G (Grid's colours) instead of the navy one. */
@@ -139,6 +155,101 @@ function UserAvatar({ name, src, soft, className }: { name: string; src: string 
     >
       {initials(name)}
     </span>
+  );
+}
+
+/** A business you're in, for the business menu (GET /api/companies/mine). */
+interface MyBusiness {
+  status: "ACTIVE" | "INVITED";
+  company: { id: string; name: string; pictureUrl: string | null };
+}
+
+/** How many businesses the business menu lists before "See all companies". */
+const BUSINESS_MENU_SIZE = 5;
+
+/**
+ * The business in the header (and the Grid look's sidebar) opens a menu
+ * (decided Dec 2026): the one you're in first, then the others A to Z, up to
+ * five, then "See all companies" for the Companies page (invitations, new
+ * and deleted businesses). Tap one to switch to it. The list loads when the
+ * menu first opens. Without the switcher (no Companies Block) it's a link Home.
+ */
+function BusinessMenu({
+  switcher,
+  currentId,
+  className,
+  title,
+  align = "start",
+  children,
+}: {
+  switcher?: NavItem;
+  /** The business you're in now. */
+  currentId: string | null;
+  className: string;
+  title?: string;
+  align?: "start" | "end";
+  children: ReactNode;
+}) {
+  const [businesses, setBusinesses] = useState<MyBusiness[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  if (!switcher) {
+    return (
+      <a href="/" className={className} title={title}>
+        {children}
+      </a>
+    );
+  }
+
+  const load = async () => {
+    if (businesses) return;
+    try {
+      const mine = await api<MyBusiness[]>("/companies/mine");
+      setBusinesses(mine.filter((membership) => membership.status === "ACTIVE"));
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "Couldn't load your businesses");
+    }
+  };
+
+  const switchTo = async (companyId: string) => {
+    if (companyId === currentId) return;
+    await api("/session/company", { body: { companyId } });
+    window.location.href = "/";
+  };
+
+  const ordered = businesses
+    ? [...businesses].sort((first, second) => Number(second.company.id === currentId) - Number(first.company.id === currentId))
+    : [];
+  const shown = ordered.slice(0, BUSINESS_MENU_SIZE);
+
+  return (
+    <DropdownMenu onOpenChange={(open) => open && void load()}>
+      <DropdownMenuTrigger className={className} title={title}>
+        {children}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={align} className="w-72">
+        {!businesses && !problem && <p className="px-3 py-2.5 text-sm text-muted-foreground">Loading…</p>}
+        {problem && <p className="px-3 py-2.5 text-sm text-destructive">{problem}</p>}
+        {shown.map((membership) => {
+          const current = membership.company.id === currentId;
+          return (
+            <DropdownMenuItem key={membership.company.id} onSelect={() => void switchTo(membership.company.id)} aria-current={current ? "true" : undefined}>
+              <Avatar name={membership.company.name} src={membership.company.pictureUrl} className="size-8 rounded-lg text-xs" />
+              <span className="min-w-0 flex-1 truncate">{membership.company.name}</span>
+              {current && <Icon name="check" className="size-4 text-primary" />}
+            </DropdownMenuItem>
+          );
+        })}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <a href={switcher.href}>
+            <Icon name="building" className="size-4 text-muted-foreground" />
+            <span className="flex-1">{ordered.length > BUSINESS_MENU_SIZE ? `See all ${ordered.length} companies` : "See all companies"}</span>
+            <Icon name="chevron-right" className="size-4 text-muted-foreground" />
+          </a>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -279,22 +390,20 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
           {/* Company switcher: phone and tablet (desktop has it in the sidebar); Soft: a pill everywhere */}
           <div className={cn("flex min-w-0 flex-1 items-center px-2 md:px-4", soft ? "lg:px-0" : "lg:invisible")}>
             {soft ? (
-              <a
-                href={switcher?.href ?? "/"}
-                className="flex min-h-touch min-w-0 items-center gap-2 rounded-full bg-card px-4 text-sm font-semibold text-foreground hover:bg-hover"
+              <BusinessMenu
+                switcher={switcher}
+                currentId={company?.id ?? null}
+                className="flex min-h-touch min-w-0 items-center gap-2 rounded-full bg-card px-4 text-sm font-semibold text-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_10%,var(--card))]"
                 title={company ? `${company.name} · ${company.role}` : undefined}
               >
                 <span className="truncate">{company?.name ?? "Choose a business"}</span>
                 {switcher && <Icon name="chevron-down" className="size-3.5 shrink-0 text-muted-foreground" />}
-              </a>
+              </BusinessMenu>
             ) : (
-              <a
-                href={switcher?.href ?? "/"}
-                className="flex min-h-touch min-w-0 items-center gap-1.5 rounded-lg px-2 hover:bg-hover active:bg-hover"
-              >
+              <BusinessMenu switcher={switcher} currentId={company?.id ?? null} className="flex min-h-touch min-w-0 items-center gap-1.5 rounded-lg px-2 hover:bg-hover active:bg-hover">
                 {companyBlock}
                 {switcher && <Icon name="chevron-down" className="size-4 shrink-0 text-muted-foreground" />}
-              </a>
+              </BusinessMenu>
             )}
           </div>
 
@@ -445,10 +554,10 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
           aria-label="Main"
           className="fixed inset-y-0 left-0 z-30 hidden w-sidebar flex-col gap-4 border-r bg-nav px-3 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:flex"
         >
-          <a href={switcher?.href ?? "/"} className="flex min-h-touch items-center gap-2.5 rounded-lg px-2 hover:bg-hover" title={switcher?.label}>
+          <BusinessMenu switcher={switcher} currentId={company?.id ?? null} align="start" className="flex min-h-touch w-full items-center gap-2.5 rounded-lg px-2 text-left hover:bg-hover" title={switcher?.label}>
             <Mark gridMark={gridMark} />
             {companyBlock}
-          </a>
+          </BusinessMenu>
           <Scroller className="-mx-1 flex-1 px-1">
             <ul className="flex flex-col gap-1">
               {[home, ...primary, ...main].map((item) => (

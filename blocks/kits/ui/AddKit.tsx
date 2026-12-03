@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Package } from "lucide-react";
-import { Alert, Badge, Button, Checkbox, Field, FormActions, Label, SearchInput, Segmented, SelectField, Sheet, SheetContent, api, useAction, useQuoteAdd } from "@grid/ui";
+import { Alert, Badge, Button, Checkbox, Field, FormActions, Label, SearchInput, Segmented, SelectField, Sheet, SheetContent, api, useAction, useQuoteAdd, cn, pickerLines } from "@grid/ui";
 import { formatMoney } from "@grid/block-quotes/money";
 import type { KitRowJson } from "./KitsList";
 
@@ -96,7 +96,7 @@ function AddKitSheet({ currency, locale, taxName, displayLocked, onClose }: { cu
           {!kit ? (
             <>
               <SearchInput label="Search Kits" placeholder="Search your Kits" value={query} onChange={(event) => setQuery(event.target.value)} />
-              <ul className="flex max-h-[55vh] flex-col divide-y overflow-y-auto rounded-md border">
+              <ul className={cn("flex max-h-[55vh] flex-col overflow-y-auto rounded-md border", pickerLines)}>
                 {shown.map((row) => (
                   <li key={row.id}>
                     <button

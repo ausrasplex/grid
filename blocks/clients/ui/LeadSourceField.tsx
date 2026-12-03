@@ -5,7 +5,7 @@
 // referred them, picked from your clients.
 import { useEffect, useState } from "react";
 import { UserRound } from "lucide-react";
-import { Button, SearchInput, api, cn } from "@grid/ui";
+import { Button, SearchInput, api, cn, pickerLines } from "@grid/ui";
 
 export interface LeadSourceJson {
   id: string;
@@ -105,7 +105,7 @@ function ReferrerField({ value, clientId, onChange }: { value: ReferrerJson | nu
       ) : (
         <div className="flex flex-col gap-2 rounded-lg border p-2">
           <SearchInput label="Search your clients" placeholder="Name or business" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
-          <ul className="flex flex-col divide-y">
+          <ul className={cn("flex flex-col", pickerLines)}>
             {rows.slice(0, 6).map((row) => (
               <li key={row.id}>
                 <button type="button" onClick={() => pick({ id: row.id, label: row.label })} className="flex min-h-touch w-full items-center px-2 py-1.5 text-left font-medium hover:bg-hover">

@@ -7,7 +7,7 @@
 import type { Address } from "@grid/core";
 import { useEffect, useState } from "react";
 import { Building2, Home, X } from "lucide-react";
-import { Button, Label, SearchInput, SelectField, Sheet, SheetContent, api } from "@grid/ui";
+import { Button, Label, SearchInput, SelectField, Sheet, SheetContent, api, cn, pickerLines } from "@grid/ui";
 
 export interface PlaceSite {
   id: string;
@@ -98,7 +98,7 @@ export function PlacePicker({ value, onChange, hint }: { value: PlaceValue | nul
           <SheetContent title="Choose a site">
             <div className="flex flex-col gap-3 px-2">
               <SearchInput label="Search sites" placeholder="Site name, address or client" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
-              <ul className="divide-y rounded-lg border">
+              <ul className={cn("rounded-lg border", pickerLines)}>
                 {rows.map((row) => (
                   <li key={row.id}>
                     <button

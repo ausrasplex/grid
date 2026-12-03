@@ -145,11 +145,25 @@ export function List({ variant = "rows", children }: { variant?: "rows" | "butto
 /**
  * Lines between rows, Docket's way: they stop short of the card's edges
  * (lined up with the row text, 16px in, 20px from sm) and there's none
- * above the first row. Put it on a card's edge-to-edge list (ul, ol, dl)
- * in place of `divide-y`; each row is drawn with the line on top of it.
+ * above the first row. Put it on a card's list (ul, ol, dl) in place of
+ * `divide-y`; each row is drawn with the line on top of it.
+ *
+ * The list sits 6px in from the card's edges and each row (and the link or
+ * button filling it) has rounded corners, so a hovered row is a rounded
+ * block inside the card rather than a band across it, which looked like a
+ * line through the card in the Soft themes (Dec 2026).
  */
 export const rowLines =
-  "[&>*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-border [&>*+*]:before:inset-x-4 sm:[&>*+*]:before:inset-x-5";
+  "p-1.5 [&>*]:rounded-lg [&>*>:is(a,button,label)]:rounded-lg [&>*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-border [&>*+*]:before:inset-x-4 sm:[&>*+*]:before:inset-x-5";
+
+/**
+ * rowLines for the smaller boxed lists in sheets and pickers (a bordered
+ * box of choices, rows 12px in): 4px in from the box's edge, rounded rows,
+ * the lines between lined up with the row text (Dec 2026, in place of
+ * `divide-y`, whose hover ran edge to edge).
+ */
+export const pickerLines =
+  "p-1 [&>*]:rounded-md [&>*>:is(a,button,label)]:rounded-md [&>*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:h-px [&>*+*]:before:bg-border [&>*+*]:before:inset-x-3";
 
 /** Small rounded labels on a row's own line under the meta (Docket's chips): "📷 3", "From plans". */
 export function RowChips({ children }: { children: ReactNode }) {

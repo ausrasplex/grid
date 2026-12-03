@@ -78,7 +78,7 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
   // Laid out like the job page (docs/stage-2-projects.md "Site page layout"): Details and Site notes beside the jobs on wide screens.
   // Details: at least as tall as the small cards (60px); with just the address, it sits in the middle.
   const details = (
-    <section className="flex min-h-15 flex-col justify-center overflow-hidden rounded-xl bg-card p-1.5" aria-label="Details">
+    <section className="flex min-h-15 flex-col justify-center overflow-hidden rounded-xl bg-card" aria-label="Details">
       <ul className={detailLines}>
         {/* Tap to copy the address (Directions is a quick button). */}
         <CopyAddressLine address={site.address} />
@@ -500,9 +500,8 @@ async function JobPage({
 }
 
 /**
- * The Details card's lines: the card has a little padding (Dec 2026) so a
- * hovered line is a rounded block inside it rather than a band across it.
- * The lines between rows stay lined up with the text.
+ * The Details card's lines: a little tighter than other lists (10px in, on
+ * top of rowLines' 6px), with the lines between rows lined up with the text.
  */
 const detailLines = cn(rowLines, "[&>*+*]:before:inset-x-2.5 sm:[&>*+*]:before:inset-x-2.5");
 
@@ -516,7 +515,7 @@ const mapsHref = (address: string) => `https://www.google.com/maps/search/?api=1
 // At least as tall as the small cards (60px), like the Site page's Details.
 function JobDetails({ address, client, started, covers }: { address: string; client: { name: string; href?: string } | null; started: string; covers: string | null }) {
   return (
-    <section className="flex min-h-15 flex-col justify-center overflow-hidden rounded-xl bg-card p-1.5" aria-label="Details">
+    <section className="flex min-h-15 flex-col justify-center overflow-hidden rounded-xl bg-card" aria-label="Details">
       <ul className={detailLines}>
         {/* Tap to copy the address (Directions is a quick button). */}
         <CopyAddressLine address={address} />

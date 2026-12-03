@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Building2 } from "lucide-react";
 import { capitalWords, emptyAddress, parseAddress, type Address } from "@grid/core";
-import { AddressField, Alert, Button, Field, Label, PicturePicker, SearchInput, Sheet, SheetContent, api, useAction } from "@grid/ui";
+import { AddressField, Alert, Button, Field, Label, PicturePicker, SearchInput, Sheet, SheetContent, api, useAction, cn, pickerLines } from "@grid/ui";
 import { LeadSourceField, type ReferrerJson } from "./LeadSourceField";
 
 export interface BusinessJson {
@@ -124,7 +124,7 @@ export function ClientPicker({
                   + New client{query ? `: ${query}` : ""}
                 </Button>
               )}
-              <ul className="divide-y rounded-lg border">
+              <ul className={cn("rounded-lg border", pickerLines)}>
                 {rows.map((row) => (
                   <li key={row.id}>
                     <button
@@ -316,7 +316,7 @@ function BusinessField({ value, onChange }: { value: BusinessJson | null; onChan
       ) : (
         <div className="flex flex-col gap-2 rounded-lg border p-2">
           <SearchInput label="Search businesses" placeholder="e.g. Honeywell" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
-          <ul className="flex flex-col divide-y">
+          <ul className={cn("flex flex-col", pickerLines)}>
             {rows.slice(0, 6).map((row) => (
               <li key={row.id}>
                 <button type="button" onClick={() => pick(row)} className="flex min-h-touch w-full flex-col justify-center px-2 py-1.5 text-left hover:bg-hover">

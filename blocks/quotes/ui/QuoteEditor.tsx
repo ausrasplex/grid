@@ -7,27 +7,7 @@
 import { addressOf, isEmptyAddress, type Address } from "@grid/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Copy, FileText, FolderInput, ListPlus, Package, Plus, Send, Star, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
-import { AddressField, Alert,
-  Badge,
-  Button,
-  Checkbox,
-  Field,
-  FormActions,
-  Label,
-  PageHeader,
-  SearchInput,
-  Section,
-  Segmented,
-  SelectField,
-  Sheet,
-  SheetContent,
-  Stack,
-  Switch,
-  api,
-  cn,
-  useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue,
-  rowLines,
-} from "@grid/ui";
+import { AddressField, Alert, Badge, Button, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, rowLines, pickerLines } from "@grid/ui";
 import { calculate, formatMoney, groupBySection, markedUpUnitCents, markupFor, withKits } from "../money";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
 import { StatusBadge } from "./StatusBadge";
@@ -1445,7 +1425,7 @@ function PriceBookPicker({
               { value: "MATERIAL", label: "Materials" },
             ]}
           />
-          <ul className="divide-y rounded-lg border">
+          <ul className={cn("rounded-lg border", pickerLines)}>
             {items?.map((item) => (
               <li key={item.id}>
                 <button
@@ -1857,7 +1837,8 @@ function SentDetails({ quote }: { quote: QuoteJson }) {
         </Section>
       )}
       <Section flush title="History">
-        <ul className={rowLines}>
+        {/* Room under the last entry (Dec 2026). */}
+        <ul className={cn(rowLines, "pb-3")}>
           {quote.events.map((event, index) => (
             <li key={index} className="px-4 py-2 text-sm sm:px-5">
               <span className="font-medium">{EVENT_LABEL[event.type] ?? event.type}</span>

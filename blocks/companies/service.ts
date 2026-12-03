@@ -16,7 +16,7 @@ import {
   type SystemRole,
 } from "@grid/core";
 import { createHash, randomBytes } from "node:crypto";
-import { audit, avatarUrl, db, decryptSecret, encryptSecret, type Prisma, type Tx } from "@grid/db";
+import { audit, avatarUrl, db, decryptSecret, encryptSecret, pictureUrl, type Prisma, type Tx } from "@grid/db";
 import { ensureUser } from "@grid/block-users";
 import { TRADE_PRESETS, startingBlocks } from "./presets";
 import { tradePreset } from "./trades";
@@ -177,7 +177,8 @@ export async function listMyCompanies(userId: string) {
     include: { company: { select: { id: true, name: true, tradeProfile: true, logoKey: true } }, role: { select: { name: true } } },
     orderBy: { company: { name: "asc" } },
   });
-  return rows.map((row) => ({ membershipId: row.id, status: row.status, role: row.role.name, company: row.company }));
+  // pictureUrl: the business's own picture (or the one made from its Branding logo), for the Companies page and the header's business menu.
+  return rows.map((row) => ({ membershipId: row.id, status: row.status, role: row.role.name, company: { ...row.company, pictureUrl: pictureUrl(row.company.logoKey) } }));
 }
 
 export async function getCurrentCompany(ctx: RequestContext) {
