@@ -2,12 +2,13 @@
 
 // Settings › Materials: the things the business installs (docs/materials-block.md §1).
 import { useEffect, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
-import { ActionButton, EmptyState, List, PageHeader, Scroller, SearchInput, Section, Stack, api, cn } from "@grid/ui";
+import { CheckSquare, Plus, X } from "lucide-react";
+import { ActionButton, Button, Checkbox, EmptyState, List, PageHeader, Scroller, SearchInput, Section, Stack, api, cn } from "@grid/ui";
 import { MATERIAL_TRADES, tradeName } from "../trades";
 import { materialMeta } from "../words";
 import { BrandChips, type BrandFilter } from "./Brands";
 import { MaterialSheet } from "./MaterialSheet";
+import { BulkSheet, type BulkTarget } from "./BulkSheet";
 import { MaterialPicture, formatCost, type BrandJson, type CategoryJson, type MaterialJson } from "./shared";
 
 const chipClass = (on: boolean) =>
@@ -19,7 +20,7 @@ const chipClass = (on: boolean) =>
 export function Materials({
   initial,
   initialBrands,
-  categories,
+  categories: initialCategories,
   canManage,
   canImport,
   canSeeCosts,
@@ -33,7 +34,17 @@ export function Materials({
 }) {
   const [rows, setRows] = useState(initial);
   const [query, setQuery] = useState("");
-  const brands = initialBrands;
+  const [brands, setBrands] = useState(initialBrands);
+  const [categories, setCategories] = useState(initialCategories);
+  const [startsWith, setStartsWith] = useState(false);
+  /** How many match (the list shows the first 500). */
+  const [matching, setMatching] = useState<number | null>(null);
+  /** Select mode: the ticked materials, or every one that matches. */
+  const [selecting, setSelecting] = useState(false);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [allMatching, setAllMatching] = useState(false);
+  const [bulk, setBulk] = useState<BulkTarget | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [brand, setBrand] = useState<BrandFilter>("ALL");
   const [trade, setTrade] = useState("ALL");
   /** A top category, and maybe one of its subcategories. */
@@ -50,22 +61,51 @@ export function Materials({
   }, [categories]);
   const [adding, setAdding] = useState<Partial<MaterialJson> | null>(null);
 
+  /** The list's filters, as the API takes them (the list, its count and "all that match"). */
+  const filter = useMemo(() => {
+    const values: Record<string, string> = {};
+    if (query.trim()) values.q = query.trim();
+    if (query.trim() && startsWith) values.starts = "1";
+    if (brand !== "ALL") values.brand = brand;
+    if (category !== "ALL") values.category = category;
+    if (trade !== "ALL") values.trade = trade;
+    return values;
+  }, [query, startsWith, brand, category, trade]);
+
   const load = async () => {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    if (brand !== "ALL") params.set("brand", brand);
-    if (category !== "ALL") params.set("category", category);
-    setRows(await api<MaterialJson[]>(`/materials?${params}`));
+    const params = new URLSearchParams(filter);
+    const [list, count] = await Promise.all([api<MaterialJson[]>(`/materials?${params}`), api<{ count: number }>(`/materials/count?${params}`)]);
+    setRows(list);
+    setMatching(count.count);
   };
   useEffect(() => {
+    // New filters: a new selection.
+    setTicked(new Set());
+    setAllMatching(false);
     const timer = setTimeout(() => void load().catch(() => {}), 200);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, brand, category]);
+  }, [filter]);
 
-  // Only the trades that have materials get a chip.
-  const trades = useMemo(() => MATERIAL_TRADES.filter((entry) => rows.some((row) => row.trade === entry.id)), [rows]);
-  const shown = trade === "ALL" ? rows : rows.filter((row) => row.trade === trade);
+  const tick = (id: string) => {
+    setAllMatching(false);
+    setTicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const tickedCount = allMatching ? (matching ?? 0) : ticked.size;
+  const stopSelecting = () => {
+    setSelecting(false);
+    setTicked(new Set());
+    setAllMatching(false);
+  };
+
+  // Only the trades that have materials get a chip (the picked one stays).
+  const trades = useMemo(() => MATERIAL_TRADES.filter((entry) => entry.id === trade || rows.some((row) => row.trade === entry.id)), [rows, trade]);
+  const shown = rows;
   const filtered = !!query || brand !== "ALL" || trade !== "ALL" || category !== "ALL";
   const tops = categories.filter((entry) => !entry.parentId);
   const subs = categories.filter((entry) => entry.parentId && entry.parentId === topCategory);
@@ -75,11 +115,17 @@ export function Materials({
       <PageHeader
         title="Materials"
         subtitle="The things you install, kept once with their photo, brand, category and what they cost you. Quotes add your markup; handover sheets list them per room."
-        meta={`${rows.length === 500 ? "First 500" : rows.length} ${rows.length === 1 ? "material" : "materials"}${rows.length === 500 ? ": search or pick a category to narrow it down" : ""}`}
+        meta={matching == null ? undefined : `${matching.toLocaleString("en-AU")} ${matching === 1 ? "material" : "materials"}${matching > rows.length ? `, showing the first ${rows.length}: search or pick a category to narrow it down` : ""}`}
         actions={canManage && <ActionButton icon={<Plus />} label="Add material" onClick={() => setAdding({ name: query.trim() })} />}
       />
       <Stack>
         <SearchInput label="Search materials" placeholder="Name, brand, model, category or supplier's code" value={query} onChange={(event) => setQuery(event.target.value)} />
+        {query.trim() && (
+          <label className="-mt-2 flex min-h-touch items-center gap-3 text-sm">
+            <Checkbox checked={startsWith} onCheckedChange={(checked) => setStartsWith(checked === true)} />
+            <span>Name starts with &ldquo;{query.trim()}&rdquo; (finds ZIP… but not EZIPIT…)</span>
+          </label>
+        )}
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
           <a href="/materials/categories" className="flex min-h-touch items-center font-semibold text-primary">
             Categories
@@ -138,7 +184,45 @@ export function Materials({
           </Scroller>
         )}
         <BrandChips brands={brands} value={brand} onChange={setBrand} manageHref={canManage ? "/brands" : undefined} />
-        <Section flush>
+        {notice && (
+          <p role="status" className="rounded-lg bg-success/10 px-4 py-3 text-sm">
+            {notice}
+          </p>
+        )}
+        <Section
+          flush
+          title={selecting ? (tickedCount ? `${tickedCount.toLocaleString("en-AU")} ticked` : "Tick the ones to change") : undefined}
+          actions={
+            canManage &&
+            shown.length > 0 &&
+            (selecting ? (
+              <Button variant="ghost" onClick={stopSelecting}>
+                <X aria-hidden /> Done
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={() => setSelecting(true)}>
+                <CheckSquare aria-hidden /> Select
+              </Button>
+            ))
+          }
+        >
+          {selecting && shown.length > 0 && (
+            <div className="flex flex-wrap gap-x-5 px-4 pb-2 text-sm sm:px-5">
+              <button type="button" className="min-h-touch font-semibold text-primary" onClick={() => (setAllMatching(false), setTicked(new Set(shown.map((row) => row.id))))}>
+                Tick these {shown.length.toLocaleString("en-AU")}
+              </button>
+              {matching != null && matching > shown.length && (
+                <button type="button" className="min-h-touch font-semibold text-primary" onClick={() => (setTicked(new Set()), setAllMatching(true))}>
+                  Tick all {matching.toLocaleString("en-AU")} that match
+                </button>
+              )}
+              {tickedCount > 0 && (
+                <button type="button" className="min-h-touch text-muted-foreground" onClick={() => (setTicked(new Set()), setAllMatching(false))}>
+                  Untick all
+                </button>
+              )}
+            </div>
+          )}
           {shown.length === 0 ? (
             <EmptyState title={filtered ? "Nothing matches" : "No materials yet"}>
               {!filtered && canManage && "Add the things you install most: a photo, the brand, the model and the finish. Or import a supplier's price list to bring in everything at once."}
@@ -147,7 +231,17 @@ export function Materials({
             <List>
               {shown.map((row) => (
                 <li key={row.id}>
-                  <a href={`/materials/${row.id}`} className="flex min-h-touch-lg items-center gap-3 px-4 py-2.5 hover:bg-hover active:bg-hover sm:px-5">
+                  <a
+                    href={`/materials/${row.id}`}
+                    onClick={(event) => {
+                      if (!selecting) return;
+                      event.preventDefault();
+                      tick(row.id);
+                    }}
+                    aria-pressed={selecting ? allMatching || ticked.has(row.id) : undefined}
+                    className="flex min-h-touch-lg items-center gap-3 px-4 py-2.5 hover:bg-hover active:bg-hover sm:px-5"
+                  >
+                    {selecting && <Checkbox checked={allMatching || ticked.has(row.id)} tabIndex={-1} aria-hidden className="pointer-events-none" />}
                     <MaterialPicture material={row} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{row.name}</span>
@@ -167,7 +261,32 @@ export function Materials({
             </List>
           )}
         </Section>
+        {selecting && tickedCount > 0 && (
+          <div className="sticky bottom-24 z-10 flex items-center gap-3 rounded-xl bg-card p-3 shadow-lg md:bottom-4">
+            <span className="min-w-0 flex-1 text-sm font-semibold">
+              {tickedCount.toLocaleString("en-AU")} {tickedCount === 1 ? "material" : "materials"}
+            </span>
+            <Button onClick={() => setBulk(allMatching ? { filter, count: tickedCount } : { ids: [...ticked], count: tickedCount })}>Change brand or category</Button>
+          </div>
+        )}
       </Stack>
+      {bulk && (
+        <BulkSheet
+          target={bulk}
+          brands={brands}
+          categories={categories}
+          onClose={() => setBulk(null)}
+          onDone={async (message) => {
+            setBulk(null);
+            stopSelecting();
+            setNotice(message);
+            const [freshBrands, freshCategories] = await Promise.all([api<BrandJson[]>("/materials/brands"), api<CategoryJson[]>("/materials/categories")]);
+            setBrands(freshBrands);
+            setCategories(freshCategories);
+            await load();
+          }}
+        />
+      )}
       {adding && (
         <MaterialSheet
           material={adding}

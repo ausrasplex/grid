@@ -2,7 +2,7 @@
 import type { Routes } from "@grid/core";
 import * as svc from "./service";
 import * as prices from "./prices";
-import { brandDetailsSchema, brandSchema, brandSupportSchema, buyFromSchema, categorySchema, listQuery, materialSchema, sameQuery, supplierSchema } from "./validation";
+import { brandDetailsSchema, brandSchema, brandSupportSchema, bulkSchema, buyFromSchema, categorySchema, listQuery, materialSchema, sameQuery, supplierSchema } from "./validation";
 
 const importing = async () => import("./import-service");
 
@@ -11,6 +11,9 @@ const queryParams = (request: { query: URLSearchParams }) => Object.fromEntries(
 export const routes: Routes = {
   "GET /": { permission: "materials.view", handler: (ctx, request) => svc.listMaterials(ctx, listQuery.parse(queryParams(request))) },
   "POST /": { permission: "materials.manage", handler: (ctx, request) => svc.saveMaterial(ctx, null, materialSchema.parse(request.body)) },
+  // How many match the list's filters (it shows the first 500), and changing many at once.
+  "GET /count": { permission: "materials.view", handler: (ctx, request) => svc.countMaterials(ctx, listQuery.parse(queryParams(request))) },
+  "POST /bulk": { permission: "materials.manage", handler: (ctx, request) => prices.bulkChange(ctx, bulkSchema.parse(request.body)) },
   "GET /suggestions": { permission: "materials.view", handler: (ctx) => svc.suggestions(ctx) },
   // A material that looks the same (warned about, not blocked).
   "GET /same": { permission: "materials.view", handler: (ctx, request) => svc.sameMaterial(ctx, sameQuery.parse(queryParams(request))) },

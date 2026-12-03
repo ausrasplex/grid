@@ -116,31 +116,42 @@ export function materialSearch(query: string | undefined): Prisma.MaterialWhereI
   }));
 }
 
+/**
+ * Which materials a list's filters pick: search, trade, family, category
+ * (with its subcategories, or "none") and brand (or "none"). Shared by the
+ * list, its count and bulk changes, so "all that match" means the same.
+ */
+export function materialWhere(companyId: string, options: ListQuery = {}): Prisma.MaterialWhereInput {
+  const and: Prisma.MaterialWhereInput[] = [...materialSearch(options.q)];
+  // "Starts with": the name begins with the search ("ZIP" but not "EZIPIT").
+  if (options.starts && options.q?.trim()) and.push({ name: { startsWith: options.q.trim(), mode: "insensitive" } });
+  if (options.category === "none") and.push({ OR: [{ categoryId: null }, { category: { deletedAt: { not: null } } }] });
+  else if (options.category) and.push({ category: { deletedAt: null, OR: [{ id: options.category }, { parentId: options.category }] } });
+  if (options.brand === "none") and.push({ OR: [{ brandId: null }, { brand: { deletedAt: { not: null } } }] });
+  else if (options.brand) and.push({ brandId: options.brand, brand: { deletedAt: null } });
+  return {
+    companyId,
+    deletedAt: null,
+    ...(options.trade ? { trade: options.trade } : {}),
+    ...(options.family ? { familyId: options.family } : {}),
+    AND: and,
+  };
+}
+
 export async function listMaterials(ctx: RequestContext, options: ListQuery = {}): Promise<MaterialRow[]> {
   const companyId = requireCompany(ctx);
   const rows = await db.material.findMany({
-    where: {
-      companyId,
-      deletedAt: null,
-      ...(options.trade ? { trade: options.trade } : {}),
-      ...(options.family ? { familyId: options.family } : {}),
-      ...(options.category === "none"
-        ? { OR: [{ categoryId: null }, { category: { deletedAt: { not: null } } }] }
-        : options.category
-          ? { category: { deletedAt: null, OR: [{ id: options.category }, { parentId: options.category }] } }
-          : {}),
-      ...(options.brand === "none"
-        ? { OR: [{ brandId: null }, { brand: { deletedAt: { not: null } } }] }
-        : options.brand
-          ? { brandId: options.brand, brand: { deletedAt: null } }
-          : {}),
-      AND: materialSearch(options.q),
-    },
+    where: materialWhere(companyId, options),
     include,
     orderBy: [{ name: "asc" }, { finish: "asc" }],
     take: 500,
   });
   return rows.map((row) => toRow(row, canSeeCosts(ctx)));
+}
+
+/** How many materials match the filters (the list shows the first 500). */
+export async function countMaterials(ctx: RequestContext, options: ListQuery = {}): Promise<{ count: number }> {
+  return { count: await db.material.count({ where: materialWhere(requireCompany(ctx), options) }) };
 }
 
 /** One material, removed ones too (a price list item or job may still name it). */

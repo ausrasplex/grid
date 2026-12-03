@@ -1,10 +1,10 @@
 // Categories, suppliers and what materials cost (docs/materials-block.md §6).
 // Materials keep costs only: markups belong to the quote, Kit, line or job.
 
-import { conflict, notFound, requireCompany, type RequestContext } from "@grid/core";
+import { badRequest, capitalWords, conflict, notFound, requireCompany, type RequestContext } from "@grid/core";
 import { audit, db, type Tx } from "@grid/db";
-import { canSeeCosts, emitCostsChanged } from "./service";
-import type { CategoryInput, SupplierInput } from "./validation";
+import { canSeeCosts, emitCostsChanged, materialWhere } from "./service";
+import type { BulkInput, CategoryInput, SupplierInput } from "./validation";
 
 const MOD = "materials";
 const insensitive = (value: string) => ({ equals: value, mode: "insensitive" as const });
@@ -43,29 +43,34 @@ export async function listCategories(ctx: RequestContext): Promise<CategoryRow[]
 
 export async function saveCategory(ctx: RequestContext, id: string | null, input: CategoryInput): Promise<CategoryRow> {
   const companyId = requireCompany(ctx);
-  return db.$transaction(async (tx) => {
-    let parentName: string | null = null;
-    if (input.parentId) {
-      const parent = await tx.materialCategory.findFirst({ where: { id: input.parentId, companyId, deletedAt: null } });
-      if (!parent) throw notFound("Category not found");
-      if (parent.parentId) throw conflict("A subcategory can't have its own subcategories.");
-      if (parent.id === id) throw conflict("A category can't sit under itself.");
-      if (id && (await tx.materialCategory.count({ where: { parentId: id, deletedAt: null } }))) throw conflict("This category has subcategories, so it can't go under another.");
-      parentName = parent.name;
-    }
-    const same = await tx.materialCategory.findFirst({ where: { companyId, deletedAt: null, parentId: input.parentId, name: insensitive(input.name), ...(id ? { id: { not: id } } : {}) } });
-    if (same) throw conflict(`There's already a category called ${same.name} there.`);
-    let row;
-    if (id) {
-      const result = await tx.materialCategory.updateMany({ where: { id, companyId, deletedAt: null }, data: input });
-      if (!result.count) throw notFound("Category not found");
-      row = await tx.materialCategory.findUniqueOrThrow({ where: { id } });
-    } else {
-      row = await tx.materialCategory.create({ data: { companyId, ...input } });
-    }
-    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "MaterialCategory", entityId: row.id, action: id ? "updated" : "created", diff: { name: input.name, under: parentName } });
-    return { id: row.id, name: row.name, parentId: row.parentId, path: [parentName, row.name].filter(Boolean).join(" › "), materials: 0 };
-  });
+  return db.$transaction((tx) => saveCategoryIn(tx, ctx, companyId, input, id));
+}
+
+/** Adds (or changes) a category inside the caller's transaction. */
+async function saveCategoryIn(tx: Tx, ctx: RequestContext, companyId: string, input: CategoryInput, id: string | null = null): Promise<CategoryRow> {
+  let parentName: string | null = null;
+  if (input.parentId) {
+    const parent = await tx.materialCategory.findFirst({ where: { id: input.parentId, companyId, deletedAt: null } });
+    if (!parent) throw notFound("Category not found");
+    if (parent.parentId) throw conflict("A subcategory can't have its own subcategories.");
+    if (parent.id === id) throw conflict("A category can't sit under itself.");
+    if (id && (await tx.materialCategory.count({ where: { parentId: id, deletedAt: null } }))) throw conflict("This category has subcategories, so it can't go under another.");
+    parentName = parent.name;
+  }
+  const same = await tx.materialCategory.findFirst({ where: { companyId, deletedAt: null, parentId: input.parentId, name: insensitive(input.name), ...(id ? { id: { not: id } } : {}) } });
+  // A new one by a name already there (from a bulk change): use that one.
+  if (same && !id) return { id: same.id, name: same.name, parentId: same.parentId, path: [parentName, same.name].filter(Boolean).join(" › "), materials: 0 };
+  if (same) throw conflict(`There's already a category called ${same.name} there.`);
+  let row;
+  if (id) {
+    const result = await tx.materialCategory.updateMany({ where: { id, companyId, deletedAt: null }, data: input });
+    if (!result.count) throw notFound("Category not found");
+    row = await tx.materialCategory.findUniqueOrThrow({ where: { id } });
+  } else {
+    row = await tx.materialCategory.create({ data: { companyId, ...input } });
+  }
+  await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "MaterialCategory", entityId: row.id, action: id ? "updated" : "created", diff: { name: input.name, under: parentName } });
+  return { id: row.id, name: row.name, parentId: row.parentId, path: [parentName, row.name].filter(Boolean).join(" › "), materials: 0 };
 }
 
 /** Removes a category and its subcategories. Their materials stay, without a category. */
@@ -256,4 +261,73 @@ export async function setBuyFrom(ctx: RequestContext, materialId: string, suppli
   });
   if (changed) await emitCostsChanged(companyId, ctx.userId, [materialId]);
   return materialPrices(ctx, materialId);
+}
+
+// ---------------------------------------------------------------------------
+// Bulk changes: the brand and/or category of many materials at once
+// ---------------------------------------------------------------------------
+
+/**
+ * Sets the brand and/or category of the ticked materials, or of every one
+ * matching the list's filters ("ZIP" starting the name → brand Zip). Only
+ * those two fields change; one activity entry says what and how many.
+ */
+export async function bulkChange(ctx: RequestContext, input: BulkInput) {
+  const companyId = requireCompany(ctx);
+  if (input.brand.mode === "keep" && input.category.mode === "keep") throw badRequest("Pick a brand or a category to change");
+  return db.$transaction(
+    async (tx) => {
+      const data: { brandId?: string | null; categoryId?: string | null } = {};
+      let brandName: string | null = null;
+      let categoryName: string | null = null;
+
+      if (input.brand.mode === "set") {
+        const brand = await tx.materialBrand.findFirst({ where: { id: input.brand.id, companyId, deletedAt: null } });
+        if (!brand) throw notFound("Brand not found");
+        data.brandId = brand.id;
+        brandName = brand.name;
+      } else if (input.brand.mode === "new") {
+        const name = capitalWords(input.brand.name.slice(0, 60));
+        const same = await tx.materialBrand.findFirst({ where: { companyId, deletedAt: null, name: insensitive(name) } });
+        const brand = same ?? (await tx.materialBrand.create({ data: { companyId, name } }));
+        if (!same) await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "MaterialBrand", entityId: brand.id, action: "created", diff: { name } });
+        data.brandId = brand.id;
+        brandName = brand.name;
+      } else if (input.brand.mode === "clear") {
+        data.brandId = null;
+      }
+
+      if (input.category.mode === "set") {
+        const category = await tx.materialCategory.findFirst({ where: { id: input.category.id, companyId, deletedAt: null }, include: { parent: { select: { name: true } } } });
+        if (!category) throw notFound("Category not found");
+        data.categoryId = category.id;
+        categoryName = [category.parent?.name, category.name].filter(Boolean).join(" › ");
+      } else if (input.category.mode === "new") {
+        const made = await saveCategoryIn(tx, ctx, companyId, { name: input.category.name, parentId: input.category.parentId });
+        data.categoryId = made.id;
+        categoryName = made.path;
+      } else if (input.category.mode === "clear") {
+        data.categoryId = null;
+      }
+
+      const where = input.ids ? { companyId, deletedAt: null, id: { in: input.ids } } : materialWhere(companyId, input.filter);
+      const result = await tx.material.updateMany({ where, data });
+      await audit(tx, {
+        blockId: MOD,
+        actorId: ctx.userId,
+        companyId,
+        entityType: "Materials",
+        entityId: companyId,
+        action: "bulk_changed",
+        diff: {
+          materials: result.count,
+          ...(input.brand.mode !== "keep" ? { brand: brandName ?? "none" } : {}),
+          ...(input.category.mode !== "keep" ? { category: categoryName ?? "none" } : {}),
+          ...(input.filter ? { matching: input.filter.q ?? "", startsWith: !!input.filter.starts } : {}),
+        },
+      });
+      return { changed: result.count, brand: brandName, category: categoryName };
+    },
+    { timeout: 120_000 },
+  );
 }

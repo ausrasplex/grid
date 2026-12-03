@@ -88,7 +88,34 @@ export const listQuery = z.object({
   family: uuid.optional(),
   /// A category's id (its subcategories too), or "none".
   category: z.union([uuid, z.literal("none")]).optional(),
+  /// "1": the name starts with the search, rather than having its words anywhere.
+  starts: z
+    .union([z.literal("1"), z.literal("0"), z.boolean()])
+    .optional()
+    .transform((value) => value === "1" || value === true),
 });
+
+/** What a bulk change does to one field: leave it, set an existing one, make a new one, or clear it. */
+const bulkField = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("keep") }).strict(),
+  z.object({ mode: z.literal("set"), id: uuid }).strict(),
+  z.object({ mode: z.literal("new"), name: z.string().trim().min(1).max(80), parentId: uuid.nullable().default(null) }).strict(),
+  z.object({ mode: z.literal("clear") }).strict(),
+]);
+
+/**
+ * Change the brand and/or category of many materials at once: the ones
+ * ticked (ids), or every one matching the list's filters.
+ */
+export const bulkSchema = z
+  .object({
+    ids: z.array(uuid).min(1).optional(),
+    filter: listQuery.optional(),
+    brand: bulkField,
+    category: bulkField,
+  })
+  .strict()
+  .refine((input) => !!input.ids !== !!input.filter, "Send either the ticked materials or the filters");
 
 export const sameQuery = z.object({
   name: z.string(),
@@ -103,7 +130,8 @@ export type MaterialInput = z.infer<typeof materialSchema>;
 export type BrandInput = z.infer<typeof brandSchema>;
 export type BrandSupportInput = z.infer<typeof brandSupportSchema>;
 export type BrandDetailsInput = z.infer<typeof brandDetailsSchema>;
+export type BulkInput = z.infer<typeof bulkSchema>;
 export type CategoryInput = z.infer<typeof categorySchema>;
 export type SupplierInput = z.infer<typeof supplierSchema>;
-export type ListQuery = z.infer<typeof listQuery>;
+export type ListQuery = Partial<z.infer<typeof listQuery>>;
 export type SameQuery = z.infer<typeof sameQuery>;

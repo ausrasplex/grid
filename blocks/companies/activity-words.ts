@@ -33,6 +33,7 @@ const THINGS: Record<string, string> = {
   MaterialBrand: "brand",
   MaterialCategory: "material category",
   MaterialSupplier: "supplier",
+  Materials: "materials",
   HandoverItem: "handover line",
   HandoverSettings: "handover sheet settings",
   HandoverCompanySettings: "handover settings",
@@ -128,6 +129,7 @@ const VERBS: Record<string, string> = {
   shared: "Shared",
   copied: "Copied",
   imported: "Imported",
+  bulk_changed: "Changed in bulk",
 };
 
 const words = (value: string) => value.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();

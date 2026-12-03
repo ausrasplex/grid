@@ -195,6 +195,15 @@ Brands used to be a card at the top of Settings › Materials with an "Add brand
 - **A material's page** shows **Suppliers** (each one's code, price and date, Buy from, Cheapest) and **Cost history** (typed in, price list, or Buy from changed).
 - **The price list follows:** a price list material item takes its material's cost, to the cent, whenever it changes (`materials.costsChanged`); its Your cost box says "From Materials". Quotes already made keep their own prices.
 
+### Bulk changes (decided Dec 2026)
+
+- For brands and categories a price list didn't get right ("ZIP…" lines with no brand; "ABRASIVE" made a brand by the first-word option). On the Materials list: search and filter, **Select**, tick materials (or **Tick these 500**, or **Tick all N that match**, which reaches past the 500 the list shows), then **Change brand or category**.
+- The sheet sets the **brand** and/or **category**: leave as it is, an existing one, a new one (a name already there is used, so "Zip" finds "ZIP"), or none. Nothing else changes. Needs `materials.manage`.
+- **Name starts with** (a tick under the search) finds names beginning with the search ("ZIP…" but not "EZIPIT…"), so a brand that starts the description can be picked out cleanly.
+- The list now shows how many match (`GET /api/materials/count`), searches with trade, brand and category on the server, and puts **No brand** next to All brands.
+- `POST /api/materials/bulk` takes the ticked ids, or the list's filters for "all that match" (the same `materialWhere()` the list uses). One activity entry: "Changed in bulk", with how many and to what.
+- Not yet: removing brands left with no materials in one go (brands are shared with Assets, so it needs their check), and merging two brands.
+
 ### Still to decide (part 5)
 
 - Material price list items still have a **sell price and markup %**. With markups belonging to quotes and jobs, the plan is: a material line's price is its cost plus the markup from the **line, Kit, quote, job, or a business default**, and the price list keeps only labour and what's quoted at a set price. Needs deciding: a business default markup (and per category?), a job's markup, what happens to sell prices already typed in, and how quotes pick materials straight from Materials.
