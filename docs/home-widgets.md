@@ -147,12 +147,11 @@ At `/settings/widgets`, under the business's settings. Owners and Admins only: t
 
 `invoices.earnings`, needs the Invoices Block and **See earnings** (`invoices.earnings.view`, no grants: Owners and Admins, or a role the Owner gives it to). On the built-in Home after Active jobs.
 
-**Changed Dec 2026:** earnings come from **paid invoices**, not accepted quotes (first built in Quotes as `quotes.earnings`; migration `20261204090000_earnings_from_invoices` moved everyone's placed widgets, the Owner's switch and weekly goal, and roles given the old permission over to the new ids).
+**Changed Dec 2026:** earnings come from **invoice payments**, not accepted quotes (first built in Quotes as `quotes.earnings`; migration `20261204090000_earnings_from_invoices` moved everyone's placed widgets, the Owner's switch and weekly goal, and roles given the old permission over to the new ids).
 
-- **What counts**: invoices **paid in full** (status Paid), in the week of the payment that paid them off (their last payment's date, Monday to Sunday in the server's timezone). Part-paid invoices wait until they're paid in full; voided and deleted invoices never count. Paid in Grid or read back from Xero, the same.
-- **Amounts**: the invoice as approved (its snapshot): the total ex tax, and the tax on it. Later settings changes never move them.
-- An invoice counts once. A job with several invoices counts each in the week it was paid off.
-- **Shown**: the total ex tax in whole dollars ("$4,250"), the week's dates, then the goal: a bar, "70.8% of the goal" or "Goal reached", and "$1,750 to go"; how many invoices were paid in full this week, with a link to Invoices. Along the bottom: Weekly goal, Last week (with ↑/↓ % against it) and "GST this week" (the tax name on the business's invoices).
+- **What counts**: every **payment** that came in this week, **part payments included** (deposits, progress payments), by the day it was paid (Monday to Sunday in the server's timezone). Paid in Grid or read back from Xero, the same. Payments on voided or deleted invoices don't count.
+- **Amounts**: each payment is split into ex tax and tax in the same proportion as its invoice as approved (its snapshot): $1,100 paid on a $2,200 invoice with $200 GST is $1,000 + $100 (`splitPayment` in `maths.ts`, tested). Later settings changes never move them.
+- **Shown**: the total ex tax in whole dollars ("$4,250"), the week's dates, then the goal: a bar, "70.8% of the goal" or "Goal reached", and "$1,750 to go"; how many payments came in and on how many invoices, with a link to Invoices. Along the bottom: Weekly goal, Last week (with ↑/↓ % against it) and "GST this week" (the tax name on the business's invoices).
 - **Weekly goal**: the widget's business-wide setting "Weekly goal (ex GST)" in Settings › Widgets (`weeklyEarningsGoal`, cents). Not set: "No weekly goal set", with a link to Settings › Widgets for people who can set it, and no bar.
 - Money that's come in, not accounting: Xero (or your accountant) is still the books.
 

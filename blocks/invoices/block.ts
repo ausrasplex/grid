@@ -18,7 +18,7 @@ export default defineBlock({
     { key: "invoices.settings", label: "Change the invoicing settings", description: "Numbers, days to pay, how to pay and Send with" },
     // Owners and Admins only (no grants); Put back is Admins only. Drafts can be deleted by whoever makes them. docs/recently-deleted.md.
     // Owners and Admins only (no grants): money the business makes. docs/home-widgets.md.
-    { key: "invoices.earnings.view", label: "See earnings", description: "This week's earnings on Home: invoices paid in full this week, ex tax, against the weekly goal" },
+    { key: "invoices.earnings.view", label: "See earnings", description: "This week's earnings on Home: payments that came in this week, part payments too, ex tax, against the weekly goal" },
     { key: "invoices.delete", label: "Delete voided invoices", description: "Approved invoices are tax records: only once voided. Removed for good once Recently deleted runs out" },
   ],
   grants: {
@@ -39,7 +39,7 @@ export default defineBlock({
     {
       id: "invoices.earnings",
       name: "This week's earnings",
-      description: "Invoices paid in full this week, ex GST, against the business's weekly goal.",
+      description: "Payments that came in this week (part payments too), ex GST, against the business's weekly goal.",
       icon: "dollar",
       permission: "invoices.earnings.view",
       sizes: ["normal", "wide"],

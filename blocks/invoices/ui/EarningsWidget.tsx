@@ -1,5 +1,5 @@
-// Home's "This week's earnings" widget (docs/home-widgets.md): invoices
-// paid in full this week, ex tax, against the Owner's weekly goal (Settings ›
+// Home's "This week's earnings" widget (docs/home-widgets.md): payments
+// that came in this week (part payments too), ex tax, against the Owner's weekly goal (Settings ›
 // Widgets), with last week and the tax for a glance. Server component; only
 // drawn for people with invoices.earnings.view.
 
@@ -32,7 +32,7 @@ export async function EarningsWidget({ ctx, look, title, size, companySettings }
           <Icon name="dollar" className="size-5 text-success" /> {title}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {dayWords(thisWeek.firstDay)} – {dayWords(thisWeek.lastDay)} · invoices paid, ex {summary.taxName}
+          {dayWords(thisWeek.firstDay)} – {dayWords(thisWeek.lastDay)} · payments in, ex {summary.taxName}
         </p>
       </div>
 
@@ -69,7 +69,8 @@ export async function EarningsWidget({ ctx, look, title, size, companySettings }
           </p>
         )}
         <p className="text-sm text-muted-foreground">
-          {thisWeek.paidInvoiceCount === 1 ? "1 invoice" : `${thisWeek.paidInvoiceCount} invoices`} paid in full this week.{" "}
+          {thisWeek.paymentCount === 1 ? "1 payment" : `${thisWeek.paymentCount} payments`} this week
+          {thisWeek.paymentCount ? ` on ${thisWeek.invoiceCount === 1 ? "1 invoice" : `${thisWeek.invoiceCount} invoices`}` : ""}.{" "}
           <a href="/invoices" className="font-semibold text-foreground hover:underline">
             Invoices
           </a>
