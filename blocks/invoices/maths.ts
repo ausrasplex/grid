@@ -89,3 +89,14 @@ export interface ReceiptDetails {
   paidCents: number;
   payments: { paidOn: string; method: string | null; reference: string | null; amountCents: number }[];
 }
+
+/**
+ * A payment split into ex tax and tax, in the same proportion as its
+ * invoice's total: $1,100 paid on a $2,200 invoice with $200 GST is $1,000
+ * and $100. The two parts always add up to the payment.
+ */
+export function splitPayment(paymentCents: number, totals: { subtotalExCents: number; totalCents: number } | null | undefined): { exTaxCents: number; taxCents: number } {
+  if (!totals || totals.totalCents <= 0) return { exTaxCents: paymentCents, taxCents: 0 };
+  const exTaxCents = Math.round((paymentCents * totals.subtotalExCents) / totals.totalCents);
+  return { exTaxCents, taxCents: paymentCents - exTaxCents };
+}

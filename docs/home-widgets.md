@@ -37,7 +37,7 @@ Home is made of **widgets** each person picks, arranges and sizes. Every Block c
 | 40 | Needs attention | `home.needsAttention` | Normal |
 | 50 | This week | `scheduling.thisWeek` | Wide |
 | 60 | Active jobs | `projects.activeJobs` | Normal |
-| 70 | This week's earnings | `quotes.earnings` | Normal |
+| 70 | This week's earnings | `invoices.earnings` | Normal |
 | 80 | Shortcuts | `home.shortcuts` | Normal |
 
 - Offered in Add widget but not on the built-in Home: **Active jobs (number)** `projects.activeJobsNumber`, **Quotes out** `quotes.quotesOut`, **Wallet** `credentials.wallet`, **Tickets running out** `credentials.expiring`, **Tools and gear** `assets.attention`, and every Analytics tile (`docs/analytics-block.md`).
@@ -49,7 +49,7 @@ Before a widget is drawn, core checks:
 
 1. its Block is on for the business;
 2. the Owner hasn't switched it off for everyone (Settings › Widgets);
-3. the person has its `permission` (e.g. Earnings needs `quotes.earnings.view`; the Owner always has every permission, other roles get it through `grants` or the Owner's role settings);
+3. the person has its `permission` (e.g. Earnings needs `invoices.earnings.view`; the Owner always has every permission, other roles get it through `grants` or the Owner's role settings);
 4. its `teamOnly` / `soloOnly` rules;
 5. single-copy widgets appear once.
 
@@ -143,20 +143,20 @@ At `/settings/widgets`, under the business's settings. Owners and Admins only: t
 - Tentative and done visits are dimmed; done ones have a tick. A visit over several days shows on each day.
 - The heading line says the dates and how many visits ("Mon 30 – Sun 6 Dec · 2 visits"), with Schedule to open `/schedule`.
 
-## This week's earnings (Quotes)
+## This week's earnings (Invoices)
 
-`quotes.earnings`, needs the Quotes Block and **See earnings** (`quotes.earnings.view`, no grants: Owners and Admins, or a role the Owner gives it to). On the built-in Home after Active jobs.
+`invoices.earnings`, needs the Invoices Block and **See earnings** (`invoices.earnings.view`, no grants: Owners and Admins, or a role the Owner gives it to). On the built-in Home after Active jobs.
 
-- **What counts**: jobs marked finished this week (status Finished, `completedAt` from Monday to Sunday in the server's timezone; the business's own jobs and ones it's on in someone else's chain). For each, its **accepted** quotes (voided, declined and withdrawn never count): the sent revision's total with the optional extras the client chose, ex tax, and the tax on it. A quote made outside Grid only has its total including tax, so it's split with the business's default tax rate (`splitTaxIncluded`).
-- A job counts once, in the week it was finished. Reopened, it stops counting; finished again, it counts in the new week. A job with several visits counts all of its price in its finish week.
-- **Shown**: the total ex tax in whole dollars ("$4,250"), the week's dates, then the goal: a bar, "70.8% of the goal" or "Goal reached", and "$1,750 to go". Along the bottom: Weekly goal, Last week (with ↑/↓ % against it) and "GST this week" (the business's tax name).
+**Changed Dec 2026:** earnings come from **invoice payments**, not accepted quotes (first built in Quotes as `quotes.earnings`; migration `20261204090000_earnings_from_invoices` moved everyone's placed widgets, the Owner's switch and weekly goal, and roles given the old permission over to the new ids).
+
+- **What counts**: every **payment** that came in this week, **part payments included** (deposits, progress payments), by the day it was paid (Monday to Sunday in the server's timezone). Paid in Grid or read back from Xero, the same. Payments on voided or deleted invoices don't count.
+- **Amounts**: each payment is split into ex tax and tax in the same proportion as its invoice as approved (its snapshot): $1,100 paid on a $2,200 invoice with $200 GST is $1,000 + $100 (`splitPayment` in `maths.ts`, tested). Later settings changes never move them.
+- **Shown**: the total ex tax in whole dollars ("$4,250"), the week's dates, then the goal: a bar, "70.8% of the goal" or "Goal reached", and "$1,750 to go"; how many payments came in and on how many invoices, with a link to Invoices. Along the bottom: Weekly goal, Last week (with ↑/↓ % against it) and "GST this week" (the tax name on the business's invoices).
 - **Weekly goal**: the widget's business-wide setting "Weekly goal (ex GST)" in Settings › Widgets (`weeklyEarningsGoal`, cents). Not set: "No weekly goal set", with a link to Settings › Widgets for people who can set it, and no bar.
-- **Finished with no accepted quote**: counted as $0, with "1 job finished with no accepted quote (counted as $0): <job>" linking each job (up to three named). Owner-approved quotes (the Quotes update) will make this rare.
-- **Variations** (the Quotes update, Grid project `blocks/quotes-variations-plan.md`): once a variation is a quote of its own with its own "Mark done", each counts in the week it's marked done (or the job's finish week if it wasn't marked separately). Until then, every accepted quote on a job counts in the job's finish week.
-- A rough guide from quotes, not accounting: invoices and payments are the record of money.
+- Money that's come in, not accounting: Xero (or your accountant) is still the books.
 
 ## What part 4 built
 
 - This week: `ThisWeek` in `blocks/scheduling/ui/index.tsx`, the manifest entry.
-- This week's earnings: `blocks/quotes/earnings.ts` (`earningsSummary`), `blocks/quotes/ui/EarningsWidget.tsx`, the `quotes.earnings.view` permission and the widget with its `weeklyEarningsGoal` business setting; `splitTaxIncluded` in `money.ts` (tested). Quotes now depends on Scheduling (core) for its week helpers; Scheduling's index also exports `addDays`.
+- This week's earnings: now `blocks/invoices/earnings.ts` (`earningsSummary`) and `blocks/invoices/ui/EarningsWidget.tsx`, the `invoices.earnings.view` permission and the widget with its `weeklyEarningsGoal` business setting. Invoices depends on Scheduling (core) for its week helpers; Scheduling's index also exports `addDays`. (First built in Quotes from accepted quotes; moved Dec 2026.)
 
