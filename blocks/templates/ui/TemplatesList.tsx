@@ -103,7 +103,7 @@ export function TemplatesList({ initial, starters, canManage }: { initial: Templ
 
   return (
     <>
-      <PageHeader title="Document templates" subtitle="How your quotes look. Pick a template on each quote, or set the one used when nothing's picked." />
+      <PageHeader title="Document templates" subtitle="How your PDFs look. The Default one is used unless you pick another (quotes can pick their own)." />
       <Alert variant="error">{action.error}</Alert>
       {!groups.length && <Alert>No document types with templates are switched on. Turn on Quotes in the Store to design quote templates.</Alert>}
       <div className="flex flex-col gap-6">

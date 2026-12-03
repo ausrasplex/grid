@@ -4,15 +4,17 @@
 // receipt with its PDF. Automatically once per invoice; Send receipt on the
 // invoice sends it again by hand.
 
-import { app, badRequest, conflict, notFound } from "@grid/core";
+import { app, badRequest, conflict, notFound, requireCompany, type RequestContext } from "@grid/core";
 import { audit, db, type Prisma, type Tx } from "@grid/db";
 import { getClient } from "@grid/block-clients";
-import type { ReceiptDetails } from "./document";
-import type { InvoiceSnapshot } from "./maths";
+import type { InvoiceSnapshot, ReceiptDetails } from "./maths";
+import type { ReceiptDocData } from "./doc/values";
 import { receiptEmail } from "./receipt-email";
 import { settingsFor, systemContext } from "./service";
 
 const MOD = "invoices";
+/** Settings › Document templates (docs/invoices-block.md §3b). */
+const RECEIPT_DOC_TYPE = "invoices.receipt";
 const cents = (amount: Prisma.Decimal | number) => Math.round(Number(amount) * 100);
 const shortDay = (date: Date) => date.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 
@@ -36,13 +38,17 @@ function receiptDetails(invoice: PaidInvoice, title: string): ReceiptDetails {
   };
 }
 
-/** The receipt PDF (document.tsx; lazily, it pulls in react-dom/server). */
-async function renderReceiptPdf(companyId: string, snapshot: InvoiceSnapshot, receipt: ReceiptDetails): Promise<Buffer> {
-  const [{ themeFor, renderPdf, toHtml }, { createElement }, { ReceiptDocument }] = await Promise.all([import("@grid/block-templates"), import("react"), import("./document")]);
-  const theme = await themeFor(companyId);
-  return renderPdf(await toHtml(createElement(ReceiptDocument, { theme, snapshot, receipt })), {
-    footer: theme.footerText ?? `${receipt.title} for ${snapshot.number ?? "invoice"}`,
-  });
+/**
+ * The receipt PDF, drawn with the business's default Receipt template as it
+ * is now (Settings › Document templates). Receipts aren't kept, so unlike
+ * the invoice it isn't frozen: the version used is noted when it's emailed.
+ */
+async function renderReceiptPdf(companyId: string, snapshot: InvoiceSnapshot, receipt: ReceiptDetails) {
+  const { chooseTemplate, renderDocumentPdf } = await import("@grid/block-templates/documents");
+  const template = await chooseTemplate(companyId, RECEIPT_DOC_TYPE);
+  const data: ReceiptDocData = { snapshot, receipt };
+  const pdf = await renderDocumentPdf({ companyId, docType: RECEIPT_DOC_TYPE, template: { versionId: template.versionId }, data, generatedBy: snapshot.preparedBy.name });
+  return { pdf, templateVersionId: template.versionId };
 }
 
 /** Where the receipt goes: where the invoice went, else the client's email. */
@@ -111,7 +117,7 @@ async function deliver(
   options: { to: string; userId: string | null },
 ) {
   const receipt = receiptDetails(invoice, settings.receiptTitle);
-  const pdf = await renderReceiptPdf(companyId, snapshot, receipt);
+  const { pdf, templateVersionId } = await renderReceiptPdf(companyId, snapshot, receipt);
   const email = receiptEmail(snapshot, { title: receipt.title, paidCents: receipt.paidCents, paidOn: receipt.paidOn, message: settings.receiptMessage });
   await app().mail.send(
     {
@@ -127,6 +133,8 @@ async function deliver(
   );
   await db.$transaction(async (tx) => {
     await logEvent(tx, invoice.id, options.userId, `${receipt.title} emailed to ${options.to}${options.userId ? "" : " (paid in full)"}`);
+    const { recordRendered } = await import("@grid/block-templates/documents");
+    await recordRendered(tx, { companyId, docType: RECEIPT_DOC_TYPE, recordId: invoice.id, templateVersionId, fileId: null, userId: options.userId });
     await audit(tx, {
       blockId: MOD,
       actorId: options.userId,
@@ -147,7 +155,7 @@ export async function receiptPdf(companyId: string, invoiceId: string) {
   if (invoice.status !== "PAID" || !invoice.snapshot) throw conflict("A receipt goes on an invoice once it's paid in full");
   const settings = await settingsFor(companyId);
   const snapshot = invoice.snapshot as unknown as InvoiceSnapshot;
-  const pdf = await renderReceiptPdf(companyId, snapshot, receiptDetails(invoice, settings.receiptTitle));
+  const { pdf } = await renderReceiptPdf(companyId, snapshot, receiptDetails(invoice, settings.receiptTitle));
   return new Response(new Uint8Array(pdf), {
     headers: {
       "content-type": "application/pdf",
@@ -155,4 +163,14 @@ export async function receiptPdf(companyId: string, invoiceId: string) {
       "cache-control": "private, no-store",
     },
   });
+}
+
+/** A paid invoice's receipt for the template editor's preview. */
+export async function receiptPreviewData(ctx: RequestContext, invoiceId: string): Promise<ReceiptDocData> {
+  const companyId = requireCompany(ctx);
+  const invoice = await paidInvoice(companyId, invoiceId);
+  if (!invoice) throw notFound("Invoice not found");
+  if (!invoice.snapshot) throw conflict("Pick a paid invoice to preview its receipt");
+  const settings = await settingsFor(companyId);
+  return { snapshot: invoice.snapshot as unknown as InvoiceSnapshot, receipt: receiptDetails(invoice, settings.receiptTitle) };
 }

@@ -341,7 +341,7 @@ The owner chose the **full editor** as designed above (not a cut-down first vers
 
 **Part 3: T&C files** (see `quotations-block.md` "Terms & conditions files").
 
-**Later:** email templates (E1–E4 below), photo reports as `photos.report`, and other document types.
+**Later:** email templates (E1–E4 below), photo reports as `photos.report`, and other document types. (Invoices and receipts were added Dec 2026: `invoices.invoice` and `invoices.receipt`, one default per business; see `docs/invoices-block.md` §3b.)
 
 ### What the editor build made (and decided)
 
@@ -353,6 +353,7 @@ The owner chose the **full editor** as designed above (not a cut-down first vers
 - **Editing:** tap an element in the preview or the outline to pick it. Add elements by tapping (goes under the picked one) or dragging into the outline; drag rows to reorder or into columns and sections (the innermost place under the pointer wins). Columns going from 3 to 2 move the last column's elements into the one before. Undo/Redo (Ctrl/Cmd+Z, Shift+Z or Y), 100 steps.
 - **Images** in templates are uploaded through `/api/files` and attached to `templates` on save; anyone in the business can see them (`fileAccess`). PNG and WebP are drawn from the original (see-through backgrounds), photos from the display copy.
 - **Placeholders added:** `{company_registration}` ("ABN 12 345 678 901", empty without a number); quotes add `{document_name}` (Quote, never "· Accepted"), `{quote_reference}`, `{quote_options_total}`, `{quote_lines_heading}`, `{quote_accept_instructions}`, `{client_first_name}`, `{client_role}`, `{client_business_name}`, `{signed_by_name}`, `{signed_date}`, `{quote_terms_file_name}`, `{quote_terms_file_where}`.
+- **Document header lines:** a "Label: value" line whose value is empty is left out, including one whose placeholder is the last thing on the line ("Quote: {invoice_quote_numbers}" with no quotes); fixed Dec 2026.
 - **Not yet:** item photos in the line items table (the snapshot has no photos yet), `Client.preferredTemplateId` on the client's own page (it's set from a quote), a quote's online page fully drawn by its template (it keeps its own phone layout and gets **View as document**), email templates.
 
 ## Build order

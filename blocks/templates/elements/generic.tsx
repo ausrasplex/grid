@@ -23,9 +23,10 @@ function metaLines(text: string): ReactNode {
     .map((line) => line.trim())
     .filter(Boolean)
     .map((line, index) => {
-      const split = line.indexOf(": ");
+      // "Label: value". Trimming took the space off "Quote: " when its value is empty, so a line ending in ":" counts too.
+      const split = line.endsWith(":") ? line.length - 1 : line.indexOf(": ");
       if (split < 0) return <div key={index}>{line}</div>;
-      const value = line.slice(split + 2).trim();
+      const value = line.slice(split + 1).trim();
       if (!value) return null;
       return (
         <div key={index}>

@@ -25,6 +25,11 @@ export default defineBlock({
     { id: "invoices.list", slot: "sidebar.main", label: "Invoices", icon: "dollar", href: "/invoices", permission: "invoices.view", prominence: "main", order: 31 },
     { id: "invoices.settings", slot: "settings.company", label: "Invoicing", icon: "dollar", href: "/invoices/settings", permission: "invoices.settings", order: 54 },
   ],
+  // Settings › Document templates: the invoice and its receipt (docs/invoices-block.md §3b).
+  documentTypes: [
+    { id: "invoices.invoice", name: "Invoice", permission: "invoices.view", load: async () => (await import("./doc")).invoiceParts },
+    { id: "invoices.receipt", name: "Receipt", permission: "invoices.view", load: async () => (await import("./doc")).receiptParts },
+  ],
   routes: async () => (await import("./routes")).routes,
   fileAccess: async () => (await import("./service")).canReadInvoiceFile,
   routeTargets: {

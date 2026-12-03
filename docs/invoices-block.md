@@ -55,12 +55,24 @@ When an invoice is **paid in full**, the client is emailed a receipt with its PD
 - **Who to**: where the invoice was emailed (`sentTo`), else the client's email. None, or email not set up: nothing is sent and History says why.
 - **Grid sends it in every Send with mode**, from the business's email (Settings › Business email), with email tracking like the invoice: it shows on the invoice's Emails card. Xero doesn't send receipts by itself, so there's no doubling up.
 - **Part payments get no receipt** (later, if wanted).
-- **The PDF**: titled *Receipt* (changeable), stamped PAID, the same shell as the invoice; who paid, the job, each payment (date, how, reference, amount), the invoice's total and the GST it included, Paid and *Still owing $0.00*. Not kept as a file: drawn from the frozen snapshot and the payments when it's sent or downloaded.
+- **The PDF**: titled *Receipt* (changeable), stamped PAID, drawn with the business's default **Receipt** template (§3b): by default who paid, the job, each payment (date, how, reference, amount), the invoice's total and the GST it included, Paid and *Still owing $0.00*. Not kept as a file: drawn from the frozen snapshot and the payments when it's sent or downloaded.
 - **The email**: "Receipt for INV-0007: <job>", a thank-you (or the business's own message), the amount paid incl. GST and the day.
 - **On the invoice** (paid only): a Receipt card with where and when it was emailed, **Send receipt…** / **Send again…** (`invoices.send`, any address) and Download.
 - **Settings › Invoicing › Receipts**: *Email a receipt when it's paid* (on by default), the title, and an optional message.
 
-The PDF is titled *Tax invoice* (changeable), with the business's name, ABN and logo, the client (and their ABN when known), the issue and due dates, each line with its tax label, the tax total, and *How to pay* (the business's own bank details, written in Settings › Invoicing). It uses the built-in layout; a template in Settings › Document templates is later.
+The PDF is titled *Tax invoice* (changeable), with the business's name, ABN and logo, the client (and their ABN when known), the issue and due dates, each line with its tax label, the tax total, and *How to pay* (the business's own bank details, written in Settings › Invoicing). It's drawn with the business's default **Invoice** template (§3b).
+
+### 3b. Invoice and Receipt templates (decided and built Dec 2026)
+
+Invoices and receipts are designed in **Settings › Document templates** like quotes, with the same editor, elements and placeholders (`docs/templates-block.md`). The Invoices Block registers two document types: **Invoice** (`invoices.invoice`) and **Receipt** (`invoices.receipt`), both needing `invoices.view` to preview with a real invoice.
+
+- **One default per business** (decided Dec 2026). No picking a template per invoice or per client yet (later, if wanted).
+- **The invoice's template is frozen at Approve**: the default Invoice template's current version goes in the snapshot (`templateVersionId`), so an approved invoice always looks the same, even after the template changes. A draft's preview uses the default as it is now. Invoices approved before templates have no version and keep the built-in layout (`document.tsx`), which looks the same as the Standard starter.
+- **The receipt uses the default Receipt template as it is when it's sent or downloaded** (receipts aren't kept). Each emailed one notes the version in `RenderedDocument`, as approved invoices do.
+- **Starters**: Invoice: **Standard invoice** (the layout invoices always had, the default) and **Simple invoice** (friendly, amounts only, one big total). Receipt: **Standard receipt** (the default) and **Short receipt** (a thank-you and the amount paid).
+- **Invoice elements**: Bill to, Job, Line items (columns, group by section, table look), Totals (subtotal, tax lines, highlight, width), Notes, How to pay (the bank details from Settings › Invoicing, the reference and due lines; one per template). **Receipt elements**: Bill to and Job (Received from on the starter), Payments (how and reference columns), Paid totals (invoice total, tax included, paid, and Still owing or Paid as the last line). The receipt is always stamped PAID.
+- **Placeholders**: `{invoice_number}` (Draft on a draft), `{invoice_title}`, `{invoice_date}`, `{invoice_due_date}`, `{invoice_job_number}`, `{invoice_quote_numbers}`, `{invoice_site_address}`, `{invoice_notes}`, `{invoice_payment_details}`, `{invoice_footer_note}`, `{invoice_subtotal}`, `{invoice_tax_total}`, `{invoice_total}`, the client, job and prepared-by ones, and on receipts `{receipt_paid_date}`, `{receipt_paid_total}`, `{receipt_owing}`, `{receipt_payment_count}` and `{invoice_document_title}`. `{document_title}` is the invoice's or receipt's title from Settings › Invoicing.
+- Code: `blocks/invoices/doc/` (values, elements, starters, the two document types).
 
 ## 4. Xero: connecting
 
@@ -115,6 +127,6 @@ These are business settings in the app, not environment variables: nothing new i
 - A receipt for each part payment (only paid in full gets one now).
 - Overdue reminder emails for Send with Grid.
 - The client's private invoice link (`/i/<token>`), like a quote's.
-- Invoice templates in Settings › Document templates (`invoices.invoice` document type).
+- Picking an invoice or receipt template per invoice or per client (one default per business for now).
 - Progress claims and deposits (docs/quotations-block.md §8), variations onto invoices.
 - Credit notes. MYOB as a second connection, the same way as Xero.
