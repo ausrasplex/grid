@@ -85,7 +85,7 @@ export async function EarningsWidget({ ctx, look, title, size, companySettings }
         )}
       </div>
 
-      <dl className={cn("mt-auto grid grid-cols-3 divide-x border-t", size === "wide" ? "text-base" : "text-sm")}>
+      <dl className={cn("mt-auto grid grid-cols-3 divide-x border-t", size !== "normal" ? "text-base" : "text-sm")}>
         <div className="px-3 py-3 sm:px-4">
           <dt className="text-xs text-muted-foreground">Weekly goal</dt>
           <dd className="font-semibold tabular-nums">{goal ? money(goal) : "Not set"}</dd>

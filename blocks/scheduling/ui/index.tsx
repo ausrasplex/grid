@@ -148,7 +148,7 @@ const AWAY_WORDS = { WHOLE: "Away", MORNING: "Away morning", AFTERNOON: "Away af
 /**
  * This week, Monday to Sunday: each day's visits (yours, or everyone's for
  * people who may see the whole business's day) and your time away. Wide:
- * seven columns from tablet up, a list of days on phones. Normal: the list.
+ * (or full width): seven columns from tablet up, a list of days on phones. Normal: the list.
  */
 async function ThisWeek({ ctx, look, title, size }: HomeWidgetProps) {
   const today = localDay(new Date());
@@ -196,7 +196,7 @@ async function ThisWeek({ ctx, look, title, size }: HomeWidgetProps) {
   );
 
   const list = (
-    <ul className={cn(rowLines, size === "wide" && "sm:hidden")}>
+    <ul className={cn(rowLines, size !== "normal" && "sm:hidden")}>
       {week.map((entry) => (
         <li key={entry.day} className={cn("flex gap-3 px-4 py-2.5 sm:px-6", entry.day < today && "opacity-60")}>
           <div className={cn("w-12 shrink-0", entry.day === today && "text-primary")}>
@@ -221,7 +221,7 @@ async function ThisWeek({ ctx, look, title, size }: HomeWidgetProps) {
 
   return (
     <WidgetCard look={look} title={title} subtitle={`${range} · ${visitCount ? `${visitCount} visit${visitCount === 1 ? "" : "s"}` : "nothing booked"}`} href="/schedule" linkLabel="Schedule">
-      {size === "wide" && columns}
+      {size !== "normal" && columns}
       {list}
     </WidgetCard>
   );
