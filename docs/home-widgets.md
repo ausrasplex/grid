@@ -1,6 +1,6 @@
 # Home widgets
 
-Status: agreed Nov 2026. **Parts 1–4 built** (see "What part 1 built" to "What part 4 built"); Analytics tiles come with the Analytics Block. The planning record is the Grid project's `blocks/home-widgets-plan.md`; this doc is the one to keep up to date.
+Status: agreed Nov 2026. **Parts 1–4 built** (see "What part 1 built" to "What part 4 built"); Analytics tiles came with the Analytics Block (`docs/analytics-block.md`). The planning record is the Grid project's `blocks/home-widgets-plan.md`; this doc is the one to keep up to date.
 
 Home is made of **widgets** each person picks, arranges and sizes. Every Block can offer widgets. The greeting, the date and **New job** stay fixed at the top; everything under them is a widget.
 
@@ -21,7 +21,7 @@ Home is made of **widgets** each person picks, arranges and sizes. Every Block c
 - A **widget type** is what a Block offers ("Top suburbs"). A **placed widget** is one copy of it on someone's Home, with its own settings.
 - A type with `allowsMultipleCopies` can go on Home more than once ("Top suburbs · This month" and "Top suburbs · This financial year"). Types where a second copy would only repeat the first don't allow it (Today, Needs attention).
 - Each copy's title comes from its settings (`titleFor`), and the person can rename it (`customTitle`).
-- A copy's settings belong only to that copy: Home's Top: N doesn't change the Analytics dashboard, and the other way round.
+- A copy's settings belong only to that copy: a copy's Top: N and dates don't change any other copy.
 
 ## Whose Home
 
@@ -40,7 +40,7 @@ Home is made of **widgets** each person picks, arranges and sizes. Every Block c
 | 70 | This week's earnings | `quotes.earnings` | Normal |
 | 80 | Shortcuts | `home.shortcuts` | Normal |
 
-- Offered in Add widget but not on the built-in Home: **Active jobs (number)** `projects.activeJobsNumber`, **Quotes out** `quotes.quotesOut`, **Wallet** `credentials.wallet`, **Tickets running out** `credentials.expiring`, **Tools and gear** `assets.attention`, and every Analytics tile when that Block comes.
+- Offered in Add widget but not on the built-in Home: **Active jobs (number)** `projects.activeJobsNumber`, **Quotes out** `quotes.quotesOut`, **Wallet** `credentials.wallet`, **Tickets running out** `credentials.expiring`, **Tools and gear** `assets.attention`, and every Analytics tile (`docs/analytics-block.md`).
 - Ruled out: a "Business performance" widget with labour costs and gross profit (labour costs need time or wage entry).
 
 ## Who sees what
@@ -87,7 +87,7 @@ Keeps the layouts and offers Needs attention and Shortcuts. Tables (`blocks/home
 
 ## Still to build
 
-1. **Analytics tiles** when the Analytics Block is built.
+1. More Analytics tiles (money and materials), see `docs/analytics-block.md`.
 
 ## What part 1 built
 

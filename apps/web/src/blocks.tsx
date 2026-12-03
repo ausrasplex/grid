@@ -33,12 +33,13 @@ import scheduling from "@grid/block-scheduling/block";
 import sending from "@grid/block-sending/block";
 import home from "@grid/block-home/block";
 import handover from "@grid/block-handover/block";
+import analytics from "@grid/block-analytics/block";
 import assets from "@grid/block-assets/block";
 import workerassets from "@grid/block-workerassets/block";
 import invoices from "@grid/block-invoices/block";
 import xero from "@grid/block-xero/block";
 
-const definitions = [users, companies, themes, clients, materials, credentials, workerassets, sites, projects, plans, markups, photos, templates, signatures, quotes, kits, documents, signoffs, checklists, handover, assets, invoices, xero, scheduling, sending, home];
+const definitions = [users, companies, themes, clients, materials, credentials, workerassets, sites, projects, plans, markups, photos, templates, signatures, quotes, kits, documents, signoffs, checklists, handover, assets, invoices, xero, scheduling, sending, home, analytics];
 
 /** Lazy page loaders, keyed by block id. */
 export const blockPages: Record<string, () => Promise<BlockPages>> = {
@@ -59,6 +60,7 @@ export const blockPages: Record<string, () => Promise<BlockPages>> = {
   documents: async () => (await import("@grid/block-documents/ui")).pages,
   markups: async () => (await import("@grid/block-markups/ui")).pages,
   handover: async () => (await import("@grid/block-handover/ui")).pages,
+  analytics: async () => (await import("@grid/block-analytics/ui")).pages,
   assets: async () => (await import("@grid/block-assets/ui")).pages,
   invoices: async () => (await import("@grid/block-invoices/ui")).pages,
   xero: async () => (await import("@grid/block-xero/ui")).pages,
@@ -104,6 +106,7 @@ export const blockHomeWidgets: Record<string, () => Promise<BlockHomeWidgets>> =
   quotes: async () => (await import("@grid/block-quotes/ui")).homeWidgets,
   credentials: async () => (await import("@grid/block-credentials/ui")).homeWidgets,
   assets: async () => (await import("@grid/block-assets/ui")).homeWidgets,
+  analytics: async () => (await import("@grid/block-analytics/ui")).homeWidgets,
 };
 
 /**
