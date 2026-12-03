@@ -72,4 +72,20 @@ export interface InvoiceSnapshot {
   paymentDetails: string | null;
   footerNote: string | null;
   preparedBy: { name: string; email: string };
+  /**
+   * The Settings › Document templates version it's drawn with (the business's
+   * default Invoice template when it was approved). Invoices approved before
+   * templates have none and keep the built-in layout (document.tsx).
+   */
+  templateVersionId?: string | null;
+}
+
+/** What a receipt shows beyond the invoice's own snapshot: what was paid, and when. */
+export interface ReceiptDetails {
+  /** "Receipt" (Settings › Invoicing). */
+  title: string;
+  /** "3 Dec 2026": the day it was paid in full (the last payment's day). */
+  paidOn: string;
+  paidCents: number;
+  payments: { paidOn: string; method: string | null; reference: string | null; amountCents: number }[];
 }

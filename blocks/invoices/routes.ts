@@ -1,8 +1,8 @@
 // HTTP routes, mounted at /api/invoices.
-import type { Routes } from "@grid/core";
+import { requireCompany, type Routes } from "@grid/core";
 import * as svc from "./service";
 import * as pdf from "./pdf";
-import { approveSchema, createSchema, paymentSchema, settingsSchema, updateSchema, voidSchema, type ListTabInput } from "./validation";
+import { approveSchema, createSchema, paymentSchema, receiptSchema, settingsSchema, updateSchema, voidSchema, type ListTabInput } from "./validation";
 
 const TABS = new Set(["drafts", "waiting", "unpaid", "overdue", "paid", "all"]);
 
@@ -29,6 +29,15 @@ export const routes: Routes = {
   "POST /:id/retry": { permission: "invoices.send", handler: (ctx, request) => svc.retryExternal(ctx, request.params.id!) },
   "POST /:id/payments": { permission: "invoices.send", handler: (ctx, request) => svc.addPayment(ctx, request.params.id!, paymentSchema.parse(request.body)) },
   "DELETE /:id/payments/:paymentId": { permission: "invoices.send", handler: (ctx, request) => svc.deletePayment(ctx, request.params.id!, request.params.paymentId!) },
+  // Receipts (paid invoices): send it (again) by hand, or download it. The automatic one is receipts.ts' autoReceipt.
+  "POST /:id/receipt": {
+    permission: "invoices.send",
+    handler: async (ctx, request) => {
+      await (await import("./receipts")).sendReceipt(requireCompany(ctx), request.params.id!, ctx.userId, receiptSchema.parse(request.body ?? {}));
+      return svc.getInvoice(ctx, request.params.id!);
+    },
+  },
+  "GET /:id/receipt/pdf": { permission: "invoices.view", handler: async (ctx, request) => (await import("./receipts")).receiptPdf(requireCompany(ctx), request.params.id!) },
   "POST /:id/void": { permission: "invoices.send", handler: (ctx, request) => svc.voidInvoice(ctx, request.params.id!, voidSchema.parse(request.body ?? {})) },
 
   // The PDF (?download=1), and its pages as pictures for showing it inside Grid

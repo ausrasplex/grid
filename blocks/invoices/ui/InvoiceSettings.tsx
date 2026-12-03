@@ -21,6 +21,9 @@ export function InvoiceSettings({ initial }: { initial: SettingsJson }) {
     paymentDetails: initial.paymentDetails ?? "",
     footerNote: initial.footerNote ?? "",
     sendWith: initial.sendWith,
+    receiptOnPaid: initial.receiptOnPaid,
+    receiptTitle: initial.receiptTitle,
+    receiptMessage: initial.receiptMessage ?? "",
   });
   const [saved, setSaved] = useState(false);
   const action = useAction();
@@ -37,7 +40,7 @@ export function InvoiceSettings({ initial }: { initial: SettingsJson }) {
           void action.run(async () => {
             const result = await api<SettingsJson>("/invoices/settings", {
               method: "PUT",
-              body: { ...form, nextNumber: Number(form.nextNumber), dueDays: Number(form.dueDays), paymentDetails: form.paymentDetails || null, footerNote: form.footerNote || null },
+              body: { ...form, nextNumber: Number(form.nextNumber), dueDays: Number(form.dueDays), paymentDetails: form.paymentDetails || null, footerNote: form.footerNote || null, receiptMessage: form.receiptMessage || null },
             });
             setForm({ ...form, nextNumber: String(result.nextNumber) });
             setSaved(true);
@@ -97,6 +100,26 @@ export function InvoiceSettings({ initial }: { initial: SettingsJson }) {
                 <p className="text-sm text-muted-foreground">Your bank details, on every invoice and its email.</p>
               </div>
               <Field label="Note at the bottom (optional)" value={form.footerNote} onChange={(event) => setForm({ ...form, footerNote: event.target.value })} placeholder="Thanks for your business" />
+            </div>
+          </Section>
+
+          <Section title="Receipts" description="When an invoice is paid in full, the client gets a receipt with the PDF attached.">
+            <div className="flex flex-col gap-4">
+              <label className="flex min-h-touch items-center justify-between gap-3 lg:max-w-2xl">
+                <span>
+                  <span className="block font-medium">Email a receipt when it&apos;s paid</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {form.sendWith === "GRID" ? "As soon as the last payment is added." : "As soon as Xero tells Grid it's paid."} Once per invoice. You can always send one from the invoice.
+                  </span>
+                </span>
+                <Switch checked={form.receiptOnPaid} onCheckedChange={(checked) => setForm({ ...form, receiptOnPaid: checked })} />
+              </label>
+              <Field label="Title" value={form.receiptTitle} onChange={(event) => setForm({ ...form, receiptTitle: event.target.value })} required hint="On the PDF and the email's subject." />
+              <div className="flex flex-col gap-2 lg:max-w-2xl">
+                <Label htmlFor="receipt-message">Message (optional)</Label>
+                <textarea id="receipt-message" rows={3} className={textArea} value={form.receiptMessage} onChange={(event) => setForm({ ...form, receiptMessage: event.target.value })} placeholder="Thanks for your payment. INV-0007 is now paid in full." />
+                <p className="text-sm text-muted-foreground">Said in the email instead of the standard thank-you. The amount, date and PDF are always included.</p>
+              </div>
             </div>
           </Section>
 

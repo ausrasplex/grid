@@ -138,3 +138,4 @@ export function InvoiceDocument({ theme, snapshot, draft }: { theme: Theme; snap
     </DocShell>
   );
 }
+

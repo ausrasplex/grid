@@ -11,9 +11,12 @@ import { getClient, quoteDetails } from "@grid/block-clients";
 import { acceptedQuotesForJob, formatMoney, taxSettings } from "@grid/block-quotes";
 import { emailTrail } from "@grid/block-sending";
 import { formatNumber, invoiceTotals, isoDay, isOverdue, paymentStatus, type InvoiceSnapshot } from "./maths";
+import type { InvoiceDocData } from "./doc/values";
 import type { ApproveInput, LineInput, PaymentInput, SettingsInput, UpdateInput } from "./validation";
 
 const MOD = "invoices";
+/** Settings › Document templates (docs/invoices-block.md §3b). */
+export const INVOICE_DOC_TYPE = "invoices.invoice";
 const DAY = 86_400_000;
 const cents = (amount: Prisma.Decimal | number | null | undefined) => (amount == null ? 0 : Math.round(Number(amount) * 100));
 const dollars = (value: number) => Math.round(value) / 100;
@@ -81,6 +84,9 @@ export async function getSettings(ctx: RequestContext) {
     paymentDetails: settings.paymentDetails,
     footerNote: settings.footerNote,
     sendWith: settings.sendWith,
+    receiptOnPaid: settings.receiptOnPaid,
+    receiptTitle: settings.receiptTitle,
+    receiptMessage: settings.receiptMessage,
     /** The Xero choices only show while the Xero Block is on. */
     xeroAvailable: ctx.enabledBlocks.has("xero"),
     xeroDefaultPrefix: XERO_DEFAULT_PREFIX,
@@ -310,6 +316,8 @@ export async function getInvoice(ctx: RequestContext, id: string) {
     payments: invoice.payments.map((payment) => ({ id: payment.id, amountCents: cents(payment.amount), paidOn: isoDay(payment.paidOn), method: payment.method, reference: payment.reference, source: payment.source })),
     sentAt: invoice.sentAt,
     sentTo: invoice.sentTo,
+    /** The receipt emailed when it was paid (docs/invoices-block.md §3a), and whether one goes by itself. */
+    receipt: { sentAt: invoice.receiptSentAt, sentTo: invoice.receiptSentTo, title: settings.receiptTitle, automatic: settings.receiptOnPaid },
     voidedAt: invoice.voidedAt,
     voidReason: invoice.voidReason,
     hasPdf: !!invoice.pdfFileId,
@@ -371,6 +379,8 @@ async function buildSnapshot(companyId: string, invoice: InvoiceRow, userId: str
     invoice.projectId ? getProject(ctx, invoice.projectId).catch(() => null) : null,
   ]);
   const quotes = invoice.quoteIds.length ? await db.quote.findMany({ where: { companyId, id: { in: invoice.quoteIds } }, select: { number: true } }) : [];
+  // The business's default Invoice template now: frozen at Approve, so an approved invoice always looks the same.
+  const template = await (await import("@grid/block-templates/documents")).chooseTemplate(companyId, INVOICE_DOC_TYPE);
   const lines = mathLines(invoice.lines);
   const totals = invoiceTotals(lines, invoice.pricesIncludeTax);
   return {
@@ -404,11 +414,24 @@ async function buildSnapshot(companyId: string, invoice: InvoiceRow, userId: str
     paymentDetails: settings.paymentDetails,
     footerNote: settings.footerNote,
     preparedBy: { name: user?.name ?? "", email: user?.email ?? "" },
+    templateVersionId: template.versionId,
   };
 }
 
-/** The PDF, drawn with the built-in layout (document.tsx; lazily, it pulls in react-dom/server). */
+/**
+ * The PDF, drawn with the template version frozen on it (Settings › Document
+ * templates). Invoices approved before templates, or whose version has
+ * gone, keep the built-in layout (document.tsx). Loaded lazily: it pulls
+ * in react-dom/server.
+ */
 export async function renderInvoicePdf(companyId: string, snapshot: InvoiceSnapshot, draft: boolean): Promise<Buffer> {
+  if (snapshot.templateVersionId) {
+    const { renderDocumentPdf, templateVersion } = await import("@grid/block-templates/documents");
+    if (await templateVersion(companyId, snapshot.templateVersionId)) {
+      const data: InvoiceDocData = { snapshot, draft };
+      return renderDocumentPdf({ companyId, docType: INVOICE_DOC_TYPE, template: { versionId: snapshot.templateVersionId }, data, generatedBy: snapshot.preparedBy.name });
+    }
+  }
   const [{ themeFor, renderPdf, toHtml }, { createElement }, { InvoiceDocument }] = await Promise.all([import("@grid/block-templates"), import("react"), import("./document")]);
   const theme = await themeFor(companyId);
   return renderPdf(await toHtml(createElement(InvoiceDocument, { theme, snapshot, draft })), {
@@ -427,6 +450,8 @@ async function keepPdf(companyId: string, invoiceId: string, snapshot: InvoiceSn
   await db.$transaction(async (tx) => {
     const file = await saveGeneratedFile(tx, { companyId, userId, blockId: MOD, data: pdf, mime: "application/pdf", name: `${snapshot.number ?? "Invoice"}.pdf`, ext: "pdf" });
     await tx.invoice.update({ where: { id: invoiceId }, data: { pdfFileId: file.id } });
+    const { recordRendered } = await import("@grid/block-templates/documents");
+    await recordRendered(tx, { companyId, docType: INVOICE_DOC_TYPE, recordId: invoiceId, templateVersionId: snapshot.templateVersionId ?? null, fileId: file.id, userId });
   });
   return pdf;
 }
@@ -443,6 +468,14 @@ export async function invoicePdfFile(ctx: RequestContext, id: string) {
   const frozen = invoice.snapshot as unknown as InvoiceSnapshot | null;
   const snapshot = frozen ?? (await buildSnapshot(companyId, invoice, ctx.userId, null, new Date()));
   return { pdf: await renderInvoicePdf(companyId, snapshot, invoice.status === "DRAFT"), filename: `${invoice.number ?? "Invoice draft"}.pdf`, invoice };
+}
+
+/** An invoice for the template editor's preview: as approved, or the draft as it stands. */
+export async function invoicePreviewData(ctx: RequestContext, id: string): Promise<InvoiceDocData> {
+  const companyId = requireCompany(ctx);
+  const invoice = await ownInvoice(db, companyId, id);
+  const frozen = invoice.snapshot as unknown as InvoiceSnapshot | null;
+  return { snapshot: frozen ?? (await buildSnapshot(companyId, invoice, ctx.userId, null, new Date())), draft: invoice.status === "DRAFT" };
 }
 
 /** Who may download a file this Block made: someone who can see invoices in that business. */
