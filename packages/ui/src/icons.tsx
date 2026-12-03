@@ -2,6 +2,7 @@
 // map when a block needs a new one. Unknown names fall back to a dot.
 import {
   Archive,
+  Truck,
   Copy,
   GripVertical,
   Minus,
@@ -116,6 +117,7 @@ export const ICONS: Record<string, LucideIcon> = {
   user: User,
   users: Users,
   tag: Tag,
+  truck: Truck,
 };
 
 export function Icon({ name, className }: { name?: string; className?: string }) {

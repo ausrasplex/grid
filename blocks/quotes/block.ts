@@ -76,6 +76,8 @@ export default defineBlock({
   on: {
     // A material item's name follows its material (Materials, core).
     "materials.changed": async (payload) => (await import("./service")).materialChanged(payload),
+    // And its cost follows the material's (Materials keep costs, docs/materials-block.md §6).
+    "materials.costsChanged": async (payload) => (await import("./service")).materialCostsChanged(payload),
   },
   emits: ["quotes.created", "quotes.sent", "quotes.accepted", "quotes.declined", "quotes.withdrawn", "quotes.voided", "quotes.reopened"],
 });

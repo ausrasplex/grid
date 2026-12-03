@@ -29,3 +29,9 @@ export function cleanLink(value: string | null | undefined): string | null {
   if (!text) return null;
   return /^https?:\/\//i.test(text) ? text : `https://${text}`;
 }
+
+/** A cost: "$12.40", or up to 4 decimals when it has them ("$0.8735" a metre). */
+export function formatCost(value: number): string {
+  const decimals = Math.round(value * 100) === Math.round(value * 10000) / 100 ? 2 : 4;
+  return `$${value.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: decimals })}`;
+}

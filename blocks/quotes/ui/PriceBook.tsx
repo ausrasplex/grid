@@ -45,6 +45,8 @@ export interface PriceItemRow {
   favourite: boolean;
   /** A material item's material, with what lists show of it. */
   materialId: string | null;
+  /** The cost comes from the material in Materials (its supplier or typed there). */
+  costFromMaterials: boolean;
   brand: string | null;
   model: string | null;
   photoFileId: string | null;
@@ -284,7 +286,13 @@ function ItemSheet({
           <div className="grid grid-cols-2 gap-3">
             <Field label="Unit" placeholder="hr, each, m" value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} />
             {canSeeCosts && (
-              <Field label="Your cost" inputMode="decimal" value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value, sell: form.markup ? applyMarkup(form.markup, event.target.value) : form.sell })} />
+              <Field
+                label="Your cost"
+                inputMode="decimal"
+                value={form.cost}
+                disabled={form.kind === "MATERIAL" && item.costFromMaterials}
+                hint={form.kind === "MATERIAL" && item.costFromMaterials ? "From Materials" : undefined}
+                onChange={(event) => setForm({ ...form, cost: event.target.value, sell: form.markup ? applyMarkup(form.markup, event.target.value) : form.sell })} />
             )}
             {canSeeCosts && <Field label="Markup %" inputMode="decimal" placeholder="e.g. 30" value={form.markup} onChange={(event) => setForm({ ...form, markup: event.target.value, sell: applyMarkup(event.target.value) })} />}
             <Field label={`Sell price ex ${taxName}`} inputMode="decimal" value={form.sell} onChange={(event) => setForm({ ...form, sell: event.target.value })} required />

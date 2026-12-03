@@ -118,6 +118,8 @@ Clients can open and download their handover sheet themselves, without Grid: a p
 1. **Materials core:** the list, brands and families, photos; the price list moved onto materials, with the data migration. **Done**, see "What part 1 built".
 2. **Handover Block:** the job's list (pick, rooms, quantities switch, swap finish), the landscape PDF, and the client's link. **Done**, see "What part 2 built".
 3. **Bring in from plans and from the accepted quote.** **Done**, see "What part 3 built".
+4. **Costs, categories and supplier price lists** (§6). **Done**, see "What part 4 built".
+5. **Markups off the price list** (§6, "Still to decide"): material lines priced from Materials' cost plus a markup from the line, Kit, quote, job or business. Not built.
 
 ### Brands page (decided Nov 2026, UI Tweaks)
 
@@ -173,3 +175,32 @@ Brands used to be a card at the top of Settings › Materials with an "Add brand
 - **How Handover gets the counts without needing Markups or Quotes on:** two Block hooks in core (`packages/core/src/block.ts`), like `planDrawing`. `jobMaterials` returns `JobMaterialRow`s (Markups: icon counts per level with the number's price list item; Quotes: accepted quote lines with their material). `priceItemMaterials` (Quotes) gives the material behind a price list item. Handover asks every switched-on Block that has them (`blocks/handover/bring-in.ts`); the adding up and comparing are plain functions in `bring-in-plan.ts`, tested.
 - Activity log: lines **brought in** (with "from plans" or "from quote"), counts updated and lines taken off.
 
+
+
+## 6. Costs, categories and supplier price lists (decided Dec 2026)
+
+- **Materials hold costs, never markups.** The Materials list is for materials and what they cost you: description, brand, category, unit, cost, the suppliers' prices and their history. How much you add on top belongs to the **quote, Kit, line or job** (and any other way a business wants to use a markup), never to the material.
+- **Cost** is per one unit, ex GST, kept to 4 decimals (cable by the metre). It comes from the supplier the material is **bought from**, or is typed in by hand (which stops it following a supplier). Only people with **See material costs** (`materials.costs.view`, Owners and Admins by default, like the quote's costs) see it.
+- **Categories**, two deep at most ("Cable", then "Cable › TPS"), made by hand at Materials › Categories or brought in by a price list. The Materials list filters by category (chips, then subcategory chips) and searches category names, barcodes and suppliers' codes. Removing a category removes its subcategories; the materials stay, without one.
+- **Suppliers** (Settings › Suppliers, `/materials/suppliers`): the wholesalers you buy from, with your account number, each price list imported and what it did.
+- **Importing a price list** (`/materials/import`, **Import supplier price lists**, `materials.import`, Owners and Admins by default):
+  - **CSV or Excel**, read on the phone or computer (the first sheet; a CSV that isn't UTF-8 is read as Windows text, as wholesalers' portals write it). The heading row is found under any title rows.
+  - **Columns are mapped once per supplier.** Grid guesses from the headings (Item Code, Stock Code, Description, Trade Price, Nett, RRP, UOM, Product Group…), you check each one with an example from the file, and it's remembered by heading for that supplier's next file. Fields: supplier's code and description (needed), trade price, list price, price per (100 m of cable), unit, brand, maker's part number, category, subcategory, barcode.
+  - **Trade price first, else list price.** A line with neither, or with no code, is skipped and listed. "Prices include GST" takes the tax off (costs are always ex GST). Units are written in words ("EA" → each, "LTH" → length, "MTR" → m).
+  - **New lines are added** as materials (the trade you pick, the file's brand and category), bought from that supplier.
+  - **Matching:** the supplier's code first (their earlier file); else the same maker's part number (and brand) or barcode, so a second wholesaler's file finds the same material and adds its price alongside.
+  - **What changes:** each line's price for that supplier is kept under its code. A material's cost moves only when it's bought from that supplier (or had no cost). Names and details of materials already in Grid are never changed; a category is filled in only where there's none.
+  - **Preview first:** how many are added, matched, cost up or down, the same, new brands and categories; the biggest cost changes first (so a typo stands out); the first new materials; skipped lines with why. Nothing is saved until **Import**.
+  - **No brand column:** an option takes the brand from the description's first word ("CAROMA RIVIERE…"). **Off until ticked**: a first word isn't always a brand ("ABRASIVE DISC").
+- **A material's page** shows **Suppliers** (each one's code, price and date, Buy from, Cheapest) and **Cost history** (typed in, price list, or Buy from changed).
+- **The price list follows:** a price list material item takes its material's cost, to the cent, whenever it changes (`materials.costsChanged`); its Your cost box says "From Materials". Quotes already made keep their own prices.
+
+### Still to decide (part 5)
+
+- Material price list items still have a **sell price and markup %**. With markups belonging to quotes and jobs, the plan is: a material line's price is its cost plus the markup from the **line, Kit, quote, job, or a business default**, and the price list keeps only labour and what's quoted at a set price. Needs deciding: a business default markup (and per category?), a job's markup, what happens to sell prices already typed in, and how quotes pick materials straight from Materials.
+
+### What part 4 built (Dec 2026)
+
+- `Material` gained `categoryId`, `cost Decimal(14,4)`, `unit` (default "each"), `supplierId` (bought from), `costUpdatedAt`, `barcode`. New tables: `MaterialCategory` (`parentId`, two deep), `MaterialSupplier` (`account`, `mapping` Json, `lastImportAt`), `MaterialSupplierPrice` (unique per supplier and code; `tradePrice`, `listPrice`, `unit`, `description`), `MaterialCostHistory` (`source` MANUAL | IMPORT | SUPPLIER), `MaterialImport` (what each import did). Migration `20261204120000_materials_supplier_prices` gave each material its price list item's cost, turned suppliers typed on price list items into Suppliers and their codes into supplier prices.
+- `blocks/materials/import.ts` (pure, tested with Cooks Plumbing Supplies' customer price report): `guessColumns`, `findHeadingRow`, `readPrice`, `readPricePer`, `readUnit`, `brandFromDescription`, `readRows`. `import-service.ts`: `previewImport` and `applyImport` work it out the same way from the database; saving is batched (42,000 lines in about 20 seconds). `prices.ts`: categories, suppliers, a material's prices and Buy from.
+- Routes under `/api/materials`: `categories`, `suppliers`, `import/preview`, `import`, `:id/prices`, `:id/buy-from`. Permissions `materials.costs.view` and `materials.import` (no grants: Owners and Admins). Activity: material category, supplier (created, updated, deleted, imported).

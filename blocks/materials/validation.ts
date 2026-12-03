@@ -28,8 +28,32 @@ export const materialSchema = z
     photoFileId: uuid.nullable().default(null),
     swatch: optText(9).transform(cleanSwatch),
     notes: optText(2000),
+    categoryId: uuid.nullable().default(null),
+    unit: z.string().trim().min(1).max(20).default("each"),
+    /** What one unit costs, ex tax. Left out: unchanged (and ignored for people who can't see costs). */
+    cost: z.number().min(0).max(1e9).nullable().optional(),
+    barcode: optText(40),
   })
   .strict();
+
+/** A category: its name, and the category it sits under (two deep at most). */
+export const categorySchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    parentId: uuid.nullable().default(null),
+  })
+  .strict();
+
+/** A supplier: its name and your account number with them. */
+export const supplierSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80).transform(capitalWords),
+    account: optText(60),
+  })
+  .strict();
+
+/** The supplier a material's cost comes from (one it has a price from), or none. */
+export const buyFromSchema = z.object({ supplierId: uuid.nullable() }).strict();
 
 // Capital first letters, like client and business names ("clipsal" → "Clipsal", "HPM" kept).
 export const brandSchema = z.object({ name: z.string().trim().min(1).max(60).transform(capitalWords) }).strict();
@@ -62,6 +86,8 @@ export const listQuery = z.object({
   /// A brand's id, or "none" for materials without one.
   brand: z.union([uuid, z.literal("none")]).optional(),
   family: uuid.optional(),
+  /// A category's id (its subcategories too), or "none".
+  category: z.union([uuid, z.literal("none")]).optional(),
 });
 
 export const sameQuery = z.object({
@@ -77,5 +103,7 @@ export type MaterialInput = z.infer<typeof materialSchema>;
 export type BrandInput = z.infer<typeof brandSchema>;
 export type BrandSupportInput = z.infer<typeof brandSupportSchema>;
 export type BrandDetailsInput = z.infer<typeof brandDetailsSchema>;
+export type CategoryInput = z.infer<typeof categorySchema>;
+export type SupplierInput = z.infer<typeof supplierSchema>;
 export type ListQuery = z.infer<typeof listQuery>;
 export type SameQuery = z.infer<typeof sameQuery>;

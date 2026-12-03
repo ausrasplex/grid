@@ -7,10 +7,11 @@ import { Camera, ImageIcon, Palette, Trash2 } from "lucide-react";
 import { Alert, Button, Field, FormActions, Label, Segmented, SelectField, Sheet, SheetContent, api, useAction, useApi } from "@grid/ui";
 import { MATERIAL_TRADES } from "../trades";
 import { cleanSwatch, materialMeta } from "../words";
-import { MaterialPicture, photoUrl, uploadPhoto, type BrandJson, type MaterialJson } from "./shared";
+import { MaterialPicture, photoUrl, uploadPhoto, type BrandJson, type CategoryJson, type MaterialJson } from "./shared";
 
 interface Suggestions {
   trade: string;
+  canSeeCosts: boolean;
   itemTypes: string[];
   finishes: string[];
   families: string[];
@@ -33,6 +34,7 @@ export function MaterialSheet({
 }) {
   const suggestions = useApi<Suggestions>("/materials/suggestions");
   const brands = useApi<BrandJson[]>("/materials/brands");
+  const categories = useApi<CategoryJson[]>("/materials/categories");
   const [form, setForm] = useState({
     name: material.name ?? "",
     itemType: material.itemType ?? "",
@@ -45,6 +47,10 @@ export function MaterialSheet({
     link: material.link ?? "",
     trade: material.trade ?? "",
     notes: material.notes ?? "",
+    categoryId: material.categoryId ?? "",
+    unit: material.unit ?? "each",
+    cost: material.cost == null ? "" : String(material.cost),
+    barcode: material.barcode ?? "",
   });
   const [picture, setPicture] = useState<"photo" | "colour">(material.swatch && !material.photoFileId ? "colour" : "photo");
   const [photoFileId, setPhotoFileId] = useState<string | null>(material.photoFileId ?? null);
@@ -86,7 +92,13 @@ export function MaterialSheet({
         photoFileId: picture === "photo" ? photoFileId : null,
         swatch: picture === "colour" ? cleanSwatch(swatch) : null,
         notes: form.notes,
+        categoryId: form.categoryId || null,
+        unit: form.unit.trim() || "each",
+        barcode: form.barcode,
+        // Sent only when changed, so a cost from a supplier stays theirs.
+        ...(suggestions.data?.canSeeCosts && form.cost !== (material.cost == null ? "" : String(material.cost)) ? { cost: form.cost.trim() === "" ? null : Number(form.cost.replace(/[$,\s]/g, "")) } : {}),
       };
+      if (body.cost !== undefined && body.cost !== null && !(Number.isFinite(body.cost) && body.cost >= 0)) throw new Error("The cost needs to be a number, like 12.40.");
       const saved = await (material.id ? api<MaterialJson>(`/materials/${material.id}`, { method: "PUT", body }) : api<MaterialJson>("/materials", { body }));
       return { saved };
     });
@@ -141,6 +153,13 @@ export function MaterialSheet({
               options={MATERIAL_TRADES.map((option) => ({ value: option.id, label: option.name }))}
             />
           </div>
+          <SelectField
+            label="Category"
+            hint={categories.data?.length ? undefined : "Add categories in Materials › Categories, or let a supplier's price list bring them in."}
+            value={form.categoryId}
+            onChange={(event) => set({ categoryId: event.target.value })}
+            options={[{ value: "", label: "No category" }, ...(categories.data ?? []).map((entry) => ({ value: entry.id, label: entry.path }))]}
+          />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <SelectField
               label="Brand"
@@ -167,6 +186,20 @@ export function MaterialSheet({
             value={form.family}
             onChange={(event) => set({ family: event.target.value })}
           />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Unit" placeholder="each, m, length" value={form.unit} onChange={(event) => set({ unit: event.target.value })} />
+            {suggestions.data?.canSeeCosts && (
+              <Field
+                label="Your cost ex GST"
+                inputMode="decimal"
+                placeholder="0.00"
+                hint={material.supplier ? `From ${material.supplier}. Typing a cost here stops it following their price list.` : undefined}
+                value={form.cost}
+                onChange={(event) => set({ cost: event.target.value })}
+              />
+            )}
+          </div>
+          <Field label="Barcode" inputMode="numeric" placeholder="EAN on the box" value={form.barcode} onChange={(event) => set({ barcode: event.target.value })} />
           <Field label="Link" inputMode="url" autoCapitalize="none" placeholder="The product's web page" value={form.link} onChange={(event) => set({ link: event.target.value })} />
           <label className="flex flex-col gap-2 text-sm font-medium lg:max-w-2xl">
             Notes

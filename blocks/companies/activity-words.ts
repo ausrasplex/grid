@@ -31,6 +31,8 @@ const THINGS: Record<string, string> = {
   PriceItem: "price list item",
   PriceBrand: "price list brand",
   MaterialBrand: "brand",
+  MaterialCategory: "material category",
+  MaterialSupplier: "supplier",
   HandoverItem: "handover line",
   HandoverSettings: "handover sheet settings",
   HandoverCompanySettings: "handover settings",

@@ -27,6 +27,16 @@ export interface MaterialRow {
   photoFileId: string | null;
   swatch: string | null;
   notes: string | null;
+  categoryId: string | null;
+  /** "Cable › TPS". */
+  category: string | null;
+  /** What one unit costs, ex tax. Null when there's none, or for people without `materials.costs.view`. */
+  cost: number | null;
+  unit: string;
+  /** The supplier the cost comes from (null: typed in by hand). */
+  supplierId: string | null;
+  supplier: string | null;
+  barcode: string | null;
   /** Removed from the list (kept for the price list and jobs that use it). */
   removed: boolean;
 }
@@ -45,12 +55,20 @@ export interface MaterialChangedEvent {
 const include = {
   brand: { select: { name: true, deletedAt: true } },
   family: { select: { name: true, deletedAt: true } },
+  category: { select: { name: true, deletedAt: true, parent: { select: { name: true, deletedAt: true } } } },
+  supplier: { select: { name: true, deletedAt: true } },
 } as const;
 type MaterialRecord = Prisma.MaterialGetPayload<{ include: typeof include }>;
 
-function toRow(material: MaterialRecord): MaterialRow {
+/** May this person see what materials cost? */
+export const canSeeCosts = (ctx: RequestContext) => ctx.permissions.has("materials.costs.view");
+
+function toRow(material: MaterialRecord, showCost = false): MaterialRow {
   const brand = material.brand && !material.brand.deletedAt ? material.brand : null;
   const family = material.family && !material.family.deletedAt ? material.family : null;
+  const category = material.category && !material.category.deletedAt ? material.category : null;
+  const parent = category?.parent && !category.parent.deletedAt ? category.parent : null;
+  const supplier = material.supplier && !material.supplier.deletedAt ? material.supplier : null;
   return {
     id: material.id,
     name: material.name,
@@ -67,6 +85,13 @@ function toRow(material: MaterialRecord): MaterialRow {
     photoFileId: material.photoFileId,
     swatch: material.swatch,
     notes: material.notes,
+    categoryId: category ? material.categoryId : null,
+    category: category ? [parent?.name, category.name].filter(Boolean).join(" › ") : null,
+    cost: showCost && material.cost != null ? Number(material.cost) : null,
+    unit: material.unit,
+    supplierId: supplier ? material.supplierId : null,
+    supplier: supplier?.name ?? null,
+    barcode: material.barcode,
     removed: !!material.deletedAt,
   };
 }
@@ -84,6 +109,9 @@ export function materialSearch(query: string | undefined): Prisma.MaterialWhereI
       { finish: { contains: word, mode: "insensitive" as const } },
       { brand: { name: { contains: word, mode: "insensitive" as const }, deletedAt: null } },
       { family: { name: { contains: word, mode: "insensitive" as const }, deletedAt: null } },
+      { category: { name: { contains: word, mode: "insensitive" as const }, deletedAt: null } },
+      { barcode: word },
+      { supplierPrices: { some: { code: { equals: word, mode: "insensitive" as const } } } },
     ],
   }));
 }
@@ -96,6 +124,11 @@ export async function listMaterials(ctx: RequestContext, options: ListQuery = {}
       deletedAt: null,
       ...(options.trade ? { trade: options.trade } : {}),
       ...(options.family ? { familyId: options.family } : {}),
+      ...(options.category === "none"
+        ? { OR: [{ categoryId: null }, { category: { deletedAt: { not: null } } }] }
+        : options.category
+          ? { category: { deletedAt: null, OR: [{ id: options.category }, { parentId: options.category }] } }
+          : {}),
       ...(options.brand === "none"
         ? { OR: [{ brandId: null }, { brand: { deletedAt: { not: null } } }] }
         : options.brand
@@ -107,7 +140,7 @@ export async function listMaterials(ctx: RequestContext, options: ListQuery = {}
     orderBy: [{ name: "asc" }, { finish: "asc" }],
     take: 500,
   });
-  return rows.map(toRow);
+  return rows.map((row) => toRow(row, canSeeCosts(ctx)));
 }
 
 /** One material, removed ones too (a price list item or job may still name it). */
@@ -115,7 +148,7 @@ export async function getMaterial(ctx: RequestContext, id: string): Promise<Mate
   const companyId = requireCompany(ctx);
   const row = await db.material.findFirst({ where: { id, companyId }, include });
   if (!row) throw notFound("Material not found");
-  return toRow(row);
+  return toRow(row, canSeeCosts(ctx));
 }
 
 /** Materials by id, for other Blocks' lists (removed ones included). */
@@ -123,7 +156,7 @@ export async function materialsById(ctx: RequestContext, ids: string[]): Promise
   const companyId = requireCompany(ctx);
   if (!ids.length) return new Map();
   const rows = await db.material.findMany({ where: { companyId, id: { in: [...new Set(ids)] } }, include });
-  return new Map(rows.map((row) => [row.id, toRow(row)]));
+  return new Map(rows.map((row) => [row.id, toRow(row, canSeeCosts(ctx))]));
 }
 
 /**
@@ -181,6 +214,7 @@ export async function suggestions(ctx: RequestContext) {
   ]);
   return {
     trade,
+    canSeeCosts: canSeeCosts(ctx),
     itemTypes: types.map((row) => row.itemType!),
     finishes: finishes.map((row) => row.finish!),
     families: families.map((row) => row.name),
@@ -227,6 +261,35 @@ async function familyId(tx: Tx, companyId: string, name: string | null): Promise
   return (await tx.materialFamily.create({ data: { companyId, name }, select: { id: true } })).id;
 }
 
+/**
+ * Payload of "materials.costsChanged": these materials' costs changed (typed
+ * in, a supplier's file, or the supplier they're bought from). The price list
+ * keeps its material items' cost in step (docs/materials-block.md §6).
+ */
+export interface MaterialCostsChangedEvent {
+  companyId: string;
+  materialIds: string[];
+}
+
+export async function emitCostsChanged(companyId: string, actorId: string | null, materialIds: string[]) {
+  if (!materialIds.length) return;
+  const payload: MaterialCostsChangedEvent = { companyId, materialIds };
+  await app().events.emit("materials.costsChanged", payload, { emittedBy: MOD, companyId, actorId });
+}
+
+/** Materials' costs by id (ex tax, per unit), whoever is asking: for the price list to keep in step. */
+export async function materialCosts(companyId: string, ids: string[]): Promise<Map<string, { cost: number | null; unit: string }>> {
+  if (!ids.length) return new Map();
+  const rows = await db.material.findMany({ where: { companyId, id: { in: [...new Set(ids)] } }, select: { id: true, cost: true, unit: true } });
+  return new Map(rows.map((row) => [row.id, { cost: row.cost == null ? null : Number(row.cost), unit: row.unit }]));
+}
+
+/** A category of this business that's still on the list, or 404. */
+async function requireCategory(tx: Tx, companyId: string, id: string | null) {
+  if (!id) return;
+  if (!(await tx.materialCategory.count({ where: { id, companyId, deletedAt: null } }))) throw notFound("Category not found");
+}
+
 async function emitChanged(ctx: RequestContext, row: MaterialRow) {
   const companyId = requireCompany(ctx);
   const payload: MaterialChangedEvent = { companyId, materialId: row.id, name: priceBookName(row) };
@@ -242,16 +305,27 @@ export async function saveMaterial(ctx: RequestContext, id: string | null, input
     // A new photo is attached to this Block; one replaced or taken off goes straight away.
     if (input.photoFileId && input.photoFileId !== before?.photoFileId) await attachFile(tx, input.photoFileId, { companyId, userId: ctx.userId, blockId: MOD });
     if (before?.photoFileId && before.photoFileId !== input.photoFileId) await purgeStoredFile(tx, before.photoFileId);
-    const { family, ...fields } = input;
-    const data = { ...fields, familyId: await familyId(tx, companyId, family) };
+    await requireCategory(tx, companyId, input.categoryId);
+    const { family, cost, ...fields } = input;
+    // The cost only changes for someone who can see costs, and only when it's sent.
+    const previous = before?.cost == null ? null : Number(before.cost);
+    const costChanged = canSeeCosts(ctx) && cost !== undefined && cost !== previous;
+    const data = {
+      ...fields,
+      familyId: await familyId(tx, companyId, family),
+      // Typed in by hand: it no longer comes from a supplier.
+      ...(costChanged ? { cost, supplierId: null, costUpdatedAt: new Date() } : {}),
+    };
     const row = id
       ? await tx.material.update({ where: { id }, data, include })
       : await tx.material.create({ data: { companyId, ...data }, include });
-    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Material", entityId: row.id, action: id ? "updated" : "created", diff: input as Prisma.InputJsonValue });
-    return toRow(row);
+    if (costChanged) await tx.materialCostHistory.create({ data: { companyId, materialId: row.id, cost: cost ?? null, previous, source: "MANUAL", userId: ctx.userId } });
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Material", entityId: row.id, action: id ? "updated" : "created", diff: { ...input, ...(costChanged ? {} : { cost: undefined }) } as Prisma.InputJsonValue });
+    return { row: toRow(row, canSeeCosts(ctx)), costChanged };
   });
-  await emitChanged(ctx, saved);
-  return saved;
+  await emitChanged(ctx, saved.row);
+  if (saved.costChanged) await emitCostsChanged(companyId, ctx.userId, [saved.row.id]);
+  return saved.row;
 }
 
 /**
