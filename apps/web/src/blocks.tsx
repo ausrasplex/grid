@@ -104,6 +104,7 @@ export const blockHomeWidgets: Record<string, () => Promise<BlockHomeWidgets>> =
   projects: async () => (await import("@grid/block-projects/ui")).homeWidgets,
   scheduling: async () => (await import("@grid/block-scheduling/ui")).homeWidgets,
   quotes: async () => (await import("@grid/block-quotes/ui")).homeWidgets,
+  invoices: async () => (await import("@grid/block-invoices/ui")).homeWidgets,
   credentials: async () => (await import("@grid/block-credentials/ui")).homeWidgets,
   assets: async () => (await import("@grid/block-assets/ui")).homeWidgets,
   analytics: async () => (await import("@grid/block-analytics/ui")).homeWidgets,

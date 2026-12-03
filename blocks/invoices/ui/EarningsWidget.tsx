@@ -1,7 +1,7 @@
-// Home's "This week's earnings" widget (docs/home-widgets.md): accepted
-// quotes of jobs finished this week, ex tax, against the Owner's weekly goal
-// (Settings › Widgets), with last week and the tax for a glance. Server
-// component; only drawn for people with quotes.earnings.view.
+// Home's "This week's earnings" widget (docs/home-widgets.md): invoices
+// paid in full this week, ex tax, against the Owner's weekly goal (Settings ›
+// Widgets), with last week and the tax for a glance. Server component; only
+// drawn for people with invoices.earnings.view.
 
 import { can } from "@grid/core";
 import { Icon, cn, type HomeWidgetProps } from "@grid/ui";
@@ -24,7 +24,6 @@ export async function EarningsWidget({ ctx, look, title, size, companySettings }
   const remaining = goal ? Math.max(0, goal - thisWeek.exTaxCents) : null;
   const change = previousWeek.exTaxCents ? (thisWeek.exTaxCents - previousWeek.exTaxCents) / previousWeek.exTaxCents : null;
   const canSetGoal = can(ctx, "home.widgets.manage");
-  const missing = thisWeek.finishedWithoutQuote;
 
   return (
     <section data-slot="widget" className={cn("flex h-full flex-col overflow-hidden bg-card", look === "soft" ? "rounded-[24px]" : "rounded-xl")}>
@@ -33,7 +32,7 @@ export async function EarningsWidget({ ctx, look, title, size, companySettings }
           <Icon name="dollar" className="size-5 text-success" /> {title}
         </h2>
         <p className="text-sm text-muted-foreground">
-          {dayWords(thisWeek.firstDay)} – {dayWords(thisWeek.lastDay)} · jobs finished, ex {summary.taxName}
+          {dayWords(thisWeek.firstDay)} – {dayWords(thisWeek.lastDay)} · invoices paid, ex {summary.taxName}
         </p>
       </div>
 
@@ -69,20 +68,12 @@ export async function EarningsWidget({ ctx, look, title, size, companySettings }
             )}
           </p>
         )}
-        {missing.length > 0 && (
-          <p className="text-sm text-muted-foreground">
-            {missing.length === 1 ? "1 job" : `${missing.length} jobs`} finished with no accepted quote (counted as $0):{" "}
-            {missing.slice(0, 3).map((job, index) => (
-              <span key={job.id}>
-                {index > 0 && ", "}
-                <a href={`/jobs/${job.id}`} className="font-semibold text-foreground hover:underline">
-                  {job.name}
-                </a>
-              </span>
-            ))}
-            {missing.length > 3 && ` and ${missing.length - 3} more`}.
-          </p>
-        )}
+        <p className="text-sm text-muted-foreground">
+          {thisWeek.paidInvoiceCount === 1 ? "1 invoice" : `${thisWeek.paidInvoiceCount} invoices`} paid in full this week.{" "}
+          <a href="/invoices" className="font-semibold text-foreground hover:underline">
+            Invoices
+          </a>
+        </p>
       </div>
 
       <dl className={cn("mt-auto grid grid-cols-3 divide-x border-t", size !== "normal" ? "text-base" : "text-sm")}>

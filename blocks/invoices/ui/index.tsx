@@ -6,7 +6,7 @@
 //   panel "job.top"         the job's invoices and New invoice
 
 import { can, notFound } from "@grid/core";
-import type { BlockPages, BlockPanels } from "@grid/ui";
+import type { BlockHomeWidgets, BlockPages, BlockPanels } from "@grid/ui";
 import type { JobTopPanelProps } from "@grid/block-projects";
 import { getInvoice, getSettings, invoicesForJob, listInvoices } from "../service";
 import { InvoicePage } from "./InvoicePage";
@@ -14,6 +14,7 @@ import { InvoicePdf } from "./InvoicePdf";
 import { InvoiceSettings } from "./InvoiceSettings";
 import { InvoicesList } from "./InvoicesList";
 import { JobInvoices } from "./JobInvoices";
+import { EarningsWidget } from "./EarningsWidget";
 import type { InvoiceJson, InvoiceListJson, SettingsJson } from "./shared";
 
 /** Dates → strings, the way they reach a client component anyway. */
@@ -48,4 +49,10 @@ export const panels: BlockPanels = {
     if (!invoices.rows.length && !canCreate) return null;
     return <JobInvoices jobId={job.id} initial={json<InvoiceListJson>(invoices)} canCreate={canCreate} finished={job.status === "COMPLETED"} />;
   },
+};
+
+// Home widgets (docs/home-widgets.md).
+export const homeWidgets: BlockHomeWidgets = {
+  // Invoices paid in full this week, against the weekly goal.
+  "invoices.earnings": EarningsWidget,
 };

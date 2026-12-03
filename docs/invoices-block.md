@@ -131,3 +131,8 @@ These are business settings in the app, not environment variables: nothing new i
 - Picking an invoice or receipt template per invoice or per client (one default per business for now).
 - Progress claims and deposits (docs/quotations-block.md §8), variations onto invoices.
 - Credit notes. MYOB as a second connection, the same way as Xero.
+
+## This week's earnings on Home (Dec 2026)
+
+The Invoices Block offers the **This week's earnings** Home widget (`invoices.earnings`, permission **See earnings**, Owners and Admins): invoices **paid in full** in the week of their last payment, ex tax from the approved snapshot, with the tax, last week and the Owner's weekly goal from Settings › Widgets. Part-paid, voided and deleted invoices don't count. Details in `docs/home-widgets.md`, "This week's earnings".
+
