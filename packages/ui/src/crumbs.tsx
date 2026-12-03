@@ -24,7 +24,7 @@ export function Crumbs({ items, className }: { items: Crumb[]; className?: strin
             {item.href ? (
               <a
                 href={item.href}
-                className={`${index === 0 ? "-ml-2 " : ""}inline-flex min-h-touch max-w-[12rem] items-center gap-1.5 rounded-md px-2 text-muted-foreground hover:bg-muted hover:text-foreground`}
+                className={`${index === 0 ? "-ml-2 " : ""}inline-flex min-h-touch max-w-[12rem] items-center gap-1.5 rounded-md px-2 text-muted-foreground hover:bg-hover hover:text-foreground`}
               >
                 {item.icon && <Icon name={item.icon} className="size-4 shrink-0" />}
                 <span className="truncate">{item.label}</span>

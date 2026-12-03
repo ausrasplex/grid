@@ -121,7 +121,7 @@ export const homeWidgets: BlockHomeWidgets = {
           <ul className={rowLines}>
             {open.map((visit) => (
               <li key={visit.id}>
-                <a href={`/jobs/${visit.job.id}`} className={cn("flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted sm:px-6", visit.isTentative && "opacity-70")}>
+                <a href={`/jobs/${visit.job.id}`} className={cn("flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-hover sm:px-6", visit.isTentative && "opacity-70")}>
                   <span className="w-16 shrink-0 text-sm font-semibold tabular-nums">{visit.isAllDay ? "All day" : timeWords(visit.startTime)}</span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-semibold">{visit.job.name}</span>

@@ -61,7 +61,7 @@ function AssetCard({ row, selecting, picked, onToggle }: { row: AssetJson; selec
       )}
     </>
   );
-  const card = "group flex flex-col gap-3 rounded-xl bg-card p-4 transition-colors hover:bg-muted/60";
+  const card = "group flex flex-col gap-3 rounded-xl bg-card p-4 transition-colors hover:bg-hover";
   return selecting ? (
     <label className={cn(card, "cursor-pointer", picked && "ring-2 ring-primary")}>{body}</label>
   ) : (

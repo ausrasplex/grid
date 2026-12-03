@@ -17,7 +17,7 @@ export default defineBlock({
       description: "Add, change and delete themes everyone in the business can pick. Owners by default",
     },
   ],
-  menus: [{ id: "themes.mine", slot: "settings.user", label: "Themes", icon: "palette", href: "/themes", order: 15 }],
+  menus: [{ id: "themes.mine", keywords: ["colours", "colors", "dark mode", "light mode", "appearance"], slot: "settings.user", label: "Themes", icon: "palette", href: "/themes", order: 15 }],
   routes: async () => (await import("./routes")).routes,
   cleanup: async () => ({ purgeCompany: (await import("./service")).purgeCompanyThemes }),
 });

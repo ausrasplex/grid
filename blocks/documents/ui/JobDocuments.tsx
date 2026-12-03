@@ -355,7 +355,7 @@ function FromLibrarySheet({
                   <button
                     type="button"
                     disabled={action.busy}
-                    className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-left hover:bg-muted"
+                    className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-left hover:bg-hover"
                     onClick={() =>
                       void action.run(async () => {
                         await api(`/documents/doc/${row.id}/links`, { body: { projectId, folderId: folderId === NONE ? null : folderId } });

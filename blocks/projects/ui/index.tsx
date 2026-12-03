@@ -78,8 +78,8 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
   // Laid out like the job page (docs/stage-2-projects.md "Site page layout"): Details and Site notes beside the jobs on wide screens.
   // Details: at least as tall as the small cards (60px); with just the address, it sits in the middle.
   const details = (
-    <section className="flex min-h-15 flex-col justify-center overflow-hidden rounded-xl bg-card" aria-label="Details">
-      <ul className={rowLines}>
+    <section className="flex min-h-15 flex-col justify-center overflow-hidden rounded-xl bg-card p-1.5" aria-label="Details">
+      <ul className={detailLines}>
         {/* Tap to copy the address (Directions is a quick button). */}
         <CopyAddressLine address={site.address} />
         {!plain && (
@@ -165,7 +165,7 @@ function BuildingsSection({ site, counts }: { site: SiteStructure; counts: Recor
             {building.kind === "MULTI" && building.levels.length > 0 ? (
               building.levels.map((level) => (
                 <li key={level.id}>
-                  <a href={siteHref(site.id, building.id, level.id)} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted active:bg-muted sm:px-5">
+                  <a href={siteHref(site.id, building.id, level.id)} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-hover active:bg-hover sm:px-5">
                     <span className="w-12 shrink-0 rounded-md bg-muted py-1 text-center text-sm font-bold">{level.shortName}</span>
                     <span className="min-w-0 flex-1 truncate font-semibold">{level.label}</span>
                     {(counts[level.id] ?? 0) > 0 && <Badge variant="default">{counts[level.id]} active</Badge>}
@@ -434,7 +434,7 @@ async function JobPage({
                     aria-current={on ? "location" : undefined}
                     className={cn(
                       "flex h-10 shrink-0 items-center rounded-full border-2 px-4 text-sm font-semibold whitespace-nowrap",
-                      on ? "border-primary bg-accent text-accent-foreground" : "border-transparent bg-muted hover:bg-muted/70",
+                      on ? "border-primary bg-accent text-accent-foreground" : "border-transparent bg-muted hover:bg-hover",
                     )}
                   >
                     {label}
@@ -499,6 +499,13 @@ async function JobPage({
   );
 }
 
+/**
+ * The Details card's lines: the card has a little padding (Dec 2026) so a
+ * hovered line is a rounded block inside it rather than a band across it.
+ * The lines between rows stay lined up with the text.
+ */
+const detailLines = cn(rowLines, "[&>*+*]:before:inset-x-2.5 sm:[&>*+*]:before:inset-x-2.5");
+
 /** Google Maps with the address filled in: opens the Maps app on a phone, the website on a computer. */
 const mapsHref = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 
@@ -509,8 +516,8 @@ const mapsHref = (address: string) => `https://www.google.com/maps/search/?api=1
 // At least as tall as the small cards (60px), like the Site page's Details.
 function JobDetails({ address, client, started, covers }: { address: string; client: { name: string; href?: string } | null; started: string; covers: string | null }) {
   return (
-    <section className="flex min-h-15 flex-col justify-center overflow-hidden rounded-xl bg-card" aria-label="Details">
-      <ul className={rowLines}>
+    <section className="flex min-h-15 flex-col justify-center overflow-hidden rounded-xl bg-card p-1.5" aria-label="Details">
+      <ul className={detailLines}>
         {/* Tap to copy the address (Directions is a quick button). */}
         <CopyAddressLine address={address} />
         {client && (
@@ -540,11 +547,11 @@ function DetailLine({ icon, label, href, children }: { icon: string; label: stri
       {href && <Icon name="chevron-right" className="size-4 shrink-0 text-muted-foreground" />}
     </>
   );
-  const lineClass = "flex min-h-touch items-center gap-3 px-4 py-2.5";
+  const lineClass = "flex min-h-touch items-center gap-3 rounded-lg px-2.5 py-2.5";
   return (
     <li>
       {href ? (
-        <a href={href} className={cn(lineClass, "hover:bg-muted")}>
+        <a href={href} className={cn(lineClass, "hover:bg-hover")}>
           {inside}
         </a>
       ) : (

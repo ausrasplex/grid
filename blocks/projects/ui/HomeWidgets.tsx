@@ -98,7 +98,7 @@ async function OnSiteNow({ ctx, look, title, widgetKeysOnHome }: HomeWidgetProps
   return (
     <WidgetCard look={look} title={now.greeting.title} subtitle={now.greeting.message}>
       {now.next ? (
-        <a href={now.next.href} className={cn("flex min-h-touch-lg items-center gap-3 border-t py-3 hover:bg-muted", padding)}>
+        <a href={now.next.href} className={cn("flex min-h-touch-lg items-center gap-3 border-t py-3 hover:bg-hover", padding)}>
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-sm font-bold text-primary">
             <Icon name="calendar" className="size-5" />
           </span>

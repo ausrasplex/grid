@@ -105,7 +105,7 @@ export function EmailTrail({ emails, title = "Emails" }: { emails: TrackedEmailJ
                 type="button"
                 aria-expanded={expanded}
                 onClick={() => setOpen(expanded ? null : email.id)}
-                className="flex min-h-touch-lg w-full flex-col gap-1 px-4 py-3 text-left hover:bg-muted sm:px-5"
+                className="flex min-h-touch-lg w-full flex-col gap-1 px-4 py-3 text-left hover:bg-hover sm:px-5"
               >
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold">{email.kind}</span>

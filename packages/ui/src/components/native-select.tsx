@@ -123,8 +123,8 @@ export function NativeSelect({
                 value={option.value === "" ? EMPTY : option.value}
                 disabled={option.disabled}
                 className={cn(
-                  "relative flex min-h-touch cursor-default items-center gap-2 rounded-lg py-2 pr-9 pl-3 text-base outline-none select-none",
-                  "data-[highlighted]:bg-muted data-[state=checked]:font-semibold data-[disabled]:opacity-50",
+                  "relative flex min-h-touch cursor-pointer items-center gap-2 rounded-lg py-2 pr-9 pl-3 text-base outline-none select-none",
+                  "data-[highlighted]:bg-hover data-[disabled]:cursor-default data-[state=checked]:font-semibold data-[disabled]:opacity-50",
                 )}
               >
                 <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>

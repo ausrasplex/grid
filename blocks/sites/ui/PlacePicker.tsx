@@ -105,7 +105,7 @@ export function PlacePicker({ value, onChange, hint }: { value: PlaceValue | nul
                       type="button"
                       disabled={loadingSite}
                       onClick={() => void choose(row)}
-                      className="flex min-h-touch-lg w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted disabled:opacity-60"
+                      className="flex min-h-touch-lg w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover disabled:opacity-60"
                     >
                       {row.kind === "MANAGED" ? <Building2 className="size-5 shrink-0 text-muted-foreground" /> : <Home className="size-5 shrink-0 text-muted-foreground" />}
                       <span className="min-w-0">

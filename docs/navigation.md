@@ -77,6 +77,7 @@ Shown once a project is selected and it covers more than one area.
 - **Active item:** a yellow bar across the top of its slot, with its icon and label in yellow. Other items are grey.
 - **Scan:** a raised yellow button in the middle, above the bar, so it's easy to hit with a thumb or glove. It opens the one scanner (§7a).
 - **Projects:** there's no Projects tab. Projects are reached through Sites (Site › Building › Level › Project) and Jump to search, and screens inside a project highlight **Sites**.
+- **One active item (decided Dec 2026):** only one menu item is ever highlighted. An item whose own address matches the page wins (the longest match), so a job highlights **Jobs** once the Jobs menu item is there; `activeFor` (Sites' `/jobs`) only counts when no item owns the page. On phones, where Jobs sits under More, a job highlights **More**. Built in `activeItemId` in `ShellNav`.
 - **Badges:** a small yellow dot on My work when something is waiting.
 
 **Tablet (left rail):** Home · Sites · My work · More, with a yellow Scan button under them and your avatar at the bottom.
@@ -88,6 +89,11 @@ Shown once a project is selected and it covers more than one area.
 - **Top of the page:** the page title, and the Jump to search (with Scan) and notifications on the right. There's no separate shaded header bar.
 
 Blocks still add menu items through their manifest slots. On phone and tablet, anything beyond the main items goes under **More**.
+
+**The Settings page (decided Dec 2026):**
+- **Search settings** at the top finds an option on the device as you type: every word typed must be in its name, its heading, its card's title or its search words (`keywords` on the menu item, e.g. "GST" for Tax & currency, "logo" for Branding). Enter opens it when only one is left; Esc clears it.
+- **The business's options sit under headings**, in this order: Company, Clients & quotes, Finance, Jobs, Materials & assets, then Other for an item with no `group`. A Block sets `group` (one of `SETTINGS_GROUPS` in `@grid/core`) and `keywords` on its `settings.company` menu item. Inside a heading, and in the You and Server cards, options are A to Z.
+- **No descriptions on the options:** each page explains itself. The Server options' old descriptions are their search words now.
 
 **Pinned settings pages (decided Nov 2026):** every row on the Settings page has a pin button. A pinned page joins the menu just above Settings: in the desktop sidebar under the line, and in **More** on phones and tablets. Pins belong to the person (`User.settings.pinned`, menu ids in the order pinned), so they follow them to every device, and a pin only shows while its page is still on their Settings page (permission, business, server admin).
 

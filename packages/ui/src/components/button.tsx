@@ -11,9 +11,10 @@ export const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
-        outline: "border border-input bg-card hover:bg-muted",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-muted",
+        outline: "border border-input bg-card hover:bg-[color-mix(in_srgb,var(--foreground)_10%,var(--card))]",
+        // A solid mix, not a see-through secondary: that was almost the page colour in the Soft themes (Dec 2026).
+        secondary: "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_10%,var(--secondary))]",
+        ghost: "hover:bg-hover",
         link: "h-auto px-0 text-primary underline-offset-4 hover:underline",
       },
       size: {

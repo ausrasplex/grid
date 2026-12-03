@@ -102,7 +102,7 @@ function AddKitSheet({ currency, locale, taxName, displayLocked, onClose }: { cu
                     <button
                       type="button"
                       disabled={row.missing > 0}
-                      className="flex min-h-touch w-full items-start justify-between gap-3 px-3 py-2 text-left enabled:hover:bg-muted disabled:opacity-60"
+                      className="flex min-h-touch w-full items-start justify-between gap-3 px-3 py-2 text-left enabled:hover:bg-hover disabled:opacity-60"
                       onClick={() => {
                         setKit(row);
                         setForm({ qty: "1", optional: new Set(), rate: "KIT", customRate: "", section: "", display: "KIT" });

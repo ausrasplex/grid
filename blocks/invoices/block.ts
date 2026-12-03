@@ -23,7 +23,7 @@ export default defineBlock({
   },
   menus: [
     { id: "invoices.list", slot: "sidebar.main", label: "Invoices", icon: "dollar", href: "/invoices", permission: "invoices.view", prominence: "main", order: 31 },
-    { id: "invoices.settings", slot: "settings.company", label: "Invoicing", icon: "dollar", href: "/invoices/settings", permission: "invoices.settings", order: 54 },
+    { id: "invoices.settings", group: "Finance", keywords: ["invoices", "payment terms", "bank details", "receipts", "numbering"], slot: "settings.company", label: "Invoicing", icon: "dollar", href: "/invoices/settings", permission: "invoices.settings", order: 54 },
   ],
   // Settings › Document templates: the invoice and its receipt (docs/invoices-block.md §3b).
   documentTypes: [

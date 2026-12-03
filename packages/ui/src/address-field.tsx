@@ -218,7 +218,7 @@ export function AddressField({
         // Keep focus in the box so the list doesn't close before the tap lands.
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => choose(row)}
-        className={cn("flex min-h-touch w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-muted", index === active && "bg-muted")}
+        className={cn("flex min-h-touch w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-hover", index === active && "bg-muted")}
       >
         {row.kind === "site" ? (
           <>

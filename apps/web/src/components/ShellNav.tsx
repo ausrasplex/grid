@@ -80,9 +80,20 @@ function SettingsCrumbs({ page }: { page: NavItem }) {
   return <Crumbs items={[{ label: "Settings", href: "/settings", icon: "settings" }, { label: page.label }]} />;
 }
 
-function isActive(pathname: string, item: NavItem) {
-  const under = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
-  return under(item.href) || (item.activeFor ?? []).some(under);
+/** Whether the address is this href or a page under it. */
+function isUnder(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+}
+
+/**
+ * The one menu item to highlight (Dec 2026: Sites and Jobs were both lit on
+ * a job). An item whose own address matches wins, the longest first; an
+ * item's activeFor only counts when no item owns the address itself.
+ */
+function activeItemId(pathname: string, items: NavItem[]): string | null {
+  const ownMatches = items.filter((item) => isUnder(pathname, item.href));
+  if (ownMatches.length) return ownMatches.sort((first, second) => second.href.length - first.href.length)[0]!.id;
+  return items.find((item) => (item.activeFor ?? []).some((href) => isUnder(pathname, href)))?.id ?? null;
 }
 
 function initials(name: string) {
@@ -156,7 +167,7 @@ function AccountSheet({
         <ul className="flex flex-col">
           {items.map((item) => (
             <li key={item.id}>
-              <a href={item.href} className="flex min-h-touch-lg items-center gap-3 rounded-lg px-3 hover:bg-muted active:bg-muted">
+              <a href={item.href} className="flex min-h-touch-lg items-center gap-3 rounded-lg px-3 hover:bg-hover active:bg-hover">
                 <Icon name={item.icon} className="size-5 text-muted-foreground" />
                 {item.label}
               </a>
@@ -165,7 +176,7 @@ function AccountSheet({
           <li>
             <button
               onClick={signOut}
-              className="flex min-h-touch-lg w-full items-center gap-3 rounded-lg px-3 text-left text-destructive hover:bg-muted"
+              className="flex min-h-touch-lg w-full items-center gap-3 rounded-lg px-3 text-left text-destructive hover:bg-hover"
             >
               <LogOut aria-hidden className="size-5" />
               Sign out
@@ -207,6 +218,8 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
   const soft = look === "soft";
   const pathname = usePathname();
   const settingsPage = settingsPageFor(pathname, settings);
+  const activeId = activeItemId(pathname, [home, ...primary, ...main, ...more]);
+  const isActive = (item: NavItem) => item.id === activeId;
   const switcher = headerActions.find((headerAction) => headerAction.id === "companies.switcher");
   const actions = headerActions.filter((headerAction) => headerAction !== switcher);
   const search = actions.find((action) => action.icon === "search");
@@ -226,14 +239,14 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
 
   // Tablet rail: anything not pinned goes under More.
   const compactMore = [...primary.slice(2), ...main, ...more];
-  const moreActive = compactMore.some((item) => isActive(pathname, item));
+  const moreActive = compactMore.some((item) => isActive(item));
   // Phone bar: four slots around the centre action button, filled in menu order.
   // With more than four items, the fourth slot is More (holding the rest).
   const phoneItems = [home, ...primary, ...main, ...more];
   const phoneNeedsMore = phoneItems.length > 4;
   const phoneShown = phoneNeedsMore ? phoneItems.slice(0, 3) : phoneItems;
   const phoneMore = phoneNeedsMore ? phoneItems.slice(3) : [];
-  const phoneMoreActive = phoneMore.some((item) => isActive(pathname, item));
+  const phoneMoreActive = phoneMore.some((item) => isActive(item));
   /** The four side slots, left to right; null is an empty slot (keeps the action centred). */
   const phoneSlots: (NavItem | "more" | null)[] = [...phoneShown, ...(phoneNeedsMore ? (["more"] as const) : [])];
   while (phoneSlots.length < 4) phoneSlots.push(null);
@@ -268,7 +281,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
             {soft ? (
               <a
                 href={switcher?.href ?? "/"}
-                className="flex min-h-touch min-w-0 items-center gap-2 rounded-full bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted"
+                className="flex min-h-touch min-w-0 items-center gap-2 rounded-full bg-card px-4 text-sm font-semibold text-foreground hover:bg-hover"
                 title={company ? `${company.name} · ${company.role}` : undefined}
               >
                 <span className="truncate">{company?.name ?? "Choose a business"}</span>
@@ -277,7 +290,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
             ) : (
               <a
                 href={switcher?.href ?? "/"}
-                className="flex min-h-touch min-w-0 items-center gap-1.5 rounded-lg px-2 hover:bg-muted active:bg-muted"
+                className="flex min-h-touch min-w-0 items-center gap-1.5 rounded-lg px-2 hover:bg-hover active:bg-hover"
               >
                 {companyBlock}
                 {switcher && <Icon name="chevron-down" className="size-4 shrink-0 text-muted-foreground" />}
@@ -295,8 +308,8 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
                 className={cn(
                   "inline-flex size-touch items-center justify-center gap-2 text-nav-foreground md:mr-1 md:w-64 md:justify-start md:px-3 md:text-sm md:text-muted-foreground",
                   soft
-                    ? "rounded-full hover:bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)] md:h-touch md:bg-card md:px-4 md:font-semibold md:hover:bg-muted lg:mr-0"
-                    : "rounded-lg hover:bg-muted md:h-10 md:bg-muted",
+                    ? "rounded-full hover:bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)] md:h-touch md:bg-card md:px-4 md:font-semibold md:hover:bg-hover lg:mr-0"
+                    : "rounded-lg hover:bg-hover md:h-10 md:bg-muted",
                 )}
               >
                 <Icon name="search" className="size-5" />
@@ -310,7 +323,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
                 aria-label={action.label}
                 className={cn(
                   "inline-flex size-touch items-center justify-center text-nav-foreground",
-                  soft ? "rounded-full hover:bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)] hover:text-foreground" : "rounded-lg hover:bg-muted",
+                  soft ? "rounded-full hover:bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)] hover:text-foreground" : "rounded-lg hover:bg-hover",
                 )}
               >
                 <Icon name={action.icon} className="size-5" />
@@ -339,7 +352,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
           <Mark gridMark={gridMark} className={cn("size-10", soft && "rounded-[10px]")} />
         </a>
         {[home, ...primary].map((item) => {
-          const active = isActive(pathname, item);
+          const active = isActive(item);
           return (
             <a
               key={item.id}
@@ -414,14 +427,14 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
               </li>
               {[home, ...primary, ...main].map((item) => (
                 <li key={item.id}>
-                  <SidebarLink item={item} active={isActive(pathname, item)} soft />
+                  <SidebarLink item={item} active={isActive(item)} soft />
                 </li>
               ))}
               {/* Desktop shows every item: what's under More on phones and tablets follows, after a line. */}
               {more.length > 0 && <li aria-hidden className="mx-3.5 my-1 border-t" />}
               {more.map((item) => (
                 <li key={item.id}>
-                  <SidebarLink item={item} active={isActive(pathname, item)} soft />
+                  <SidebarLink item={item} active={isActive(item)} soft />
                 </li>
               ))}
             </ul>
@@ -432,7 +445,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
           aria-label="Main"
           className="fixed inset-y-0 left-0 z-30 hidden w-sidebar flex-col gap-4 border-r bg-nav px-3 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:flex"
         >
-          <a href={switcher?.href ?? "/"} className="flex min-h-touch items-center gap-2.5 rounded-lg px-2 hover:bg-muted" title={switcher?.label}>
+          <a href={switcher?.href ?? "/"} className="flex min-h-touch items-center gap-2.5 rounded-lg px-2 hover:bg-hover" title={switcher?.label}>
             <Mark gridMark={gridMark} />
             {companyBlock}
           </a>
@@ -440,14 +453,14 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
             <ul className="flex flex-col gap-1">
               {[home, ...primary, ...main].map((item) => (
                 <li key={item.id}>
-                  <SidebarLink item={item} active={isActive(pathname, item)} soft={false} />
+                  <SidebarLink item={item} active={isActive(item)} soft={false} />
                 </li>
               ))}
               {/* Desktop shows every item: what's under More on phones and tablets follows, after a line. */}
               {more.length > 0 && <li aria-hidden className="mx-3.5 my-1 border-t" />}
               {more.map((item) => (
                 <li key={item.id}>
-                  <SidebarLink item={item} active={isActive(pathname, item)} soft={false} />
+                  <SidebarLink item={item} active={isActive(item)} soft={false} />
                 </li>
               ))}
             </ul>
@@ -456,7 +469,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
             user={user}
             account={account}
             switcher={switcher}
-            triggerClassName="flex min-h-touch items-center gap-2.5 rounded-lg px-2 text-left hover:bg-muted"
+            triggerClassName="flex min-h-touch items-center gap-2.5 rounded-lg px-2 text-left hover:bg-hover"
             trigger={
               <>
                 <UserAvatar name={user.name} src={user.avatarUrl} className="size-8 text-xs" />
@@ -490,7 +503,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
       <nav aria-label="Main" className={cn("fixed inset-x-0 bottom-0 z-40 border-t bg-dock pb-safe md:hidden", soft && "pl-safe pr-safe")}>
         <ul className={cn("grid grid-cols-5 items-stretch", soft ? "h-[4.5rem] gap-0.5 px-2 py-1.5" : "h-bottomnav pl-safe pr-safe")}>
           {phoneSlots.slice(0, 2).map((slot, index) => (
-            <PhoneSlot key={index} slot={slot} pathname={pathname} more={phoneMore} moreActive={phoneMoreActive} soft={soft} />
+            <PhoneSlot key={index} slot={slot} activeId={activeId} more={phoneMore} moreActive={phoneMoreActive} soft={soft} />
           ))}
           <li className={cn("flex justify-center", soft && "items-start")}>
             <a
@@ -507,7 +520,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
             </a>
           </li>
           {phoneSlots.slice(2).map((slot, index) => (
-            <PhoneSlot key={index + 2} slot={slot} pathname={pathname} more={phoneMore} moreActive={phoneMoreActive} soft={soft} />
+            <PhoneSlot key={index + 2} slot={slot} activeId={activeId} more={phoneMore} moreActive={phoneMoreActive} soft={soft} />
           ))}
         </ul>
       </nav>
@@ -516,9 +529,9 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
 }
 
 /** One side slot of the phone bar: a menu item, More, or empty (so the action button stays centred). */
-function PhoneSlot({ slot, pathname, more, moreActive, soft }: { slot: NavItem | "more" | null; pathname: string; more: NavItem[]; moreActive: boolean; soft: boolean }) {
+function PhoneSlot({ slot, activeId, more, moreActive, soft }: { slot: NavItem | "more" | null; activeId: string | null; more: NavItem[]; moreActive: boolean; soft: boolean }) {
   if (slot === null) return <li aria-hidden />;
-  if (slot !== "more") return <BarItem item={slot} active={isActive(pathname, slot)} soft={soft} />;
+  if (slot !== "more") return <BarItem item={slot} active={slot.id === activeId} soft={soft} />;
   return (
     <li>
       <MoreSheet
@@ -561,7 +574,7 @@ function sidebarItem(active: boolean, soft: boolean) {
   }
   return cn(
     "flex min-h-touch items-center gap-3 rounded-lg px-3.5 text-[15px] font-medium transition-colors",
-    active ? "bg-accent font-semibold text-accent-foreground" : "text-nav-foreground hover:bg-muted",
+    active ? "bg-accent font-semibold text-accent-foreground" : "text-nav-foreground hover:bg-hover",
   );
 }
 

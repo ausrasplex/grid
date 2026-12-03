@@ -55,7 +55,7 @@ export function CustomIcons({ initial, initialColours, canManage }: { initial: C
             <List>
               {own.map((row) => (
                 <li key={row.id}>
-                  <button type="button" disabled={!canManage} onClick={() => setEditing({ row, builtIn: null, tradeId: row.trade })} className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-left enabled:hover:bg-muted sm:px-6">
+                  <button type="button" disabled={!canManage} onClick={() => setEditing({ row, builtIn: null, tradeId: row.trade })} className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-left enabled:hover:bg-hover sm:px-6">
                     <span className="paper flex size-10 shrink-0 items-center justify-center rounded bg-white">
                       <IconGlyph icon={customIcon(row)} colour={colourOf(row.trade)} className="size-8" />
                     </span>
@@ -82,7 +82,7 @@ export function CustomIcons({ initial, initialColours, canManage }: { initial: C
                     type="button"
                     disabled={!canManage}
                     onClick={() => setColouring(trade)}
-                    className="flex min-h-touch w-full items-center gap-3 rounded-md px-2 text-left enabled:hover:bg-muted"
+                    className="flex min-h-touch w-full items-center gap-3 rounded-md px-2 text-left enabled:hover:bg-hover"
                     aria-label={`${trade.name} colour${canManage ? ": change" : ""}`}
                   >
                     <span className="paper flex size-9 shrink-0 items-center justify-center rounded bg-white">
@@ -130,7 +130,7 @@ export function CustomIcons({ initial, initialColours, canManage }: { initial: C
                               type="button"
                               disabled={!canManage}
                               onClick={() => setEditing({ row, builtIn: entry, tradeId: trade.id })}
-                              className="flex min-h-touch-lg w-full items-center gap-2 rounded-md p-2 text-left text-sm enabled:hover:bg-muted"
+                              className="flex min-h-touch-lg w-full items-center gap-2 rounded-md p-2 text-left text-sm enabled:hover:bg-hover"
                             >
                               <span className="paper flex size-10 shrink-0 items-center justify-center rounded bg-white">
                                 <IconGlyph icon={lookup.icon(entry.key) ?? entry} colour={trade.colour} className="size-8" />
@@ -225,7 +225,7 @@ function ColourForm({ trade, usual, sample, onClose, onSaved }: { trade: Trade; 
                   onClick={() => setColour(swatch)}
                   aria-label={swatch === usual ? `${swatch} (the usual colour)` : swatch}
                   aria-pressed={colour === swatch}
-                  className="flex size-11 items-center justify-center rounded-md hover:bg-muted"
+                  className="flex size-11 items-center justify-center rounded-md hover:bg-hover"
                 >
                   <span className={`flex size-8 items-center justify-center rounded-full ring-foreground ring-offset-2 ring-offset-background ${colour === swatch ? "ring-2" : ""}`} style={{ background: swatch }}>
                     {colour === swatch && <Check className="size-4 text-white" />}
@@ -351,7 +351,7 @@ function IconForm({ colourOf, editing, onClose, onSaved, onDeleted }: { colourOf
             </>
           ) : (
             <div className="flex flex-col gap-3">
-              <label className="flex min-h-touch cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-input px-3 py-3 text-sm font-semibold hover:bg-muted">
+              <label className="flex min-h-touch cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-input px-3 py-3 text-sm font-semibold hover:bg-hover">
                 <Upload className="size-4" /> {svg ? "Choose a different SVG" : "Choose an SVG file"}
                 <input type="file" accept=".svg,image/svg+xml" className="sr-only" onChange={(event) => void readFile(event.target.files?.[0])} />
               </label>

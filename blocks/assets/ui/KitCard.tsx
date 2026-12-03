@@ -128,7 +128,7 @@ export function PartSheet({ assetId, part, defaults, onClose }: { assetId: strin
           <Field label="Name" placeholder="e.g. 5Ah battery" value={form.name} onChange={(event) => set({ name: event.target.value })} autoFocus />
           <div className="flex flex-wrap gap-2">
             {["Battery", "Charger", "Case", "Remote", "Blade"].map((name) => (
-              <button key={name} type="button" onClick={() => set({ name })} className="min-h-touch rounded-full border border-input bg-card px-3 text-xs font-semibold hover:bg-muted">
+              <button key={name} type="button" onClick={() => set({ name })} className="min-h-touch rounded-full border border-input bg-card px-3 text-xs font-semibold hover:bg-hover">
                 {name}
               </button>
             ))}

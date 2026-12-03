@@ -85,7 +85,7 @@ export function SearchResults({ query, projectId }: { query: string; projectId?:
               <ul className="mt-1 flex flex-col gap-1">
                 {hit.pages.map((page) => (
                   <li key={page.page}>
-                    <a href={`/documents/doc/${hit.documentId}?page=${page.page}&q=${encodeURIComponent(typed)}`} className="block rounded-md px-2 py-1.5 text-sm hover:bg-muted">
+                    <a href={`/documents/doc/${hit.documentId}?page=${page.page}&q=${encodeURIComponent(typed)}`} className="block rounded-md px-2 py-1.5 text-sm hover:bg-hover">
                       <span className="mr-2 font-semibold whitespace-nowrap text-muted-foreground">{page.sheetName ? `Sheet: ${page.sheetName}` : `Page ${page.page}`}</span>
                       <Snippet text={page.snippet} />
                     </a>

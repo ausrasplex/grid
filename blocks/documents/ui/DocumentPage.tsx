@@ -146,7 +146,7 @@ export function DocumentPage({
                 href={`/api/files/${version.fileId}?v=original&download=1`}
                 aria-label="Download"
                 title="Download"
-                className="flex size-touch items-center justify-center rounded-(--radius-button) border border-input bg-card hover:bg-muted sm:w-auto sm:gap-2 sm:px-4 sm:font-semibold"
+                className="flex size-touch items-center justify-center rounded-(--radius-button) border border-input bg-card hover:bg-hover sm:w-auto sm:gap-2 sm:px-4 sm:font-semibold"
               >
                 <Download className="size-5" /> <span className="hidden sm:inline">Download</span>
               </a>

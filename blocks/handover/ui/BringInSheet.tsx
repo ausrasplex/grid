@@ -47,7 +47,7 @@ function Row({ material, room, children, choice, ticked, onTick }: { material: M
   if (!choice) return <li className="flex items-center gap-3 px-4 py-3">{body}</li>;
   return (
     <li>
-      <label className="flex min-h-touch cursor-pointer items-center gap-3 px-4 py-3 hover:bg-muted">
+      <label className="flex min-h-touch cursor-pointer items-center gap-3 px-4 py-3 hover:bg-hover">
         <Checkbox checked={ticked} onCheckedChange={onTick} aria-label={material.name} />
         {body}
       </label>

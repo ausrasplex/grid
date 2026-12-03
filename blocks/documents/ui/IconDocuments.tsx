@@ -97,7 +97,7 @@ function LibraryPicker({ already, onPick, onClose }: { already: Set<string>; onP
           <ul className="flex flex-col divide-y rounded-lg border">
             {shown.map((row) => (
               <li key={row.id}>
-                <button type="button" disabled={action.busy} onClick={() => void action.run(() => onPick(row.id))} className="flex min-h-touch-lg w-full flex-col items-start px-3 py-2 text-left hover:bg-muted">
+                <button type="button" disabled={action.busy} onClick={() => void action.run(() => onPick(row.id))} className="flex min-h-touch-lg w-full flex-col items-start px-3 py-2 text-left hover:bg-hover">
                   <span className="font-semibold">{row.title}</span>
                   <span className="text-sm text-muted-foreground">{[row.libraryName, row.manufacturer].filter(Boolean).join(" · ")}</span>
                 </button>

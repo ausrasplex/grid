@@ -77,7 +77,7 @@ export function Tickets({ initial }: { initial: TicketJson[] }) {
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {tickets.map((ticket) => (
               <li key={ticket.id}>
-                <button type="button" onClick={() => setOpen(ticket)} className="flex w-full items-center gap-3 rounded-xl bg-card p-3 text-left hover:bg-muted sm:p-4">
+                <button type="button" onClick={() => setOpen(ticket)} className="flex w-full items-center gap-3 rounded-xl bg-card p-3 text-left hover:bg-hover sm:p-4">
                   <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
                     {ticket.frontFileId ? (
                       <img src={photoUrl(ticket.frontFileId, "thumb")} alt="" className="size-full object-cover" />
@@ -300,7 +300,7 @@ function PhotoButton({
       <button
         type="button"
         onClick={() => picker.current?.click()}
-        className="flex aspect-[1.6] w-full items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-input bg-muted/40 hover:bg-muted"
+        className="flex aspect-[1.6] w-full items-center justify-center overflow-hidden rounded-lg border-2 border-dashed border-input bg-muted/40 hover:bg-hover"
         aria-label={fileId ? `Change ${label.toLowerCase()}` : `Add ${label.toLowerCase()}`}
       >
         {busy ? (

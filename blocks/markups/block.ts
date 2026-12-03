@@ -18,7 +18,7 @@ export default defineBlock({
   },
   menus: [
     // Settings › Icons (phase 4c part 3).
-    { id: "markups.icons", slot: "settings.company", label: "Icons", icon: "pin", href: "/markups/icons", permission: "markups.manage", order: 56 },
+    { id: "markups.icons", group: "Jobs", keywords: ["plans", "symbols", "custom icons", "take-off"], slot: "settings.company", label: "Icons", icon: "pin", href: "/markups/icons", permission: "markups.manage", order: 56 },
   ],
   routes: async () => (await import("./routes")).routes,
   // Recently deleted running out (none here), and deleting a whole business.

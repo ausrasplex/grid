@@ -161,7 +161,7 @@ export function VisitSheet({
                   key={option}
                   type="button"
                   onClick={() => setLabel(label === option ? "" : option)}
-                  className={cn("min-h-9 rounded-full border px-3 text-sm font-semibold", label === option ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-muted")}
+                  className={cn("min-h-9 rounded-full border px-3 text-sm font-semibold", label === option ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-hover")}
                 >
                   {option}
                 </button>

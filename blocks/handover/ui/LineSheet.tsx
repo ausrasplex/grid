@@ -85,7 +85,7 @@ export function LineSheet({
                     aria-pressed={other.id === picked.id}
                     className={cn(
                       "flex min-h-touch items-center gap-2 rounded-lg border px-3 text-sm font-medium",
-                      other.id === picked.id ? "border-primary bg-primary/10" : "border-input bg-card hover:bg-muted",
+                      other.id === picked.id ? "border-primary bg-primary/10" : "border-input bg-card hover:bg-hover",
                     )}
                   >
                     <MaterialPicture material={other} className="size-7" />

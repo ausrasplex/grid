@@ -209,7 +209,7 @@ function DateCard({ visit, today, onOpen }: { visit: VisitJson; today: string; o
       onClick={onOpen}
       aria-label={`${visit.when}${tentative ? ", tentative" : ""}${done ? ", done" : ""}`}
       className={cn(
-        "flex h-full w-24 flex-col items-center gap-1 rounded-lg border bg-muted/40 px-2 pt-2 pb-2.5 text-center hover:bg-muted",
+        "flex h-full w-24 flex-col items-center gap-1 rounded-lg border bg-muted/40 px-2 pt-2 pb-2.5 text-center hover:bg-hover",
         isToday && "border-primary",
         tentative && "border-dashed",
         done && "opacity-60",

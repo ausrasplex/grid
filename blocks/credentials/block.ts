@@ -15,7 +15,7 @@ export default defineBlock({
   description: "Your own tickets and licences (White Card, electrical licence, EWP…) with card photos and expiry reminders. Part of the core.",
   required: true,
   dependsOn: ["users"],
-  menus: [{ id: "credentials.mine", slot: "settings.user", label: "Wallet", icon: "wallet", href: "/wallet", order: 20 }],
+  menus: [{ id: "credentials.mine", keywords: ["tickets", "licences", "licenses", "cards", "white card", "expiry"], slot: "settings.user", label: "Wallet", icon: "wallet", href: "/wallet", order: 20 }],
   routes: async () => (await import("./routes")).routes,
   // Wallet links (/w/<token>): the card photos.
   publicRoutes: async () => (await import("./public")).publicRoutes,

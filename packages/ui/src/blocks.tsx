@@ -231,12 +231,12 @@ export function TapRow({
   className?: string;
 }) {
   return (
-    <li className={cn("flex items-center transition-colors hover:bg-muted", className)}>
+    <li className={cn("flex items-center transition-colors hover:bg-hover", className)}>
       <button
         type="button"
         onClick={onClick}
         className={cn(
-          "flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-muted sm:pl-5",
+          "flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left active:bg-hover sm:pl-5",
           menu ? "pr-1" : "pr-4 sm:pr-5",
         )}
       >
@@ -303,7 +303,7 @@ export function LinkRow({ href, icon, label, description }: { href: string; icon
     <li>
       <a
         href={href}
-        className="flex min-h-touch-lg items-center gap-3 px-4 py-3 transition-colors hover:bg-muted active:bg-muted sm:px-5"
+        className="flex min-h-touch-lg items-center gap-3 px-4 py-3 transition-colors hover:bg-hover active:bg-hover sm:px-5"
       >
         {icon && <RowIcon>{icon}</RowIcon>}
         <span className="min-w-0 flex-1">
@@ -325,7 +325,7 @@ export function LinkRow({ href, icon, label, description }: { href: string; icon
 export function CardLink({ href, icon, title, description }: { href: string; icon: ReactNode; title: string; description?: string }) {
   return (
     // 60px tall: room for a 44px button with 8px around it (Invoices' New invoice), so every small card matches.
-    <a href={href} className="flex min-h-15 items-center gap-8 px-4 py-3 hover:bg-muted">
+    <a href={href} className="flex min-h-15 items-center gap-8 px-4 py-3 hover:bg-hover">
       <span className="flex shrink-0 items-center gap-3">
         {icon}
         <span className="font-semibold">{title}</span>
@@ -356,7 +356,7 @@ export function QuickTile({ href, icon, label, newTab = false }: { href: string;
   return (
     <a
       href={href}
-      className="flex h-18 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl bg-card px-1 text-[0.8125rem] font-semibold hover:bg-muted [&_svg]:size-5.5 [&_svg]:text-primary"
+      className="flex h-18 min-w-0 flex-col items-center justify-center gap-1.5 rounded-xl bg-card px-1 text-[0.8125rem] font-semibold hover:bg-hover [&_svg]:size-5.5 [&_svg]:text-primary"
       {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
     >
       {icon}
@@ -371,7 +371,7 @@ export function QuickTile({ href, icon, label, newTab = false }: { href: string;
  */
 export function AddMoreChip({ href, label }: { href: string; label: string }) {
   return (
-    <a href={href} className="inline-flex h-touch items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold hover:bg-muted/70">
+    <a href={href} className="inline-flex h-touch items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold hover:bg-hover">
       <Plus className="size-4 text-primary" aria-hidden />
       {label}
     </a>

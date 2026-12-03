@@ -18,7 +18,7 @@ export default defineBlock({
   grants: {
     FOREMAN: ["kits.view"],
   },
-  menus: [{ id: "kits.list", slot: "settings.company", label: "Kits", icon: "clipboard", href: "/kits", permission: "kits.view", order: 51 }],
+  menus: [{ id: "kits.list", group: "Clients & quotes", keywords: ["bundles", "templates", "labour rates", "markup", "margin"], slot: "settings.company", label: "Kits", icon: "clipboard", href: "/kits", permission: "kits.view", order: 51 }],
   routes: async () => (await import("./routes")).routes,
   // How Kits show on quotes, for the quotes Block (it doesn't import this one).
   kitSettings: async () => (await import("./service")).kitSettingsInfo,

@@ -326,7 +326,7 @@ export function RoutineFields({ value, onChange }: { value: { name: string; ever
             key={name}
             type="button"
             onClick={() => set({ name, ...(name === "Test & tag" ? { everyMonths: value.everyMonths || "3", mustPass: true } : name === "Height safety inspection" ? { everyMonths: value.everyMonths || "6", mustPass: true } : {}) })}
-            className="min-h-touch rounded-full border border-input bg-card px-3 text-xs font-semibold hover:bg-muted"
+            className="min-h-touch rounded-full border border-input bg-card px-3 text-xs font-semibold hover:bg-hover"
           >
             {name}
           </button>

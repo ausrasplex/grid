@@ -124,7 +124,7 @@ function VisitRow({ visit, day }: { visit: AgendaVisitJson; day: string }) {
   const time = visit.isAllDay ? (multiDay ? `Day ${Math.round((Date.parse(day) - Date.parse(visit.day)) / 86_400_000) + 1}` : "All day") : timeWords(visit.startTime);
   return (
     <li>
-      <a href={`/jobs/${visit.job.id}`} className={cn("flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-muted sm:px-6", visit.isTentative && visit.status === "BOOKED" && "opacity-70")}>
+      <a href={`/jobs/${visit.job.id}`} className={cn("flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-hover sm:px-6", visit.isTentative && visit.status === "BOOKED" && "opacity-70")}>
         <span className="w-16 shrink-0 text-sm font-semibold tabular-nums">{time}</span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex flex-wrap items-center gap-2">

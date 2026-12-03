@@ -66,7 +66,7 @@ export function History({ serverAdmin }: { serverAdmin: boolean }) {
                   type="button"
                   aria-expanded={isOpen}
                   onClick={() => setOpen(isOpen ? null : entry.id)}
-                  className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-left hover:bg-muted sm:px-5"
+                  className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-left hover:bg-hover sm:px-5"
                 >
                   <Icon name={entry.trigger === "delete-now" ? "close" : "archive"} className="size-5 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1">

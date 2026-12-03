@@ -63,7 +63,7 @@ export function MaterialPicker({
             <List>
               {(rows ?? []).map((row) => (
                 <li key={row.id}>
-                  <button type="button" onClick={() => onPick(row)} className="flex min-h-touch-lg w-full items-center gap-3 px-2 py-2 text-left hover:bg-muted active:bg-muted">
+                  <button type="button" onClick={() => onPick(row)} className="flex min-h-touch-lg w-full items-center gap-3 px-2 py-2 text-left hover:bg-hover active:bg-hover">
                     <MaterialPicture material={row} className="size-10" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{row.name}</span>

@@ -2,25 +2,40 @@
 // and the user's permissions) and hands them to the client-side nav.
 // Where each item shows is set by its `prominence` (docs/navigation.md §5).
 import type { ReactNode } from "react";
-import type { MenuItem } from "@grid/core";
+import type { MenuItem, SettingsGroup } from "@grid/core";
 import type { AppContext } from "@/lib/context";
+import { SETTINGS_GROUPS } from "@grid/core";
 import { registry } from "@/blocks";
 import { ShellNav, type NavItem } from "./ShellNav";
 
 /** Core settings page (not a Block): password and signed-in devices. */
-export const SECURITY: NavItem = { id: "core.security", label: "Sign-in & devices", href: "/settings/security", icon: "key" };
+export const SECURITY: SettingsItem = {
+  id: "core.security",
+  label: "Sign-in & devices",
+  href: "/settings/security",
+  icon: "key",
+  keywords: ["password", "passkey", "two-factor", "sign out", "sessions"],
+};
 
-/** Settings for the whole server, for the server admin (Settings › Server). */
-export const SERVER_SETTINGS: (NavItem & { description: string })[] = [
-  { id: "core.email", label: "Email", href: "/settings/email", icon: "mail", description: "The email server for sign-in links and password resets" },
-  { id: "core.backups", label: "Backups", href: "/settings/backups", icon: "archive", description: "Database and photos: schedule, Back up now, downloads" },
-  { id: "core.storage", label: "Storage", href: "/settings/storage", icon: "archive", description: "Space used, clean-up settings and history" },
-  { id: "core.maps", label: "Maps", href: "/settings/maps", icon: "map", description: "Google address suggestions while typing an address" },
-  { id: "core.rendering", label: "Plans & PDFs", href: "/settings/plans-pdfs", icon: "layers", description: "How sharp plans, documents and quote PDFs are drawn" },
-  { id: "core.accounts", label: "Accounts & devices", href: "/settings/accounts", icon: "users", description: "Everyone with an account here, their devices, and every business" },
+/**
+ * Settings for the whole server, for the server admin (Settings › Server).
+ * No descriptions on the Settings page (Dec 2026): each page explains itself.
+ * What the descriptions said is kept as search words.
+ */
+export const SERVER_SETTINGS: SettingsItem[] = [
+  { id: "core.email", label: "Email", href: "/settings/email", icon: "mail", keywords: ["email server", "SMTP", "sign-in links", "password resets"] },
+  { id: "core.backups", label: "Backups", href: "/settings/backups", icon: "archive", keywords: ["database", "photos", "schedule", "back up now", "downloads", "restore"] },
+  { id: "core.storage", label: "Storage", href: "/settings/storage", icon: "archive", keywords: ["space used", "clean-up", "disk", "history"] },
+  { id: "core.maps", label: "Maps", href: "/settings/maps", icon: "map", keywords: ["Google", "address suggestions", "API key"] },
+  { id: "core.rendering", label: "Plans & PDFs", href: "/settings/plans-pdfs", icon: "layers", keywords: ["sharpness", "quality", "documents", "quote PDFs"] },
+  { id: "core.accounts", label: "Accounts & devices", href: "/settings/accounts", icon: "users", keywords: ["users", "everyone", "devices", "businesses", "companies"] },
 ];
 
+/** One option on the Settings page: a menu item plus its heading and search words. */
+export type SettingsItem = NavItem & { group?: SettingsGroup; keywords?: string[] };
+
 const toNav = (item: MenuItem): NavItem => ({ id: item.id, label: item.label, href: item.href, icon: item.icon, activeFor: item.activeFor });
+const toSettingsItem = (item: MenuItem): SettingsItem => ({ ...toNav(item), group: item.group, keywords: item.keywords });
 
 /**
  * The raised centre button (docs/navigation.md §5a).
@@ -59,7 +74,8 @@ export interface SettingsSection {
   id: "you" | "business" | "server";
   title: string;
   description?: string;
-  items: (NavItem & { description?: string })[];
+  /** In order: A to Z, or for the business, by heading then A to Z (Dec 2026). */
+  items: SettingsItem[];
 }
 
 /**
@@ -68,12 +84,23 @@ export interface SettingsSection {
  * shows while its page is still yours to open.
  */
 export function settingsSections(ctx: AppContext): SettingsSection[] {
-  const sections: SettingsSection[] = [{ id: "you", title: "You", items: [...registry.menusFor("settings.user", ctx).map(toNav), SECURITY] }];
-  if (ctx.company) sections.push({ id: "business", title: ctx.company.name, items: registry.menusFor("settings.company", ctx).map(toNav) });
+  const sections: SettingsSection[] = [{ id: "you", title: "You", items: byName([...registry.menusFor("settings.user", ctx).map(toSettingsItem), SECURITY]) }];
+  if (ctx.company) sections.push({ id: "business", title: ctx.company.name, items: byGroup(registry.menusFor("settings.company", ctx).map(toSettingsItem)) });
   // Settings for the whole server (every business on it). Changed in the
   // app, not the Unraid template, so they need no restart.
-  if (ctx.user.serverAdmin) sections.push({ id: "server", title: "Server", description: "You're the server admin.", items: SERVER_SETTINGS });
+  if (ctx.user.serverAdmin) sections.push({ id: "server", title: "Server", description: "You're the server admin.", items: byName(SERVER_SETTINGS) });
   return sections;
+}
+
+/** A to Z by name. */
+function byName(items: SettingsItem[]): SettingsItem[] {
+  return [...items].sort((first, second) => first.label.localeCompare(second.label, "en-AU"));
+}
+
+/** By heading in SETTINGS_GROUPS order ("Other" last), then A to Z. */
+function byGroup(items: SettingsItem[]): SettingsItem[] {
+  const groupIndex = (item: SettingsItem) => (item.group ? SETTINGS_GROUPS.indexOf(item.group) : SETTINGS_GROUPS.length);
+  return byName(items).sort((first, second) => groupIndex(first) - groupIndex(second));
 }
 
 /** Settings pages this person pinned (Settings, the pin on each row), in the order they pinned them. */

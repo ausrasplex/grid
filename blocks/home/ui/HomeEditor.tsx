@@ -492,7 +492,7 @@ function AddWidgetSheet({
                         type="button"
                         disabled={locked || full}
                         onClick={() => onAdd(choice)}
-                        className="flex min-h-touch w-full items-start gap-3 rounded-md px-2 py-2.5 text-left hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent"
+                        className="flex min-h-touch w-full items-start gap-3 rounded-md px-2 py-2.5 text-left hover:bg-hover disabled:cursor-default disabled:hover:bg-transparent"
                       >
                         <span className={cn("mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted", locked && "opacity-50")}>
                           <Icon name={choice.icon} className="size-5" />

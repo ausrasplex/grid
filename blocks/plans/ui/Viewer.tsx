@@ -481,7 +481,7 @@ export function Viewer({
           <ul className="divide-y rounded-lg border">
             {sheet.set.map((entry) => (
               <li key={entry.id}>
-                <a href={`/plans/sheet/${entry.id}`} aria-current={entry.id === sheet.id ? "page" : undefined} className={cn("flex min-h-touch-lg flex-col justify-center px-3 py-2 hover:bg-muted", entry.id === sheet.id && "bg-muted")}>
+                <a href={`/plans/sheet/${entry.id}`} aria-current={entry.id === sheet.id ? "page" : undefined} className={cn("flex min-h-touch-lg flex-col justify-center px-3 py-2 hover:bg-hover", entry.id === sheet.id && "bg-muted")}>
                   <span className="font-semibold">{entry.number}</span>
                   <span className="truncate text-sm text-muted-foreground">{entry.title || disciplineName(entry.discipline)}</span>
                 </a>

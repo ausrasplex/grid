@@ -804,7 +804,7 @@ function SelectedCard({
           </p>
           {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
         </div>
-        <button type="button" onClick={onClose} className="-m-1 flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-muted" aria-label="Close">
+        <button type="button" onClick={onClose} className="-m-1 flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-hover" aria-label="Close">
           <X className="size-5" />
         </button>
       </div>
@@ -812,7 +812,7 @@ function SelectedCard({
         <>
           <div className="flex flex-wrap gap-1">
             {(Object.keys(INKS) as Ink[]).map((name) => (
-              <button key={name} type="button" onClick={() => onInk(name)} aria-label={INK_NAMES[name]} aria-pressed={markup.color === name} className="flex size-11 items-center justify-center rounded-md hover:bg-muted">
+              <button key={name} type="button" onClick={() => onInk(name)} aria-label={INK_NAMES[name]} aria-pressed={markup.color === name} className="flex size-11 items-center justify-center rounded-md hover:bg-hover">
                 <span className={cn("block size-7 rounded-full ring-2 ring-offset-2 ring-offset-card", markup.color === name ? "ring-primary" : "ring-transparent")} style={{ background: INKS[name] }} />
               </button>
             ))}

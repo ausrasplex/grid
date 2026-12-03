@@ -45,7 +45,7 @@ function ToolButton({ label, active, onClick, children }: { label: string; activ
       aria-pressed={active}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className={cn("inline-flex size-9 items-center justify-center rounded-md hover:bg-muted", active && "bg-muted text-foreground")}
+      className={cn("inline-flex size-9 items-center justify-center rounded-md hover:bg-hover", active && "bg-muted text-foreground")}
     >
       {children}
     </button>

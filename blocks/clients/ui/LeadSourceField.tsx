@@ -58,7 +58,7 @@ export function LeadSourceField({
               onClick={() => onChange(chosen ? null : { id: source.id, name: source.name, isReferral: source.isReferral }, chosen || !source.isReferral ? null : referrer)}
               className={cn(
                 "min-h-touch rounded-full border px-4 text-sm font-semibold",
-                chosen ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-muted",
+                chosen ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-hover",
               )}
             >
               {source.name}
@@ -108,7 +108,7 @@ function ReferrerField({ value, clientId, onChange }: { value: ReferrerJson | nu
           <ul className="flex flex-col divide-y">
             {rows.slice(0, 6).map((row) => (
               <li key={row.id}>
-                <button type="button" onClick={() => pick({ id: row.id, label: row.label })} className="flex min-h-touch w-full items-center px-2 py-1.5 text-left font-medium hover:bg-muted">
+                <button type="button" onClick={() => pick({ id: row.id, label: row.label })} className="flex min-h-touch w-full items-center px-2 py-1.5 text-left font-medium hover:bg-hover">
                   {row.label}
                 </button>
               </li>

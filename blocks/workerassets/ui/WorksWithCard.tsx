@@ -73,7 +73,7 @@ function PickSheet({ assetId, others, onClose }: { assetId: string; others: Link
                 type="button"
                 disabled={action.busy}
                 onClick={() => void action.run(async () => (await api(`/workerassets/${assetId}/works-with`, { body: { otherId: tool.id } }), window.location.reload()))}
-                className="flex min-h-touch items-center gap-3 border-t py-2 text-left first:border-t-0 hover:bg-muted/60"
+                className="flex min-h-touch items-center gap-3 border-t py-2 text-left first:border-t-0 hover:bg-hover"
               >
                 <AssetTile icon={tool.categoryIcon} photoFileId={tool.photoFileId} className="size-10" />
                 <span className="flex min-w-0 flex-1 flex-col">

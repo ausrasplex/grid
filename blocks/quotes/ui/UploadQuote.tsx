@@ -109,7 +109,7 @@ export function UploadQuote({
             <button
               type="button"
               onClick={() => picker.current?.click()}
-              className="flex min-h-touch-lg items-center gap-3 rounded-lg border-2 border-dashed border-input px-4 py-3 text-left hover:bg-muted"
+              className="flex min-h-touch-lg items-center gap-3 rounded-lg border-2 border-dashed border-input px-4 py-3 text-left hover:bg-hover"
             >
               {file ? <FileText className="size-6 shrink-0 text-primary" /> : <Upload className="size-6 shrink-0 text-muted-foreground" />}
               <span className="min-w-0 flex-1">

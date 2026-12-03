@@ -240,7 +240,7 @@ export function CopyAddressLine({ address }: { address: string }) {
           setCopied(true);
           window.setTimeout(() => setCopied(false), 2000);
         }}
-        className="flex min-h-touch w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-muted"
+        className="flex min-h-touch w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left hover:bg-hover"
         aria-label={`Address: ${address}. Copy`}
       >
         <Icon name="pin" className="size-5 shrink-0 text-primary" />

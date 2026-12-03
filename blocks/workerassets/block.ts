@@ -16,7 +16,7 @@ export default defineBlock({
   description: "Your own tools and gear, with QR tags, parts, manuals, test & tag reminders and price tracking. Yours, not the business's. Part of the core.",
   required: true,
   dependsOn: ["users", "templates"],
-  menus: [{ id: "workerassets.mine", slot: "settings.user", label: "My Assets", icon: "wrench", href: "/my-assets", order: 25 }],
+  menus: [{ id: "workerassets.mine", keywords: ["tools", "test and tag", "QR", "my tools"], slot: "settings.user", label: "My Assets", icon: "wrench", href: "/my-assets", order: 25 }],
   routes: async () => (await import("./routes")).routes,
   fileAccess: async () => (await import("./service")).canReadMyFile,
   cleanup: async () => ({ purgeDeleted: (await import("./service")).purgeDeleted }),

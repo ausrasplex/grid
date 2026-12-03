@@ -18,6 +18,8 @@ export default defineBlock({
   menus: [
     {
       id: "templates.branding",
+      group: "Clients & quotes",
+      keywords: ["logo", "colours", "letterhead", "PDF"],
       slot: "settings.company",
       label: "Branding",
       icon: "file",
@@ -27,6 +29,8 @@ export default defineBlock({
     },
     {
       id: "templates.documents",
+      group: "Clients & quotes",
+      keywords: ["PDF", "layout", "quote template", "invoice template", "receipt", "report"],
       slot: "settings.company",
       label: "Document templates",
       icon: "file",

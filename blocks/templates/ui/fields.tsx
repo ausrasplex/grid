@@ -56,7 +56,7 @@ export function PlaceholderPicker({
                     <li key={placeholder.name}>
                       <button
                         type="button"
-                        className="flex min-h-touch w-full flex-col items-start rounded-lg px-2 py-1.5 text-left hover:bg-muted"
+                        className="flex min-h-touch w-full flex-col items-start rounded-lg px-2 py-1.5 text-left hover:bg-hover"
                         onClick={() => {
                           onPick(placeholder.name);
                           onOpenChange(false);
@@ -121,7 +121,7 @@ export function TextWithPlaceholders({
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id}>{label}</Label>
-        <button type="button" onClick={() => setPicking(true)} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Add a placeholder to ${label}`}>
+        <button type="button" onClick={() => setPicking(true)} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs font-semibold text-muted-foreground hover:bg-hover hover:text-foreground" aria-label={`Add a placeholder to ${label}`}>
           <Braces className="size-3.5" /> Placeholder
         </button>
       </div>
@@ -158,7 +158,7 @@ export function ColourField({ label, value, onChange, palette, inheritLabel = "N
           type="button"
           onClick={() => onChange("")}
           aria-pressed={value === ""}
-          className={cn("inline-flex h-9 items-center rounded-full border px-3 text-xs font-semibold", value === "" ? "border-primary bg-primary/10" : "hover:bg-muted")}
+          className={cn("inline-flex h-9 items-center rounded-full border px-3 text-xs font-semibold", value === "" ? "border-primary bg-primary/10" : "hover:bg-hover")}
         >
           {inheritLabel}
         </button>
@@ -302,7 +302,7 @@ export function FieldControl({
                   type="button"
                   aria-pressed={on}
                   onClick={() => onChange(field.choices.map((option) => option.value).filter((option) => (option === choice.value ? !on : chosen.has(option))))}
-                  className={cn("inline-flex min-h-9 items-center rounded-full border px-3 text-sm", on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted")}
+                  className={cn("inline-flex min-h-9 items-center rounded-full border px-3 text-sm", on ? "border-primary bg-primary text-primary-foreground" : "hover:bg-hover")}
                 >
                   {choice.label}
                 </button>

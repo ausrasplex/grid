@@ -129,7 +129,7 @@ export function ClientPicker({
                   <li key={row.id}>
                     <button
                       type="button"
-                      className="flex min-h-touch-lg w-full flex-col justify-center px-3 py-2 text-left hover:bg-muted"
+                      className="flex min-h-touch-lg w-full flex-col justify-center px-3 py-2 text-left hover:bg-hover"
                       onClick={() => {
                         onChange(row);
                         setOpen(false);
@@ -319,7 +319,7 @@ function BusinessField({ value, onChange }: { value: BusinessJson | null; onChan
           <ul className="flex flex-col divide-y">
             {rows.slice(0, 6).map((row) => (
               <li key={row.id}>
-                <button type="button" onClick={() => pick(row)} className="flex min-h-touch w-full flex-col justify-center px-2 py-1.5 text-left hover:bg-muted">
+                <button type="button" onClick={() => pick(row)} className="flex min-h-touch w-full flex-col justify-center px-2 py-1.5 text-left hover:bg-hover">
                   <span className="font-semibold">{row.name}</span>
                   <span className="text-sm text-muted-foreground">{row.peopleCount === 1 ? "1 person" : `${row.peopleCount} people`}</span>
                 </button>

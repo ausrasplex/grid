@@ -31,7 +31,7 @@ export function FaultsList({ initial }: { initial: OpenFaultJson[] }) {
           <List>
             {initial.map((fault) => (
               <li key={fault.id}>
-                <a href={`/assets/${fault.asset.id}`} className="flex min-h-touch-lg items-start gap-3 px-4 py-3 hover:bg-muted active:bg-muted sm:px-5">
+                <a href={`/assets/${fault.asset.id}`} className="flex min-h-touch-lg items-start gap-3 px-4 py-3 hover:bg-hover active:bg-hover sm:px-5">
                   <AssetPicture asset={fault.asset} />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">

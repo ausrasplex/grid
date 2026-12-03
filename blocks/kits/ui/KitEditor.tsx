@@ -521,7 +521,7 @@ function LineSheet({
                       <li key={item.id}>
                         <button
                           type="button"
-                          className="flex min-h-touch w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-muted"
+                          className="flex min-h-touch w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-hover"
                           onClick={() => setDraft({ ...draft, priceItemId: item.id, unit: item.unit })}
                         >
                           <span className="min-w-0 truncate">{item.name}</span>
@@ -658,7 +658,7 @@ function FromQuoteSheet({ onClose, onPick }: { onClose: () => void; onPick: (lin
                   <li key={row.id}>
                     <button
                       type="button"
-                      className="flex min-h-touch w-full flex-col px-3 py-2 text-left hover:bg-muted"
+                      className="flex min-h-touch w-full flex-col px-3 py-2 text-left hover:bg-hover"
                       onClick={() =>
                         void action.run(async () => {
                           const loaded = await api<QuoteLinesJson>(`/quotes/${row.id}`);
