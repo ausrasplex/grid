@@ -58,6 +58,7 @@ When an invoice is **paid in full**, the client is emailed a receipt with its PD
 - **The PDF**: titled *Receipt* (changeable), stamped PAID, drawn with the business's default **Receipt** template (§3b): by default who paid, the job, each payment (date, how, reference, amount), the invoice's total and the GST it included, Paid and *Still owing $0.00*. Not kept as a file: drawn from the frozen snapshot and the payments when it's sent or downloaded.
 - **The email**: "Receipt for INV-0007: <job>", a thank-you (or the business's own message), the amount paid incl. GST and the day.
 - **On the invoice** (paid only): a Receipt card with where and when it was emailed, **Send receipt…** / **Send again…** (`invoices.send`, any address) and Download.
+- **History** has a line for every receipt sent (automatic, or by hand with who pressed it) and every one that couldn't go, with why. A send by hand that fails also says so on screen.
 - **Settings › Invoicing › Receipts**: *Email a receipt when it's paid* (on by default), the title, and an optional message.
 
 The PDF is titled *Tax invoice* (changeable), with the business's name, ABN and logo, the client (and their ABN when known), the issue and due dates, each line with its tax label, the tax total, and *How to pay* (the business's own bank details, written in Settings › Invoicing). It's drawn with the business's default **Invoice** template (§3b).

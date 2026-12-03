@@ -4,7 +4,7 @@
 // receipt with its PDF. Automatically once per invoice; Send receipt on the
 // invoice sends it again by hand.
 
-import { app, badRequest, conflict, notFound, requireCompany, type RequestContext } from "@grid/core";
+import { app, badRequest, conflict, isHttpError, notFound, requireCompany, type RequestContext } from "@grid/core";
 import { audit, db, type Prisma, type Tx } from "@grid/db";
 import { getClient } from "@grid/block-clients";
 import type { InvoiceSnapshot, ReceiptDetails } from "./maths";
@@ -103,9 +103,20 @@ export async function sendReceipt(companyId: string, invoiceId: string, userId: 
   const snapshot = invoice.snapshot as unknown as InvoiceSnapshot;
   const to = input.to || (await receiptAddress(companyId, invoice, snapshot));
   if (!to) throw badRequest("Who should it go to?");
-  if (!(await app().mail.configured({ companyId }))) throw badRequest("Email isn't set up on this server yet (Settings › Email). Download the receipt and send it yourself.");
   const settings = await settingsFor(companyId);
-  await deliver(companyId, invoice, snapshot, settings, { to, userId });
+  // A send that fails goes in History too (who tried, to where, and why), not only on the screen.
+  const failed = (reason: string) => db.$transaction((tx) => logEvent(tx, invoiceId, userId, `${settings.receiptTitle} couldn't be emailed to ${to}: ${reason}`));
+  if (!(await app().mail.configured({ companyId }))) {
+    await failed("email isn't set up on this server (Settings › Email)");
+    throw badRequest("Email isn't set up on this server yet (Settings › Email). Download the receipt and send it yourself.");
+  }
+  try {
+    await deliver(companyId, invoice, snapshot, settings, { to, userId });
+  } catch (error) {
+    await failed(error instanceof Error ? error.message : "the email server said no");
+    if (isHttpError(error)) throw error;
+    throw badRequest(`The ${settings.receiptTitle.toLowerCase()} couldn't be emailed. History below says why. Try again, or download it and send it yourself.`);
+  }
   await db.invoice.update({ where: { id: invoiceId }, data: { receiptSentAt: new Date(), receiptSentTo: to } });
 }
 
