@@ -32,6 +32,7 @@ import { QuotePdf } from "./QuotePdf";
 import { QuoteScreenSettings, type QuoteScreenSettingsJson } from "./QuoteScreenSettings";
 import { QuotesList, type QuoteRowJson } from "./QuotesList";
 import { StatusBadge } from "./StatusBadge";
+import { EarningsWidget } from "./EarningsWidget";
 import { TaxSettingsForm, type TaxSettingsJson } from "./TaxSettingsForm";
 import { TermsSettings, type TermsJson } from "./TermsSettings";
 import { listTerms } from "../terms";
@@ -245,6 +246,8 @@ export const publicPages: PublicPages = {
 
 // Home widgets (docs/home-widgets.md).
 export const homeWidgets: BlockHomeWidgets = {
+  // Accepted quotes of jobs finished this week, against the weekly goal.
+  "quotes.earnings": EarningsWidget,
   // What's waiting for an answer.
   "quotes.quotesOut": async ({ ctx, look, title }) => {
     const [rows, settings] = await Promise.all([listQuotes(ctx, { tab: "open" }), getTaxSettings(ctx)]);

@@ -173,3 +173,36 @@ export function placementsToSave(
   }
   return kept;
 }
+
+/** One widget in Settings › Widgets: the Owner's switch and its business-wide settings. */
+export interface WidgetSwitch {
+  widgetKey: string;
+  blockName: string;
+  name: string;
+  description: string;
+  icon: string;
+  /** False when its Block is off for the business (the switch still saves, for when it's added). */
+  blockIsOn: boolean;
+  isEnabled: boolean;
+  companySettings: WidgetSettingDef[];
+  /** Saved values, checked; defaults where nothing's saved. */
+  companySettingValues: WidgetSettings;
+}
+
+/** Every widget in Grid, with the business's switch and settings for it. */
+export function widgetSwitches(registry: BlockRegistry, ctx: Pick<RequestContext, "enabledBlocks">, companyChoices: CompanyWidgetChoices): WidgetSwitch[] {
+  return registry.allHomeWidgets().map((widget) => {
+    const choice = companyChoices.get(widget.id);
+    return {
+      widgetKey: widget.id,
+      blockName: widget.blockName,
+      name: widget.name,
+      description: widget.description,
+      icon: widget.icon,
+      blockIsOn: ctx.enabledBlocks.has(widget.blockId),
+      isEnabled: choice?.isEnabled ?? true,
+      companySettings: widget.companySettings ?? [],
+      companySettingValues: cleanWidgetSettings(widget.companySettings, choice?.companyWidgetSettings),
+    };
+  });
+}
