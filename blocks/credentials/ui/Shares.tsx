@@ -102,7 +102,7 @@ export function Shares({ tickets, initial }: { tickets: TicketJson[]; initial: S
             </EmptyState>
           </Section>
         ) : (
-          <ul className="grid gap-3 lg:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {working.map((share) => (
               <ShareCard
                 key={share.id}
