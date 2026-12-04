@@ -11,7 +11,7 @@ Every setting is a field in the template, so there's no `.env` file to edit. Com
 
 ## Before the first install
 
-1. **Publish the image.** Push the repo to GitHub; the workflow in `.github/workflows/docker.yml` builds `ghcr.io/ausrasplex/grid:latest` on every push to `main` (about 10 minutes the first time). The first build makes the package **private**: on GitHub open your profile › Packages › grid › Package settings › Change visibility › Public, so Unraid can pull it without logging in. The templates already point at `ausrasplex/grid`.
+1. **Publish the image.** Push the repo to GitHub; the workflow in `.github/workflows/docker.yml` builds `ghcr.io/ausrasplex/grid:latest` on every push to `main` (about 10 minutes the first time). The first build makes the package **private**: on GitHub open your profile › Packages › grid › Package settings › Change visibility › Public, so Unraid can pull it without logging in. The templates already point at `ausrasplex/grid`. Every build is also tagged `sha-<commit>`; `latest` only moves to a build that is still main's newest commit, so two merges close together can't leave `latest` on the older one (fixed Dec 2026). If Unraid ever shows an older version than main, run the workflow again from GitHub › Actions › Docker image › Run workflow (branch `main`).
 2. **Add the templates.** Copy `unraid/grid-postgres.xml` and `unraid/grid.xml` to the flash drive as `/boot/config/plugins/dockerMan/templates-user/my-grid-postgres.xml` and `my-grid.xml` (e.g. through the `flash` share).
 3. **Make the Docker network,** once, in the Unraid terminal: `docker network create grid`. On it, Grid finds the database by name (`grid-postgres`), and the database needs no port open.
 

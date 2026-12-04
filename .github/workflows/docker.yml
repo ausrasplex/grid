@@ -13,6 +13,11 @@ permissions:
   contents: read
   packages: write
 
+# One build at a time per branch, in the order they were started.
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,8 +33,9 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository_owner }}/grid
+          # "latest" isn't tagged here: the last step points it at this
+          # build only if it's still main's newest commit (see below).
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=sha,format=short
       - uses: docker/build-push-action@v6
@@ -42,3 +48,20 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Two merges close together can finish their builds in the wrong
+      # order: an older build finishing last used to take "latest", so
+      # Unraid pulled a version missing the newer merge (Dec 2026, PRs #50
+      # and #51). Now "latest" only moves to this build if main hasn't
+      # moved on since; if it has, that newer build sets it.
+      - name: Point latest at this build, if it is still main's newest commit
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        run: |
+          image="ghcr.io/${{ github.repository_owner }}/grid"
+          newest=$(git ls-remote origin "refs/heads/${{ github.event.repository.default_branch }}" | cut -f1)
+          if [ "$newest" != "$GITHUB_SHA" ]; then
+            echo "main has moved on to ${newest::7}; leaving latest for that build."
+            exit 0
+          fi
+          docker buildx imagetools create --tag "$image:latest" "$image:sha-${GITHUB_SHA::7}"
+          echo "latest now points at ${GITHUB_SHA::7}"
