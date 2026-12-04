@@ -155,6 +155,17 @@ At `/settings/widgets`, under the business's settings. Owners and Admins only: t
 - **Weekly goal**: the widget's business-wide setting "Weekly goal (ex GST)" in Settings › Widgets (`weeklyEarningsGoal`, cents). Not set: "No weekly goal set", with a link to Settings › Widgets for people who can set it, and no bar.
 - Money that's come in, not accounting: Xero (or your accountant) is still the books.
 
+### Expected this week (decided Dec 2026)
+
+An **estimate** of what this week's jobs could add if each is paid this week, shown in the same widget (never in the This week calendar: that's seen by the whole team, earnings only by people with See earnings).
+
+- **Which jobs:** active or finished jobs with a **confirmed** visit this week (tentative and cancelled visits don't count). A job counts even if it has more visits after this week, in case it's finished this week. Unpaid invoices from earlier weeks aren't added.
+- **How much, ex tax:** what's still owing on the job's invoices (approved ones split as approved, drafts from their lines); with no invoice, its accepted quotes; with neither, nothing, and it's listed as "No price yet". What's already been paid this week is in the real figure, never twice.
+- **With the goal:** the bar fills solid for what's been paid, then lighter for the expected amount, up to the goal. Under it: "Could reach the goal if this week's jobs are paid this week ($250 over)" or "Even if this week's jobs are all paid, $X short of the goal". Without a goal, just the line below.
+- **Up to $6,250 with this week's 3 jobs · estimate** opens to the jobs counted, each with its amount ("owing", "quoted" or "No price yet") and a note on how it's worked out.
+- Each copy of the widget has a switch, **Show what this week's jobs could add** (`showExpected`, on by default), in ⋯ › Settings.
+- Built in `expectedEarnings()` in `blocks/invoices/earnings.ts`.
+
 ## What part 4 built
 
 - This week: `ThisWeek` in `blocks/scheduling/ui/index.tsx`, the manifest entry.
