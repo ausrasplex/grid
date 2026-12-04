@@ -7,19 +7,19 @@ test("Energy Safe Victoria licences get the ESV face, however the issuer is type
   assert.equal(cardFaceFor({ type: "electrical-licence", issuer: "EnergySafe Vic" }), "esv-electrical");
   assert.equal(cardFaceFor({ type: "electrical-licence", issuer: "ESV" }), "esv-electrical");
   assert.equal(cardFaceFor({ type: "electrical-contractor", issuer: "energy safe victoria" }), "esv-electrical");
-  // Another state's regulator, or no issuer: keep the photo.
-  assert.equal(cardFaceFor({ type: "electrical-licence", issuer: "Fair Trading NSW" }), null);
-  assert.equal(cardFaceFor({ type: "electrical-licence", issuer: null }), null);
-  assert.equal(cardFaceFor({ type: "electrical-licence", issuer: "  " }), null);
+  // Another state's regulator, or no issuer: Grid's plain card.
+  assert.equal(cardFaceFor({ type: "electrical-licence", issuer: "Fair Trading NSW" }), "generic");
+  assert.equal(cardFaceFor({ type: "electrical-licence", issuer: null }), "generic");
+  assert.equal(cardFaceFor({ type: "electrical-licence", issuer: "  " }), "generic");
 });
 
 test("WorkSafe Victoria cards get the WorkSafe face, only for its own card types", () => {
   assert.equal(cardFaceFor({ type: "white-card", issuer: "WorkSafe Victoria" }), "worksafe-vic");
   assert.equal(cardFaceFor({ type: "high-risk-work", issuer: "Worksafe Vic" }), "worksafe-vic");
   assert.equal(cardFaceFor({ type: "white-card", issuer: "Work Safe VIC" }), "worksafe-vic");
-  assert.equal(cardFaceFor({ type: "white-card", issuer: "SafeWork NSW" }), null);
-  assert.equal(cardFaceFor({ type: "white-card", issuer: "WorkSafe WA" }), null);
-  assert.equal(cardFaceFor({ type: "ewp", issuer: "WorkSafe Victoria" }), null);
+  assert.equal(cardFaceFor({ type: "white-card", issuer: "SafeWork NSW" }), "generic");
+  assert.equal(cardFaceFor({ type: "white-card", issuer: "WorkSafe WA" }), "generic");
+  assert.equal(cardFaceFor({ type: "ewp", issuer: "WorkSafe Victoria" }), "generic");
 });
 
 test("the licence grade from the class words", () => {
@@ -34,6 +34,8 @@ test("the licence grade from the class words", () => {
 test("words on the card", () => {
   assert.equal(cardHeading("electrical-licence"), "Electrician's Licence");
   assert.equal(cardHeading("white-card"), "Construction Induction");
+  assert.equal(cardHeading("ewp", "EWP licence (yellow card)"), "EWP licence");
+  assert.equal(cardHeading("other", "Forklift licence"), "Forklift licence");
   assert.equal(cardDate("2028-12-31"), "12/28");
   assert.equal(cardDate(null), null);
   assert.equal(fitOnCard("Jo Smith", 20), "Jo Smith");

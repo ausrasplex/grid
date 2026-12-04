@@ -251,19 +251,22 @@ Built in two parts: part 1 the links, page, photos and view log; part 2 the PIN,
 
 ## Virtual cards (built Dec 2026)
 
-The Wallet shows some tickets as a **virtual card**, the way a bank app shows a card: Grid's own drawing for that kind of card, filled in from what was typed in. Part 1 has two faces; more get added one at a time.
+Every ticket in the Wallet shows as a **card**, the way a bank app shows a card. **The photo of its front is the card when there is one; Grid's drawn card is the default when there's no photo** (decided Dec 2026: no copies of the real cards' designs).
 
-- **Faces** (`blocks/credentials/card-faces.ts` picks one, `ui/VirtualCard.tsx` draws it as SVG, 85.6 × 54 mm like every card):
-  - **Energy Safe Victoria** (`esv-electrical`): Electrical licence and Electrical contractor licence (REC) issued by Energy Safe Victoria. Navy and electric blue with an AC wave and a faint bolt; a hi-vis badge with the grade ("A" from "A-grade", "A grade", "Grade A"), else a bolt; REC says "Registered".
-  - **WorkSafe Victoria** (`worksafe-vic`): White Card (light, hazard stripe down the left, "White Card") and High risk work licence (graphite, hazard stripe, hi-vis band with reflective tape, the classes from Class or details).
-- **Which tickets:** the type and the **Issued by** text. "Energy Safe Victoria", "EnergySafe Vic" and "ESV" all count; "WorkSafe Victoria", "Worksafe Vic", "Work Safe VIC" too. Anything else keeps showing its photo. When Issued by is empty, a one-tap chip offers the issuer that has a face ("Energy Safe Victoria" for the electrical types, "WorkSafe Victoria" for White Card and High risk work).
-- **On the card:** who issued it, the heading, class, the number (in fours like a bank card, or as typed if it has spaces), the holder (your name on your account), issued and expiry as MM/YY ("NONE" when it doesn't expire), and an "Expired" or "Expiring soon" pill; an expired card is greyed. Long words are cut with "…".
-- **Where:** the Wallet list (a small card with the heading, number and name, in place of the photo thumbnail; photo thumbnails are card-shaped now too), the ticket's sheet (full card above the photos), and **live in the Add/Change form** as you type.
-- **Not the real card:** no logos, crests, holograms or the real cards' layouts, and each says **"Grid Wallet copy"**. The photos stay the proof, so **Wallet links (`/w/`) still show the photos, not the virtual card**.
-- **Colours:** the card faces are artwork with their own fixed colours (like a client's logo), the one place outside `.paper` that doesn't use theme tokens.
-- **Adding a face:** add its id and matching rule in `card-faces.ts` (with a test), and its drawing in `VirtualCard.tsx`.
+- **Photo cards** (`ui/WalletCard.tsx`): the front photo fills the card shape. With a back photo, **tap the card to turn it over** (a 3D flip); "Tap the card to see the back". Expired ones are greyed with an Expired pill, and Expiring soon gets a pill too. The full-size photos are still a tap away under the card.
+- **Fit to the card** (`ui/CardCropper.tsx`): after taking or picking a photo of either side, a card-shaped frame opens: drag the photo, **Zoom**, **Straighten** (±15°), **Turn** a quarter, Start again. **Use this** saves just the card (1712 × 1080 JPEG, card shape); **Use whole photo** keeps it as taken. The original isn't kept (the cropped card is the record).
+- **Drawn cards** (`card-faces.ts` picks the face, `ui/VirtualCard.tsx` draws it as SVG, 85.6 × 54 mm like every card), filled in from what was typed:
+  - **Energy Safe Victoria** (`esv-electrical`): Electrical licence and REC issued by Energy Safe Victoria. Navy and electric blue, AC wave, faint bolt; hi-vis badge with the grade ("A" from "A-grade", "A grade", "Grade A"), else a bolt; REC says "Registered".
+  - **WorkSafe Victoria** (`worksafe-vic`): White Card (light, hazard stripe, "White Card") and High risk work licence (graphite, hazard stripe, hi-vis band with reflective tape, the classes).
+  - **Grid's plain card** (`generic`): everything else. Graphite with a faint grid, hi-vis stripe across the top, an ID card mark, the issuer as typed, the ticket's title without the words in brackets ("EWP licence"), class, number.
+- **Which drawing:** the type and the **Issued by** text ("Energy Safe Victoria", "EnergySafe Vic", "ESV"; "WorkSafe Victoria", "Worksafe Vic", "Work Safe VIC"); anything else gets the plain card. When Issued by is empty, a one-tap chip offers the issuer with its own drawing.
+- **On a drawn card:** issuer, heading, class, the number (in fours like a bank card, or as typed if it has spaces), the holder (your account name), issued and expiry as MM/YY ("NONE" when it doesn't expire), the Expired or Expiring soon pill. Long words are cut with "…". Each says **"Grid Wallet copy"**; no logos, crests, holograms or real layouts.
+- **Where:** the Wallet list (small card in place of the old square thumbnail), the ticket's sheet (large, flips), and **live at the top of the Add/Change form** (drawn as you type, the photo once it's added).
+- **Wallet links (`/w/`) are unchanged:** they show the photos.
+- **Colours:** the drawn faces are artwork with fixed colours (like a client's logo), the one place outside `.paper` that doesn't use theme tokens.
+- **Adding a drawing:** its id and matching rule in `card-faces.ts` (with a test), its drawing in `VirtualCard.tsx`.
 
-**Later:** more faces (EWP yellow card, driver's licence, other states' regulators), a plain Grid face for everything else, and maybe the virtual card on Wallet links next to the photos.
+**Later:** more drawings (EWP yellow card, driver's licence, other states' regulators); maybe the card look on Wallet links.
 
 ## Deleting a business (built Nov 2026)
 

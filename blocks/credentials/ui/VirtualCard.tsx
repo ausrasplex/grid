@@ -4,11 +4,14 @@
 // the Wallet, like a bank app shows a card. Vector (SVG), so it's sharp at
 // any size, from the list thumbnail to full width on a tablet.
 //
-// Faces (card-faces.ts picks one):
+// Shown when a ticket has no photo of its front (WalletCard shows the photo
+// when there is one). Faces (card-faces.ts picks one):
 //   esv-electrical   Energy Safe Victoria electrician's licence or REC: navy and
 //                    electric blue with an AC wave, a hi-vis grade badge ("A").
 //   worksafe-vic     WorkSafe Victoria: White Card (light, hazard stripe) and
 //                    High risk work licence (graphite, hazard stripe, reflective tape).
+//   generic          Grid's plain card for everything else: graphite, a faint grid,
+//                    a hi-vis stripe, the ticket's own title and issuer.
 //
 // They're not copies of the real cards (no logos, crests or holograms) and
 // each is marked "Grid Wallet copy". The card photos are still the proof.
@@ -21,6 +24,10 @@ import type { TicketStatus } from "../types";
 /** What goes on the card. */
 export interface VirtualCardDetails {
   type: string;
+  /** The ticket's title ("Driver's licence"), used by Grid's plain card. */
+  title: string;
+  /** Who issued it, as typed. */
+  issuer: string | null;
   /** Class or details, e.g. "A-grade" or "Forklift (LF), EWP (WP)". */
   name: string;
   number: string | null;
@@ -43,7 +50,7 @@ const STATUS_PILL: Partial<Record<TicketStatus, { label: string; fill: string }>
 
 export function VirtualCard({ face, details, small = false, className }: { face: CardFaceId; details: VirtualCardDetails; small?: boolean; className?: string }) {
   const idPrefix = useId().replace(/:/g, "");
-  const heading = cardHeading(details.type);
+  const heading = face === "generic" ? cardHeading("generic", details.title) : cardHeading(details.type);
   const expired = details.status === "expired";
   const label = [heading, details.name, details.number ? `number ${details.number}` : null, details.expiresOn ? `expires ${details.expiresOn}` : "doesn't expire", expired ? "expired" : null]
     .filter(Boolean)
@@ -62,7 +69,13 @@ export function VirtualCard({ face, details, small = false, className }: { face:
         </clipPath>
       </defs>
       <g clipPath={`url(#${idPrefix}-shape)`}>
-        {face === "esv-electrical" ? <EsvElectricalFace idPrefix={idPrefix} details={details} heading={heading} small={small} /> : <WorkSafeVicFace idPrefix={idPrefix} details={details} heading={heading} small={small} />}
+        {face === "esv-electrical" ? (
+          <EsvElectricalFace idPrefix={idPrefix} details={details} heading={heading} small={small} />
+        ) : face === "worksafe-vic" ? (
+          <WorkSafeVicFace idPrefix={idPrefix} details={details} heading={heading} small={small} />
+        ) : (
+          <GenericFace idPrefix={idPrefix} details={details} heading={heading} small={small} />
+        )}
       </g>
     </svg>
   );
@@ -315,6 +328,85 @@ function WorkSafeVicFace({ idPrefix, details, heading, small }: FaceProps) {
           {details.issuedOn && <LabelledValue x={WIDTH - 230} y={420} label="ISSUED" value={cardDate(details.issuedOn) ?? ""} colour={ink} labelColour={soft} anchor="end" />}
           <LabelledValue x={WIDTH - 56} y={420} label="EXPIRES" value={cardDate(details.expiresOn) ?? "NONE"} colour={ink} labelColour={soft} anchor="end" />
           <WalletMark colour={whiteCard ? "rgba(20,23,28,0.35)" : "rgba(255,255,255,0.4)"} />
+        </>
+      )}
+    </>
+  );
+}
+
+// ─── Grid's plain card: everything without a face of its own ───────────
+
+function GenericFace({ idPrefix, details, heading, small }: FaceProps) {
+  const white = "#FFFFFF";
+  const soft = "rgba(255,255,255,0.6)";
+  const hiVis = "#FFC20E";
+  const issuer = details.issuer?.trim() ? fitOnCard(details.issuer.toUpperCase(), 34) : null;
+  const classLine = details.type !== "other" && details.name ? fitOnCard(details.name, 40) : null;
+  return (
+    <>
+      <defs>
+        <linearGradient id={`${idPrefix}-generic-background`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#2B3038" />
+          <stop offset="1" stopColor="#111317" />
+        </linearGradient>
+        {/* A faint grid, for Grid */}
+        <pattern id={`${idPrefix}-grid`} width={48} height={48} patternUnits="userSpaceOnUse">
+          <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#FFFFFF" strokeWidth={1.5} opacity={0.06} />
+        </pattern>
+      </defs>
+      <rect width={WIDTH} height={HEIGHT} fill={`url(#${idPrefix}-generic-background)`} />
+      <rect width={WIDTH} height={HEIGHT} fill={`url(#${idPrefix}-grid)`} />
+      {/* Hi-vis stripe across the top */}
+      <rect x={0} y={0} width={WIDTH} height={14} fill={hiVis} />
+
+      {/* An ID card mark, top right */}
+      <g transform={`translate(${WIDTH - 172} 46)`}>
+        <circle cx={62} cy={62} r={62} fill={hiVis} />
+        <rect x={22} y={34} width={80} height={56} rx={9} fill="#14171C" />
+        <circle cx={44} cy={58} r={10} fill={hiVis} />
+        <path d="M30 80 Q44 64 58 80 Z" fill={hiVis} />
+        <rect x={64} y={50} width={28} height={6} rx={3} fill={hiVis} />
+        <rect x={64} y={64} width={20} height={6} rx={3} fill={hiVis} />
+      </g>
+
+      {issuer && (
+        <text x={56} y={80} fontSize={20} fontWeight={700} letterSpacing={4} fill={soft}>
+          {issuer}
+        </text>
+      )}
+      <text x={56} y={small ? 152 : 130} fontSize={small ? 50 : 40} fontWeight={800} fill={white}>
+        {fitOnCard(heading, 26)}
+      </text>
+      {classLine && !small && (
+        <text x={56} y={170} fontSize={24} fontWeight={600} fill={hiVis}>
+          {classLine}
+        </text>
+      )}
+      {!small && <StatusPill status={details.status} x={WIDTH - 46} y={194} />}
+
+      {details.number && (
+        <g>
+          {!small && (
+            <text x={56} y={268} fontSize={15} fontWeight={600} letterSpacing={2.5} fill={soft}>
+              NUMBER
+            </text>
+          )}
+          <text x={56} y={small ? 330 : 318} fontSize={small ? 56 : 46} fontWeight={600} letterSpacing={4} fill={white} style={{ fontVariantNumeric: "tabular-nums" }}>
+            {fitOnCard(groupedNumber(details.number), 24)}
+          </text>
+        </g>
+      )}
+
+      {small ? (
+        <text x={56} y={466} fontSize={42} fontWeight={600} fill={white}>
+          {fitOnCard(details.holder.toUpperCase(), 22)}
+        </text>
+      ) : (
+        <>
+          <LabelledValue x={56} y={420} label="HOLDER" value={fitOnCard(details.holder.toUpperCase(), details.issuedOn ? 18 : 26)} colour={white} labelColour={soft} />
+          {details.issuedOn && <LabelledValue x={WIDTH - 230} y={420} label="ISSUED" value={cardDate(details.issuedOn) ?? ""} colour={white} labelColour={soft} anchor="end" />}
+          <LabelledValue x={WIDTH - 56} y={420} label="EXPIRES" value={cardDate(details.expiresOn) ?? "NONE"} colour={white} labelColour={soft} anchor="end" />
+          <WalletMark colour="rgba(255,255,255,0.4)" />
         </>
       )}
     </>

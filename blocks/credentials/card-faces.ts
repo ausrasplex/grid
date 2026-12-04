@@ -1,13 +1,15 @@
 // Virtual cards: which card face a ticket gets, and the words on it. No
 // server or browser code here, so the screens and the tests both use it.
 //
-// A face is Grid's own drawing for a kind of card (like a bank app shows a
-// card), filled in from what was typed into the Wallet. They're Grid's own
+// A ticket with a photo of its front shows that photo as the card. Without
+// one, it shows a face: Grid's own drawing for that kind of card (like a bank
+// app shows a card), filled in from what was typed into the Wallet. They're Grid's own
 // designs: no logos, crests or holograms from the real cards, and each one
 // says "Grid Wallet" so it can't pass for the real thing. The photos of the
 // real card stay the proof. More faces get added here one by one.
 
-export type CardFaceId = "esv-electrical" | "worksafe-vic";
+/** "generic" is Grid's plain card, for every ticket with no face of its own. */
+export type CardFaceId = "esv-electrical" | "worksafe-vic" | "generic";
 
 export interface CardFaceInput {
   /** From TICKET_TYPES, e.g. "electrical-licence". */
@@ -32,13 +34,12 @@ export function suggestedIssuer(type: string): string | null {
   return null;
 }
 
-/** The face for a ticket, or null to keep showing its photo. */
-export function cardFaceFor({ type, issuer }: CardFaceInput): CardFaceId | null {
+/** The drawn face for a ticket (shown when it has no photo of its front). */
+export function cardFaceFor({ type, issuer }: CardFaceInput): CardFaceId {
   const issuedBy = issuer?.trim() ?? "";
-  if (!issuedBy) return null;
   if (ESV_TYPES.has(type) && isEnergySafeVictoria(issuedBy)) return "esv-electrical";
   if (WORKSAFE_TYPES.has(type) && isWorkSafeVictoria(issuedBy)) return "worksafe-vic";
-  return null;
+  return "generic";
 }
 
 /**
@@ -54,8 +55,11 @@ export function licenceGrade(classWords: string): string | null {
   return null;
 }
 
-/** The big heading on the card. */
-export function cardHeading(type: string): string {
+/**
+ * The big heading on the card. Grid's plain card uses the ticket's own title
+ * ("Driver's licence"), without the words in brackets ("White Card (construction induction)").
+ */
+export function cardHeading(type: string, title = "Licence"): string {
   switch (type) {
     case "electrical-licence":
       return "Electrician's Licence";
@@ -66,7 +70,7 @@ export function cardHeading(type: string): string {
     case "high-risk-work":
       return "High Risk Work Licence";
     default:
-      return "Licence";
+      return title.replace(/\s*\(.*\)\s*$/, "").trim() || "Licence";
   }
 }
 
