@@ -47,9 +47,14 @@ interface Detail {
   label: string;
   value: string | null;
   href?: string;
-  icon?: "phone" | "mail";
+  icon?: "phone" | "mail" | "pin";
+  /** Opens in a new tab (Google Maps on a computer). */
+  newTab?: boolean;
   note?: string;
 }
+
+/** Google Maps with the address filled in; on a phone it opens the Maps app (Dec 2026: a client's address is a link). */
+const mapsHref = (address: string | null) => (address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}` : undefined);
 
 function Details({ details, empty, picture }: { details: Detail[]; empty: string; picture?: { name: string; url: string | null } }) {
   const shown = details.filter((detail) => detail.value);
@@ -69,7 +74,11 @@ function Details({ details, empty, picture }: { details: Detail[]; empty: string
               <dt className="shrink-0 text-sm text-muted-foreground sm:w-28">{detail.label}</dt>
               <dd className="min-w-0 font-medium break-words whitespace-pre-line">
                 {detail.href ? (
-                  <a href={detail.href} className="inline-flex items-center gap-1.5 text-primary underline-offset-4 hover:underline">
+                  <a
+                    href={detail.href}
+                    {...(detail.newTab ? { target: "_blank", rel: "noreferrer" } : {})}
+                    className="inline-flex items-start gap-1.5 text-primary underline-offset-4 hover:underline [&>svg]:mt-0.5 [&>svg]:shrink-0"
+                  >
                     {detail.icon && <Icon name={detail.icon} className="size-4" />}
                     {detail.value}
                   </a>
@@ -98,6 +107,7 @@ async function ClientPage({ ctx, clientId, panels }: { ctx: RequestContext; clie
   const from = business ? `From ${business.name}` : undefined;
   const phone = client.phone ?? business?.phone ?? null;
   const email = client.email ?? business?.email ?? null;
+  const address = client.address ?? business?.address ?? null;
 
   const details: Detail[] = [
     { label: "Business", value: business?.name ?? null, href: business ? `/clients/business/${business.id}` : undefined },
@@ -105,7 +115,7 @@ async function ClientPage({ ctx, clientId, panels }: { ctx: RequestContext; clie
     { label: "Contact", value: client.contactName },
     { label: "Phone", value: phone, href: phoneHref(phone), icon: "phone", note: client.phone ? undefined : from },
     { label: "Email", value: email, href: email ? `mailto:${email}` : undefined, icon: "mail", note: client.email ? undefined : from },
-    { label: "Address", value: client.address ?? business?.address ?? null, note: client.address ? undefined : from },
+    { label: "Address", value: address, href: mapsHref(address), newTab: true, icon: "pin", note: client.address ? undefined : from },
     { label: "ABN", value: business?.abn ?? client.abn, note: business?.abn ? from : undefined },
     { label: "Found you", value: client.leadSource?.name ?? null, note: client.referredBy ? `Referred by ${client.referredBy.label}` : undefined },
     { label: "Notes", value: client.notes },
@@ -200,7 +210,7 @@ async function BusinessPage({ ctx, businessId, panels }: { ctx: RequestContext; 
               { label: "ABN", value: business.abn },
               { label: "Phone", value: business.phone, href: phoneHref(business.phone), icon: "phone" },
               { label: "Email", value: business.email, href: business.email ? `mailto:${business.email}` : undefined, icon: "mail" },
-              { label: "Address", value: business.address },
+              { label: "Address", value: business.address, href: mapsHref(business.address), newTab: true, icon: "pin" },
               { label: "Notes", value: business.notes },
             ]}
           />
