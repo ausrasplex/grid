@@ -7,7 +7,7 @@
 // show it as a QR code, change it, see when it was opened, and turn it off.
 
 import { useEffect, useState } from "react";
-import { Check, ChevronLeft, Copy, Link2, LockKeyhole, Pencil, Plus, QrCode, Share2 } from "lucide-react";
+import { Check, Copy, Link2, LockKeyhole, Pencil, Plus, QrCode, Share2 } from "lucide-react";
 import { ActionButton, Alert, Badge, Button, Checkbox, EmptyState, Field, FormActions, PageHeader, Section, Segmented, Sheet, SheetContent, Stack, Switch, api, cn, useAction } from "@grid/ui";
 import { expiryWords } from "../types";
 import type { TicketJson } from "./Tickets";
@@ -81,9 +81,6 @@ export function Shares({ tickets, initial }: { tickets: TicketJson[]; initial: S
 
   return (
     <>
-      <a href="/wallet" className="mb-2 inline-flex min-h-touch items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
-        <ChevronLeft className="size-4" /> Wallet
-      </a>
       <PageHeader
         title="Share links"
         meta={working.length ? `${working.length} working` : undefined}

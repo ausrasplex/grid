@@ -3,13 +3,12 @@
 // Wallet: your tickets & licences, your own, with card photos and expiry dates.
 // Expired and expiring ones come first. Tap one for its photos and details.
 // Each ticket shows as a card, like a bank app: the photo of its front
-// (fitted to the card shape when it's added), else Grid's drawn card filled
-// in from what's typed (card-faces.ts picks which drawing).
+// (fitted to the card shape when it's added), else Grid's plain drawn card
+// filled in from what's typed.
 
 import { useRef, useState } from "react";
 import { Camera, Link2, Plus, Trash2 } from "lucide-react";
 import { ActionButton, Alert, Badge, Button, buttonVariants, EmptyState, Field, FormActions, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, api, cn, useAction } from "@grid/ui";
-import { suggestedIssuer } from "../card-faces";
 import { TICKET_TYPES, expiryWords, ticketStatus, todayHere, type TicketStatus } from "../types";
 import { CardCropper } from "./CardCropper";
 import { WalletCard } from "./WalletCard";
@@ -249,14 +248,7 @@ function TicketForm({ ticket, holder, onClose, onSaved }: { ticket: TicketJson |
             <PhotoButton label="Back of card" fileId={back} busy={uploading === "back"} onUploading={(busy) => setUploading(busy ? "back" : null)} onChange={setBack} onError={action.setError} />
           </div>
           <Field label="Number" autoComplete="off" value={number} onChange={(event) => setNumber(event.target.value)} hint="Stored encrypted." />
-          <div className="flex flex-col gap-2">
-            <Field label="Issued by" placeholder={hint} value={issuer} onChange={(event) => setIssuer(event.target.value)} />
-            {!issuer.trim() && suggestedIssuer(type) && (
-              <button type="button" className="min-h-touch self-start rounded-full bg-muted px-4 text-sm font-medium hover:bg-hover" onClick={() => setIssuer(suggestedIssuer(type)!)}>
-                {suggestedIssuer(type)}
-              </button>
-            )}
-          </div>
+          <Field label="Issued by" placeholder={hint} value={issuer} onChange={(event) => setIssuer(event.target.value)} />
           <div className="grid grid-cols-2 gap-3">
             <Field label="Issued" type="date" value={issuedOn} onChange={(event) => setIssuedOn(event.target.value)} />
             <Field label="Expires" type="date" value={noExpiry ? "" : expiresOn} disabled={noExpiry} onChange={(event) => setExpiresOn(event.target.value)} required={!noExpiry} />

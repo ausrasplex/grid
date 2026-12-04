@@ -2,13 +2,12 @@
 
 // A ticket as a card in the Wallet. With a photo of its front, the photo is
 // the card (cropped to card shape when it was added); tap it to turn it over
-// to the back photo. Without one, Grid's drawn card (VirtualCard) fills in
-// from what was typed. Expired cards are greyed, with a pill saying so.
+// to the back photo. Without one, Grid's plain drawn card (VirtualCard) fills
+// in from what was typed. Expired cards are greyed, with a pill saying so.
 
 import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { cn } from "@grid/ui";
-import { cardFaceFor } from "../card-faces";
 import type { TicketStatus } from "../types";
 import { VirtualCard, type VirtualCardDetails } from "./VirtualCard";
 
@@ -37,7 +36,7 @@ export function WalletCard({ ticket, holder, small = false, className }: { ticke
   const expired = ticket.status === "expired";
 
   if (!ticket.frontFileId) {
-    return <VirtualCard face={cardFaceFor(ticket)} details={{ ...ticket, holder }} small={small} className={className} />;
+    return <VirtualCard details={{ ...ticket, holder }} small={small} className={className} />;
   }
 
   const pill = STATUS_PILL[ticket.status];
