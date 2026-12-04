@@ -68,6 +68,12 @@ export async function myTickets(ctx: RequestContext): Promise<TicketView[]> {
     .sort((first, second) => ORDER[first.status] - ORDER[second.status] || (first.daysLeft ?? 1e9) - (second.daysLeft ?? 1e9) || first.title.localeCompare(second.title));
 }
 
+/** The name printed on your virtual cards (the card holder). */
+export async function cardHolderName(ctx: RequestContext): Promise<string> {
+  const person = await db.user.findUnique({ where: { id: ctx.userId }, select: { name: true } });
+  return person?.name ?? "";
+}
+
 async function ownTicket(tx: Tx, ctx: RequestContext, id: string) {
   const row = await tx.credential.findFirst({ where: { id, userId: ctx.userId, deletedAt: null } });
   if (!row) throw notFound("Ticket not found");

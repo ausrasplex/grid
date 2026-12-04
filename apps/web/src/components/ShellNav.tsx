@@ -91,9 +91,13 @@ function settingsPageFor(pathname: string, pages: NavItem[]): NavItem | null {
   return matches.sort((first, second) => second.href.length - first.href.length)[0] ?? null;
 }
 
-/** "Settings › Clients" above a settings page (docs/navigation.md §2). */
-function SettingsCrumbs({ page }: { page: NavItem }) {
-  return <Crumbs items={[{ label: "Settings", href: "/settings", icon: "settings" }, { label: page.label }]} />;
+/**
+ * "Settings › Clients" above a settings page (docs/navigation.md §2). On a
+ * page deeper than it (a role, Wallet › Share links), the page it belongs to
+ * is a link back to it.
+ */
+function SettingsCrumbs({ page, deeper }: { page: NavItem; deeper: boolean }) {
+  return <Crumbs items={[{ label: "Settings", href: "/settings", icon: "settings" }, { label: page.label, href: deeper ? page.href : undefined }]} />;
 }
 
 /** Whether the address is this href or a page under it. */
@@ -603,7 +607,7 @@ export function ShellNav({ home, primary, main, more, scan, headerActions, accou
             : "lg:mx-0 lg:max-w-[110rem] lg:px-10 xl:px-12",
         )}
       >
-        {settingsPage && <SettingsCrumbs page={settingsPage} />}
+        {settingsPage && <SettingsCrumbs page={settingsPage} deeper={pathname !== settingsPage.href} />}
         {children}
       </main>
 
