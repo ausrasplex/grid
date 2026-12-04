@@ -18,6 +18,7 @@ import {
   setExternalError,
   setExternalUrl,
   voidedInvoice,
+  externalOf,
   type InvoiceToSend,
 } from "@grid/block-invoices";
 import { AUTHORIZE_URL, SCOPES, XeroError, appDetails, disconnectAtXero, exchangeCode, isXeroError, listConnections, redirectUri, saveTokens, webhookUrl, xeroApi } from "./client";
@@ -419,4 +420,24 @@ export async function webhook(raw: Uint8Array | null, signature: string | undefi
     await app().jobs.send("xero.syncOne", { companyId: invoice.companyId, invoiceId: invoice.id, externalId: event.resourceId });
   }
   return new Response(null, { status: 200 });
+}
+
+/**
+ * "invoices.sendAgain" (Send with Xero): Xero emails the invoice again to
+ * the contact, as it did the first time. Failing throws, so Grid says so.
+ */
+export async function invoiceSendAgain(payload: { invoiceId: string }, companyId: string | null) {
+  if (!companyId) return;
+  const invoice = await externalOf(companyId, payload.invoiceId);
+  if (!invoice?.externalId || invoice.externalProvider !== "xero") {
+    await setExternalError(companyId, payload.invoiceId, "It isn't in Xero yet");
+    throw new Error("Not in Xero yet");
+  }
+  try {
+    await xeroApi(companyId, "POST", `Invoices/${invoice.externalId}/Email`, { body: {} });
+  } catch (error) {
+    // The reason goes on the invoice, where Send again reads it.
+    await setExternalError(companyId, invoice.id, error instanceof Error ? error.message : "Xero said no");
+    throw error;
+  }
 }

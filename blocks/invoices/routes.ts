@@ -2,7 +2,7 @@
 import { requireCompany, type Routes } from "@grid/core";
 import * as svc from "./service";
 import * as pdf from "./pdf";
-import { approveSchema, createSchema, paymentSchema, receiptSchema, settingsSchema, updateSchema, voidSchema, type ListTabInput } from "./validation";
+import { approveSchema, createSchema, paymentSchema, receiptSchema, sendAgainSchema, settingsSchema, updateSchema, voidSchema, type ListTabInput } from "./validation";
 
 const TABS = new Set(["drafts", "waiting", "unpaid", "overdue", "paid", "all"]);
 
@@ -34,6 +34,14 @@ export const routes: Routes = {
     permission: "invoices.send",
     handler: async (ctx, request) => {
       await (await import("./receipts")).sendReceipt(requireCompany(ctx), request.params.id!, ctx.userId, receiptSchema.parse(request.body ?? {}));
+      return svc.getInvoice(ctx, request.params.id!);
+    },
+  },
+  // Send again (docs/invoices-block.md §3c): a copy, or a reminder when it's overdue.
+  "POST /:id/send-again": {
+    permission: "invoices.send",
+    handler: async (ctx, request) => {
+      await (await import("./resend")).sendAgain(ctx, request.params.id!, sendAgainSchema.parse(request.body ?? {}));
       return svc.getInvoice(ctx, request.params.id!);
     },
   },

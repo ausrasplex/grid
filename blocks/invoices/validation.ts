@@ -83,6 +83,15 @@ export type PaymentInput = z.infer<typeof paymentSchema>;
 /** Send receipt: to someone else than where the invoice went, if given. */
 export const receiptSchema = z.object({ to: z.string().trim().email("That email address doesn't look right").optional() }).strict();
 
+/** Send again: where to (Send with Grid and the copy mode), and the email's message. */
+export const sendAgainSchema = z
+  .object({
+    to: z.string().trim().email("That email address doesn't look right").optional(),
+    message: optText(5000),
+  })
+  .strict();
+export type SendAgainInput = z.infer<typeof sendAgainSchema>;
+
 export const voidSchema = z.object({ reason: optText(500), redo: z.boolean().default(false) }).strict();
 
 export type ListTabInput = "drafts" | "waiting" | "unpaid" | "overdue" | "paid" | "all";

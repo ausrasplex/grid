@@ -149,6 +149,18 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [receiptTo, setReceiptTo] = useState("");
   const sendingReceipt = useAction();
+  // Send again (docs/invoices-block.md §3c): a copy, or a reminder when it's overdue.
+  const [againOpen, setAgainOpen] = useState(false);
+  const [againTo, setAgainTo] = useState("");
+  const [againMessage, setAgainMessage] = useState("");
+  const sendingAgain = useAction();
+  const reminder = invoice.overdue && invoice.owingCents > 0;
+  const canSendAgain = canSend && (invoice.status === "SENT" || invoice.status === "PART_PAID" || invoice.status === "PAID");
+  const openSendAgain = () => {
+    setAgainTo(invoice.sentTo ?? invoice.client?.email ?? "");
+    setAgainMessage(invoice.sendAgain.message ?? "");
+    setAgainOpen(true);
+  };
 
   const external = invoice.external;
   const inXero = invoice.sendWith === "XERO" || invoice.sendWith === "GRID_COPY_XERO";
@@ -207,6 +219,21 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
           </Alert>
         )}
         <Alert variant="error">{other.error}</Alert>
+        {reminder && (
+          <Alert variant="notice" heading="Overdue">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <span>
+                Was due {invoice.dueDate ? dayText(invoice.dueDate) : ""}. {money(invoice.owingCents)} still to pay.
+                {invoice.sendAgain.lastAt && ` Last emailed ${new Date(invoice.sendAgain.lastAt).toLocaleDateString("en-AU", { day: "numeric", month: "short" })}.`}
+              </span>
+              {canSendAgain && (
+                <Button variant="outline" onClick={openSendAgain}>
+                  <Send /> Send reminder…
+                </Button>
+              )}
+            </div>
+          </Alert>
+        )}
         {invoice.status === "VOID" && (
           <Alert variant="notice" heading="Voided">
             {invoice.voidReason ? `Reason: ${invoice.voidReason}. ` : ""}It stays on the list as a record.
@@ -338,7 +365,19 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
             {!draft && invoice.issueDate && <Row label="Date">{dayText(invoice.issueDate)}</Row>}
             {!draft && invoice.dueDate && <Row label="Due">{dayText(invoice.dueDate)}</Row>}
             {!draft && invoice.sentTo && <Row label="Sent to">{invoice.sentTo}</Row>}
+            {invoice.sendAgain.count > 0 && invoice.sendAgain.lastAt && (
+              <Row label="Emailed again">
+                {invoice.sendAgain.count === 1 ? "Once" : `${invoice.sendAgain.count} times`}, last {new Date(invoice.sendAgain.lastAt).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" })}
+              </Row>
+            )}
           </div>
+          {canSendAgain && !reminder && (
+            <div className="mt-4">
+              <Button variant="outline" onClick={openSendAgain}>
+                <Send /> Send again…
+              </Button>
+            </div>
+          )}
         </Section>
 
         {!draft && (invoice.payments.length > 0 || (invoice.sendWith === "GRID" && (invoice.status === "SENT" || invoice.status === "PART_PAID"))) && (
@@ -620,6 +659,54 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
           <div className="flex flex-col gap-4 px-4 pb-4">
             <Field label="To" type="email" value={receiptTo} onChange={(event) => setReceiptTo(event.target.value)} required />
             <Alert variant="error">{sendingReceipt.error}</Alert>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Send again: a copy, or a reminder when it's overdue */}
+      <Sheet open={againOpen} onOpenChange={setAgainOpen}>
+        <SheetContent
+          title={reminder ? "Send a reminder" : "Send it again"}
+          description={
+            invoice.sendWith === "XERO"
+              ? "Xero emails it again to the client's email in Xero, with Xero's own PDF and message."
+              : reminder
+                ? "Emailed with the PDF attached, saying it's overdue and what's still to pay."
+                : "Emailed with the PDF attached, as it was approved."
+          }
+          footer={
+            <FormActions>
+              <Button variant="outline" onClick={() => setAgainOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                size="lg"
+                disabled={sendingAgain.busy}
+                onClick={() =>
+                  void sendingAgain.run(async () => {
+                    const body = invoice.sendWith === "XERO" ? {} : { ...(againTo.trim() ? { to: againTo.trim() } : {}), message: againMessage.trim() || null };
+                    setInvoice(await api<InvoiceJson>(`/invoices/${invoice.id}/send-again`, { method: "POST", body }));
+                    setAgainOpen(false);
+                  })
+                }
+              >
+                {sendingAgain.busy ? "Sending…" : reminder ? "Send reminder" : "Send"}
+              </Button>
+            </FormActions>
+          }
+        >
+          <div className="flex flex-col gap-4 px-4 pb-4">
+            {invoice.sendWith !== "XERO" && (
+              <>
+                <Field label="To" type="email" value={againTo} onChange={(event) => setAgainTo(event.target.value)} required />
+                <TextBox id="send-again-message" label="Message" value={againMessage} onChange={setAgainMessage} rows={5} />
+                <p className="text-sm text-muted-foreground">
+                  Under your message: the total{invoice.paidCents > 0 && invoice.owingCents > 0 ? ", what's been paid and what's still to pay" : ""}
+                  {invoice.owingCents > 0 ? ", the due date and how to pay" : ""}.
+                </p>
+              </>
+            )}
+            <Alert variant="error">{sendingAgain.error}</Alert>
           </div>
         </SheetContent>
       </Sheet>
