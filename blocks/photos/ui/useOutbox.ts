@@ -11,12 +11,16 @@ export function useOutbox(projectId?: string) {
   useEffect(() => {
     let alive = true;
     const refresh = async () => {
-      const all = await listOutbox();
-      if (alive) setItems(projectId ? all.filter((item) => item.projectId === projectId) : all);
+      try {
+        const all = await listOutbox();
+        if (alive) setItems(projectId ? all.filter((item) => item.projectId === projectId) : all);
+      } catch {
+        // The phone's storage didn't answer: keep what's showing and try again on the next change.
+      }
     };
     const startSending = () => {
       setOnline(navigator.onLine);
-      void processOutbox();
+      processOutbox().catch(() => undefined);
     };
     void refresh();
     startSending();
