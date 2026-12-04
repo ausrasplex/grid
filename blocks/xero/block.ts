@@ -39,6 +39,7 @@ export default defineBlock({
   on: {
     "invoices.approved": async (payload, meta) => (await import("./service")).invoiceApproved(payload as { invoiceId: string }, meta.companyId),
     "invoices.retry": async (payload, meta) => (await import("./service")).invoiceApproved(payload as { invoiceId: string }, meta.companyId),
+    "invoices.sendAgain": async (payload, meta) => (await import("./service")).invoiceSendAgain(payload as { invoiceId: string }, meta.companyId),
     "invoices.voided": async (payload, meta) => (await import("./service")).invoiceVoided(payload as { invoiceId: string }, meta.companyId),
   },
 });

@@ -11,6 +11,7 @@ import { getClient, quoteDetails } from "@grid/block-clients";
 import { acceptedQuotesForJob, formatMoney, taxSettings } from "@grid/block-quotes";
 import { emailTrail } from "@grid/block-sending";
 import { formatNumber, invoiceTotals, isoDay, isOverdue, paymentStatus, type InvoiceSnapshot } from "./maths";
+import { sendAgainMessage } from "./resend-email";
 import type { InvoiceDocData } from "./doc/values";
 import type { ApproveInput, LineInput, PaymentInput, SettingsInput, UpdateInput } from "./validation";
 
@@ -318,6 +319,12 @@ export async function getInvoice(ctx: RequestContext, id: string) {
     sentTo: invoice.sentTo,
     /** The receipt emailed when it was paid (docs/invoices-block.md §3a), and whether one goes by itself. */
     receipt: { sentAt: invoice.receiptSentAt, sentTo: invoice.receiptSentTo, title: settings.receiptTitle, automatic: settings.receiptOnPaid },
+    /** Send again (§3c): what the email will say unless changed, and when it last went again. */
+    sendAgain: {
+      message: snapshot ? sendAgainMessage(snapshot, { status: invoice.status, dueDate: invoice.dueDate, owingCents: Math.max(0, totals.totalCents - invoice.paidCents) }) : null,
+      count: invoice.resentCount,
+      lastAt: invoice.lastResentAt,
+    },
     voidedAt: invoice.voidedAt,
     voidReason: invoice.voidReason,
     hasPdf: !!invoice.pdfFileId,
@@ -860,6 +867,11 @@ export async function invoiceByExternalId(provider: string, externalId: string) 
 }
 
 /** A voided invoice's copy to void too. */
+/** Its copy in an accounting system, for Send again in Send with Xero (the xero Block). */
+export async function externalOf(companyId: string, invoiceId: string) {
+  return db.invoice.findFirst({ where: { id: invoiceId, companyId, deletedAt: null }, select: { id: true, externalId: true, externalProvider: true, sendWith: true } });
+}
+
 export async function voidedInvoice(companyId: string, invoiceId: string) {
   return db.invoice.findFirst({ where: { id: invoiceId, companyId, status: "VOID" }, select: { id: true, externalId: true, externalProvider: true } });
 }

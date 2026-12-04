@@ -75,5 +75,5 @@ export default defineBlock({
       if (meta.companyId) await app().jobs.send("invoices.receipt", { companyId: meta.companyId, invoiceId: (payload as { invoiceId: string }).invoiceId });
     },
   },
-  emits: ["invoices.created", "invoices.approved", "invoices.retry", "invoices.voided", "invoices.paid"],
+  emits: ["invoices.created", "invoices.approved", "invoices.retry", "invoices.voided", "invoices.paid", "invoices.sendAgain"],
 });

@@ -10,6 +10,7 @@ export {
   setExternalError,
   setExternalUrl,
   voidedInvoice,
+  externalOf,
   type InvoiceToSend,
 } from "./service";
 

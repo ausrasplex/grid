@@ -130,6 +130,8 @@ const VERBS: Record<string, string> = {
   copied: "Copied",
   imported: "Imported",
   bulk_changed: "Changed in bulk",
+  sent_again: "Emailed a copy of",
+  reminder_sent: "Sent a reminder for",
 };
 
 const words = (value: string) => value.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();

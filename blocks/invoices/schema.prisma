@@ -92,6 +92,10 @@ model Invoice {
   /// Set means the automatic one has gone: paid again later never sends another.
   receiptSentAt    DateTime?
   receiptSentTo    String?
+  /// Send again (docs/invoices-block.md §3c): how many times it's been emailed
+  /// again by hand, and the last time. Kept for the automatic overdue reminders later.
+  resentCount      Int             @default(0)
+  lastResentAt     DateTime?
 
   /// The copy in an accounting system (the xero Block): "xero".
   externalProvider String?

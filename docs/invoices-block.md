@@ -26,7 +26,8 @@ One setting, *Settings › Invoicing › Send with*. The Xero choices only show 
 | Who numbers it | Grid (prefix + next number) | Xero | Grid |
 | Who emails it | Grid, PDF attached | Xero, from Xero | Grid, PDF attached, with Xero's **Pay now** link when Xero has one |
 | Who tracks payment | Grid: payments added by hand | Xero, read back into Grid | Xero, read back into Grid |
-| Overdue reminders | (later) Grid | Xero | Xero (Grid doesn't send its own) |
+| Send again, by hand (§3c) | Grid | Xero | Grid |
+| Automatic overdue reminders | (later) Grid | Xero | Xero (Grid doesn't send its own) |
 
 Rules that keep it from getting messy:
 
@@ -74,6 +75,17 @@ Invoices and receipts are designed in **Settings › Document templates** like q
 - **Invoice elements**: Bill to, Job, Line items (columns, group by section, table look), Totals (subtotal, tax lines, highlight, width), Notes, How to pay (the bank details from Settings › Invoicing, the reference and due lines; one per template). **Receipt elements**: Bill to and Job (Received from on the starter), Payments (how and reference columns), Paid totals (invoice total, tax included, paid, and Still owing or Paid as the last line). The receipt is always stamped PAID.
 - **Placeholders**: `{invoice_number}` (Draft on a draft), `{invoice_title}`, `{invoice_date}`, `{invoice_due_date}`, `{invoice_job_number}`, `{invoice_quote_numbers}`, `{invoice_site_address}`, `{invoice_notes}`, `{invoice_payment_details}`, `{invoice_footer_note}`, `{invoice_subtotal}`, `{invoice_tax_total}`, `{invoice_total}`, the client, job and prepared-by ones, and on receipts `{receipt_paid_date}`, `{receipt_paid_total}`, `{receipt_owing}`, `{receipt_payment_count}` and `{invoice_document_title}`. `{document_title}` is the invoice's or receipt's title from Settings › Invoicing.
 - Code: `blocks/invoices/doc/` (values, elements, starters, the two document types).
+
+
+## 3c. Send again (built Dec 2026)
+
+For an overdue invoice, or a client who asks for it again.
+
+- **Send again…** on any approved invoice that's Sent, Part paid or Paid (`invoices.send`). On an **overdue** one that still has money owing, the page shows an **Overdue** box (due date, what's still to pay, when it was last emailed) with **Send reminder…** instead.
+- **Send with Grid** and **Grid, with a copy in Xero**: Grid emails the kept PDF (as approved, never changed) to the address it went to first, or another. The message is filled in and can be changed: a reminder says when it was due and that it hasn't been paid in full ("If you've already paid, thank you…"); otherwise "Here's invoice … again", or "a copy… paid in full" for a paid one. Under it: the total, paid so far and still to pay (part paid), the due date marked overdue, Xero's pay link (copy mode) and how to pay. A reminder's subject is "Reminder: Tax invoice INV-0007 is overdue". Tracked like the first email (Opened, clicks) on the Emails card.
+- **Send with Xero**: Xero emails it again to the contact's email in Xero, with its own PDF and message (`invoices.sendAgain` → the xero Block, `POST /Invoices/{id}/Email`), as it did first. Xero's daily email limit applies; a failure says why.
+- History gets a line for each one ("Reminder emailed to …", "Copy emailed to …", or why it couldn't go), Totals shows **Emailed again** (how many times, the last day), and Activity says "Sent a reminder for an invoice" or "Emailed a copy of an invoice". `Invoice.resentCount` and `lastResentAt` count them.
+- Not sent again: drafts, voided invoices, and ones still on their way to Xero.
 
 ## 4. Xero: connecting
 
@@ -126,7 +138,7 @@ These are business settings in the app, not environment variables: nothing new i
 ## 8. Later
 
 - A receipt for each part payment (only paid in full gets one now).
-- Overdue reminder emails for Send with Grid.
+- Automatic overdue reminder emails for Send with Grid (Send again by hand is built, §3c; `resentCount` and `lastResentAt` are kept for this).
 - The client's private invoice link (`/i/<token>`), like a quote's.
 - Picking an invoice or receipt template per invoice or per client (one default per business for now).
 - Progress claims and deposits (docs/quotations-block.md §8), variations onto invoices.
