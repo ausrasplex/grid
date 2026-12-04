@@ -56,7 +56,7 @@ function Ticket({ ticket, base, allowDownload }: { ticket: SharedTicketJson; bas
           {ticket.details && <p className="text-sm">{ticket.details}</p>}
           <p className={cn("text-sm", ticket.status === "expired" ? "text-destructive" : "text-muted-foreground")}>{expiryWords(ticket.daysLeft)}</p>
         </div>
-        <Badge variant={BADGE[ticket.status].variant}>{BADGE[ticket.status].label}</Badge>
+        <Badge variant={BADGE[ticket.status].variant} className="shrink-0">{BADGE[ticket.status].label}</Badge>
       </div>
       {ticket.photos.length > 0 && (
         <div className="grid grid-cols-2 gap-2">
@@ -110,7 +110,7 @@ export function SharedWallet({ view }: { view: SharedWalletJson }) {
       {view.tickets.length === 0 ? (
         <p className="text-muted-foreground">Nothing on this link any more.</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {view.tickets.map((ticket) => (
             <Ticket key={ticket.id} ticket={ticket} base={base} allowDownload={view.allowDownload} />
           ))}

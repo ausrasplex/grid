@@ -68,13 +68,14 @@ export function Tickets({ initial }: { initial: TicketJson[] }) {
           </>
         }
       />
+      {/* grid-cols-1 below lets a long name truncate on phones instead of pushing the card off the screen (Dec 2026). */}
       <Stack>
         {tickets.length === 0 ? (
           <Section flush>
             <EmptyState title="No tickets yet">Add your White Card, licence, EWP and the rest, with a photo of each card, so they&apos;re always on your phone.</EmptyState>
           </Section>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {tickets.map((ticket) => (
               <li key={ticket.id}>
                 <button type="button" onClick={() => setOpen(ticket)} className="flex w-full items-center gap-3 rounded-xl bg-card p-3 text-left hover:bg-hover sm:p-4">
@@ -90,7 +91,7 @@ export function Tickets({ initial }: { initial: TicketJson[] }) {
                     {ticket.name && ticket.type !== "other" && <span className="block truncate text-sm">{ticket.name}</span>}
                     <span className={cn("block text-sm", ticket.status === "expired" ? "text-destructive" : "text-muted-foreground")}>{expiryWords(ticket.daysLeft)}</span>
                   </span>
-                  <Badge variant={BADGE[ticket.status].variant}>{BADGE[ticket.status].label}</Badge>
+                  <Badge variant={BADGE[ticket.status].variant} className="shrink-0">{BADGE[ticket.status].label}</Badge>
                 </button>
               </li>
             ))}
