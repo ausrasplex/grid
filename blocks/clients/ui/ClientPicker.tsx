@@ -5,7 +5,7 @@
 // at a business (Sam Lee, Project Manager at Honeywell).
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Building2 } from "lucide-react";
+import { Building2, ChevronDown, Trash2 } from "lucide-react";
 import { capitalWords, emptyAddress, parseAddress, type Address } from "@grid/core";
 import { AddressField, Alert, Button, Field, Label, PicturePicker, SearchInput, Sheet, SheetContent, api, useAction, cn, pickerLines } from "@grid/ui";
 import { LeadSourceField, type ReferrerJson } from "./LeadSourceField";
@@ -237,7 +237,18 @@ export function ClientForm({
           setReferredBy(referrer);
         }}
       />
-      {moreOpen ? (
+      {/* Shows and hides with the arrow (Dec 2026); opens by itself when something in it is filled in. */}
+      <Button
+        type="button"
+        variant="ghost"
+        aria-expanded={moreOpen}
+        className="self-start px-0 text-primary hover:bg-transparent hover:underline"
+        onClick={() => setMoreOpen(!moreOpen)}
+      >
+        {business ? "Notes" : "More details"}
+        <ChevronDown aria-hidden className={cn("transition-transform", moreOpen && "rotate-180")} />
+      </Button>
+      {moreOpen && (
         <>
           {!business && <Field label="Contact person" value={form.contactName} onChange={set("contactName")} onBlur={capitals("contactName")} />}
           {!business && <Field label="ABN" value={form.abn} onChange={set("abn")} />}
@@ -246,18 +257,15 @@ export function ClientForm({
             <textarea rows={3} value={form.notes} onChange={set("notes")} placeholder="e.g. Gate code 4512, dog in the yard" className="w-full rounded-md border border-input bg-card px-3 py-2 text-base font-normal" />
           </label>
         </>
-      ) : (
-        <Button type="button" variant="ghost" className="self-start px-0 text-primary hover:bg-transparent hover:underline" onClick={() => setMoreOpen(true)}>
-          {business ? "Add notes" : "More details"}
-        </Button>
       )}
       <Alert variant="error">{action.error}</Alert>
-      {onDelete && (
-        <Button type="button" variant="ghost" className="self-start px-0 text-destructive hover:bg-transparent hover:underline" onClick={onDelete}>
-          Delete client
-        </Button>
-      )}
       <StickyActions>
+        {/* Delete sits on the other side of the footer from Save (Dec 2026). */}
+        {onDelete && (
+          <Button type="button" variant="outline" className="flex-1 border-destructive/40 text-destructive hover:text-destructive sm:mr-auto sm:flex-none" onClick={onDelete}>
+            <Trash2 aria-hidden /> Delete
+          </Button>
+        )}
         {onCancel && (
           <Button type="button" variant="outline" className="flex-1 sm:flex-none" onClick={onCancel}>
             Back
@@ -271,9 +279,13 @@ export function ClientForm({
   );
 }
 
-/** Save (and Back) pinned to the bottom of the dialog, so there's no scrolling down to find it. */
+/**
+ * Save (and Back, and Delete on the other side) pinned to the bottom of the
+ * dialog, so there's no scrolling down to find it. It sits over the dialog's
+ * own 8px bottom padding so nothing shows underneath while scrolling.
+ */
 function StickyActions({ children }: { children: ReactNode }) {
-  return <div className="sticky bottom-0 z-10 -mx-2 mt-1 flex gap-2 border-t bg-popover px-2 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:justify-end">{children}</div>;
+  return <div className="sticky -bottom-2 z-10 -mx-2 mt-1 flex gap-2 border-t bg-popover px-2 pt-3 pb-[calc(max(0.75rem,env(safe-area-inset-bottom))+0.5rem)] sm:justify-end">{children}</div>;
 }
 
 /**

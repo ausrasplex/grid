@@ -7,7 +7,7 @@
 // open visit done asks "Mark job complete?" (never automatic).
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarDays, Check } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarX, Check, Pencil, RotateCcw, Trash2 } from "lucide-react";
 import {
   Alert,
   Button,
@@ -251,9 +251,12 @@ function VisitActions({
   /** Owners only. */
   onDelete?: () => void;
 }) {
+  // Every button has an icon; Cancel and Delete drop "visit", the sheet is
+  // already about the visit. On tablets and up, the main action stays full
+  // width and Change, Cancel and Delete share the row under it (Dec 2026).
   const deleteButton = onDelete && (
     <Button variant="ghost" className="text-destructive" disabled={busy} onClick={onDelete}>
-      Delete visit
+      <Trash2 aria-hidden /> Delete
     </Button>
   );
   if (!bookable && deleteButton) return <div className="flex flex-col gap-2">{deleteButton}</div>;
@@ -263,7 +266,7 @@ function VisitActions({
     <div className="flex flex-col gap-2">
       {visit.status === "BOOKED" && visit.isTentative && (
         <Button disabled={busy} onClick={onConfirm}>
-          Confirm
+          <CalendarCheck aria-hidden /> Confirm
         </Button>
       )}
       {visit.status === "BOOKED" && started && (
@@ -273,20 +276,22 @@ function VisitActions({
       )}
       {visit.status === "DONE" && (
         <Button variant="outline" disabled={busy} onClick={() => onStatus("BOOKED")}>
-          Not done yet
+          <RotateCcw aria-hidden /> Not done yet
         </Button>
       )}
-      {visit.status === "BOOKED" && (
-        <Button variant="outline" onClick={onChange}>
-          Change
-        </Button>
-      )}
-      {visit.status === "BOOKED" && (
-        <Button variant="ghost" className="text-destructive" disabled={busy} onClick={() => onStatus("CANCELLED")}>
-          Cancel visit
-        </Button>
-      )}
-      {deleteButton}
+      <div className="flex flex-col gap-2 sm:grid sm:auto-cols-fr sm:grid-flow-col">
+        {visit.status === "BOOKED" && (
+          <Button variant="outline" onClick={onChange}>
+            <Pencil aria-hidden /> Change
+          </Button>
+        )}
+        {visit.status === "BOOKED" && (
+          <Button variant="ghost" className="text-destructive" disabled={busy} onClick={() => onStatus("CANCELLED")}>
+            <CalendarX aria-hidden /> Cancel
+          </Button>
+        )}
+        {deleteButton}
+      </div>
     </div>
   );
 }
