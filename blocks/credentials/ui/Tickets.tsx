@@ -2,11 +2,15 @@
 
 // Wallet: your tickets & licences, your own, with card photos and expiry dates.
 // Expired and expiring ones come first. Tap one for its photos and details.
+// Kinds of card Grid has a face for (card-faces.ts) show as a virtual card,
+// like a bank app, filled in from what's typed; the rest show their photo.
 
 import { useRef, useState } from "react";
 import { Camera, Link2, Plus, Trash2 } from "lucide-react";
 import { ActionButton, Alert, Badge, Button, buttonVariants, EmptyState, Field, FormActions, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, api, cn, useAction } from "@grid/ui";
-import { TICKET_TYPES, expiryWords, type TicketStatus } from "../types";
+import { cardFaceFor, suggestedIssuer } from "../card-faces";
+import { TICKET_TYPES, expiryWords, ticketStatus, todayHere, type TicketStatus } from "../types";
+import { VirtualCard } from "./VirtualCard";
 
 export interface TicketJson {
   id: string;
@@ -44,7 +48,7 @@ async function uploadPhoto(file: File): Promise<string> {
   return body.id;
 }
 
-export function Tickets({ initial }: { initial: TicketJson[] }) {
+export function Tickets({ initial, holder }: { initial: TicketJson[]; holder: string }) {
   const [tickets, setTickets] = useState(initial);
   const [open, setOpen] = useState<TicketJson | null>(null);
   const [editing, setEditing] = useState<TicketJson | "new" | null>(null);
@@ -78,8 +82,10 @@ export function Tickets({ initial }: { initial: TicketJson[] }) {
             {tickets.map((ticket) => (
               <li key={ticket.id}>
                 <button type="button" onClick={() => setOpen(ticket)} className="flex w-full items-center gap-3 rounded-xl bg-card p-3 text-left hover:bg-hover sm:p-4">
-                  <span className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
-                    {ticket.frontFileId ? (
+                  <span className="flex aspect-[1.6] w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted sm:w-28">
+                    {cardFaceFor(ticket) ? (
+                      <VirtualCard face={cardFaceFor(ticket)!} details={{ ...ticket, holder }} small className="drop-shadow-none" />
+                    ) : ticket.frontFileId ? (
                       <img src={photoUrl(ticket.frontFileId, "thumb")} alt="" className="size-full object-cover" />
                     ) : (
                       <Camera className="size-6 text-muted-foreground" />
@@ -101,6 +107,7 @@ export function Tickets({ initial }: { initial: TicketJson[] }) {
       {open && (
         <TicketSheet
           ticket={open}
+          holder={holder}
           onClose={() => setOpen(null)}
           onEdit={() => (setEditing(open), setOpen(null))}
           onDeleted={(next) => (setTickets(next), setOpen(null))}
@@ -109,6 +116,7 @@ export function Tickets({ initial }: { initial: TicketJson[] }) {
       {editing && (
         <TicketForm
           ticket={editing === "new" ? null : editing}
+          holder={holder}
           onClose={() => setEditing(null)}
           onSaved={(next) => (setTickets(next), setEditing(null))}
         />
@@ -118,8 +126,9 @@ export function Tickets({ initial }: { initial: TicketJson[] }) {
 }
 
 /** One ticket: its photos large, and its details. */
-function TicketSheet({ ticket, onClose, onEdit, onDeleted }: { ticket: TicketJson; onClose: () => void; onEdit: () => void; onDeleted: (tickets: TicketJson[]) => void }) {
+function TicketSheet({ ticket, holder, onClose, onEdit, onDeleted }: { ticket: TicketJson; holder: string; onClose: () => void; onEdit: () => void; onDeleted: (tickets: TicketJson[]) => void }) {
   const action = useAction();
+  const face = cardFaceFor(ticket);
   const rows: [string, string | null][] = [
     ["Number", ticket.number],
     ["Issued by", ticket.issuer],
@@ -131,9 +140,13 @@ function TicketSheet({ ticket, onClose, onEdit, onDeleted }: { ticket: TicketJso
     <Sheet open onOpenChange={(value) => !value && onClose()}>
       <SheetContent title={ticket.title} description={ticket.type !== "other" && ticket.name ? ticket.name : undefined}>
         <div className="flex flex-col gap-4 px-2">
-          <Badge variant={BADGE[ticket.status].variant} className="self-start">
-            {BADGE[ticket.status].label}
-          </Badge>
+          {face ? (
+            <VirtualCard face={face} details={{ ...ticket, holder }} className="mx-auto max-w-md" />
+          ) : (
+            <Badge variant={BADGE[ticket.status].variant} className="self-start">
+              {BADGE[ticket.status].label}
+            </Badge>
+          )}
           {(ticket.frontFileId || ticket.backFileId) && (
             <div className="grid grid-cols-2 gap-2">
               {[ticket.frontFileId, ticket.backFileId].map((fileId, index) =>
@@ -180,7 +193,7 @@ function TicketSheet({ ticket, onClose, onEdit, onDeleted }: { ticket: TicketJso
 }
 
 /** Add or change a ticket (renewing = a new expiry date and photo). */
-function TicketForm({ ticket, onClose, onSaved }: { ticket: TicketJson | null; onClose: () => void; onSaved: (tickets: TicketJson[]) => void }) {
+function TicketForm({ ticket, holder, onClose, onSaved }: { ticket: TicketJson | null; holder: string; onClose: () => void; onSaved: (tickets: TicketJson[]) => void }) {
   const [type, setType] = useState(ticket?.type ?? "white-card");
   const [name, setName] = useState(ticket?.name ?? "");
   const [number, setNumber] = useState(ticket?.number ?? "");
@@ -194,6 +207,9 @@ function TicketForm({ ticket, onClose, onSaved }: { ticket: TicketJson | null; o
   const [uploading, setUploading] = useState<"front" | "back" | null>(null);
   const action = useAction();
   const hint = TICKET_TYPES.find((candidate) => candidate.id === type)?.issuerHint;
+  // The virtual card as it's being typed in, for the kinds of card Grid has a face for.
+  const face = cardFaceFor({ type, issuer });
+  const previewExpiry = noExpiry ? null : expiresOn || null;
 
   return (
     <Sheet open onOpenChange={(value) => !value && onClose()}>
@@ -217,6 +233,13 @@ function TicketForm({ ticket, onClose, onSaved }: { ticket: TicketJson | null; o
             if (next) onSaved(next);
           }}
         >
+          {face && (
+            <VirtualCard
+              face={face}
+              details={{ type, name, number: number.trim() || null, issuedOn: issuedOn || null, expiresOn: previewExpiry, status: ticketStatus(previewExpiry, todayHere(Intl.DateTimeFormat().resolvedOptions().timeZone)).status, holder }}
+              className="mx-auto max-w-sm"
+            />
+          )}
           <SelectField label="What is it?" value={type} onChange={(event) => setType(event.target.value)} options={TICKET_TYPES.map((option) => ({ value: option.id, label: option.name }))} />
           <Field
             label={type === "other" ? "Name" : "Class or details (optional)"}
@@ -230,7 +253,14 @@ function TicketForm({ ticket, onClose, onSaved }: { ticket: TicketJson | null; o
             <PhotoButton label="Back of card" fileId={back} busy={uploading === "back"} onUploading={(busy) => setUploading(busy ? "back" : null)} onChange={setBack} onError={action.setError} />
           </div>
           <Field label="Number" autoComplete="off" value={number} onChange={(event) => setNumber(event.target.value)} hint="Stored encrypted." />
-          <Field label="Issued by" placeholder={hint} value={issuer} onChange={(event) => setIssuer(event.target.value)} />
+          <div className="flex flex-col gap-2">
+            <Field label="Issued by" placeholder={hint} value={issuer} onChange={(event) => setIssuer(event.target.value)} />
+            {!issuer.trim() && suggestedIssuer(type) && (
+              <button type="button" className="min-h-touch self-start rounded-full bg-muted px-4 text-sm font-medium hover:bg-hover" onClick={() => setIssuer(suggestedIssuer(type)!)}>
+                {suggestedIssuer(type)}
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Issued" type="date" value={issuedOn} onChange={(event) => setIssuedOn(event.target.value)} />
             <Field label="Expires" type="date" value={noExpiry ? "" : expiresOn} disabled={noExpiry} onChange={(event) => setExpiresOn(event.target.value)} required={!noExpiry} />

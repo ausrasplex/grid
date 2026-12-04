@@ -249,6 +249,22 @@ Built in two parts: part 1 the links, page, photos and view log; part 2 the PIN,
 
 **Later:** an Owner sharing a crew's tickets in one link (teams); a reminder when a shared ticket is about to run out.
 
+## Virtual cards (built Dec 2026)
+
+The Wallet shows some tickets as a **virtual card**, the way a bank app shows a card: Grid's own drawing for that kind of card, filled in from what was typed in. Part 1 has two faces; more get added one at a time.
+
+- **Faces** (`blocks/credentials/card-faces.ts` picks one, `ui/VirtualCard.tsx` draws it as SVG, 85.6 × 54 mm like every card):
+  - **Energy Safe Victoria** (`esv-electrical`): Electrical licence and Electrical contractor licence (REC) issued by Energy Safe Victoria. Navy and electric blue with an AC wave and a faint bolt; a hi-vis badge with the grade ("A" from "A-grade", "A grade", "Grade A"), else a bolt; REC says "Registered".
+  - **WorkSafe Victoria** (`worksafe-vic`): White Card (light, hazard stripe down the left, "White Card") and High risk work licence (graphite, hazard stripe, hi-vis band with reflective tape, the classes from Class or details).
+- **Which tickets:** the type and the **Issued by** text. "Energy Safe Victoria", "EnergySafe Vic" and "ESV" all count; "WorkSafe Victoria", "Worksafe Vic", "Work Safe VIC" too. Anything else keeps showing its photo. When Issued by is empty, a one-tap chip offers the issuer that has a face ("Energy Safe Victoria" for the electrical types, "WorkSafe Victoria" for White Card and High risk work).
+- **On the card:** who issued it, the heading, class, the number (in fours like a bank card, or as typed if it has spaces), the holder (your name on your account), issued and expiry as MM/YY ("NONE" when it doesn't expire), and an "Expired" or "Expiring soon" pill; an expired card is greyed. Long words are cut with "…".
+- **Where:** the Wallet list (a small card with the heading, number and name, in place of the photo thumbnail; photo thumbnails are card-shaped now too), the ticket's sheet (full card above the photos), and **live in the Add/Change form** as you type.
+- **Not the real card:** no logos, crests, holograms or the real cards' layouts, and each says **"Grid Wallet copy"**. The photos stay the proof, so **Wallet links (`/w/`) still show the photos, not the virtual card**.
+- **Colours:** the card faces are artwork with their own fixed colours (like a client's logo), the one place outside `.paper` that doesn't use theme tokens.
+- **Adding a face:** add its id and matching rule in `card-faces.ts` (with a test), and its drawing in `VirtualCard.tsx`.
+
+**Later:** more faces (EWP yellow card, driver's licence, other states' regulators), a plain Grid face for everything else, and maybe the virtual card on Wallet links next to the photos.
+
 ## Deleting a business (built Nov 2026)
 
 - **Who:** an Owner (permission `companies.business.delete`, Owners only by default), from the bottom of **Business details**; or the server admin, for any business, from **Settings › Accounts & devices**. Anyone but the last Owner can **Leave this business** there instead (hidden while solo).

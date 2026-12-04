@@ -7,7 +7,7 @@
 
 import { isHttpError } from "@grid/core";
 import { AttentionRow, HomeTile, Icon, NumberWidget, WidgetCard, cn, type BlockHomeWidgets, type BlockPages, type BlockPanels, type PublicPages } from "@grid/ui";
-import { myTickets, ticketAlerts } from "../service";
+import { cardHolderName, myTickets, ticketAlerts } from "../service";
 import { myShares } from "../share";
 import { expiryWords } from "../types";
 import { Shares, type ShareJson } from "./Shares";
@@ -19,7 +19,10 @@ import { Tickets, type TicketJson } from "./Tickets";
 const json = <T,>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
 
 export const pages: BlockPages = {
-  "": async ({ ctx }) => <Tickets initial={(await myTickets(ctx)) as TicketJson[]} />,
+  "": async ({ ctx }) => {
+    const [tickets, holder] = await Promise.all([myTickets(ctx), cardHolderName(ctx)]);
+    return <Tickets initial={tickets as TicketJson[]} holder={holder} />;
+  },
   share: async ({ ctx }) => {
     const [tickets, shares] = await Promise.all([myTickets(ctx), myShares(ctx)]);
     return <Shares tickets={tickets as TicketJson[]} initial={json<ShareJson[]>(shares)} />;
