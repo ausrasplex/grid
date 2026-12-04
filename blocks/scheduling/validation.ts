@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { titleCase } from "@grid/core";
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date");
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pick a time");
@@ -23,7 +24,8 @@ export const visitSchema = z
     /** All day over more than one day: the last day, included. */
     lastDay: day.optional(),
     isTentative: z.boolean().default(false),
-    label: optionalText(60),
+    /** In title case like job names (decided Dec 2026): "tap and downpipe install" → "Tap and Downpipe Install". */
+    label: optionalText(60).transform((label) => (label ? titleCase(label) : null)),
     notes: optionalText(2000),
     /** "Book anyway" after a clash, a busy day or time off. */
     isWarningAcknowledged: z.boolean().default(false),

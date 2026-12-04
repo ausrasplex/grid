@@ -10,20 +10,21 @@ export interface TicketType {
 
 /** Common Australian tickets and licences, in the order people look for them. */
 export const TICKET_TYPES: TicketType[] = [
-  { id: "white-card", name: "White Card (construction induction)", issuerHint: "e.g. WorkSafe Victoria, SafeWork NSW" },
-  { id: "electrical-licence", name: "Electrical licence", issuerHint: "e.g. Energy Safe Victoria" },
-  { id: "electrical-contractor", name: "Electrical contractor licence (REC)", issuerHint: "e.g. Energy Safe Victoria" },
-  { id: "ewp", name: "EWP licence (yellow card)", issuerHint: "e.g. EWPA" },
-  { id: "high-risk-work", name: "High risk work licence", issuerHint: "e.g. WorkSafe Victoria" },
-  { id: "working-at-heights", name: "Working at heights" },
-  { id: "confined-space", name: "Confined space" },
-  { id: "low-voltage-rescue", name: "Low voltage rescue (LVR)" },
+  // Names in Title Case (decided Dec 2026). Only the id is saved, so changing a name here changes it everywhere.
+  { id: "white-card", name: "White Card (Construction Induction)", issuerHint: "e.g. WorkSafe Victoria, SafeWork NSW" },
+  { id: "electrical-licence", name: "Electrical Licence", issuerHint: "e.g. Energy Safe Victoria" },
+  { id: "electrical-contractor", name: "Electrical Contractor Licence (REC)", issuerHint: "e.g. Energy Safe Victoria" },
+  { id: "ewp", name: "EWP Licence (Yellow Card)", issuerHint: "e.g. EWPA" },
+  { id: "high-risk-work", name: "High Risk Work Licence", issuerHint: "e.g. WorkSafe Victoria" },
+  { id: "working-at-heights", name: "Working at Heights" },
+  { id: "confined-space", name: "Confined Space" },
+  { id: "low-voltage-rescue", name: "Low Voltage Rescue (LVR)" },
   { id: "cpr", name: "CPR" },
-  { id: "first-aid", name: "First aid" },
-  { id: "test-and-tag", name: "Test & tag" },
-  { id: "asbestos-awareness", name: "Asbestos awareness" },
-  { id: "drivers-licence", name: "Driver's licence", issuerHint: "e.g. VicRoads" },
-  { id: "working-with-children", name: "Working with Children Check" },
+  { id: "first-aid", name: "First Aid" },
+  { id: "test-and-tag", name: "Test & Tag" },
+  { id: "asbestos-awareness", name: "Asbestos Awareness" },
+  { id: "drivers-licence", name: "Driver's Licence", issuerHint: "e.g. VicRoads" },
+  { id: "working-with-children", name: "Working With Children Check" },
   { id: "other", name: "Other" },
 ];
 
