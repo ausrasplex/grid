@@ -46,6 +46,8 @@ export default defineBlock({
       defaultSize: "normal",
       defaultOrder: 70,
       companySettings: [{ key: "weeklyEarningsGoal", label: "Weekly goal (ex GST)", type: "money", minimum: 0, defaultValue: null }],
+      // Expected this week: an estimate from this week's confirmed visits (docs/home-widgets.md).
+      settings: [{ key: "showExpected", label: "Show what this week's jobs could add (an estimate)", type: "toggle", defaultValue: true }],
     },
   ],
   fileAccess: async () => (await import("./service")).canReadInvoiceFile,
