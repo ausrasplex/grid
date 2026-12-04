@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, Field, FormActions, Segmented, SelectField, api } from "@grid/ui";
 import { areaKey, areaLabel, type AreaOpt } from "./areas";
-import { addToOutbox, newId, prepareImage } from "./outbox";
+import { addToOutbox, newId, prepareImage, type OutboxItem } from "./outbox";
 
 export interface JobOpt {
   id: string;
@@ -42,7 +42,10 @@ export function AddPhotos({ files, job: initialJob, areas: initialAreas, default
     if (!next) return;
     setJob(next);
     try {
-      const view = await api<{ areas: AreaOpt[]; lastArea: { buildingId: string; levelId: string | null } | null }>(`/projects/${id}`);
+      const view = await api<{
+        areas: AreaOpt[];
+        lastArea: { buildingId: string; levelId: string | null } | null;
+      }>(`/projects/${id}`);
       setAreas(view.areas);
       setArea(view.lastArea ? areaKey(view.lastArea) : view.areas.length === 1 ? areaKey(view.areas[0]!) : "");
     } catch {
@@ -63,25 +66,26 @@ export function AddPhotos({ files, job: initialJob, areas: initialAreas, default
         setError(null);
         try {
           const now = Date.now();
-          const items = await Promise.all(
-            files.map(async (file, index) => {
-              const { blob, name } = await prepareImage(file);
-              return {
-                id: newId(),
-                projectId: job.id,
-                jobName: job.name,
-                buildingId: picked?.buildingId ?? null,
-                levelId: picked?.levelId ?? null,
-                tag,
-                caption: caption.trim(),
-                // Camera photos have a fresh lastModified; library photos keep when they were taken.
-                takenAt: Math.min(file.lastModified || now, now) + index,
-                blob,
-                name,
-                state: "waiting" as const,
-              };
-            }),
-          );
+          // One at a time (Dec 2026): shrinking several full-size camera
+          // photos at once could run an older phone out of memory and freeze.
+          const items: OutboxItem[] = [];
+          for (const [index, file] of files.entries()) {
+            const { blob, name } = await prepareImage(file);
+            items.push({
+              id: newId(),
+              projectId: job.id,
+              jobName: job.name,
+              buildingId: picked?.buildingId ?? null,
+              levelId: picked?.levelId ?? null,
+              tag,
+              caption: caption.trim(),
+              // Camera photos have a fresh lastModified; library photos keep when they were taken.
+              takenAt: Math.min(file.lastModified || now, now) + index,
+              blob,
+              name,
+              state: "waiting",
+            });
+          }
           await addToOutbox(items);
           onSaved(job.id, picked ? { buildingId: picked.buildingId, levelId: picked.levelId } : null);
         } catch (error) {
@@ -103,7 +107,10 @@ export function AddPhotos({ files, job: initialJob, areas: initialAreas, default
           label="Job"
           value={job.id}
           onChange={(event) => changeJob(event.target.value)}
-          options={jobs.map((job) => ({ value: job.id, label: job.meta ? `${job.name} · ${job.meta}` : job.name }))}
+          options={jobs.map((job) => ({
+            value: job.id,
+            label: job.meta ? `${job.name} · ${job.meta}` : job.name,
+          }))}
         />
       )}
 
@@ -112,7 +119,13 @@ export function AddPhotos({ files, job: initialJob, areas: initialAreas, default
           label="Where"
           value={area}
           onChange={(event) => setArea(event.target.value)}
-          options={[{ value: "", label: "Whole job" }, ...areas.map((area) => ({ value: areaKey(area), label: areaLabel(areas, area.buildingId, area.levelId) ?? area.buildingName }))]}
+          options={[
+            { value: "", label: "Whole job" },
+            ...areas.map((area) => ({
+              value: areaKey(area),
+              label: areaLabel(areas, area.buildingId, area.levelId) ?? area.buildingName,
+            })),
+          ]}
         />
       )}
 

@@ -19,7 +19,7 @@ Status: **built** (phase 2b-lite, November 2026). An optional Block, on in the s
 
 ## Without signal
 
-- **Saved on the phone first.** Photos go into an outbox on the phone (IndexedDB) before anything is sent.
+- **Saved on the phone first.** Photos go into an outbox on the phone (IndexedDB) before anything is sent. The outbox is sent from **every page** (panel `shell.background`, Dec 2026), not just the Photos pages: before, Save photo took you back to the job page and the photos sat on the phone looking stuck. An upload that takes over 2 minutes (30 seconds for the small save after it) is given up and tried again later, so a weak signal can't leave it hanging on Uploading; photos are shrunk one at a time so older phones don't run out of memory; and if the phone's storage doesn't answer within 10 seconds, Save says so instead of sitting on Saving….
   - They upload one at a time, whenever there's signal: on opening the app, on coming back online, and every 30 seconds.
   - Basements and plant rooms lose nothing.
 - **Shown while waiting.** On the job, photos still on the phone appear under **On this phone** marked Waiting / Uploading. A bar says "3 photos saved on this phone, waiting for signal".

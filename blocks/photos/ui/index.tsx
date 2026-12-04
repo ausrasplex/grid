@@ -6,6 +6,7 @@
 //   panel "job.addmore"          "+ Photos" in the job page's Add more card, while there's nothing
 //   panel "job.quick"            the job page's Photo and Note buttons
 //   panel "plans.viewer"         photo pins on a plan sheet (4b)
+//   panel "shell.background"     sends photos saved on the phone, whichever page you're on
 
 import { can, forbidden, notFound } from "@grid/core";
 import { db, getStorageSettings } from "@grid/db";
@@ -15,6 +16,7 @@ import { getProject, myActiveJobs, onSiteNow, type JobAreaPanelProps, type JobQu
 import { feed, feedSummary, listDeleted, pinsForSheet, type PhotoItem } from "../service";
 import { DeletedList, type DeletedRowJson } from "./DeletedList";
 import { Capture } from "./Capture";
+import { OutboxRunner } from "./OutboxRunner";
 import { JobFeed, type Feed } from "./JobFeed";
 import { PhotoPins, type PinJson } from "./PhotoPins";
 import { Report } from "./Report";
@@ -111,6 +113,8 @@ export const pages: BlockPages = {
 };
 
 export const panels: BlockPanels = {
+  // Sends photos saved on the phone from every page, not just the Photos pages.
+  "shell.background": ({ ctx }) => (can(ctx, "photos.add") ? <OutboxRunner /> : null),
   // Photo pins on a plan sheet.
   "plans.viewer": async (props) => {
     const { ctx, sheet, jobName } = props as typeof props & PlanViewerPanelProps;

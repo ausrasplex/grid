@@ -5,7 +5,34 @@
 // lost, and it catches up by itself. Each photo carries an id made here, so
 // sending it twice never makes two copies.
 
-import { api } from "@grid/ui";
+import { ApiError } from "@grid/ui";
+
+/**
+ * How long an upload may take before it's given up and tried again later
+ * (Dec 2026). On one bar of signal a request can hang for ever without
+ * failing, which left photos stuck on "Uploading" and everything behind
+ * them waiting. A photo is about 1 MB after prepareImage.
+ */
+const UPLOAD_TIME_LIMIT = 120_000;
+/** The same for the small "file this photo" request after the upload. */
+const SAVE_TIME_LIMIT = 30_000;
+/** How long the phone's own storage may take to open before saying so. */
+const STORAGE_TIME_LIMIT = 10_000;
+
+/** fetch that gives up after a time limit, as if there were no signal. */
+async function fetchWithTimeLimit(url: string, init: RequestInit, timeLimit: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeLimit);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      credentials: "same-origin",
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export interface OutboxItem {
   id: string;
@@ -35,17 +62,41 @@ const EVENT = "grid-outbox";
 // Without IndexedDB (some private windows) photos are held in memory instead.
 const memory = new Map<string, OutboxItem>();
 
+// Opened once and kept (it was opened again for every read and write).
+let opening: Promise<IDBDatabase | null> | null = null;
+
 function openDb(): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
-    try {
-      const request = indexedDB.open(DATABASE_NAME, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "id" });
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
+  if (!opening) {
+    opening = new Promise<IDBDatabase | null>((resolve, reject) => {
+      // Never wait for ever: a stuck open showed as Save photo frozen on "Saving…".
+      const timer = setTimeout(() => {
+        opening = null;
+        reject(new Error("This phone's storage didn't answer. Close other Grid tabs and try again."));
+      }, STORAGE_TIME_LIMIT);
+      try {
+        const request = indexedDB.open(DATABASE_NAME, 1);
+        request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "id" });
+        request.onsuccess = () => {
+          clearTimeout(timer);
+          const db = request.result;
+          // Another tab updating Grid: let go so it can, and open again next time.
+          db.onversionchange = () => {
+            db.close();
+            opening = null;
+          };
+          resolve(db);
+        };
+        request.onerror = () => {
+          clearTimeout(timer);
+          resolve(null);
+        };
+      } catch {
+        clearTimeout(timer);
+        resolve(null);
+      }
+    });
+  }
+  return opening;
 }
 
 async function withStore<T>(mode: IDBTransactionMode, callback: (store: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
@@ -56,6 +107,7 @@ async function withStore<T>(mode: IDBTransactionMode, callback: (store: IDBObjec
     const request = callback(transaction.objectStore(STORE));
     transaction.oncomplete = () => resolve(request ? request.result : undefined);
     transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error ?? new Error("Couldn't save on this phone"));
   });
 }
 
@@ -118,29 +170,43 @@ async function run() {
         if (!current.fileId) {
           const form = new FormData();
           form.append("file", current.blob, current.name);
-          const response = await fetch("/api/files", { method: "POST", body: form, credentials: "same-origin" });
+          const response = await fetchWithTimeLimit("/api/files", { method: "POST", body: form }, UPLOAD_TIME_LIMIT);
           const data = await response.json().catch(() => null);
           if (!response.ok) throw Object.assign(new Error(data?.error?.message ?? `Upload failed (${response.status})`), { status: response.status });
           current = { ...current, fileId: data.id as string };
           await save(current);
         }
-        await api("/photos", {
-          body: {
-            id: current.id,
-            projectId: current.projectId,
-            fileId: current.fileId,
-            buildingId: current.buildingId,
-            levelId: current.levelId,
-            tag: current.tag,
-            caption: current.caption || undefined,
-            takenAt: new Date(current.takenAt).toISOString(),
-            pin: current.pin,
-            note: current.note || undefined,
+        const saved = await fetchWithTimeLimit(
+          "/api/photos",
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              id: current.id,
+              projectId: current.projectId,
+              fileId: current.fileId,
+              buildingId: current.buildingId,
+              levelId: current.levelId,
+              tag: current.tag,
+              caption: current.caption || undefined,
+              takenAt: new Date(current.takenAt).toISOString(),
+              pin: current.pin,
+              note: current.note || undefined,
+            }),
           },
-        });
+          SAVE_TIME_LIMIT,
+        );
+        if (!saved.ok) {
+          const data = await saved.json().catch(() => null);
+          throw new ApiError(saved.status, data?.error?.code ?? "error", data?.error?.message ?? `Saving the photo failed (${saved.status})`);
+        }
         await remove(current.id);
         notify();
-        window.dispatchEvent(new CustomEvent("grid-photo-uploaded", { detail: { projectId: current.projectId } }));
+        window.dispatchEvent(
+          new CustomEvent("grid-photo-uploaded", {
+            detail: { projectId: current.projectId },
+          }),
+        );
         break;
       } catch (error) {
         const status = (error as { status?: number }).status;
@@ -149,14 +215,18 @@ async function run() {
           await save(current);
           continue;
         }
-        // No response at all, or the server's busy: try again later.
+        // No response at all (no signal, or it took too long), or the server's busy: try again later.
         if (status === undefined || status >= 500 || status === 401) {
           await save({ ...current, state: "waiting" });
           notify();
           return;
         }
         // The server said no (job finished, file not a photo…): keep it and say why.
-        await save({ ...current, state: "failed", error: (error as Error).message });
+        await save({
+          ...current,
+          state: "failed",
+          error: (error as Error).message,
+        });
         notify();
         break;
       }
@@ -173,7 +243,9 @@ export const OUTBOX_EVENT = EVENT;
  */
 export async function prepareImage(file: File): Promise<{ blob: Blob; name: string }> {
   try {
-    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const bitmap = await createImageBitmap(file, {
+      imageOrientation: "from-image",
+    });
     const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height));
     const width = Math.round(bitmap.width * scale);
     const height = Math.round(bitmap.height * scale);

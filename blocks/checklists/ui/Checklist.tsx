@@ -125,7 +125,12 @@ export function Checklist({
       {items.length === 0 && !mayManage && <p className="px-4 pb-4 text-muted-foreground sm:px-5">Nothing on the checklist yet.</p>}
       {mayManage && !editing && (
         <form
-          className={cn("flex items-start gap-2 px-4 pb-4 sm:px-5", items.length > 0 && "border-t pt-3")}
+          className={cn(
+            "flex items-start gap-2 px-4 pb-4 sm:px-5",
+            items.length > 0 && "border-t pt-3",
+            // First thing in the card (an empty checklist on its own page): room above it too (Dec 2026).
+            items.length === 0 && !showTitle && !(count || editButton) && "pt-4",
+          )}
           onSubmit={(event) => {
             event.preventDefault();
             void add();

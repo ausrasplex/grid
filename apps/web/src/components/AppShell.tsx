@@ -1,11 +1,11 @@
 // Gathers every menu item from the blocks (filtered by what's switched on
 // and the user's permissions) and hands them to the client-side nav.
 // Where each item shows is set by its `prominence` (docs/navigation.md §5).
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { MenuItem, SettingsGroup } from "@grid/core";
 import type { AppContext } from "@/lib/context";
 import { SETTINGS_GROUPS } from "@grid/core";
-import { registry } from "@/blocks";
+import { registry, resolvePanels } from "@/blocks";
 import { ShellNav, type NavItem } from "./ShellNav";
 
 /** Core settings page (not a Block): password and signed-in devices. */
@@ -118,8 +118,12 @@ function usesGridColours(ctx: AppContext): boolean {
   return theme === "grid" || theme === "grid-light";
 }
 
-export function AppShell({ ctx, children }: { ctx: AppContext; children: ReactNode }) {
+export async function AppShell({ ctx, children }: { ctx: AppContext; children: ReactNode }) {
   const items = registry.menusFor("sidebar.main", ctx);
+  // Panel slot "shell.background": things a Block keeps running on every
+  // page, drawing nothing, e.g. Photos sending photos saved on the phone
+  // whichever page you go to (Dec 2026).
+  const background = await resolvePanels(ctx, "shell.background", {});
 
   return (
     <ShellNav
@@ -143,6 +147,9 @@ export function AppShell({ ctx, children }: { ctx: AppContext; children: ReactNo
       gridMark={usesGridColours(ctx)}
     >
       {children}
+      {background.map((panel) => (
+        <Fragment key={panel.blockId}>{panel.node}</Fragment>
+      ))}
     </ShellNav>
   );
 }
