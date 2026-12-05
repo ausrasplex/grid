@@ -13,7 +13,7 @@ import { timeWords } from "../words";
 import { JobVisits } from "./JobVisits";
 import { Schedule } from "./Schedule";
 import { BusinessSchedulingSettings, SchedulingSettings } from "./SchedulingSettings";
-import { json, type AgendaDayJson, type LeaveJson, type ToBookJson, type VisitJson } from "./types";
+import { json, type AgendaDayJson, type LeaveJson, type ToBookJson, type VisitJson, type WeekSettingsJson } from "./types";
 
 export const pages: BlockPages = {
   settings: async ({ ctx, params: [extra] }) => {
@@ -30,8 +30,17 @@ export const pages: BlockPages = {
   "": async ({ ctx, params: [first] }) => {
     if (!can(ctx, "scheduling.view") || first) throw notFound("Page not found");
     const today = localDay(new Date());
-    const [days, toBook] = await Promise.all([agenda(ctx, { from: today, to: addDays(today, 13) }), toBeBooked(ctx)]);
-    return <Schedule initialDays={json<AgendaDayJson[]>(days)} toBook={json<ToBookJson[]>(toBook)} today={today} />;
+    const [days, toBook, settings] = await Promise.all([agenda(ctx, { from: today, to: addDays(today, 13) }), toBeBooked(ctx), getSettings(ctx)]);
+    const weekSettings: WeekSettingsJson = {
+      dayStartsAt: settings.business.dayStartsAt,
+      dayEndsAt: settings.business.dayEndsAt,
+      defaultVisitLengthMinutes: settings.business.defaultVisitLengthMinutes,
+      dailyVisitWarningLimit: settings.mine.dailyVisitWarningLimit,
+      userId: ctx.userId,
+      canBook: can(ctx, "scheduling.visits.book"),
+      timeZone: settings.timeZone,
+    };
+    return <Schedule initialDays={json<AgendaDayJson[]>(days)} toBook={json<ToBookJson[]>(toBook)} today={today} weekSettings={weekSettings} />;
   },
 };
 

@@ -4,26 +4,46 @@
 // day by day, two weeks at a time) with your time off as one "Away" line,
 // and "To be booked": won jobs with nothing booked. Tapping a visit opens
 // its job, where it's changed; "Book" opens the job with the booking sheet.
+// Week (part 2, Week.tsx): Monday to Sunday, drag to move. The last of
+// Agenda and Week you picked is remembered on this device.
 import { useEffect, useState } from "react";
 import { CalendarDays, Check, ChevronRight, Plane } from "lucide-react";
 import { Button, EmptyState, PageHeader, Section, Segmented, Stack, api, cn, useAction, rowLines } from "@grid/ui";
 import { dayWords, timeWords } from "../words";
-import type { AgendaDayJson, AgendaVisitJson, ToBookJson } from "./types";
+import type { AgendaDayJson, AgendaVisitJson, ToBookJson, WeekSettingsJson } from "./types";
+import { Week } from "./Week";
 
-type Tab = "agenda" | "tobook";
+type Tab = "agenda" | "week" | "tobook";
+const VIEW_KEY = "grid.schedule.view";
 const PAGE_DAYS = 14;
 
 const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-export function Schedule({ initialDays, toBook, today }: { initialDays: AgendaDayJson[]; toBook: ToBookJson[]; today: string }) {
+export function Schedule({ initialDays, toBook, today, weekSettings }: { initialDays: AgendaDayJson[]; toBook: ToBookJson[]; today: string; weekSettings: WeekSettingsJson }) {
   const [tab, setTab] = useState<Tab>("agenda");
   const [days, setDays] = useState(initialDays);
   const action = useAction();
   const visitCount = days.slice(0, 7).reduce((total, entry) => total + entry.visits.length, 0);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("show") === "tobook") setTab("tobook");
+    const show = new URLSearchParams(window.location.search).get("show");
+    if (show === "tobook" || show === "week" || show === "agenda") return setTab(show);
+    try {
+      if (window.localStorage.getItem(VIEW_KEY) === "week") setTab("week");
+    } catch {
+      // No storage here (a private window): start on Agenda.
+    }
   }, []);
+
+  const pick = (next: Tab) => {
+    setTab(next);
+    if (next === "tobook") return;
+    try {
+      window.localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Not remembered: nothing else changes.
+    }
+  };
 
   const loadMore = () =>
     action.run(async () => {
@@ -39,9 +59,10 @@ export function Schedule({ initialDays, toBook, today }: { initialDays: AgendaDa
         <Segmented
           label="Show"
           value={tab}
-          onChange={setTab}
+          onChange={pick}
           items={[
             { value: "agenda", label: "Agenda" },
+            { value: "week", label: "Week" },
             { value: "tobook", label: "To be booked", count: toBook.length },
           ]}
         />
@@ -52,6 +73,8 @@ export function Schedule({ initialDays, toBook, today }: { initialDays: AgendaDa
               {action.busy ? "Loading…" : "Show the next 2 weeks"}
             </Button>
           </>
+        ) : tab === "week" ? (
+          <Week today={today} settings={weekSettings} />
         ) : (
           <ToBook rows={toBook} />
         )}

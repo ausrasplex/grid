@@ -142,10 +142,25 @@ function TimeOff({ initial, today }: { initial: LeaveJson[]; today: string }) {
   );
 }
 
-function TimeOffSheet({ entry, today, onClose, onSaved, onDeleted }: { entry: LeaveJson | null; today: string; onClose: () => void; onSaved: (entry: LeaveJson) => void; onDeleted: (id: string) => void }) {
+/** Add or change time off. `firstDay` fills in From and To for a new one (the week view's "Block out this day"). */
+export function TimeOffSheet({
+  entry,
+  today,
+  firstDay,
+  onClose,
+  onSaved,
+  onDeleted,
+}: {
+  entry: LeaveJson | null;
+  today: string;
+  firstDay?: string;
+  onClose: () => void;
+  onSaved: (entry: LeaveJson) => void;
+  onDeleted: (id: string) => void;
+}) {
   const [type, setType] = useState(entry?.type ?? "ANNUAL");
-  const [startsOn, setStartsOn] = useState(entry?.startsOn ?? today);
-  const [endsOn, setEndsOn] = useState(entry?.endsOn ?? today);
+  const [startsOn, setStartsOn] = useState(entry?.startsOn ?? firstDay ?? today);
+  const [endsOn, setEndsOn] = useState(entry?.endsOn ?? firstDay ?? today);
   const [firstDayPart, setFirstDayPart] = useState<string>(entry?.firstDayPart ?? "WHOLE");
   const [lastDayPart, setLastDayPart] = useState<string>(entry?.lastDayPart ?? "WHOLE");
   const [note, setNote] = useState(entry?.note ?? "");
