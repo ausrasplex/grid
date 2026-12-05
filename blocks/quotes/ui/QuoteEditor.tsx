@@ -6,12 +6,12 @@
 
 import { addressOf, isEmptyAddress, type Address } from "@grid/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Copy, FileText, FolderInput, ListPlus, Package, Plus, Send, Star, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, Boxes, Copy, FileText, FolderInput, ListPlus, Package, Plus, Send, Star, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
 import { AddressField, Alert, Badge, Button, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, rowLines, pickerLines } from "@grid/ui";
 import { calculate, formatMoney, groupBySection, markedUpUnitCents, markupChoiceFor, markupFor, withKits } from "../money";
 import { markupLabel, type MarkupContext } from "@grid/block-materials/markups";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
-import { FavouriteStar, PickerGroupHeading, splitFavourites, useStarred } from "@grid/block-materials/components";
+import { FavouriteStar, MaterialPicker, PickerGroupHeading, splitFavourites, useStarred } from "@grid/block-materials/components";
 import { StatusBadge } from "./StatusBadge";
 import { PriceBookPicker, type PriceItemJson } from "./PriceBookPicker";
 import { KitHeader, KitSheet, useLabourRates } from "./QuoteKit";
@@ -22,6 +22,8 @@ export interface LineJson {
   key: string;
   section: string | null;
   priceItemId: string | null;
+  /** Picked from Materials (Materials part 5): priced at its cost plus a markup. */
+  materialId?: string | null;
   /** Labour, material, or null for other. Material lines get the materials markup. */
   kind: "LABOUR" | "MATERIAL" | null;
   description: string;
@@ -149,8 +151,11 @@ export function QuoteEditor({
   emailReady,
   takeoffPanels,
   addPanels,
+  canAddMaterials = false,
 }: {
   initial: QuoteJson;
+  /** Can make a new material from the Materials picker (materials.manage). */
+  canAddMaterials?: boolean;
   permissions: { edit: boolean; send: boolean; delete: boolean };
   emailReady: boolean;
   /** Other Blocks' "quote.takeoff" panels (the Take-off section from Markups). */
@@ -185,6 +190,8 @@ export function QuoteEditor({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [editing, setEditing] = useState<LineJson | null>(null);
   const [picking, setPicking] = useState(false);
+  // Add materials (Materials part 5): stays open, counting what's been added.
+  const [addedMaterials, setAddedMaterials] = useState<Record<string, number> | null>(null);
   const [adding, setAdding] = useState(false);
   /** The line just deleted, for Undo. */
   const [undo, setUndo] = useState<{ line: LineJson; index: number } | null>(null);
@@ -250,6 +257,7 @@ export function QuoteEditor({
         .map((line) => ({
           section: line.section,
           priceItemId: line.priceItemId,
+          materialId: line.materialId ?? null,
           kind: line.kind,
           description: line.description,
           qty: line.qty,
@@ -487,10 +495,13 @@ export function QuoteEditor({
             // when they price it, so the quote's own markup reads as before.
             const choice = quote.canSeeCosts && line.kind === "MATERIAL" && !line.kitFixed ? totals.lines[index]?.markup : null;
             const showChoice = choice && choice.from !== "QUOTE";
-            if (!(line.customRate && line.kind === "LABOUR") && !showChoice) return null;
+            // From Materials with a cost but no markup anywhere: sold at cost, which is worth knowing.
+            const atCost = quote.canSeeCosts && !!line.materialId && line.cost != null && !line.kitFixed && !choice;
+            if (!(line.customRate && line.kind === "LABOUR") && !showChoice && !atCost) return null;
             return (
               <span className="mt-1 flex flex-wrap gap-1">
                 {line.customRate && line.kind === "LABOUR" && <Badge>Custom rate</Badge>}
+                {atCost && <Badge variant="warning">At cost: no markup set</Badge>}
                 {showChoice && (
                   <Badge>{markupLabel(choice, { clientName: quote.markupContext?.clientName, categoryName: line.categoryId ? quote.markupContext?.categories[line.categoryId]?.name : null })}</Badge>
                 )}
@@ -602,7 +613,7 @@ export function QuoteEditor({
               <label className="flex items-center justify-between gap-3">
                 <span>
                   <span className="block font-medium">Materials markup</span>
-                  <span className="block text-sm text-muted-foreground">Prices every material at its cost plus this %, instead of its own price. Only you see it.</span>
+                  <span className="block text-sm text-muted-foreground">One markup for every material on this quote, over the job's, client's and your own (in your markup order). Only you see it.</span>
                 </span>
                 <Switch checked={form.materialsMarkup} onCheckedChange={(checked) => setForm({ ...form, materialsMarkup: checked })} />
               </label>
@@ -789,6 +800,7 @@ export function QuoteEditor({
         open={adding}
         onOpenChange={setAdding}
         onPriceBook={() => (setAdding(false), setPicking(true))}
+        onMaterials={() => (setAdding(false), setAddedMaterials({}))}
         onCustom={() => (setAdding(false), setEditing(blank()))}
         choices={addChoices}
       />
@@ -806,6 +818,36 @@ export function QuoteEditor({
           onRemove={() => {
             changeKit(kitFor, () => null);
             setKitFor(null);
+          }}
+        />
+      )}
+      {addedMaterials && (
+        <MaterialPicker
+          title="Add materials"
+          canAdd={canAddMaterials}
+          added={addedMaterials}
+          onClose={() => setAddedMaterials(null)}
+          onPick={(material) => {
+            // At its cost (ex tax) until a markup prices it; converted when this quote is typed incl. tax.
+            const taxCodeId = settings.defaultTaxCodeId;
+            const rate = settings.codes.find((code) => code.id === taxCodeId)?.rate ?? 0;
+            const atCost = material.cost ?? 0;
+            const sell = form.pricesIncludeTax ? Math.round(atCost * (1 + rate) * 100) / 100 : atCost;
+            setAddedMaterials((current) => ({ ...current, [material.id]: (current?.[material.id] ?? 0) + 1 }));
+            // Tapping the same material again adds one more rather than a second line.
+            const same = lines.find((line) => line.materialId === material.id && !line.optional && !line.kitGroup);
+            if (same) return putLine({ ...same, qty: same.qty + 1 });
+            putLine({
+              ...blank(),
+              materialId: material.id,
+              kind: "MATERIAL",
+              description: material.name,
+              unit: material.unit,
+              sell,
+              cost: material.cost,
+              taxCodeId,
+              categoryId: material.categoryId ?? null,
+            });
           }}
         />
       )}
@@ -1335,18 +1377,21 @@ function AddLineSheet({
   open,
   onOpenChange,
   onPriceBook,
+  onMaterials,
   onCustom,
   choices: extraChoices,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPriceBook: () => void;
+  onMaterials: () => void;
   onCustom: () => void;
   /** Other Blocks' choices (Kits), after the price list. */
   choices: QuoteAddChoice[];
 }) {
   const choices: { id: string; label: string; description: string; icon: ReactNode; onClick: () => void }[] = [
-    { id: "price-list", label: "Price list", description: "Labour and materials you've saved, at your prices", icon: <Star className="size-5 shrink-0 text-primary" aria-hidden />, onClick: onPriceBook },
+    { id: "materials", label: "Materials", description: "From your Materials, at cost plus your markup", icon: <Boxes className="size-5 shrink-0 text-primary" aria-hidden />, onClick: onMaterials },
+    { id: "price-list", label: "Price list", description: "Labour and set prices you've saved", icon: <Star className="size-5 shrink-0 text-primary" aria-hidden />, onClick: onPriceBook },
     ...extraChoices.map((choice) => ({
       id: choice.id,
       label: choice.label,

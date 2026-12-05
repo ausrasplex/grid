@@ -42,8 +42,11 @@ model KitLine {
   sort        Int
   /// "LABOUR" | "MATERIAL" | "OTHER"
   kind        String
-  /// The price list item: a material, or a named labour rate (Standard, After hours…).
+  /// The price list item: a named labour rate (Standard, After hours…), or
+  /// a material from the price list (before Materials part 5).
   priceItemId String?
+  /// The Material a material line uses (Materials part 5): its cost plus a markup.
+  materialId  String?
   /// What the line says on the quote. Blank: the price list item's name.
   description String
   /// How many for one of the Kit: 0.5 hr, 1 downlight, 0.05 of a roll.

@@ -228,6 +228,9 @@ model QuoteLine {
   /// The material's category when the line was added, for the business's
   /// category markups (docs/materials-block.md §8).
   categoryId  String?
+  /// The Material it was picked from (Materials part 5): priced at its cost
+  /// plus a markup. Price list lines have priceItemId instead.
+  materialId  String?
   /// A labour line with a rate typed in, instead of a named labour rate from
   /// the price list. Shown as "Custom".
   customRate  Boolean  @default(false)

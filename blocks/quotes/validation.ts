@@ -105,6 +105,8 @@ export const lineSchema = z
   .object({
     section: optText(100),
     priceItemId: uuid.nullable().optional(),
+    /** Picked from Materials (Materials part 5): priced at its cost plus a markup. */
+    materialId: uuid.nullable().optional(),
     /** Labour, material or (null) other. Material lines get the materials markup. */
     kind: z.enum(["LABOUR", "MATERIAL"]).nullable().default(null),
     description: z.string().trim().min(1).max(2000),

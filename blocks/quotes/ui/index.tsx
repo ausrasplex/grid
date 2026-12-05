@@ -64,6 +64,7 @@ export const pages: BlockPages = {
           emailReady={emailReady}
           takeoffPanels={takeoffPanels}
           addPanels={addPanels}
+          canAddMaterials={can(ctx, "materials.manage")}
         />
       );
     }
