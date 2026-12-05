@@ -10,6 +10,7 @@ import { ArrowDown, ArrowUp, Copy, FileText, FolderInput, ListPlus, Package, Plu
 import { AddressField, Alert, Badge, Button, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, rowLines, pickerLines } from "@grid/ui";
 import { calculate, formatMoney, groupBySection, markedUpUnitCents, markupFor, withKits } from "../money";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
+import { FavouriteStar, PickerGroupHeading, splitFavourites, useStarred } from "@grid/block-materials/components";
 import { StatusBadge } from "./StatusBadge";
 import { KitHeader, KitSheet, useLabourRates } from "./QuoteKit";
 import { isSwipeAction, type SwipeAction } from "../swipe";
@@ -133,7 +134,9 @@ interface PriceItemJson {
   sell: number;
   taxCodeId: string | null;
   brand: string | null;
+  /** A material item: the person's own Favourite in Materials. Labour: the price list's star. */
   favourite: boolean;
+  materialId: string | null;
 }
 
 let lineCounter = 0;
@@ -1406,6 +1409,8 @@ function PriceBookPicker({
   useEffect(() => {
     if (!open) setAdded([]);
   }, [open]);
+  // A material's star is keyed by the item here (one row per item).
+  const { isStarred, setStarred } = useStarred(items);
   const shown = (item: PriceItemJson) => {
     const rate = codes.find((code) => code.id === item.taxCodeId)?.rate ?? 0;
     return money(Math.round((includesTax ? item.sell * (1 + rate) : item.sell) * 100));
@@ -1425,15 +1430,17 @@ function PriceBookPicker({
               { value: "MATERIAL", label: "Materials" },
             ]}
           />
-          <ul className={cn("rounded-lg border", pickerLines)}>
-            {items?.map((item) => (
-              <li key={item.id}>
+          {(() => {
+            // The person's Favourites in their own group on top (docs/materials-block.md §7).
+            const { favourites, others } = splitFavourites(items ?? []);
+            const itemRow = (item: PriceItemJson) => (
+              <li key={item.id} className="flex items-center">
                 <button
                   type="button"
                   onClick={() => (onPick(item), setAdded((currentAdded) => [...currentAdded, item.id]))}
-                  className="flex min-h-touch-lg w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover active:bg-hover"
+                  className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left hover:bg-hover active:bg-hover"
                 >
-                  {item.favourite && <Star aria-label="Favourite" className="size-4 shrink-0 fill-current text-warning" />}
+                  {!item.materialId && item.favourite && <Star aria-label="Favourite" className="size-4 shrink-0 fill-current text-warning" />}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{item.name}</span>
                     <span className="block text-sm text-muted-foreground">
@@ -1442,14 +1449,33 @@ function PriceBookPicker({
                   </span>
                   {added.includes(item.id) ? <Badge variant="success">Added{added.filter((addedId) => addedId === item.id).length > 1 ? ` ×${added.filter((addedId) => addedId === item.id).length}` : ""}</Badge> : <Plus className="size-5 text-primary" />}
                 </button>
+                {item.materialId && <FavouriteStar materialId={item.materialId} favourite={isStarred(item)} onChange={(favourite) => setStarred(item.id, favourite)} />}
               </li>
-            ))}
-            {items?.length === 0 && (
-              <li className="px-3 py-4 text-sm text-muted-foreground">
-                {query ? "Nothing matches." : "Your price list is empty."} <a className="font-semibold underline" href="/quotes/price-list">Set up your price list</a>
-              </li>
-            )}
-          </ul>
+            );
+            return (
+              <>
+                {favourites.length > 0 && (
+                  <>
+                    <PickerGroupHeading favourites>Favourites</PickerGroupHeading>
+                    <ul className={cn("rounded-lg border", pickerLines)}>{favourites.map(itemRow)}</ul>
+                  </>
+                )}
+                {(others.length > 0 || items?.length === 0) && (
+                  <>
+                    {favourites.length > 0 && <PickerGroupHeading>{kind === "LABOUR" ? "All labour" : kind === "MATERIAL" ? "All materials" : "All items"}</PickerGroupHeading>}
+                    <ul className={cn("rounded-lg border", pickerLines)}>
+                      {others.map(itemRow)}
+                      {items?.length === 0 && (
+                        <li className="px-3 py-4 text-sm text-muted-foreground">
+                          {query ? "Nothing matches." : "Your price list is empty."} <a className="font-semibold underline" href="/quotes/price-list">Set up your price list</a>
+                        </li>
+                      )}
+                    </ul>
+                  </>
+                )}
+              </>
+            );
+          })()}
           <Button onClick={() => onOpenChange(false)}>Done</Button>
         </div>
       </SheetContent>

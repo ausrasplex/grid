@@ -1,6 +1,8 @@
 // Public API for blocks that depend on "materials" (quotes, handover).
 export {
   listMaterials,
+  favouriteMaterialIds,
+  type MaterialListRow,
   getMaterial,
   materialsById,
   materialsForCompany,
@@ -20,3 +22,4 @@ export {
 } from "./service";
 export { MATERIAL_TRADES, tradeName, tradeForCompany } from "./trades";
 export { priceBookName, materialMeta } from "./words";
+export { splitFavourites, isFavouriteItem } from "./favourites";

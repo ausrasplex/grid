@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, FileText, Hammer, Package, Plus, Receipt, Trash2 } from "lucide-react";
 import { Alert, Badge, Button, Checkbox, Field, FormActions, Label, List, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, TapRow, api, useAction, cn, pickerLines } from "@grid/ui";
+import { FavouriteStar, PickerGroupHeading, splitFavourites, useStarred } from "@grid/block-materials/components";
 import { formatMoney } from "@grid/block-quotes/money";
 import { marginLow, priceKit, type ItemPrice, type KitLineKind } from "../pricing";
 
@@ -45,6 +46,9 @@ interface PriceItemJson {
   cost: number | null;
   sell: number;
   brand: string | null;
+  /** A material item: the person's own Favourite in Materials (docs/materials-block.md §7). */
+  favourite: boolean;
+  materialId: string | null;
 }
 
 type EditLine = Omit<KitJson["lines"][number], "id"> & { key: string };
@@ -447,7 +451,11 @@ function LineSheet({
   const rates = items.filter((item) => item.kind === "LABOUR");
   const picked = draft.priceItemId ? items.find((item) => item.id === draft.priceItemId) : undefined;
   const words = query.trim().toLowerCase();
-  const matches = materials.filter((item) => !words || `${item.name} ${item.brand ?? ""}`.toLowerCase().includes(words)).slice(0, 30);
+  const matching = materials.filter((item) => !words || `${item.name} ${item.brand ?? ""}`.toLowerCase().includes(words));
+  // The person's Favourites on top in their own group, then the first 30 of the rest.
+  const { favourites, others } = splitFavourites(matching);
+  const matches = [...favourites, ...others.slice(0, 30)];
+  const { isStarred, setStarred } = useStarred(items);
 
   const done = () => {
     const customRate = line.kind === "LABOUR" && draft.rate === "CUSTOM";
@@ -496,23 +504,36 @@ function LineSheet({
               ) : (
                 <>
                   <SearchInput label="Search materials" placeholder="Search your price list" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
-                  <ul className={cn("flex max-h-64 flex-col overflow-y-auto rounded-md border", pickerLines)}>
-                    {matches.map((item) => (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          className="flex min-h-touch w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-hover"
-                          onClick={() => setDraft({ ...draft, priceItemId: item.id, unit: item.unit })}
-                        >
-                          <span className="min-w-0 truncate">{item.name}</span>
-                          <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                            {money(Math.round(item.sell * 100))}/{item.unit}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                    {!matches.length && <li className="px-3 py-3 text-sm text-muted-foreground">{materials.length ? "Nothing matches" : "No materials in the price list yet. Add them in Settings › Price list."}</li>}
-                  </ul>
+                  <div className="flex max-h-72 flex-col gap-1 overflow-y-auto">
+                    {[
+                      { key: "favourites", heading: favourites.length ? "Favourites" : null, rows: favourites },
+                      { key: "others", heading: favourites.length && others.length ? "All materials" : null, rows: others.slice(0, 30) },
+                    ].map((group) =>
+                      group.rows.length || (group.key === "others" && !matches.length) ? (
+                        <div key={group.key} className="flex flex-col gap-1">
+                          {group.heading && <PickerGroupHeading favourites={group.key === "favourites"}>{group.heading}</PickerGroupHeading>}
+                          <ul className={cn("flex flex-col rounded-md border", pickerLines)}>
+                            {group.rows.map((item) => (
+                              <li key={item.id} className="flex items-center">
+                                <button
+                                  type="button"
+                                  className="flex min-h-touch min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2 text-left hover:bg-hover"
+                                  onClick={() => setDraft({ ...draft, priceItemId: item.id, unit: item.unit })}
+                                >
+                                  <span className="min-w-0 truncate">{item.name}</span>
+                                  <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                                    {money(Math.round(item.sell * 100))}/{item.unit}
+                                  </span>
+                                </button>
+                                {item.materialId && <FavouriteStar materialId={item.materialId} favourite={isStarred(item)} onChange={(favourite) => setStarred(item.id, favourite)} />}
+                              </li>
+                            ))}
+                            {!matches.length && <li className="px-3 py-3 text-sm text-muted-foreground">{materials.length ? "Nothing matches" : "No materials in the price list yet. Add them in Settings › Price list."}</li>}
+                          </ul>
+                        </div>
+                      ) : null,
+                    )}
+                  </div>
                 </>
               )}
             </div>

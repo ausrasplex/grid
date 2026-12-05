@@ -4,3 +4,4 @@ export { MaterialSheet } from "./MaterialSheet";
 export { BrandChips, type BrandFilter } from "./Brands";
 export { BrandLogo } from "./shared";
 export { MaterialPicture, photoUrl, uploadPhoto, type MaterialJson, type BrandJson } from "./shared";
+export { FavouriteStar, PickerGroupHeading, FAVOURITE_HINT, saveFavourite, splitFavourites, useStarred } from "./Favourites";

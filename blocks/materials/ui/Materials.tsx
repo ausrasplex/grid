@@ -2,13 +2,14 @@
 
 // Settings › Materials: the things the business installs (docs/materials-block.md §1).
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CheckSquare, Plus, SlidersHorizontal, X } from "lucide-react";
+import { CheckSquare, Plus, SlidersHorizontal, Star, X } from "lucide-react";
 import { ActionButton, Button, Checkbox, EmptyState, List, PageHeader, Scroller, SearchInput, Section, Sheet, SheetContent, Stack, api, cn } from "@grid/ui";
 import { MATERIAL_TRADES, tradeName } from "../trades";
 import { materialMeta } from "../words";
 import { BrandChips, type BrandFilter } from "./Brands";
 import { MaterialSheet } from "./MaterialSheet";
 import { BulkSheet, type BulkTarget } from "./BulkSheet";
+import { FavouriteStar } from "./Favourites";
 import { MaterialPicture, formatCost, type BrandJson, type CategoryJson, type MaterialJson } from "./shared";
 
 const chipClass = (on: boolean) =>
@@ -56,6 +57,8 @@ export function Materials({
   const category = subCategory !== "ALL" ? subCategory : topCategory;
   /** A supplier: only the materials on their price list. */
   const [supplier, setSupplier] = useState("ALL");
+  /** Just the person's own Favourites (docs/materials-block.md §7). */
+  const [favouritesOnly, setFavouritesOnly] = useState(false);
   const supplierName = suppliers.find((entry) => entry.id === supplier)?.name;
   // From Suppliers: /materials?supplier=<id> opens on that supplier.
   useEffect(() => {
@@ -83,8 +86,9 @@ export function Materials({
     if (category !== "ALL") values.category = category;
     if (trade !== "ALL") values.trade = trade;
     if (supplier !== "ALL") values.supplier = supplier;
+    if (favouritesOnly) values.favourites = "only";
     return values;
-  }, [query, startsWith, brand, category, trade, supplier]);
+  }, [query, startsWith, brand, category, trade, supplier, favouritesOnly]);
 
   const load = async () => {
     const params = new URLSearchParams(filter);
@@ -120,12 +124,13 @@ export function Materials({
   // Only the trades that have materials get a chip (the picked one stays).
   const trades = useMemo(() => MATERIAL_TRADES.filter((entry) => entry.id === trade || rows.some((row) => row.trade === entry.id)), [rows, trade]);
   const shown = rows;
-  const filtered = !!query || brand !== "ALL" || trade !== "ALL" || category !== "ALL" || supplier !== "ALL";
+  const filtered = !!query || brand !== "ALL" || trade !== "ALL" || category !== "ALL" || supplier !== "ALL" || favouritesOnly;
   const tops = categories.filter((entry) => !entry.parentId);
   const subs = categories.filter((entry) => entry.parentId && entry.parentId === topCategory);
 
   /** The filters that are on, each with a way to take it off (search isn't one: it has its own box). */
   const activeFilters: { key: string; label: string; clear: () => void }[] = [];
+  if (favouritesOnly) activeFilters.push({ key: "favourites", label: "My favourites", clear: () => setFavouritesOnly(false) });
   if (supplierName) activeFilters.push({ key: "supplier", label: supplierName, clear: () => setSupplier("ALL") });
   if (topCategory !== "ALL") {
     const topName = topCategory === "none" ? "No category" : (categories.find((entry) => entry.id === topCategory)?.name ?? "Category");
@@ -142,13 +147,13 @@ export function Materials({
   if (trade !== "ALL") activeFilters.push({ key: "trade", label: tradeName(trade), clear: () => setTrade("ALL") });
   if (brand !== "ALL") activeFilters.push({ key: "brand", label: brand === "none" ? "No brand" : (brands.find((entry) => entry.id === brand)?.name ?? "Brand"), clear: () => setBrand("ALL") });
   const clearFilters = () => {
+    setFavouritesOnly(false);
     setSupplier("ALL");
     setTopCategory("ALL");
     setSubCategory("ALL");
     setTrade("ALL");
     setBrand("ALL");
   };
-  const hasFilters = suppliers.length > 0 || tops.length > 0 || trades.length > 1 || brands.length > 0;
 
   return (
     <>
@@ -217,14 +222,13 @@ export function Materials({
           flush
           title={selecting ? (tickedCount ? `${tickedCount.toLocaleString("en-AU")} ticked` : "Tick the ones to change") : undefined}
           leading={
-            hasFilters && (
-              <Button variant="outline" onClick={() => setFiltersOpen(true)} aria-label={activeFilters.length ? `Filters, ${activeFilters.length} on` : "Filters"}>
-                <SlidersHorizontal aria-hidden /> Filters
-                {activeFilters.length > 0 && (
-                  <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground tabular-nums">{activeFilters.length}</span>
-                )}
-              </Button>
-            )
+            // Always there: My favourites can always be picked.
+            <Button variant="outline" onClick={() => setFiltersOpen(true)} aria-label={activeFilters.length ? `Filters, ${activeFilters.length} on` : "Filters"}>
+              <SlidersHorizontal aria-hidden /> Filters
+              {activeFilters.length > 0 && (
+                <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground tabular-nums">{activeFilters.length}</span>
+              )}
+            </Button>
           }
           actions={
             canManage &&
@@ -258,13 +262,24 @@ export function Materials({
             </div>
           )}
           {shown.length === 0 ? (
-            <EmptyState title={filtered ? (supplierName && !query.trim() ? `Nothing from ${supplierName} yet` : "Nothing matches") : "No materials yet"}>
+            <EmptyState
+              title={
+                favouritesOnly && activeFilters.length === 1 && !query.trim()
+                  ? "No favourites yet"
+                  : filtered
+                    ? supplierName && !query.trim()
+                      ? `Nothing from ${supplierName} yet`
+                      : "Nothing matches"
+                    : "No materials yet"
+              }
+            >
+              {favouritesOnly && "Tap ☆ on a material to keep it at the top when you pick materials for a quote or a job. Your favourites are your own."}
               {!filtered && canManage && "Add the things you install most: a photo, the brand, the model and the finish. Or import a supplier's price list to bring in everything at once."}
             </EmptyState>
           ) : (
             <List>
               {shown.map((row) => (
-                <li key={row.id}>
+                <li key={row.id} className="flex items-center pr-2 sm:pr-3">
                   <a
                     href={`/materials/${row.id}`}
                     onClick={(event) => {
@@ -273,7 +288,7 @@ export function Materials({
                       tick(row.id);
                     }}
                     aria-pressed={selecting ? allMatching || ticked.has(row.id) : undefined}
-                    className="flex min-h-touch-lg items-center gap-3 px-4 py-2.5 hover:bg-hover active:bg-hover sm:px-5"
+                    className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 px-4 py-2.5 hover:bg-hover active:bg-hover sm:px-5"
                   >
                     {selecting && <Checkbox checked={allMatching || ticked.has(row.id)} tabIndex={-1} aria-hidden className="pointer-events-none" />}
                     <MaterialPicture material={row} />
@@ -290,6 +305,7 @@ export function Materials({
                       </span>
                     )}
                   </a>
+                  {!selecting && <FavouriteStar materialId={row.id} favourite={!!row.favourite} onChange={(favourite) => setRows((current) => current.map((entry) => (entry.id === row.id ? { ...entry, favourite } : entry)))} />}
                 </li>
               ))}
             </List>
@@ -337,6 +353,16 @@ export function Materials({
             }
           >
             <div className="flex flex-col gap-5 px-2 pb-2">
+              <FilterGroup title="Show">
+                <Scroller axis="x" className="flex gap-2" role="group" aria-label="Show">
+                  <button type="button" aria-pressed={!favouritesOnly} onClick={() => setFavouritesOnly(false)} className={chipClass(!favouritesOnly)}>
+                    All materials
+                  </button>
+                  <button type="button" aria-pressed={favouritesOnly} onClick={() => setFavouritesOnly(true)} className={cn(chipClass(favouritesOnly), "inline-flex items-center gap-1.5")}>
+                    <Star className={cn("size-4", favouritesOnly && "fill-current")} aria-hidden /> My favourites
+                  </button>
+                </Scroller>
+              </FilterGroup>
               {suppliers.length > 0 && (
                 <FilterGroup title="Supplier">
                   <Scroller axis="x" className="flex gap-2" role="group" aria-label="Filter by supplier">
