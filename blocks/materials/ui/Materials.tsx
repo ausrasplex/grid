@@ -21,6 +21,7 @@ export function Materials({
   initial,
   initialBrands,
   categories: initialCategories,
+  suppliers,
   canManage,
   canImport,
   canSeeCosts,
@@ -28,6 +29,8 @@ export function Materials({
   initial: MaterialJson[];
   initialBrands: BrandJson[];
   categories: CategoryJson[];
+  /** The wholesalers, for people who can see costs (else none). */
+  suppliers: { id: string; name: string }[];
   canManage: boolean;
   canImport: boolean;
   canSeeCosts: boolean;
@@ -51,6 +54,14 @@ export function Materials({
   const [topCategory, setTopCategory] = useState("ALL");
   const [subCategory, setSubCategory] = useState("ALL");
   const category = subCategory !== "ALL" ? subCategory : topCategory;
+  /** A supplier: only the materials on their price list. */
+  const [supplier, setSupplier] = useState("ALL");
+  const supplierName = suppliers.find((entry) => entry.id === supplier)?.name;
+  // From Suppliers: /materials?supplier=<id> opens on that supplier.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("supplier");
+    if (wanted && suppliers.some((entry) => entry.id === wanted)) setSupplier(wanted);
+  }, [suppliers]);
   // From Categories: /materials?category=<id> opens on that category.
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("category");
@@ -69,8 +80,9 @@ export function Materials({
     if (brand !== "ALL") values.brand = brand;
     if (category !== "ALL") values.category = category;
     if (trade !== "ALL") values.trade = trade;
+    if (supplier !== "ALL") values.supplier = supplier;
     return values;
-  }, [query, startsWith, brand, category, trade]);
+  }, [query, startsWith, brand, category, trade, supplier]);
 
   const load = async () => {
     const params = new URLSearchParams(filter);
@@ -106,7 +118,7 @@ export function Materials({
   // Only the trades that have materials get a chip (the picked one stays).
   const trades = useMemo(() => MATERIAL_TRADES.filter((entry) => entry.id === trade || rows.some((row) => row.trade === entry.id)), [rows, trade]);
   const shown = rows;
-  const filtered = !!query || brand !== "ALL" || trade !== "ALL" || category !== "ALL";
+  const filtered = !!query || brand !== "ALL" || trade !== "ALL" || category !== "ALL" || supplier !== "ALL";
   const tops = categories.filter((entry) => !entry.parentId);
   const subs = categories.filter((entry) => entry.parentId && entry.parentId === topCategory);
 
@@ -119,7 +131,21 @@ export function Materials({
         actions={canManage && <ActionButton icon={<Plus />} label="Add material" onClick={() => setAdding({ name: query.trim() })} />}
       />
       <Stack>
-        <SearchInput label="Search materials" placeholder="Name, brand, model, category or supplier's code" value={query} onChange={(event) => setQuery(event.target.value)} />
+        {suppliers.length > 0 && (
+          <Scroller axis="x" className="flex gap-2" role="group" aria-label="Filter by supplier">
+            {[{ id: "ALL", name: "All suppliers" }, ...suppliers].map((chip) => (
+              <button key={chip.id} type="button" aria-pressed={chip.id === supplier} onClick={() => setSupplier(chip.id)} className={chipClass(chip.id === supplier)}>
+                {chip.name}
+              </button>
+            ))}
+          </Scroller>
+        )}
+        <SearchInput
+          label={supplierName ? `Search ${supplierName}'s materials` : "Search materials"}
+          placeholder={supplierName ? `Search ${supplierName}: name, their description or code` : "Name, brand, model, category or supplier's code"}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
         {query.trim() && (
           <label className="-mt-2 flex min-h-touch items-center gap-3 text-sm">
             <Checkbox checked={startsWith} onCheckedChange={(checked) => setStartsWith(checked === true)} />
@@ -224,7 +250,7 @@ export function Materials({
             </div>
           )}
           {shown.length === 0 ? (
-            <EmptyState title={filtered ? "Nothing matches" : "No materials yet"}>
+            <EmptyState title={filtered ? (supplierName && !query.trim() ? `Nothing from ${supplierName} yet` : "Nothing matches") : "No materials yet"}>
               {!filtered && canManage && "Add the things you install most: a photo, the brand, the model and the finish. Or import a supplier's price list to bring in everything at once."}
             </EmptyState>
           ) : (

@@ -88,6 +88,9 @@ export const listQuery = z.object({
   family: uuid.optional(),
   /// A category's id (its subcategories too), or "none".
   category: z.union([uuid, z.literal("none")]).optional(),
+  /// A supplier's id: only materials on their price list, and the search
+  /// also looks at their own description and code.
+  supplier: uuid.optional(),
   /// "1": the name starts with the search, rather than having its words anywhere.
   starts: z
     .union([z.literal("1"), z.literal("0"), z.boolean()])

@@ -100,7 +100,7 @@ const words = (query: string | undefined) => (query ?? "").trim().split(/\s+/).f
 const insensitive = (value: string) => ({ equals: value, mode: "insensitive" as const });
 
 /** Which materials match a search: name, type, brand, family, model or finish. */
-export function materialSearch(query: string | undefined): Prisma.MaterialWhereInput[] {
+export function materialSearch(query: string | undefined, supplierId?: string): Prisma.MaterialWhereInput[] {
   return words(query).map((word) => ({
     OR: [
       { name: { contains: word, mode: "insensitive" as const } },
@@ -112,17 +112,32 @@ export function materialSearch(query: string | undefined): Prisma.MaterialWhereI
       { category: { name: { contains: word, mode: "insensitive" as const }, deletedAt: null } },
       { barcode: word },
       { supplierPrices: { some: { code: { equals: word, mode: "insensitive" as const } } } },
+      // With a supplier picked, their own description and part of their code count too.
+      ...(supplierId
+        ? [
+            {
+              supplierPrices: {
+                some: {
+                  supplierId,
+                  OR: [{ description: { contains: word, mode: "insensitive" as const } }, { code: { contains: word, mode: "insensitive" as const } }],
+                },
+              },
+            },
+          ]
+        : []),
     ],
   }));
 }
 
 /**
  * Which materials a list's filters pick: search, trade, family, category
- * (with its subcategories, or "none") and brand (or "none"). Shared by the
+ * (with its subcategories, or "none"), brand (or "none") and supplier
+ * (materials on their price list). Shared by the
  * list, its count and bulk changes, so "all that match" means the same.
  */
 export function materialWhere(companyId: string, options: ListQuery = {}): Prisma.MaterialWhereInput {
-  const and: Prisma.MaterialWhereInput[] = [...materialSearch(options.q)];
+  const and: Prisma.MaterialWhereInput[] = [...materialSearch(options.q, options.supplier)];
+  if (options.supplier) and.push({ supplierPrices: { some: { supplierId: options.supplier, supplier: { deletedAt: null } } } });
   // "Starts with": the name begins with the search ("ZIP" but not "EZIPIT").
   if (options.starts && options.q?.trim()) and.push({ name: { startsWith: options.q.trim(), mode: "insensitive" } });
   if (options.category === "none") and.push({ OR: [{ categoryId: null }, { category: { deletedAt: { not: null } } }] });
