@@ -204,6 +204,13 @@ Brands used to be a card at the top of Settings › Materials with an "Add brand
 - `POST /api/materials/bulk` takes the ticked ids, or the list's filters for "all that match" (the same `materialWhere()` the list uses). One activity entry: "Changed in bulk", with how many and to what.
 - Not yet: removing brands left with no materials in one go (brands are shared with Assets, so it needs their check), and merging two brands.
 
+### Filter by supplier (decided Dec 2026)
+
+- The Materials list has a row of **supplier chips** (All suppliers, then each one), for people who can **See material costs** (the same people who see Suppliers). Picking one shows only the materials on that supplier's price list (they have a price from them), whether or not they're bought from them.
+- With a supplier picked, the **search stays inside their materials** and also looks at their own description from the file and any part of their code. With **All suppliers**, the search covers every material as before.
+- It works with the other filters (category, trade, brand, Name starts with), the count, and bulk changes' "all that match" (`supplier` in `listQuery`, used by `materialWhere()`).
+- Suppliers has a **Materials** button on each supplier with prices, opening `/materials?supplier=<id>`.
+
 ### Still to decide (part 5)
 
 - Material price list items still have a **sell price and markup %**. With markups belonging to quotes and jobs, the plan is: a material line's price is its cost plus the markup from the **line, Kit, quote, job, or a business default**, and the price list keeps only labour and what's quoted at a set price. Needs deciding: a business default markup (and per category?), a job's markup, what happens to sell prices already typed in, and how quotes pick materials straight from Materials.

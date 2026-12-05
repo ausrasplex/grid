@@ -32,12 +32,14 @@ export const pages: BlockPages = {
       return <ImportPriceList suppliers={suppliers} defaultTrade={trade} />;
     }
     if (first) return <MaterialPage ctx={ctx} materialId={first} />;
-    const [materials, brands, categories] = await Promise.all([listMaterials(ctx), listBrands(ctx), listCategories(ctx)]);
+    const showSuppliers = canSeeCosts(ctx);
+    const [materials, brands, categories, suppliers] = await Promise.all([listMaterials(ctx), listBrands(ctx), listCategories(ctx), showSuppliers ? listSuppliers(ctx) : []]);
     return (
       <Materials
         initial={materials}
         initialBrands={brands}
         categories={categories}
+        suppliers={suppliers.map((supplier) => ({ id: supplier.id, name: supplier.name }))}
         canManage={can(ctx, "materials.manage")}
         canImport={can(ctx, "materials.import")}
         canSeeCosts={canSeeCosts(ctx)}

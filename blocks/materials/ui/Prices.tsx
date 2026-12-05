@@ -3,7 +3,7 @@
 // What materials cost, their categories and suppliers (docs/materials-block.md §6):
 // the material page's Prices section, Materials › Categories and Settings › Suppliers.
 import { useState } from "react";
-import { FileSpreadsheet, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileSpreadsheet, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { ActionButton, Alert, Badge, Button, EmptyState, Field, FormActions, List, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, api, buttonVariants, useAction } from "@grid/ui";
 import { formatCost, type CategoryJson } from "./shared";
 
@@ -249,16 +249,23 @@ export function SuppliersPage({ initial, canImport }: { initial: SupplierJson[];
               title={supplier.name}
               description={[supplier.account && `Account ${supplier.account}`, `${supplier.prices.toLocaleString("en-AU")} prices`, `${supplier.materials.toLocaleString("en-AU")} materials bought from them`].filter(Boolean).join(" · ")}
               actions={
-                canImport && (
-                  <div className="flex gap-2">
-                    <Button variant="ghost" size="icon" aria-label={`Change ${supplier.name}`} onClick={() => setEditing(supplier)}>
-                      <Pencil />
-                    </Button>
-                    <a href={`/materials/import?supplier=${supplier.id}`} className={buttonVariants({ variant: "outline" })}>
-                      <FileSpreadsheet /> Import
+                <div className="flex gap-2">
+                  {supplier.prices > 0 && (
+                    <a href={`/materials?supplier=${supplier.id}`} className={buttonVariants({ variant: "ghost" })}>
+                      <Search /> Materials
                     </a>
-                  </div>
-                )
+                  )}
+                  {canImport && (
+                    <>
+                      <Button variant="ghost" size="icon" aria-label={`Change ${supplier.name}`} onClick={() => setEditing(supplier)}>
+                        <Pencil />
+                      </Button>
+                      <a href={`/materials/import?supplier=${supplier.id}`} className={buttonVariants({ variant: "outline" })}>
+                        <FileSpreadsheet /> Import
+                      </a>
+                    </>
+                  )}
+                </div>
               }
               flush
             >
