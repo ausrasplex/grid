@@ -221,7 +221,7 @@ Brands used to be a card at the top of Settings › Materials with an "Add brand
 
 ### Still to decide (part 5)
 
-- Material price list items still have a **sell price and markup %**. With markups belonging to quotes and jobs, the plan is: a material line's price is its cost plus the markup from the **line, Kit, quote, job, or a business default**, and the price list keeps only labour and what's quoted at a set price. Needs deciding: a business default markup (and per category?), a job's markup, what happens to sell prices already typed in, and how quotes pick materials straight from Materials.
+- Decided 5 Dec 2026: see §8. Part 5 is built in steps; step 1 (the markups) is done.
 
 ### What part 4 built (Dec 2026)
 
@@ -245,3 +245,49 @@ Brands used to be a card at the top of Settings › Materials with an "Add brand
 - `GET /api/materials?favourites=first` (pickers: Favourites first, up to 200, never cut off by the list's 500) and `?favourites=only` (Filters › Show › My favourites; also works for **Tick all that match**). Every row has `favourite`. `PUT` and `DELETE /api/materials/:id/favourite` star and un-star (safe to repeat; another business's material is a 404).
 - `GET /api/quotes/items` now returns the person's Favourites first, the same way, with `favourite` worked out by `isFavouriteItem()` (`blocks/materials/favourites.ts`, tested).
 - UI: `FavouriteStar`, `PickerGroupHeading`, `splitFavourites` and `useStarred` in `@grid/block-materials/components`. Kits now depends on Materials for them.
+
+## 8. Markups: business, category, client, job and the order (decided Dec 2026, part 5)
+
+Part 5 takes markups off the price list: quotes and invoices will pick materials straight from Materials, and a material line's price is **its cost plus a markup**. The full plan (decided 5 Dec 2026) is `blocks/materials-part5-markups-plan.md` in the Grid Project. In steps:
+
+1. **Markup settings and the order** (built, below).
+2. Quotes and Kits pick from Materials; lines priced from cost + markup.
+3. Invoices the same.
+4. Take-off icon numbers link to Materials; the price list's material items go; the price list is renamed **Labour & set prices**.
+5. Draft quotes offer **"Costs have changed"** / **"Markups have changed"** with a Review (tick lines, Update, or Keep as is). Sent quotes never change.
+
+### Which markup prices a line
+
+The first place in the business's **order** that has a %. Grid's order, most specific first:
+
+1. **Line**: typed on the line (always first, can't be moved: a % typed on one line always wins).
+2. **Kit**: the Kit's markup for its materials.
+3. **Quote**: the quote's materials markup (the switch on the quote: "markup on the total").
+4. **Job**: this business's markup for the job, for every quote, variation and invoice on it.
+5. **Client**: a client's standing markup, for every job they give you. A person's own, else their client business's.
+6. **Category**: the business's % for the material's category; a subcategory with none uses its parent's.
+7. **Business**: the one business %.
+
+- **Business is the fallback wherever it sits**: if nothing above it has a %, it's used; anything below it only counts when no business % is set.
+- A **0%** markup counts as set (selling at cost is a choice). Empty means "not set here".
+- Each material line shows where its markup came from: "Custom markup 30%", "Kit markup 40%", "Job 15%", "Client: Hammond Builders 18%", "Cable 15%", "Business 25%" (the quote's own reads as before, with no badge). Only for people with `quotes.costs.view`.
+- Example: with **Category** dragged above **Client**, a Cable line for Hammond Builders (18%) gets "Cable 10%", while their fittings (no category %) still get "Client: Hammond Builders 18%".
+
+### Where they're set
+
+- **Settings › Materials › Markups** (`/materials/markups`, **Set materials markups**, `materials.markups.manage`, Owners and Admins): the business %, the **Order** (drag by the handle, or ▲ ▼; Line locked first; **Reset to Grid's order**; a live example under the list), and a % per category (a subcategory shows "Uses Cable (15%)" until given its own). One activity entry per save saying what changed.
+- **A client's page** and **a client business's page**: a **Materials markup** card (people with `quotes.costs.view`), saying what's used without it ("Uses Hammond Builders's 18%", "Uses your business markup, 25%").
+- **Job settings**: the same card, for this business's part of the job (`ProjectCompany`, so each business on a shared job has its own).
+- Never on a material.
+
+### Kept on the quote
+
+A quote keeps the job's, client's, category and business markups and the order it was priced with (`Quote.markupContext`). They're worked out when the quote is made, and again only when its **client or job changes** (a different client's markup belongs to them). Changing a setting never changes a draft by itself (step 5 offers it) and never changes a sent quote. Quotes made before this have none, so they price as they did. Each material line keeps its material's category when it's added (`QuoteLine.categoryId`).
+
+### What step 1 built (Dec 2026)
+
+- `blocks/materials/markups.ts`: the plain rules (`chooseMarkup`, `cleanMarkupOrder`, `categoryMarkup`, `markupLabel`, `MarkupContext`), tested, shared by the server and the quote screen. `money.ts` `markupChoiceFor()` walks the order; `calculate()` takes `markupContext` and says which markup priced each line.
+- Data (migration `20261205120526_markup_settings`): `MaterialMarkupSettings` (`businessPct`, `markupOrder`, empty for Grid's order), `MaterialCategory.markupPct`, `Client.materialMarkupPct`, `ClientBusiness.materialMarkupPct`, `ProjectCompany.materialMarkupPct`, `Quote.markupContext`, `QuoteLine.categoryId` (filled in for material lines already on quotes).
+- API: `GET`/`PUT /api/materials/markups`; `PUT /api/quotes/markups/client/:id`, `/client-business/:id`, `GET`/`PUT /api/quotes/markups/job/:id`.
+- The `job.settings` panel slot on Job settings (`JobSettingsPanelProps`), and `ClientPagePanelProps.kind` (a person's page or a client business's).
+

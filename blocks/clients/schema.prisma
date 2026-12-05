@@ -37,6 +37,9 @@ model Client {
   /// Business number (ABN etc.) for business clients.
   abn         String?
   notes       String?
+  /// Their standing materials markup % for every job they give you
+  /// (docs/materials-block.md §8). Empty: their business's, if it has one.
+  materialMarkupPct Decimal? @db.Decimal(7, 2)
   /// The quote template (templates block) new quotes for them use, when set
   /// from a quote's "Use for {client} from now on".
   preferredTemplateId String?
@@ -93,6 +96,9 @@ model ClientBusiness {
   companyId String
   name      String
   abn       String?
+  /// The business's standing materials markup % for every job its people
+  /// give you (docs/materials-block.md §8). A person's own % wins.
+  materialMarkupPct Decimal? @db.Decimal(7, 2)
   email     String?
   phone     String?
   /// The address in parts (docs/stage-2-projects.md "Addresses"); `address` is the one line made from them.

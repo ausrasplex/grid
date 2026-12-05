@@ -8,7 +8,8 @@ import { addressOf, isEmptyAddress, type Address } from "@grid/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Copy, FileText, FolderInput, ListPlus, Package, Plus, Send, Star, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
 import { AddressField, Alert, Badge, Button, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, rowLines, pickerLines } from "@grid/ui";
-import { calculate, formatMoney, groupBySection, markedUpUnitCents, markupFor, withKits } from "../money";
+import { calculate, formatMoney, groupBySection, markedUpUnitCents, markupChoiceFor, markupFor, withKits } from "../money";
+import { markupLabel, type MarkupContext } from "@grid/block-materials/markups";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
 import { FavouriteStar, PickerGroupHeading, splitFavourites, useStarred } from "@grid/block-materials/components";
 import { StatusBadge } from "./StatusBadge";
@@ -37,6 +38,10 @@ export interface LineJson {
   /** The line's own markup % (typed here, or from its Kit); only people who see costs get it. */
   markupPct?: number | null;
   markupFrom?: "LINE" | "KIT" | null;
+  /** The material's category, for category markups. */
+  categoryId?: string | null;
+  /** Where the markup pricing it came from, as the server worked it out ("Job 15%"). */
+  markupSource?: string | null;
   /** A labour line with a typed-in rate instead of a named one. */
   customRate?: boolean;
   /** Added as part of a Kit (docs/kits-block.md): every line of one Kit shares kitGroup. */
@@ -106,6 +111,8 @@ export interface QuoteJson {
   /** Materials markup on this quote; the % only for people who can see costs. */
   materialsMarkup: boolean;
   materialsMarkupPct: number | null;
+  /** The job's, client's, category and business markups it's priced with (docs/materials-block.md §8). Only with costs. */
+  markupContext?: MarkupContext | null;
   /** As saved: each line also has its database id (never sent back). */
   lines: (Omit<LineJson, "key"> & { id?: string })[];
   revisions: { id: string; label: string; sentAt: string; sentTo: string | null; hasPdf: boolean; sentBy: string }[];
@@ -207,14 +214,16 @@ export function QuoteEditor({
                 optional: line.optional,
                 material: line.kind === "MATERIAL",
                 markupPct: line.markupPct ?? null,
+                markupFrom: line.markupFrom ?? null,
+                categoryId: line.categoryId ?? null,
                 fixedPrice: line.kitFixed ?? false,
               }
             : // Without costs the markup can't be worked out here: use the price the server set.
               { qty: line.qty, unitCents: Math.round((line.markupSell ?? line.sell) * 100), unitCostCents: null, taxCodeId: line.taxCodeId, optional: line.optional },
         ),
-        { pricesIncludeTax: form.pricesIncludeTax, rounding: settings.rounding as "LINE" | "TOTAL", codes: settings.codes, materialsMarkupPct: markupPct },
+        { pricesIncludeTax: form.pricesIncludeTax, rounding: settings.rounding as "LINE" | "TOTAL", codes: settings.codes, materialsMarkupPct: markupPct, markupContext: quote.markupContext ?? null },
       ),
-    [lines, form.pricesIncludeTax, settings.rounding, settings.codes, markupPct, quote.canSeeCosts],
+    [lines, form.pricesIncludeTax, settings.rounding, settings.codes, markupPct, quote.canSeeCosts, quote.markupContext],
   );
 
   // --- autosave ---------------------------------------------------------
@@ -409,6 +418,7 @@ export function QuoteEditor({
             sell: priceOf(item),
             cost: item.cost,
             taxCodeId: item.taxCodeId ?? settings.defaultTaxCodeId,
+            categoryId: item.categoryId ?? null,
             qty: want.qty,
             takeoffKey: want.takeoffKey,
           });
@@ -472,15 +482,22 @@ export function QuoteEditor({
             {line.kind === "LABOUR" && " · Labour"}
             {line.optional && " · Optional extra"}
           </span>
-          {(line.customRate || (quote.canSeeCosts && line.markupPct != null && line.kind === "MATERIAL")) && (
-            <span className="mt-1 flex flex-wrap gap-1">
-              {line.customRate && line.kind === "LABOUR" && <Badge>Custom rate</Badge>}
-              {quote.canSeeCosts && line.markupPct != null && line.kind === "MATERIAL" && !line.kitFixed && (
-                <Badge>{line.markupFrom === "KIT" ? `Kit markup ${line.markupPct}%` : `Custom markup ${line.markupPct}%`}</Badge>
-              )}
-            </span>
-          )}
-          {quote.canSeeCosts && markupFor(line, markupPct) != null && !line.kitFixed && line.kind === "MATERIAL" && line.cost == null && (
+          {(() => {
+            // Where its markup came from: the line's own and its Kit's always show; the rest ("Job 15%", "Cable 15%") show
+            // when they price it, so the quote's own markup reads as before.
+            const choice = quote.canSeeCosts && line.kind === "MATERIAL" && !line.kitFixed ? totals.lines[index]?.markup : null;
+            const showChoice = choice && choice.from !== "QUOTE";
+            if (!(line.customRate && line.kind === "LABOUR") && !showChoice) return null;
+            return (
+              <span className="mt-1 flex flex-wrap gap-1">
+                {line.customRate && line.kind === "LABOUR" && <Badge>Custom rate</Badge>}
+                {showChoice && (
+                  <Badge>{markupLabel(choice, { clientName: quote.markupContext?.clientName, categoryName: line.categoryId ? quote.markupContext?.categories[line.categoryId]?.name : null })}</Badge>
+                )}
+              </span>
+            );
+          })()}
+          {quote.canSeeCosts && markupFor(line, markupPct, quote.markupContext) != null && !line.kitFixed && line.kind === "MATERIAL" && line.cost == null && (
             <span className="block text-sm text-warning">No cost, so not marked up</span>
           )}
         </span>
@@ -732,6 +749,7 @@ export function QuoteEditor({
           taxName={settings.taxName}
           includesTax={form.pricesIncludeTax}
           markupPct={markupPct}
+          markupContext={quote.markupContext ?? null}
           markupOn={quote.canSeeCosts ? markupPct != null : quote.materialsMarkup}
           onClose={() => setEditing(null)}
           onSave={(line) => (putLine(line), setEditing(null))}
@@ -819,7 +837,7 @@ export function QuoteEditor({
           // Tapping the same item again adds one more rather than a second line.
           const same = lines.find((line) => line.priceItemId === item.id && !line.optional && line.sell === sell);
           if (same) return putLine({ ...same, qty: same.qty + 1 });
-          putLine({ ...blank(), priceItemId: item.id, kind: item.kind, description: item.name, unit: item.unit, sell, cost: item.cost, taxCodeId: item.taxCodeId ?? settings.defaultTaxCodeId });
+          putLine({ ...blank(), priceItemId: item.id, kind: item.kind, description: item.name, unit: item.unit, sell, cost: item.cost, taxCodeId: item.taxCodeId ?? settings.defaultTaxCodeId, categoryId: item.categoryId ?? null });
         }}
       />
       {sending && (
@@ -934,6 +952,7 @@ function LineSheet({
   taxName,
   includesTax,
   markupPct,
+  markupContext,
   markupOn,
   onClose,
   onSave,
@@ -949,6 +968,8 @@ function LineSheet({
   includesTax: boolean;
   /** The quote's materials markup %, when it's on and the % is known here (people who see costs). */
   markupPct: number | null;
+  /** The job's, client's, category and business markups (docs/materials-block.md §8). */
+  markupContext: MarkupContext | null;
   /** The materials markup is on (for people who can't see the %). */
   markupOn: boolean;
   onClose: () => void;
@@ -974,10 +995,13 @@ function LineSheet({
   });
   const rates = useLabourRates(draft.kind === "LABOUR");
   const taxRate = codes.find((code) => code.id === draft.taxCodeId)?.rate ?? 0;
-  // The markup that prices this line: its own, then its Kit's, then the quote's.
+  // The markup that prices this line: the first in the business's order with a % (its own, its Kit's, the quote's, the job's…).
   const kitMarkup = line.markupFrom === "KIT" ? (line.markupPct ?? null) : null;
-  const ownMarkup = draft.markup.trim() === "" ? kitMarkup : toNum(draft.markup);
-  const effectiveMarkup = line.kitFixed ? null : (ownMarkup ?? markupPct);
+  const typedMarkup = draft.markup.trim() === "" ? null : toNum(draft.markup);
+  const otherChoice = line.kitFixed ? null : markupChoiceFor({ markupPct: kitMarkup, markupFrom: kitMarkup != null ? "KIT" : null, categoryId: line.categoryId ?? null }, markupPct, markupContext);
+  const effectiveChoice = line.kitFixed ? null : markupChoiceFor({ markupPct: typedMarkup ?? kitMarkup, markupFrom: typedMarkup != null ? "LINE" : kitMarkup != null ? "KIT" : null, categoryId: line.categoryId ?? null }, markupPct, markupContext);
+  const effectiveMarkup = effectiveChoice?.percent ?? null;
+  const choiceLabel = (choice: NonNullable<typeof effectiveChoice>) => markupLabel(choice, { clientName: markupContext?.clientName, categoryName: line.categoryId ? markupContext?.categories[line.categoryId]?.name : null });
   // The price the materials markup sets on this line, when it does. Without
   // costs, it's the server's price (for a line it already priced).
   const hasCost = canSeeCosts ? draft.cost.trim() !== "" : line.markupSell != null;
@@ -1078,7 +1102,7 @@ function LineSheet({
                 value={markedUp.toFixed(2)}
                 readOnly
                 disabled
-                hint={canSeeCosts && effectiveMarkup != null ? `Cost + ${effectiveMarkup}% markup` : "Set by the markup"}
+                hint={canSeeCosts && effectiveChoice ? `Cost + ${choiceLabel(effectiveChoice)}` : "Set by the markup"}
               />
             ) : (
               <Field
@@ -1097,10 +1121,10 @@ function LineSheet({
             <Field
               label="Markup % for this line"
               inputMode="decimal"
-              placeholder={kitMarkup != null ? `Kit's: ${kitMarkup}%` : markupPct != null ? `Quote's: ${markupPct}%` : "None: uses the price"}
+              placeholder={otherChoice ? `Uses ${choiceLabel(otherChoice)}` : "None: uses the price"}
               value={draft.markup}
               onChange={(event) => setDraft({ ...draft, markup: event.target.value })}
-              hint="Wins over the Kit's and the quote's markup. Only you see it."
+              hint="Always wins over every other markup. Only you see it."
             />
           )}
           {canSeeCosts && effectiveMarkup != null && draft.kind === "MATERIAL" && !hasCost && <p className="text-sm text-warning">Add a cost to mark this material up. Until then it uses the price above.</p>}

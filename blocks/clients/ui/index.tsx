@@ -100,7 +100,7 @@ const phoneHref = (phone: string | null) => (phone ? `tel:${phone.replace(/\s+/g
 async function ClientPage({ ctx, clientId, panels }: { ctx: RequestContext; clientId: string; panels: PanelRenderer }) {
   if (!can(ctx, "clients.view")) throw notFound("Client not found");
   const client = await clientPage(ctx, clientId);
-  const props: ClientPagePanelProps = { clientId: client.id, clientName: client.name, clientIds: [client.id] };
+  const props: ClientPagePanelProps = { clientId: client.id, clientName: client.name, clientIds: [client.id], kind: "client" };
   const others = await panels("client.page", { ...props });
   const business = client.business;
   // A person at a business: the business's details fill the gaps, as on their quotes.
@@ -157,7 +157,7 @@ async function ClientPage({ ctx, clientId, panels }: { ctx: RequestContext; clie
 async function BusinessPage({ ctx, businessId, panels }: { ctx: RequestContext; businessId: string; panels: PanelRenderer }) {
   if (!can(ctx, "clients.view")) throw notFound("Business not found");
   const business = await businessPage(ctx, businessId);
-  const props: ClientPagePanelProps = { clientId: business.id, clientName: business.name, clientIds: business.everyoneIds };
+  const props: ClientPagePanelProps = { clientId: business.id, clientName: business.name, clientIds: business.everyoneIds, kind: "business" };
   const others = await panels("client.page", { ...props });
   const { people, everyoneIds: _everyone, removed: _removed, ...row } = business;
 

@@ -33,7 +33,9 @@ import { emailTrail } from "@grid/block-sending";
 import { clientIdsNamed, clientsById, quoteDetails, requireClient, setPreferredTemplate, type ClientRow } from "@grid/block-clients";
 import { createSignRequest, latestSignRequest, maskEmail, revokeSignRequests } from "@grid/block-signatures";
 import { favouriteMaterialIds, isFavouriteItem, materialCosts, materialIdsMatching, materialsById, priceBookName, requireMaterial, type MaterialChangedEvent, type MaterialCostsChangedEvent, type MaterialRow } from "@grid/block-materials";
-import { calculate, formatMoney, type LineInput, type Settings as MathSettings, type TaxRate } from "./money";
+import { markupLabel, readMarkupContext, type MarkupContext } from "@grid/block-materials/markups";
+import { categoriesForItems, keepMarkupContext } from "./markups";
+import { calculate, formatMoney, type LineInput, type LineResult, type Settings as MathSettings, type TaxRate } from "./money";
 import { totalsFor, type QuoteSnapshot } from "./snapshot";
 import type { QuoteDocData } from "./doc/values";
 
@@ -226,6 +228,8 @@ function priceItemView(item: PriceItemRecord, material: MaterialRow | undefined,
     materialId: item.materialId,
     costFromMaterials: material?.cost != null,
     brand: material?.brand ?? null,
+    /** The material's category, for the business's category markups (docs/materials-block.md §8). */
+    categoryId: material?.categoryId ?? null,
     model: material?.model ?? null,
     photoFileId: material?.photoFileId ?? null,
     swatch: material?.swatch ?? null,
@@ -377,7 +381,18 @@ async function event(tx: Tx, quoteId: string, type: string, byUserId: string | n
 }
 
 function linesForMaths(
-  lines: { qty: Prisma.Decimal | number; sell: Prisma.Decimal | number; cost: Prisma.Decimal | number | null; taxCodeId: string | null; optional: boolean; kind: string | null; markupPct?: Prisma.Decimal | number | null; kitFixed?: boolean }[],
+  lines: {
+    qty: Prisma.Decimal | number;
+    sell: Prisma.Decimal | number;
+    cost: Prisma.Decimal | number | null;
+    taxCodeId: string | null;
+    optional: boolean;
+    kind: string | null;
+    markupPct?: Prisma.Decimal | number | null;
+    markupFrom?: string | null;
+    categoryId?: string | null;
+    kitFixed?: boolean;
+  }[],
 ): LineInput[] {
   return lines.map((line) => ({
     qty: Number(line.qty),
@@ -387,6 +402,8 @@ function linesForMaths(
     optional: line.optional,
     material: line.kind === "MATERIAL",
     markupPct: line.markupPct == null ? null : Number(line.markupPct),
+    markupFrom: line.markupFrom === "KIT" ? "KIT" : line.markupFrom === "LINE" ? "LINE" : null,
+    categoryId: line.categoryId ?? null,
     fixedPrice: line.kitFixed ?? false,
   }));
 }
@@ -422,7 +439,7 @@ function kitOf(line: { kitGroup: string | null; kitName: string | null; kitDetai
 
 /** The quote's maths settings: its tax mode, the company's rounding and rates, and its materials markup. */
 function mathSettings(
-  quote: { pricesIncludeTax: boolean; materialsMarkup: boolean; materialsMarkupPct: Prisma.Decimal | null },
+  quote: { pricesIncludeTax: boolean; materialsMarkup: boolean; materialsMarkupPct: Prisma.Decimal | null; markupContext?: Prisma.JsonValue | null },
   settings: { rounding: string; codes: TaxRate[] },
 ): MathSettings {
   return {
@@ -430,6 +447,8 @@ function mathSettings(
     rounding: settings.rounding as "LINE" | "TOTAL",
     codes: settings.codes,
     materialsMarkupPct: quote.materialsMarkup && quote.materialsMarkupPct != null ? Number(quote.materialsMarkupPct) : null,
+    // The job's, client's, category and business markups kept on it (docs/materials-block.md §8).
+    markupContext: readMarkupContext(quote.markupContext),
   };
 }
 
@@ -520,10 +539,16 @@ export async function createQuote(ctx: RequestContext, input: CreateQuoteInput) 
     });
     await event(tx, quote.id, "CREATED", ctx.userId);
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Quote", entityId: quote.id, action: "created", diff: { number: quote.number, title: input.title } });
+    await keepMarkupContext(tx, companyId, quote.id);
     return quote;
   });
   await emit("quotes.created", { quoteId: quote.id }, ctx);
   return { id: quote.id, number: quote.number };
+}
+
+/** "Job 15%", "Client: Hammond Builders 18%", "Cable 15%": where a line's markup came from. */
+function markupLabelFor(choice: NonNullable<LineResult["markup"]>, context: MarkupContext | null, categoryId: string | null) {
+  return markupLabel(choice, { clientName: context?.clientName, categoryName: categoryId ? context?.categories[categoryId]?.name : null });
 }
 
 /** Everything the editor and quote page need. Costs only with quotes.costs.view. */
@@ -532,6 +557,7 @@ export async function getQuote(ctx: RequestContext, id: string) {
   const quote = await ownQuote(db, companyId, id);
   const settings = await taxSettings(companyId);
   const showCost = ctx.permissions.has("quotes.costs.view");
+  const markupContext = readMarkupContext(quote.markupContext);
   const totals = calculate(linesForMaths(quote.lines), mathSettings(quote, settings));
   const kitSettings = await kitSettingsFor(companyId);
   const names = new Map(
@@ -584,6 +610,8 @@ export async function getQuote(ctx: RequestContext, id: string) {
     /** On for everyone; the % only with quotes.costs.view. */
     materialsMarkup: quote.materialsMarkup,
     materialsMarkupPct: showCost && quote.materialsMarkupPct != null ? Number(quote.materialsMarkupPct) : null,
+    /** The job's, client's, category and business markups it's priced with (only with costs, for the live totals). */
+    markupContext: showCost ? markupContext : null,
     lines: quote.lines.map((line, index) => ({
       id: line.id,
       section: line.section,
@@ -602,6 +630,9 @@ export async function getQuote(ctx: RequestContext, id: string) {
       /** The line's own markup (typed or from its Kit): only for people who see costs. */
       markupPct: showCost && line.markupPct != null ? Number(line.markupPct) : null,
       markupFrom: showCost ? (line.markupFrom as "LINE" | "KIT" | null) : null,
+      categoryId: line.categoryId,
+      /** Where the markup pricing it came from ("Job 15%", "Cable 15%"): only for people who see costs. */
+      markupSource: showCost && totals.lines[index]!.markup ? markupLabelFor(totals.lines[index]!.markup!, markupContext, line.categoryId) : null,
       customRate: line.customRate,
       kitGroup: line.kitGroup,
       kitId: line.kitId,
@@ -673,6 +704,8 @@ export async function updateQuote(ctx: RequestContext, id: string, input: Update
       const itemCost = new Map(
         newItemIds.length ? (await tx.priceItem.findMany({ where: { companyId, id: { in: newItemIds } }, select: { id: true, cost: true } })).map((item) => [item.id, item.cost]) : [],
       );
+      // Each material line keeps its material's category (category markups).
+      const categoryOf = await categoriesForItems(tx, companyId, lines.map((line) => (line.kind === "MATERIAL" ? line.priceItemId : null)));
       await tx.quoteLine.deleteMany({ where: { quoteId: id } });
       if (lines.length) {
         await tx.quoteLine.createMany({
@@ -694,11 +727,14 @@ export async function updateQuote(ctx: RequestContext, id: string, input: Update
               ? (oldMarkup.get(`${line.kitGroup ?? ""}|${line.priceItemId ?? line.description}`) ?? { markupPct: null, markupFrom: null })
               : { markupPct: line.markupPct ?? null, markupFrom: line.markupPct == null ? null : (line.markupFrom ?? "LINE") }),
             customRate: line.kind === "LABOUR" ? (line.customRate ?? false) : false,
+            categoryId: line.kind === "MATERIAL" ? (categoryOf.get(line.priceItemId ?? "") ?? null) : null,
             ...kitColumns(line),
           })),
         });
       }
     }
+    // A new client or job brings its own markups; otherwise the draft keeps what it has.
+    await keepMarkupContext(tx, companyId, id);
   });
   return getQuote(ctx, id);
 }
@@ -734,6 +770,7 @@ export async function appendQuoteLines(ctx: RequestContext, quoteId: string, lin
     if (quote.uploadedFileId) throw conflict("This quote was made outside Grid, so it has no lines");
     const start = quote.lines.reduce((highest, line) => Math.max(highest, line.sort + 1), 0);
     if (quote.lines.length + lines.length > 500) throw badRequest("A quote can have up to 500 lines");
+    const categoryOf = await categoriesForItems(tx, companyId, lines.map((line) => (line.kind === "MATERIAL" ? line.priceItemId : null)));
     await tx.quoteLine.createMany({
       data: lines.map((line, index) => ({
         quoteId,
@@ -752,6 +789,7 @@ export async function appendQuoteLines(ctx: RequestContext, quoteId: string, lin
         markupPct: line.markupPct ?? null,
         markupFrom: line.markupPct == null ? null : (line.markupFrom ?? "KIT"),
         customRate: line.kind === "LABOUR" ? (line.customRate ?? false) : false,
+        categoryId: line.kind === "MATERIAL" ? (categoryOf.get(line.priceItemId ?? "") ?? null) : null,
         ...kitColumns(line),
       })),
     });
@@ -1164,6 +1202,7 @@ export async function startTakeoff(ctx: RequestContext, id: string) {
   const projectId = await makeJobFromQuote(ctx, quote, { quoting: true });
   await db.$transaction(async (tx) => {
     await tx.quote.update({ where: { id }, data: { projectId } });
+    await keepMarkupContext(tx, companyId, id);
     await event(tx, id, "JOB_CREATED", ctx.userId, "Quoting job made for the take-off");
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Quote", entityId: id, action: "takeoff_started", diff: { projectId } });
   });
@@ -1260,6 +1299,8 @@ export async function voidQuote(ctx: RequestContext, id: string, input: { reason
     const settings = await taxSettings(companyId, tx);
     // Everything about the quote but its number, answer, history and lines (copied below).
     const kept = Object.fromEntries(Object.entries(quote).filter(([key]) => !NOT_COPIED_ON_REDO.has(key)));
+    // A database null can't be written back as-is into a Json column: leave it out.
+    if (kept.markupContext == null) delete kept.markupContext;
     const redo = await tx.quote.create({
       data: {
         ...(kept as Omit<Prisma.QuoteUncheckedCreateInput, "number" | "createdById">),
@@ -1270,6 +1311,8 @@ export async function voidQuote(ctx: RequestContext, id: string, input: { reason
         lines: { create: quote.lines.map(({ id: _lineId, quoteId: _quoteId, ...line }) => line) },
       },
     });
+    // Keeps the voided quote's markups (it's the same work), unless it had none.
+    await keepMarkupContext(tx, companyId, redo.id);
     await event(tx, redo.id, "REDO", ctx.userId, `Redoing ${quote.number}`);
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: quote.projectId, entityType: "Quote", entityId: redo.id, action: "created", diff: { number: redo.number, redoOf: quote.number } });
     return { projectId: quote.projectId, redoId: redo.id };

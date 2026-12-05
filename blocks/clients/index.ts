@@ -10,6 +10,8 @@ export interface ClientPagePanelProps {
   clientName: string;
   /** Whose jobs and quotes to show: just this client, or everyone at a business. */
   clientIds: string[];
+  /** A person's page, or a client business's (clientId is then the business's id). */
+  kind?: "client" | "business";
 }
 
 export { listClients, getClient, requireClient, clientsById, setPreferredTemplate, clientIdsNamed, type ClientRow, type ClientRenamedEvent } from "./service";

@@ -21,6 +21,8 @@ export interface PriceItemJson {
   /** A material item: the person's own Favourite in Materials. Labour: the price list's star. */
   favourite: boolean;
   materialId: string | null;
+  /** The material's category (category markups, docs/materials-block.md §8). */
+  categoryId?: string | null;
 }
 
 /** A tax code the picker shows prices with: its id and rate (0.1 for GST). */
