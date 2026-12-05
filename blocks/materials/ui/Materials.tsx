@@ -1,9 +1,9 @@
 "use client";
 
 // Settings › Materials: the things the business installs (docs/materials-block.md §1).
-import { useEffect, useMemo, useState } from "react";
-import { CheckSquare, Plus, X } from "lucide-react";
-import { ActionButton, Button, Checkbox, EmptyState, List, PageHeader, Scroller, SearchInput, Section, Stack, api, cn } from "@grid/ui";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { CheckSquare, Plus, SlidersHorizontal, X } from "lucide-react";
+import { ActionButton, Button, Checkbox, EmptyState, List, PageHeader, Scroller, SearchInput, Section, Sheet, SheetContent, Stack, api, cn } from "@grid/ui";
 import { MATERIAL_TRADES, tradeName } from "../trades";
 import { materialMeta } from "../words";
 import { BrandChips, type BrandFilter } from "./Brands";
@@ -71,6 +71,8 @@ export function Materials({
     setSubCategory(found.parentId ? found.id : "ALL");
   }, [categories]);
   const [adding, setAdding] = useState<Partial<MaterialJson> | null>(null);
+  /** The Filters sheet: supplier, category, trade and brand. */
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   /** The list's filters, as the API takes them (the list, its count and "all that match"). */
   const filter = useMemo(() => {
@@ -122,6 +124,32 @@ export function Materials({
   const tops = categories.filter((entry) => !entry.parentId);
   const subs = categories.filter((entry) => entry.parentId && entry.parentId === topCategory);
 
+  /** The filters that are on, each with a way to take it off (search isn't one: it has its own box). */
+  const activeFilters: { key: string; label: string; clear: () => void }[] = [];
+  if (supplierName) activeFilters.push({ key: "supplier", label: supplierName, clear: () => setSupplier("ALL") });
+  if (topCategory !== "ALL") {
+    const topName = topCategory === "none" ? "No category" : (categories.find((entry) => entry.id === topCategory)?.name ?? "Category");
+    const subName = subCategory !== "ALL" ? categories.find((entry) => entry.id === subCategory)?.name : undefined;
+    activeFilters.push({
+      key: "category",
+      label: subName ? `${topName} › ${subName}` : topName,
+      clear: () => {
+        setTopCategory("ALL");
+        setSubCategory("ALL");
+      },
+    });
+  }
+  if (trade !== "ALL") activeFilters.push({ key: "trade", label: tradeName(trade), clear: () => setTrade("ALL") });
+  if (brand !== "ALL") activeFilters.push({ key: "brand", label: brand === "none" ? "No brand" : (brands.find((entry) => entry.id === brand)?.name ?? "Brand"), clear: () => setBrand("ALL") });
+  const clearFilters = () => {
+    setSupplier("ALL");
+    setTopCategory("ALL");
+    setSubCategory("ALL");
+    setTrade("ALL");
+    setBrand("ALL");
+  };
+  const hasFilters = suppliers.length > 0 || tops.length > 0 || trades.length > 1 || brands.length > 0;
+
   return (
     <>
       <PageHeader
@@ -131,15 +159,6 @@ export function Materials({
         actions={canManage && <ActionButton icon={<Plus />} label="Add material" onClick={() => setAdding({ name: query.trim() })} />}
       />
       <Stack>
-        {suppliers.length > 0 && (
-          <Scroller axis="x" className="flex gap-2" role="group" aria-label="Filter by supplier">
-            {[{ id: "ALL", name: "All suppliers" }, ...suppliers].map((chip) => (
-              <button key={chip.id} type="button" aria-pressed={chip.id === supplier} onClick={() => setSupplier(chip.id)} className={chipClass(chip.id === supplier)}>
-                {chip.name}
-              </button>
-            ))}
-          </Scroller>
-        )}
         <SearchInput
           label={supplierName ? `Search ${supplierName}'s materials` : "Search materials"}
           placeholder={supplierName ? `Search ${supplierName}: name, their description or code` : "Name, brand, model, category or supplier's code"}
@@ -167,49 +186,28 @@ export function Materials({
             </a>
           )}
         </div>
-        {tops.length > 0 && (
-          <Scroller axis="x" className="flex gap-2" role="group" aria-label="Filter by category">
-            {[{ id: "ALL", name: "All categories" }, ...tops, { id: "none", name: "No category" }].map((chip) => (
+        {/* What's filtered, each one quick to take off. */}
+        {activeFilters.length > 0 && (
+          <Scroller axis="x" className="flex gap-2" role="group" aria-label="Filters on">
+            {activeFilters.map((active) => (
               <button
-                key={chip.id}
+                key={active.key}
                 type="button"
-                aria-pressed={chip.id === topCategory}
-                onClick={() => {
-                  setTopCategory(chip.id);
-                  setSubCategory("ALL");
-                }}
-                className={chipClass(chip.id === topCategory)}
+                onClick={active.clear}
+                aria-label={`Take off ${active.label}`}
+                className="flex h-touch shrink-0 items-center gap-1.5 rounded-full bg-primary/15 pr-3 pl-4 text-sm font-semibold whitespace-nowrap text-foreground hover:bg-primary/25"
               >
-                {chip.name}
+                {active.label}
+                <X aria-hidden className="size-4" />
               </button>
             ))}
-          </Scroller>
-        )}
-        {subs.length > 0 && (
-          <Scroller axis="x" className="flex gap-2" role="group" aria-label="Filter by subcategory">
-            {[{ id: "ALL", name: "All of them" }, ...subs].map((chip) => (
-              <button key={chip.id} type="button" aria-pressed={chip.id === subCategory} onClick={() => setSubCategory(chip.id)} className={chipClass(chip.id === subCategory)}>
-                {chip.name}
+            {activeFilters.length > 1 && (
+              <button type="button" onClick={clearFilters} className="flex h-touch shrink-0 items-center px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-foreground">
+                Clear all
               </button>
-            ))}
+            )}
           </Scroller>
         )}
-        {trades.length > 1 && (
-          <Scroller axis="x" className="flex gap-2" role="group" aria-label="Filter by trade">
-            {[{ id: "ALL", name: "All trades" }, ...trades].map((chip) => (
-              <button
-                key={chip.id}
-                type="button"
-                aria-pressed={chip.id === trade}
-                onClick={() => setTrade(chip.id)}
-                className={chipClass(chip.id === trade)}
-              >
-                {chip.name}
-              </button>
-            ))}
-          </Scroller>
-        )}
-        <BrandChips brands={brands} value={brand} onChange={setBrand} manageHref={canManage ? "/brands" : undefined} />
         {notice && (
           <p role="status" className="rounded-lg bg-success/10 px-4 py-3 text-sm">
             {notice}
@@ -218,6 +216,16 @@ export function Materials({
         <Section
           flush
           title={selecting ? (tickedCount ? `${tickedCount.toLocaleString("en-AU")} ticked` : "Tick the ones to change") : undefined}
+          leading={
+            hasFilters && (
+              <Button variant="outline" onClick={() => setFiltersOpen(true)} aria-label={activeFilters.length ? `Filters, ${activeFilters.length} on` : "Filters"}>
+                <SlidersHorizontal aria-hidden /> Filters
+                {activeFilters.length > 0 && (
+                  <span className="flex size-5 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground tabular-nums">{activeFilters.length}</span>
+                )}
+              </Button>
+            )
+          }
           actions={
             canManage &&
             shown.length > 0 &&
@@ -313,6 +321,91 @@ export function Materials({
           }}
         />
       )}
+      {filtersOpen && (
+        <Sheet open onOpenChange={(open) => !open && setFiltersOpen(false)}>
+          <SheetContent
+            title="Filters"
+            footer={
+              <div className="flex w-full items-center gap-3">
+                <Button variant="ghost" onClick={clearFilters} disabled={!activeFilters.length}>
+                  Clear all
+                </Button>
+                <Button size="lg" className="flex-1" onClick={() => setFiltersOpen(false)}>
+                  {matching == null ? "Show materials" : `Show ${matching.toLocaleString("en-AU")} ${matching === 1 ? "material" : "materials"}`}
+                </Button>
+              </div>
+            }
+          >
+            <div className="flex flex-col gap-5 px-2 pb-2">
+              {suppliers.length > 0 && (
+                <FilterGroup title="Supplier">
+                  <Scroller axis="x" className="flex gap-2" role="group" aria-label="Filter by supplier">
+                    {[{ id: "ALL", name: "All suppliers" }, ...suppliers].map((chip) => (
+                      <button key={chip.id} type="button" aria-pressed={chip.id === supplier} onClick={() => setSupplier(chip.id)} className={chipClass(chip.id === supplier)}>
+                        {chip.name}
+                      </button>
+                    ))}
+                  </Scroller>
+                </FilterGroup>
+              )}
+              {tops.length > 0 && (
+                <FilterGroup title="Category">
+                  <Scroller axis="x" className="flex gap-2" role="group" aria-label="Filter by category">
+                    {[{ id: "ALL", name: "All categories" }, ...tops, { id: "none", name: "No category" }].map((chip) => (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        aria-pressed={chip.id === topCategory}
+                        onClick={() => {
+                          setTopCategory(chip.id);
+                          setSubCategory("ALL");
+                        }}
+                        className={chipClass(chip.id === topCategory)}
+                      >
+                        {chip.name}
+                      </button>
+                    ))}
+                  </Scroller>
+                  {subs.length > 0 && (
+                    <Scroller axis="x" className="flex gap-2" role="group" aria-label="Filter by subcategory">
+                      {[{ id: "ALL", name: "All of them" }, ...subs].map((chip) => (
+                        <button key={chip.id} type="button" aria-pressed={chip.id === subCategory} onClick={() => setSubCategory(chip.id)} className={chipClass(chip.id === subCategory)}>
+                          {chip.name}
+                        </button>
+                      ))}
+                    </Scroller>
+                  )}
+                </FilterGroup>
+              )}
+              {trades.length > 1 && (
+                <FilterGroup title="Trade">
+                  <Scroller axis="x" className="flex gap-2" role="group" aria-label="Filter by trade">
+                    {[{ id: "ALL", name: "All trades" }, ...trades].map((chip) => (
+                      <button key={chip.id} type="button" aria-pressed={chip.id === trade} onClick={() => setTrade(chip.id)} className={chipClass(chip.id === trade)}>
+                        {chip.name}
+                      </button>
+                    ))}
+                  </Scroller>
+                </FilterGroup>
+              )}
+              {brands.length > 0 && (
+                <FilterGroup
+                  title="Brand"
+                  link={
+                    canManage && (
+                      <a href="/brands" className="flex min-h-touch items-center text-sm font-semibold text-primary">
+                        Edit brands
+                      </a>
+                    )
+                  }
+                >
+                  <BrandChips brands={brands} value={brand} onChange={setBrand} bare />
+                </FilterGroup>
+              )}
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
       {adding && (
         <MaterialSheet
           material={adding}
@@ -325,5 +418,18 @@ export function Materials({
         />
       )}
     </>
+  );
+}
+
+/** One kind of filter in the Filters sheet: a heading and its chips. */
+function FilterGroup({ title, link, children }: { title: string; link?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-muted-foreground">{title}</h3>
+        {link}
+      </div>
+      {children}
+    </section>
   );
 }

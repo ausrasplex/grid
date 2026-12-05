@@ -48,6 +48,7 @@ export function BrandChips({
   onChange,
   manageHref,
   counts = true,
+  bare = false,
 }: {
   brands: Pick<BrandJson, "id" | "name" | "materials">[];
   value: BrandFilter;
@@ -56,6 +57,8 @@ export function BrandChips({
   manageHref?: string;
   /** Show how many materials each brand has. */
   counts?: boolean;
+  /** Just the chips, without the Brands card (inside the Materials list's Filters). */
+  bare?: boolean;
 }) {
   // No brands yet: nothing to filter by. They're added on Settings › Brands, or while adding a material.
   if (!brands.length) return null;
@@ -65,6 +68,26 @@ export function BrandChips({
     { value: "none", label: "No brand" },
     ...brands.map((brand) => ({ value: brand.id, label: brand.name, count: counts ? brand.materials : undefined })),
   ];
+  const chipRow = (
+    <Scroller axis="x" className={cn("flex gap-2", !bare && "px-4 pb-4 sm:px-6")} role="group" aria-label="Filter by brand">
+      {chips.map((chip) => (
+        <button
+          key={chip.value}
+          type="button"
+          aria-pressed={chip.value === value}
+          onClick={() => onChange(chip.value)}
+          className={cn(
+            "flex h-touch shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors",
+            chip.value === value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {chip.label}
+          {chip.count !== undefined && <span className={cn("text-xs", chip.value === value ? "opacity-80" : "text-muted-foreground")}>{chip.count}</span>}
+        </button>
+      ))}
+    </Scroller>
+  );
+  if (bare) return chipRow;
   return (
     <Section
       title="Brands"
@@ -77,23 +100,7 @@ export function BrandChips({
       }
       flush
     >
-      <Scroller axis="x" className="flex gap-2 px-4 pb-4 sm:px-6" role="group" aria-label="Filter by brand">
-        {chips.map((chip) => (
-          <button
-            key={chip.value}
-            type="button"
-            aria-pressed={chip.value === value}
-            onClick={() => onChange(chip.value)}
-            className={cn(
-              "flex h-touch shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold whitespace-nowrap transition-colors",
-              chip.value === value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {chip.label}
-            {chip.count !== undefined && <span className={cn("text-xs", chip.value === value ? "opacity-80" : "text-muted-foreground")}>{chip.count}</span>}
-          </button>
-        ))}
-      </Scroller>
+      {chipRow}
     </Section>
   );
 }

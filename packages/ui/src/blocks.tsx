@@ -91,23 +91,26 @@ export function Section({
   title,
   description,
   actions,
+  leading,
   flush = false,
   children,
 }: {
   title?: string;
   description?: string;
   actions?: ReactNode;
+  /** A button across from the actions, where the title goes (used when there's no title). */
+  leading?: ReactNode;
   flush?: boolean;
   children: ReactNode;
 }) {
   return (
     <Card>
-      {(title || description || actions) && (
+      {(title || description || actions || leading) && (
         <CardHeader className={cn(flush && "pb-3")}>
           {/* The buttons sit level with the title; the description runs underneath. */}
-          {(title || actions) && (
+          {(title || actions || leading) && (
             <div className="flex items-center justify-between gap-3">
-              {title ? <CardTitle className="min-w-0">{titleCase(title)}</CardTitle> : <span />}
+              {title ? <CardTitle className="min-w-0">{titleCase(title)}</CardTitle> : leading ? <div className="flex min-w-0 items-center gap-2">{leading}</div> : <span />}
               {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
             </div>
           )}
