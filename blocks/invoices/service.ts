@@ -8,12 +8,12 @@ import { app, badRequest, conflict, notFound, requireCompany, type RequestContex
 import { audit, db, saveGeneratedFile, type Prisma, type Tx } from "@grid/db";
 import { getProject } from "@grid/block-projects";
 import { getClient, quoteDetails } from "@grid/block-clients";
-import { acceptedQuotesForJob, formatMoney, taxSettings } from "@grid/block-quotes";
+import { acceptedQuotesForJob, formatMoney, priceMaterialsFor, taxSettings } from "@grid/block-quotes";
 import { emailTrail } from "@grid/block-sending";
 import { formatNumber, invoiceTotals, isoDay, isOverdue, paymentStatus, type InvoiceSnapshot } from "./maths";
 import { sendAgainMessage } from "./resend-email";
 import type { InvoiceDocData } from "./doc/values";
-import type { ApproveInput, LineInput, PaymentInput, SettingsInput, UpdateInput } from "./validation";
+import type { ApproveInput, LineInput, MaterialLinesInput, PaymentInput, SettingsInput, UpdateInput } from "./validation";
 
 const MOD = "invoices";
 /** Settings › Document templates (docs/invoices-block.md §3b). */
@@ -309,6 +309,9 @@ export async function getInvoice(ctx: RequestContext, id: string) {
       taxCodeId: line.taxCodeId,
       taxLabel: line.taxLabel,
       taxRate: Number(line.taxRate),
+      /** Picked from Materials, and the markup that priced it ("Job 15%"): only for people who see costs. */
+      materialId: line.materialId,
+      markupLabel: ctx.permissions.has("quotes.costs.view") ? line.markupLabel : null,
     })),
     frozenLines: snapshot?.lines ?? null,
     totals: { subtotalExCents: totals.subtotalExCents, taxCents: totals.taxCents, totalCents: totals.totalCents },
@@ -345,21 +348,90 @@ export type InvoiceView = Awaited<ReturnType<typeof getInvoice>>;
 // Changing a draft
 // ---------------------------------------------------------------------
 
+/**
+ * Materials as new lines for a draft (Materials part 5 step 3): name, unit
+ * and price, from the material's cost and the job's, client's, category or
+ * business markup (in the business's order), with tax added when this
+ * invoice's prices include it. Saving keeps the cost and markup.
+ */
+export async function materialLines(ctx: RequestContext, id: string, input: MaterialLinesInput) {
+  const companyId = requireCompany(ctx);
+  const invoice = await ownInvoice(db, companyId, id);
+  if (invoice.status !== "DRAFT") throw conflict("This invoice has been approved. Void it and redo it to change it.");
+  const [{ settings, codes }, priced] = await Promise.all([taxCodesFor(companyId), priceMaterialsFor(companyId, { clientId: invoice.clientId, projectId: invoice.projectId }, input.materialIds)]);
+  const code = codes.find((candidate) => candidate.id === settings.defaultTaxCodeId) ?? null;
+  const showCost = ctx.permissions.has("quotes.costs.view");
+  return input.materialIds.flatMap((materialId) => {
+    const material = priced.get(materialId);
+    if (!material) return [];
+    const unitCents = invoice.pricesIncludeTax ? Math.round(material.exTaxCents * (1 + (code?.rate ?? 0))) : material.exTaxCents;
+    return [
+      {
+        materialId,
+        description: material.name,
+        unit: material.unit,
+        unitPrice: unitCents / 100,
+        taxCodeId: code?.id ?? null,
+        /** "Job 15%", or "At cost: no markup set" / "No cost" (only for people who see costs). */
+        markupLabel: showCost ? (material.markup?.label ?? (material.costCents == null ? "No cost: type a price" : "At cost: no markup set")) : null,
+        noCost: material.costCents == null,
+      },
+    ];
+  });
+}
+
+
 export async function updateDraft(ctx: RequestContext, id: string, input: UpdateInput) {
   const companyId = requireCompany(ctx);
   const { codes } = await taxCodesFor(companyId);
   if (input.clientId && !(await getClient(ctx, input.clientId))) throw badRequest("That client isn't on your list");
+  // Lines from Materials (Materials part 5): the cost and markup are the server's, kept from when each was
+  // added, so they never come from the browser and people who can't see costs can't change them.
+  const before = await ownInvoice(db, companyId, id);
+  const kept = new Map(before.lines.flatMap((line) => (line.materialId ? [[line.materialId, line] as const] : [])));
+  const newMaterialIds = input.lines.flatMap((line) => (line.materialId && !kept.has(line.materialId) ? [line.materialId] : []));
+  const fresh = await priceMaterialsFor(companyId, { clientId: input.clientId, projectId: before.projectId }, newMaterialIds);
   const lines = input.lines.map((line: LineInput, index) => {
     const code = line.taxCodeId ? codes.find((candidate) => candidate.id === line.taxCodeId) : null;
     if (line.taxCodeId && !code) throw badRequest("That tax rate has been removed: pick another");
-    return { sort: index, section: line.section, description: line.description, qty: line.qty, unit: line.unit, unitPrice: line.unitPrice, taxCodeId: code?.id ?? null, taxLabel: code?.label ?? "", taxRate: code?.rate ?? 0 };
+    let material: { materialId: string; cost: Prisma.Decimal | number | null; markupPct: Prisma.Decimal | number | null; markupFrom: string | null; markupLabel: string | null } | null = null;
+    if (line.materialId) {
+      const old = kept.get(line.materialId);
+      const priced = fresh.get(line.materialId);
+      if (old) material = { materialId: line.materialId, cost: old.cost, markupPct: old.markupPct, markupFrom: old.markupFrom, markupLabel: old.markupLabel };
+      else if (priced) material = { materialId: line.materialId, cost: priced.costCents == null ? null : priced.costCents / 100, markupPct: priced.markup?.percent ?? null, markupFrom: priced.markup?.from ?? null, markupLabel: priced.markup?.label ?? (priced.costCents == null ? null : "At cost: no markup set") };
+      else throw badRequest(`Line ${index + 1}: that material isn't in your Materials any more. Pick it again.`);
+    }
+    // A price typed over the worked-out one: say so, rather than a markup that no longer priced it.
+    if (material && material.cost != null) {
+      const markupPercent = material.markupPct == null ? 0 : Number(material.markupPct);
+      const workedOutExCents = Math.round(Number(material.cost) * 100 * (1 + markupPercent / 100));
+      const typedExCents = Math.round((input.pricesIncludeTax ? line.unitPrice / (1 + (code?.rate ?? 0)) : line.unitPrice) * 100);
+      if (Math.abs(typedExCents - workedOutExCents) > 1) material = { ...material, markupPct: null, markupFrom: "TYPED", markupLabel: "Price typed in" };
+    }
+    return {
+      sort: index,
+      section: line.section,
+      description: line.description,
+      qty: line.qty,
+      unit: line.unit,
+      unitPrice: line.unitPrice,
+      taxCodeId: code?.id ?? null,
+      taxLabel: code?.label ?? "",
+      taxRate: code?.rate ?? 0,
+      materialId: material?.materialId ?? null,
+      cost: material?.cost ?? null,
+      markupPct: material?.markupPct ?? null,
+      markupFrom: material?.markupFrom ?? null,
+      markupLabel: material?.markupLabel ?? null,
+    };
   });
   await db.$transaction(async (tx) => {
     const invoice = await ownInvoice(tx, companyId, id);
     if (invoice.status !== "DRAFT") throw conflict("This invoice has been approved. Void it and redo it to change it.");
     await tx.invoiceLine.deleteMany({ where: { invoiceId: id } });
     await tx.invoiceLine.createMany({ data: lines.map((line) => ({ ...line, invoiceId: id })) });
-    const total = invoiceTotals(lines.map((line) => ({ qty: line.qty, unitCents: Math.round(line.unitPrice * 100), taxLabel: line.taxLabel, taxRate: line.taxRate })), input.pricesIncludeTax).totalCents;
+    const total = invoiceTotals(lines.map((line) => ({ qty: line.qty, unitCents: Math.round(line.unitPrice * 100), taxLabel: line.taxLabel, taxRate: Number(line.taxRate) })), input.pricesIncludeTax).totalCents;
     await tx.invoice.update({
       where: { id },
       data: { title: input.title, clientId: input.clientId, pricesIncludeTax: input.pricesIncludeTax, dueDate: input.dueDate ? dayStart(input.dueDate) : null, notes: input.notes, internalNotes: input.internalNotes, totalCents: total },

@@ -17,4 +17,4 @@ export { calculate, formatMoney, markupFor, sellFromMarkup, withKits } from "./m
 export { acceptedQuotesForJob, type AgreedLine, type AgreedQuote } from "./invoice-lines";
 export { totalsFor } from "./snapshot";
 // Materials on Kits (Materials part 5).
-export { materialPricesByIds, materialKey } from "./markups";
+export { materialPricesByIds, materialKey, priceMaterialsFor } from "./markups";

@@ -7,6 +7,9 @@ Two Blocks, decided Nov 2026:
 
 Invoices depends on Quotes (tax settings, tax codes and the money maths live there). Xero depends on Invoices and talks to it only through Invoices' `index.ts` and its events.
 
+
+> **Materials on invoices (Dec 2026, Materials part 5 step 3):** a draft's **Lines › Materials** adds materials priced from their cost and the job's, client's, category or business markup, kept on the line with where it came from. See `materials-block.md` §8 "What step 3 built".
+
 ## 1. Where an invoice comes from
 
 - **A job marked Completed** (`projects.completed`): when *Settings › Invoicing › Make a draft when a job is finished* is on (the default), Grid makes a **draft** for that job, unless it already has an invoice that isn't voided.

@@ -221,7 +221,7 @@ Brands used to be a card at the top of Settings › Materials with an "Add brand
 
 ### Still to decide (part 5)
 
-- Decided 5 Dec 2026: see §8. Part 5 is built in steps; steps 1 (the markups) and 2 (quotes and Kits pick from Materials) are done.
+- Decided 5 Dec 2026: see §8. Part 5 is built in steps; steps 1 (the markups), 2 (quotes and Kits pick from Materials) and 3 (invoices) are done.
 
 ### What part 4 built (Dec 2026)
 
@@ -252,7 +252,7 @@ Part 5 takes markups off the price list: quotes and invoices will pick materials
 
 1. **Markup settings and the order** (built, below).
 2. Quotes and Kits pick from Materials; lines priced from cost + markup (built, below).
-3. Invoices the same.
+3. Invoices the same (built, below).
 4. Take-off icon numbers link to Materials; the price list's material items go; the price list is renamed **Labour & set prices**.
 5. Draft quotes offer **"Costs have changed"** / **"Markups have changed"** with a Review (tick lines, Update, or Keep as is). Sent quotes never change.
 
@@ -298,4 +298,13 @@ A quote keeps the job's, client's, category and business markups and the order i
 - **Kits:** a material line picks from Materials (`KitLine.materialId`), with **Pick a material** / **Change**. Settings › Kits prices it at its cost plus the line's or Kit's markup, else the business's category or business markup (in its order), else cost, from `GET /api/kits/materials?ids=` (`materialPricesByIds`). Added to a quote, the line keeps its material, and when the line and Kit have no markup the quote's job, client, category and business markups price it. **From a quote** brings material lines across linked to their Material.
 - **Handover** "Bring in from the accepted quote" reads the material straight off the quote line.
 - **Still on the price list until step 4:** its material items keep working on quotes, Kits and the take-off.
+
+### What step 3 built (Dec 2026): invoices pick from Materials
+
+- **Lines › Materials** on a draft invoice opens the Materials picker (stays open, "Added ×2"; the same material again adds one more). The server prices each one for the invoice's job and client: the material's cost plus the first of the **job's, client's, category or business** markup in the business's order (an invoice has no line, Kit or quote markup of its own), with tax added when the invoice's prices include it (`POST /api/invoices/:id/material-lines`, `priceMaterialsFor`).
+- Each line keeps its material, cost and the markup that priced it (`InvoiceLine.materialId`, `cost`, `markupPct`, `markupFrom`, `markupLabel`), worked out and kept on the server: they never come from the browser. Changing a markup later never changes a line already on an invoice; a new line gets the new one.
+- The line shows where its price came from to people who see costs: "Job 15%", **At cost: no markup set**, **No cost: type a price**, or **Price typed in** when the unit price was typed over the worked-out one. Never on the PDF.
+- A material that isn't this business's, or was removed, can't be added ("that material isn't in your Materials any more").
+- An invoice made from accepted quotes still takes their agreed lines as they were (one line per Kit shown as one line), without linking them to Materials.
+- Invoices now depends on Materials (for the picker).
 

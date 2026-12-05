@@ -5,9 +5,10 @@
 // how it's going in Xero.
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Download, FileText, ListPlus, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Boxes, Download, FileText, ListPlus, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
 import {
   Alert,
+  Badge,
   Button,
   Field,
   FormActions,
@@ -26,6 +27,7 @@ import {
 import { ClientPicker } from "@grid/block-clients/components";
 import { formatMoney } from "@grid/block-quotes/money";
 import { PriceBookPicker, type PriceItemJson } from "@grid/block-quotes/price-book-picker";
+import { MaterialPicker } from "@grid/block-materials/components";
 import { invoiceTotals } from "../maths";
 import { StatusBadge } from "./StatusBadge";
 import { SEND_WITH_WORDS, dayText, todayIso, type InvoiceJson } from "./shared";
@@ -39,6 +41,21 @@ interface LineForm {
   unit: string;
   unitPrice: string;
   taxCodeId: string;
+  /** Picked from Materials (Materials part 5): the server keeps its cost and markup. */
+  materialId?: string | null;
+  /** Where its markup came from ("Job 15%"): only for people who see costs. */
+  markupLabel?: string | null;
+}
+
+/** A material as a new line (POST /api/invoices/:id/material-lines). */
+interface MaterialLineJson {
+  materialId: string;
+  description: string;
+  unit: string;
+  unitPrice: number;
+  taxCodeId: string | null;
+  markupLabel: string | null;
+  noCost: boolean;
 }
 
 const textArea = "w-full rounded-md border border-input bg-card px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -66,7 +83,20 @@ function Row({ label, children, strong = false }: { label: string; children: Rea
   );
 }
 
-export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial: InvoiceJson; canEdit: boolean; canSend: boolean; canDelete: boolean }) {
+export function InvoicePage({
+  initial,
+  canEdit,
+  canSend,
+  canDelete,
+  canAddMaterials = false,
+}: {
+  initial: InvoiceJson;
+  canEdit: boolean;
+  canSend: boolean;
+  canDelete: boolean;
+  /** Can make a new material from the Materials picker (materials.manage). */
+  canAddMaterials?: boolean;
+}) {
   const [invoice, setInvoice] = useState(initial);
   const money = (cents: number) => formatMoney(cents, invoice.currency, invoice.locale);
   const draft = invoice.status === "DRAFT";
@@ -82,12 +112,51 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
     notes: from.notes ?? "",
     internalNotes: from.internalNotes ?? "",
     lines: from.lines.map(
-      (line): LineForm => ({ key: line.id, section: line.section ?? "", description: line.description, qty: String(line.qty), unit: line.unit, unitPrice: line.unitPrice.toFixed(2), taxCodeId: line.taxCodeId ?? "" }),
+      (line): LineForm => ({
+        key: line.id,
+        section: line.section ?? "",
+        description: line.description,
+        qty: String(line.qty),
+        unit: line.unit,
+        unitPrice: line.unitPrice.toFixed(2),
+        taxCodeId: line.taxCodeId ?? "",
+        materialId: line.materialId ?? null,
+        markupLabel: line.markupLabel ?? null,
+      }),
     ),
   });
   const [form, setForm] = useState(() => formFrom(initial));
   const [dirty, setDirty] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Add materials (Materials part 5): stays open, counting what's been added.
+  const [addedMaterials, setAddedMaterials] = useState<Record<string, number> | null>(null);
+  const [materialError, setMaterialError] = useState<string | null>(null);
+  /** A material as a new line, priced by the server for this job and client; the same one again adds one more. */
+  const addMaterial = async (materialId: string) => {
+    setMaterialError(null);
+    setAddedMaterials((current) => ({ ...current, [materialId]: (current?.[materialId] ?? 0) + 1 }));
+    const same = form.lines.find((line) => line.materialId === materialId);
+    if (same) return setLine(same.key, { qty: String(toNumber(same.qty) + 1) });
+    try {
+      const [line] = await api<MaterialLineJson[]>(`/invoices/${invoice.id}/material-lines`, { body: { materialIds: [materialId] } });
+      if (!line) return setMaterialError("That material isn't in your Materials any more.");
+      setForm((current) => {
+        // Tapped twice before the price came back: one line, one more.
+        const already = current.lines.find((existing) => existing.materialId === materialId);
+        if (already) return { ...current, lines: current.lines.map((existing) => (existing.key === already.key ? { ...existing, qty: String(toNumber(existing.qty) + 1) } : existing)) };
+        return {
+          ...current,
+          lines: [
+            ...current.lines,
+            { key: newId(), section: "", description: line.description, qty: "1", unit: line.unit, unitPrice: line.unitPrice.toFixed(2), taxCodeId: line.taxCodeId ?? "", materialId: line.materialId, markupLabel: line.markupLabel },
+          ],
+        };
+      });
+      setDirty(true);
+    } catch (error) {
+      setMaterialError(error instanceof Error ? error.message : "Couldn't add that material");
+    }
+  };
   const change = (next: Partial<typeof form>) => {
     setForm({ ...form, ...next });
     setDirty(true);
@@ -131,6 +200,7 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
           unit: line.unit || "each",
           unitPrice: Math.round(toNumber(line.unitPrice) * 100) / 100,
           taxCodeId: line.taxCodeId || null,
+          materialId: line.materialId ?? null,
         })),
       },
     });
@@ -293,7 +363,10 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
               title="Lines"
               actions={
                 <div className="flex flex-wrap gap-2">
-                  {/* Materials and labour from the price list, like on quotes (Dec 2026). */}
+                  {/* Straight from Materials, priced for this job and client (Materials part 5 step 3). */}
+                  <Button variant="outline" onClick={() => setAddedMaterials({})}>
+                    <Boxes /> Materials
+                  </Button>
                   <Button variant="outline" onClick={() => setPickerOpen(true)}>
                     <ListPlus /> Price list
                   </Button>
@@ -304,6 +377,7 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
               }
             >
               {form.lines.length === 0 && <p className="text-sm text-muted-foreground">No lines yet. This job had no accepted quote, so add what you&apos;re charging for.</p>}
+              {materialError && <Alert variant="error">{materialError}</Alert>}
               <ul className="flex flex-col gap-4">
                 {form.lines.map((line, index) => {
                   const amount = Math.round(toNumber(line.qty) * Math.round(toNumber(line.unitPrice) * 100));
@@ -332,7 +406,10 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
                         <div className="flex-1">
                           <Field label="Section (optional)" value={line.section} onChange={(event) => setLine(line.key, { section: event.target.value })} />
                         </div>
-                        <span className="pb-3 font-semibold tabular-nums">{money(amount)}</span>
+                        <span className="flex flex-col items-end gap-1 pb-3">
+                          {line.markupLabel && <Badge variant={line.markupLabel.startsWith("At cost") || line.markupLabel.startsWith("No cost") ? "warning" : "secondary"}>{line.markupLabel}</Badge>}
+                          <span className="font-semibold tabular-nums">{money(amount)}</span>
+                        </span>
                       </div>
                     </li>
                   );
@@ -340,6 +417,9 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
               </ul>
             </Section>
 
+            {addedMaterials && (
+              <MaterialPicker title="Add materials" canAdd={canAddMaterials} added={addedMaterials} onClose={() => setAddedMaterials(null)} onPick={(material) => void addMaterial(material.id)} />
+            )}
             <PriceBookPicker
               open={pickerOpen}
               onOpenChange={setPickerOpen}

@@ -6,7 +6,7 @@
 import { badRequest, notFound, requireCompany, type RequestContext } from "@grid/core";
 import { audit, db, type Prisma, type Tx } from "@grid/db";
 import { businessMarkups } from "@grid/block-materials";
-import { chooseMarkup, type MarkupContext } from "@grid/block-materials/markups";
+import { chooseMarkup, markupLabel, type MarkupContext, type MarkupSource } from "@grid/block-materials/markups";
 
 const MOD = "quotes";
 const percentOrNull = (value: Prisma.Decimal | null | undefined) => (value == null ? null : Number(value));
@@ -187,4 +187,46 @@ export async function clientMarkupView(ctx: RequestContext, kind: "client" | "bu
     percent: percentOrNull(row.materialMarkupPct),
     otherwise: theirBusiness ? `Uses ${theirBusiness.name}'s ${theirBusiness.percent}%.` : business.business != null ? `Uses your business markup, ${business.business}%.` : null,
   };
+}
+
+/**
+ * Prices materials for a job and client the way a new invoice line is
+ * priced (Materials part 5 step 3): cost plus the first of the job's,
+ * client's, category and business markups in the business's order (an
+ * invoice has no line, Kit or quote markup of its own), else cost. Ex tax,
+ * per unit. A material that isn't this business's, or was removed, is left
+ * out unless it's in keepRemoved (a line already on the invoice).
+ */
+export async function priceMaterialsFor(
+  companyId: string,
+  where: { clientId: string | null; projectId: string | null },
+  materialIds: string[],
+  options: { keepRemoved?: string[] } = {},
+) {
+  const unique = [...new Set(materialIds)].filter(Boolean);
+  const result = new Map<string, { materialId: string; name: string; unit: string; categoryId: string | null; costCents: number | null; exTaxCents: number; markup: { percent: number; from: MarkupSource; label: string } | null }>();
+  if (!unique.length) return result;
+  const keepRemoved = new Set(options.keepRemoved ?? []);
+  const [rows, context] = await Promise.all([
+    db.material.findMany({ where: { companyId, id: { in: unique } }, select: { id: true, name: true, finish: true, unit: true, cost: true, categoryId: true, deletedAt: true } }),
+    markupContextFor(db, companyId, where.clientId, where.projectId),
+  ]);
+  for (const row of rows) {
+    if (row.deletedAt && !keepRemoved.has(row.id)) continue;
+    const costCents = row.cost == null ? null : Math.round(Number(row.cost) * 100);
+    const choice =
+      costCents == null
+        ? null
+        : chooseMarkup({ JOB: context.job, CLIENT: context.client, CATEGORY: row.categoryId ? context.categories[row.categoryId]?.percent : null, BUSINESS: context.business }, context.order);
+    result.set(row.id, {
+      materialId: row.id,
+      name: row.finish ? `${row.name}, ${row.finish}` : row.name,
+      unit: row.unit,
+      categoryId: row.categoryId,
+      costCents,
+      exTaxCents: costCents == null ? 0 : choice ? Math.round(costCents * (1 + choice.percent / 100)) : costCents,
+      markup: choice ? { ...choice, label: markupLabel(choice, { clientName: context.clientName, categoryName: row.categoryId ? context.categories[row.categoryId]?.name : null }) } : null,
+    });
+  }
+  return result;
 }
