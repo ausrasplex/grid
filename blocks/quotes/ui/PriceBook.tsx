@@ -7,7 +7,7 @@
 // (docs/materials-block.md "The price list adds the money").
 import { useEffect, useState } from "react";
 import { Plus, Star } from "lucide-react";
-import { BrandChips, MaterialPicker, MaterialPicture, type BrandFilter, type BrandJson, type MaterialJson } from "@grid/block-materials/components";
+import { BrandChips, FavouriteStar, MaterialPicker, MaterialPicture, type BrandFilter, type BrandJson, type MaterialJson } from "@grid/block-materials/components";
 import { materialMeta } from "@grid/block-materials/words";
 import {
   ActionButton,
@@ -103,7 +103,7 @@ export function PriceBook({
     <>
       <PageHeader
         title="Price list"
-        subtitle={`Labour rates and the prices of your materials. Prices are ex ${taxName}. Starred items come first. Photos, brands and finishes are kept in Settings › Materials.`}
+        subtitle={`Labour rates and the prices of your materials. Prices are ex ${taxName}. Starred items come first: your own Favourite materials, and labour starred for everyone. Photos, brands and finishes are kept in Settings › Materials.`}
         actions={canManage && <ActionButton icon={<Plus />} label="Add item" onClick={() => setEditing({ kind: kind === "MATERIAL" ? "MATERIAL" : "LABOUR" })} />}
       />
       <Stack>
@@ -196,6 +196,8 @@ function ItemSheet({
     supplierCode: item.supplierCode ?? "",
     favourite: item.favourite ?? false,
   });
+  /** A material item's star is the person's own, kept in Materials (docs/materials-block.md §7). */
+  const [materialStarred, setMaterialStarred] = useState(!!(item.materialId && item.favourite));
   const [material, setMaterial] = useState<ChosenMaterial | null>(
     item.materialId ? { id: item.materialId, name: item.name ?? "", photoFileId: item.photoFileId ?? null, swatch: item.swatch ?? null, brand: item.brand ?? null, model: item.model ?? null, finish: null } : null,
   );
@@ -215,6 +217,7 @@ function ItemSheet({
         canAdd={canAddMaterials}
         onPick={(picked) => {
           setMaterial(picked);
+          setMaterialStarred(!!picked.favourite);
           setPicking(false);
         }}
         onClose={() => {
@@ -304,10 +307,22 @@ function ItemSheet({
               <Field label="Supplier code" value={form.supplierCode} onChange={(event) => setForm({ ...form, supplierCode: event.target.value })} />
             </div>
           )}
-          <label className="flex items-center gap-3">
-            <Checkbox checked={form.favourite} onCheckedChange={(checked) => setForm({ ...form, favourite: checked === true })} />
-            <span>Star it (shows first when quoting)</span>
-          </label>
+          {form.kind === "MATERIAL" ? (
+            material && (
+              <div className="flex items-center gap-2">
+                <FavouriteStar materialId={material.id} favourite={materialStarred} onChange={setMaterialStarred} className="-ml-2" />
+                <span>
+                  <span className="block">{materialStarred ? "In your Favourites" : "Add to your Favourites"}</span>
+                  <span className="block text-sm text-muted-foreground">Shows first when you pick materials. Your own, saved straight away.</span>
+                </span>
+              </div>
+            )
+          ) : (
+            <label className="flex items-center gap-3">
+              <Checkbox checked={form.favourite} onCheckedChange={(checked) => setForm({ ...form, favourite: checked === true })} />
+              <span>Star it (shows first when quoting, for everyone)</span>
+            </label>
+          )}
           <Alert variant="error">{action.error}</Alert>
           <FormActions>
             {item.id && (

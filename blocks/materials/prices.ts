@@ -310,7 +310,7 @@ export async function bulkChange(ctx: RequestContext, input: BulkInput) {
         data.categoryId = null;
       }
 
-      const where = input.ids ? { companyId, deletedAt: null, id: { in: input.ids } } : materialWhere(companyId, input.filter);
+      const where = input.ids ? { companyId, deletedAt: null, id: { in: input.ids } } : materialWhere(companyId, input.filter, ctx.userId);
       const result = await tx.material.updateMany({ where, data });
       await audit(tx, {
         blockId: MOD,

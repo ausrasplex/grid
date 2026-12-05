@@ -39,6 +39,9 @@ export const routes: Routes = {
   "POST /import": { permission: "materials.import", handler: async (ctx, request) => { const service = await importing(); return service.applyImport(ctx, service.importSchema.parse(request.body)); } },
   "GET /:id/prices": { permission: "materials.costs.view", handler: (ctx, request) => prices.materialPrices(ctx, request.params.id!) },
   "PUT /:id/buy-from": { permission: "materials.import", handler: (ctx, request) => prices.setBuyFrom(ctx, request.params.id!, buyFromSchema.parse(request.body).supplierId) },
+  // The person's own Favourites: anyone who can see Materials stars for themselves.
+  "PUT /:id/favourite": { permission: "materials.view", handler: (ctx, request) => svc.setFavourite(ctx, request.params.id!, true) },
+  "DELETE /:id/favourite": { permission: "materials.view", handler: (ctx, request) => svc.setFavourite(ctx, request.params.id!, false) },
   "GET /:id": { permission: "materials.view", handler: (ctx, request) => svc.materialPage(ctx, request.params.id!) },
   "PUT /:id": { permission: "materials.manage", handler: (ctx, request) => svc.saveMaterial(ctx, request.params.id!, materialSchema.parse(request.body)) },
   "DELETE /:id": { permission: "materials.manage", handler: (ctx, request) => svc.deleteMaterial(ctx, request.params.id!) },

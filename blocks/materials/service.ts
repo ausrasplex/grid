@@ -135,9 +135,11 @@ export function materialSearch(query: string | undefined, supplierId?: string): 
  * (materials on their price list). Shared by the
  * list, its count and bulk changes, so "all that match" means the same.
  */
-export function materialWhere(companyId: string, options: ListQuery = {}): Prisma.MaterialWhereInput {
+export function materialWhere(companyId: string, options: ListQuery = {}, userId?: string): Prisma.MaterialWhereInput {
   const and: Prisma.MaterialWhereInput[] = [...materialSearch(options.q, options.supplier)];
   if (options.supplier) and.push({ supplierPrices: { some: { supplierId: options.supplier, supplier: { deletedAt: null } } } });
+  // The Favourites chip: just this person's own.
+  if (options.favourites === "only" && userId) and.push({ favourites: { some: { userId } } });
   // "Starts with": the name begins with the search ("ZIP" but not "EZIPIT").
   if (options.starts && options.q?.trim()) and.push({ name: { startsWith: options.q.trim(), mode: "insensitive" } });
   if (options.category === "none") and.push({ OR: [{ categoryId: null }, { category: { deletedAt: { not: null } } }] });
@@ -153,20 +155,75 @@ export function materialWhere(companyId: string, options: ListQuery = {}): Prism
   };
 }
 
-export async function listMaterials(ctx: RequestContext, options: ListQuery = {}): Promise<MaterialRow[]> {
+/** A material in a list, with whether it's one of this person's Favourites. */
+export type MaterialListRow = MaterialRow & { favourite: boolean };
+
+export async function listMaterials(ctx: RequestContext, options: ListQuery = {}): Promise<MaterialListRow[]> {
   const companyId = requireCompany(ctx);
-  const rows = await db.material.findMany({
-    where: materialWhere(companyId, options),
-    include,
-    orderBy: [{ name: "asc" }, { finish: "asc" }],
-    take: 500,
-  });
-  return rows.map((row) => toRow(row, canSeeCosts(ctx)));
+  const where = materialWhere(companyId, options, ctx.userId);
+  const orderBy = [{ name: "asc" as const }, { finish: "asc" as const }];
+  const showCost = canSeeCosts(ctx);
+  if (options.favourites === "first") {
+    // Two lists, so a long list can never push Favourites off the end.
+    const mine = { favourites: { some: { userId: ctx.userId } } };
+    const [favourites, others] = await Promise.all([
+      db.material.findMany({ where: { AND: [where, mine] }, include, orderBy, take: 200 }),
+      db.material.findMany({ where: { AND: [where, { favourites: { none: { userId: ctx.userId } } }] }, include, orderBy, take: 500 }),
+    ]);
+    return [...favourites.map((row) => ({ ...toRow(row, showCost), favourite: true })), ...others.map((row) => ({ ...toRow(row, showCost), favourite: false }))];
+  }
+  const rows = await db.material.findMany({ where, include, orderBy, take: 500 });
+  const favouriteIds = await favouriteMaterialIds(ctx, rows.map((row) => row.id));
+  return rows.map((row) => ({ ...toRow(row, showCost), favourite: favouriteIds.has(row.id) }));
 }
 
 /** How many materials match the filters (the list shows the first 500). */
 export async function countMaterials(ctx: RequestContext, options: ListQuery = {}): Promise<{ count: number }> {
-  return { count: await db.material.count({ where: materialWhere(requireCompany(ctx), options) }) };
+  return { count: await db.material.count({ where: materialWhere(requireCompany(ctx), options, ctx.userId) }) };
+}
+
+// ---------------------------------------------------------------------
+// Favourites: each person's own (docs/materials-block.md §7)
+// ---------------------------------------------------------------------
+
+/**
+ * Which materials are this person's Favourites in this business (of the ids
+ * given, or all of them). Removed materials are left out.
+ */
+export async function favouriteMaterialIds(ctx: RequestContext, materialIds?: string[]): Promise<Set<string>> {
+  const companyId = requireCompany(ctx);
+  if (materialIds && !materialIds.length) return new Set();
+  const rows = await db.materialFavourite.findMany({
+    where: {
+      companyId,
+      userId: ctx.userId,
+      material: { companyId, deletedAt: null },
+      ...(materialIds ? { materialId: { in: [...new Set(materialIds)] } } : {}),
+    },
+    select: { materialId: true },
+  });
+  return new Set(rows.map((row) => row.materialId));
+}
+
+/**
+ * Star or un-star a material for this person. Safe to repeat. Not written to
+ * Activity: it's the person's own setting, like their favourite icons.
+ */
+export async function setFavourite(ctx: RequestContext, materialId: string, favourite: boolean): Promise<{ id: string; favourite: boolean }> {
+  const companyId = requireCompany(ctx);
+  // Only this business's materials (never trust the id to pick the business).
+  const material = await db.material.findFirst({ where: { id: materialId, companyId, deletedAt: null }, select: { id: true } });
+  if (!material) throw notFound("Material not found");
+  if (favourite) {
+    await db.materialFavourite.upsert({
+      where: { userId_materialId: { userId: ctx.userId, materialId } },
+      create: { companyId, userId: ctx.userId, materialId },
+      update: {},
+    });
+  } else {
+    await db.materialFavourite.deleteMany({ where: { companyId, userId: ctx.userId, materialId } });
+  }
+  return { id: materialId, favourite };
 }
 
 /** One material, removed ones too (a price list item or job may still name it). */
@@ -224,9 +281,9 @@ export async function requireMaterial(ctx: RequestContext, id: string, tx: Tx = 
 
 /** The material page: the material and the rest of its family. */
 export async function materialPage(ctx: RequestContext, id: string) {
-  const material = await getMaterial(ctx, id);
+  const [material, favourites] = await Promise.all([getMaterial(ctx, id), favouriteMaterialIds(ctx, [id])]);
   const family = material.familyId ? (await listMaterials(ctx, { family: material.familyId })).filter((other) => other.id !== id) : [];
-  return { material, family };
+  return { material: { ...material, favourite: favourites.has(id) }, family };
 }
 
 /** What the form suggests as you type: item types, finishes and family names already used, and the trade new materials start with. */

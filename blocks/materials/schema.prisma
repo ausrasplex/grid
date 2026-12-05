@@ -86,6 +86,8 @@ model Material {
   barcode          String?
   supplierPrices   MaterialSupplierPrice[]
   costHistory      MaterialCostHistory[]
+  /// Who has starred it (each person's own Favourites).
+  favourites       MaterialFavourite[]
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
   deletedAt        DateTime?
@@ -95,6 +97,22 @@ model Material {
   @@index([familyId])
   @@index([categoryId])
   @@index([companyId, model])
+}
+
+/// A person's own Favourite material: pinned in a "Favourites" group at the
+/// top when picking materials for a quote or a job. Each person's own, within
+/// one business (docs/materials-block.md §7). Not written to Activity: it's a
+/// personal setting, like favourite icons.
+model MaterialFavourite {
+  id         String   @id @default(uuid())
+  companyId  String
+  userId     String
+  materialId String
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, materialId])
+  @@index([companyId, userId])
 }
 
 /// The business's categories for materials, two deep at most: "Cable" and

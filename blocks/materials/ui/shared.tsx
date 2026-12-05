@@ -31,6 +31,8 @@ export interface MaterialJson {
   supplier: string | null;
   barcode: string | null;
   removed: boolean;
+  /** One of the signed-in person's own Favourites (lists and the material page). */
+  favourite?: boolean;
 }
 
 /** A category as the browser gets it (CategoryRow). */

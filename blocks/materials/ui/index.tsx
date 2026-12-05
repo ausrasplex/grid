@@ -13,6 +13,7 @@ import { CategoriesPage, MaterialPricesSection, SuppliersPage } from "./Prices";
 import { ImportPriceList } from "./ImportPriceList";
 import { tradeName } from "../trades";
 import { materialMeta } from "../words";
+import { FavouriteStar } from "./Favourites";
 import { MaterialActions } from "./MaterialActions";
 import { BrandsPage } from "./Brands";
 import { Materials } from "./Materials";
@@ -76,7 +77,14 @@ async function MaterialPage({ ctx, materialId }: { ctx: RequestContext; material
       <PageHeader
         title={material.name}
         meta={[material.itemType, materialMeta(material)].filter(Boolean).join(" · ") || undefined}
-        actions={!material.removed && can(ctx, "materials.manage") ? <MaterialActions material={material} /> : undefined}
+        actions={
+          material.removed ? undefined : (
+            <span className="flex items-center gap-1">
+              <FavouriteStar materialId={material.id} favourite={material.favourite} />
+              {can(ctx, "materials.manage") && <MaterialActions material={material} />}
+            </span>
+          )
+        }
       />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <Stack>

@@ -32,7 +32,7 @@ import { getSite } from "@grid/block-sites";
 import { emailTrail } from "@grid/block-sending";
 import { clientIdsNamed, clientsById, quoteDetails, requireClient, setPreferredTemplate, type ClientRow } from "@grid/block-clients";
 import { createSignRequest, latestSignRequest, maskEmail, revokeSignRequests } from "@grid/block-signatures";
-import { materialCosts, materialIdsMatching, materialsById, priceBookName, requireMaterial, type MaterialChangedEvent, type MaterialCostsChangedEvent, type MaterialRow } from "@grid/block-materials";
+import { favouriteMaterialIds, isFavouriteItem, materialCosts, materialIdsMatching, materialsById, priceBookName, requireMaterial, type MaterialChangedEvent, type MaterialCostsChangedEvent, type MaterialRow } from "@grid/block-materials";
 import { calculate, formatMoney, type LineInput, type Settings as MathSettings, type TaxRate } from "./money";
 import { totalsFor, type QuoteSnapshot } from "./snapshot";
 import type { QuoteDocData } from "./doc/values";
@@ -210,7 +210,7 @@ type PriceItemRecord = Prisma.PriceItemGetPayload<object>;
  * photo and finish from its material (materials block); the price list holds
  * the money.
  */
-function priceItemView(item: PriceItemRecord, material: MaterialRow | undefined, showCost: boolean) {
+function priceItemView(item: PriceItemRecord, material: MaterialRow | undefined, showCost: boolean, favourite: boolean) {
   return {
     id: item.id,
     kind: item.kind,
@@ -221,7 +221,8 @@ function priceItemView(item: PriceItemRecord, material: MaterialRow | undefined,
     taxCodeId: item.taxCodeId,
     supplier: item.supplier,
     supplierCode: item.supplierCode,
-    favourite: item.favourite,
+    /** A material item: the person's own Favourite in Materials. Labour and the rest: the price list's star, shared by the business. */
+    favourite,
     materialId: item.materialId,
     costFromMaterials: material?.cost != null,
     brand: material?.brand ?? null,
@@ -234,8 +235,11 @@ function priceItemView(item: PriceItemRecord, material: MaterialRow | undefined,
 export type PriceItemView = ReturnType<typeof priceItemView>;
 
 async function priceItemViews(ctx: RequestContext, rows: PriceItemRecord[], showCost: boolean) {
-  const materials = await materialsById(ctx, rows.flatMap((row) => (row.materialId ? [row.materialId] : [])));
-  return rows.map((row) => priceItemView(row, row.materialId ? materials.get(row.materialId) : undefined, showCost));
+  const materialIds = rows.flatMap((row) => (row.materialId ? [row.materialId] : []));
+  const [materials, favourites] = await Promise.all([materialsById(ctx, materialIds), favouriteMaterialIds(ctx, materialIds)]);
+  return rows.map((row) =>
+    priceItemView(row, row.materialId ? materials.get(row.materialId) : undefined, showCost, isFavouriteItem(row, favourites)),
+  );
 }
 
 export async function listPriceItems(ctx: RequestContext, options: { q?: string; kind?: "LABOUR" | "MATERIAL"; brand?: string; ids?: string[] } = {}) {
@@ -245,25 +249,32 @@ export async function listPriceItems(ctx: RequestContext, options: { q?: string;
   // matching materials there first.
   const byBrand = options.brand ? await materialIdsMatching(ctx, { brand: options.brand }) : null;
   const byWord = await Promise.all(words.map((word) => materialIdsMatching(ctx, { q: word })));
-  const rows = await db.priceItem.findMany({
-    where: {
-      companyId,
-      deletedAt: null,
-      ...(options.ids ? { id: { in: options.ids } } : {}),
-      ...(options.kind ? { kind: options.kind } : {}),
-      ...(byBrand ? { kind: "MATERIAL" as const, materialId: { in: byBrand } } : {}),
-      AND: words.map((word, index) => ({
-        OR: [
-          { name: { contains: word, mode: "insensitive" as const } },
-          { supplierCode: { contains: word, mode: "insensitive" as const } },
-          { supplier: { contains: word, mode: "insensitive" as const } },
-          { materialId: { in: byWord[index]! } },
-        ],
-      })),
-    },
-    orderBy: [{ favourite: "desc" }, { name: "asc" }],
-    take: 300,
-  });
+  const where: Prisma.PriceItemWhereInput = {
+    companyId,
+    deletedAt: null,
+    ...(options.ids ? { id: { in: options.ids } } : {}),
+    ...(options.kind ? { kind: options.kind } : {}),
+    ...(byBrand ? { kind: "MATERIAL" as const, materialId: { in: byBrand } } : {}),
+    AND: words.map((word, index) => ({
+      OR: [
+        { name: { contains: word, mode: "insensitive" as const } },
+        { supplierCode: { contains: word, mode: "insensitive" as const } },
+        { supplier: { contains: word, mode: "insensitive" as const } },
+        { materialId: { in: byWord[index]! } },
+      ],
+    })),
+  };
+  // Favourites first, never cut off by the limit: material items the person
+  // has starred in Materials, and other items starred on the price list.
+  const favouriteIds = [...(await favouriteMaterialIds(ctx))];
+  // Written both ways round (not NOT), because a labour item's empty materialId never matches "not in".
+  const favourite: Prisma.PriceItemWhereInput = { OR: [{ materialId: { in: favouriteIds } }, { materialId: null, favourite: true }] };
+  const notFavourite: Prisma.PriceItemWhereInput = { OR: [{ materialId: { not: null, notIn: favouriteIds } }, { materialId: null, favourite: false }] };
+  const [favourites, others] = await Promise.all([
+    db.priceItem.findMany({ where: { AND: [where, favourite] }, orderBy: { name: "asc" }, take: 200 }),
+    db.priceItem.findMany({ where: { AND: [where, notFavourite] }, orderBy: { name: "asc" }, take: 300 }),
+  ]);
+  const rows = [...favourites, ...others];
   return priceItemViews(ctx, rows, ctx.permissions.has("quotes.costs.view"));
 }
 
@@ -282,7 +293,8 @@ export async function savePriceItem(ctx: RequestContext, id: string | null, inpu
     if (!name) throw badRequest("Give the item a name");
     // A material with a cost in Materials gives the item its cost (docs/materials-block.md §6).
     const fromMaterials = materialId ? (await materialCosts(companyId, [materialId])).get(materialId)?.cost : null;
-    const data = { ...input, name, materialId, ...(fromMaterials != null ? { cost: Math.round(fromMaterials * 100) / 100 } : {}) };
+    // A material item's star is each person's own, in Materials; the price list's star is for the rest.
+    const data = { ...input, name, materialId, favourite: materialId ? false : input.favourite, ...(fromMaterials != null ? { cost: Math.round(fromMaterials * 100) / 100 } : {}) };
     let item;
     if (id) {
       const result = await tx.priceItem.updateMany({ where: { id, companyId, deletedAt: null }, data });

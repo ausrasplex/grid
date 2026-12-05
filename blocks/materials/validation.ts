@@ -96,6 +96,9 @@ export const listQuery = z.object({
     .union([z.literal("1"), z.literal("0"), z.boolean()])
     .optional()
     .transform((value) => value === "1" || value === true),
+  /// "first": the person's Favourites first (pickers), never cut off by the
+  /// list's limit. "only": just their Favourites (the Materials list's chip).
+  favourites: z.enum(["first", "only"]).optional(),
 });
 
 /** What a bulk change does to one field: leave it, set an existing one, make a new one, or clear it. */

@@ -528,6 +528,9 @@ importers:
 
   blocks/kits:
     dependencies:
+      '@grid/block-materials':
+        specifier: workspace:*
+        version: link:../materials
       '@grid/block-quotes':
         specifier: workspace:*
         version: link:../quotes

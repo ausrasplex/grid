@@ -9,7 +9,7 @@ export default defineBlock({
   name: "Kits",
   version: "1.0.0",
   description: "Saved bundles of labour and materials for jobs you do over and over. Add a Kit to a quote, say how many, and it's priced.",
-  dependsOn: ["quotes"],
+  dependsOn: ["quotes", "materials"],
   permissions: [
     { key: "kits.view", label: "See Kits", description: "And add them to quotes they can write" },
     { key: "kits.manage", label: "Change Kits", description: "Make, change and remove Kits, and change Settings › Kits" },
