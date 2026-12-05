@@ -1,6 +1,6 @@
 // Names are kept with capitals (decided Nov–Dec 2026, UI Tweaks):
 //   title case ("switchboard upgrade" → "Switchboard Upgrade"): job names,
-//     quote titles, visit labels, and site, building and level names;
+//     quote titles, draft invoice titles, visit labels, and site, building and level names;
 //   capital first letters ("sam smith" → "Sam Smith"): people's names,
 //     client and client business names, and the business's own name.
 // New and changed names get it as they're saved; this brings names saved
@@ -36,6 +36,12 @@ export async function capitaliseJobNames(): Promise<number> {
       await db.quote.findMany({ select: { id: true, title: true } }),
       (row) => (titleCase(row.title) === row.title ? null : { title: titleCase(row.title) }),
       (id, data) => db.quote.update({ where: { id }, data }),
+    ),
+    // Drafts only: an approved invoice's title is on the PDF the client already has.
+    tidy(
+      await db.invoice.findMany({ where: { status: "DRAFT" }, select: { id: true, title: true } }),
+      (row) => (titleCase(row.title) === row.title ? null : { title: titleCase(row.title) }),
+      (id, data) => db.invoice.update({ where: { id }, data }),
     ),
     tidy(
       await db.visit.findMany({ where: { label: { not: null } }, select: { id: true, label: true } }),

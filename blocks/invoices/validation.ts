@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { titleCase } from "@grid/core";
 
 const uuid = z.string().uuid();
 const optText = (max: number) =>
@@ -47,7 +48,8 @@ export type LineInput = z.infer<typeof lineSchema>;
 
 export const updateSchema = z
   .object({
-    title: z.string().trim().min(1).max(200),
+    /** "What's it for?" in title case like quote titles (decided Dec 2026). */
+    title: z.string().trim().min(1).max(200).transform(titleCase),
     clientId: uuid.nullable(),
     pricesIncludeTax: z.boolean(),
     dueDate: day.nullable(),
