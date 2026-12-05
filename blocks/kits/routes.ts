@@ -8,6 +8,9 @@ export const routes: Routes = {
   "GET /settings": { permission: "kits.view", handler: (ctx) => kits.getSettings(ctx) },
   "PUT /settings": { permission: "kits.manage", handler: (ctx, request) => kits.updateSettings(ctx, settingsSchema.parse(request.body)) },
 
+  // Materials' prices for Kit lines (Materials part 5): cost, and the price before the quote's own markups.
+  "GET /materials": { permission: "kits.view", handler: (ctx, request) => kits.materialPrices(ctx, (request.query.get("ids") ?? "").split(",").filter(Boolean).slice(0, 500)) },
+
   // The list and one Kit
   "GET /": { permission: "kits.view", handler: (ctx) => kits.listKits(ctx) },
   "POST /": { permission: "kits.manage", handler: (ctx, request) => kits.saveKit(ctx, null, kitSchema.parse(request.body)) },

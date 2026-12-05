@@ -6,12 +6,12 @@
 // the PDF. The price for one updates as you go. A new Kit can start from
 // the lines of a quote you've already done.
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, FileText, Hammer, Package, Plus, Receipt, Trash2 } from "lucide-react";
 import { Alert, Badge, Button, Checkbox, Field, FormActions, Label, List, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, TapRow, api, useAction, cn, pickerLines } from "@grid/ui";
-import { FavouriteStar, PickerGroupHeading, splitFavourites, useStarred } from "@grid/block-materials/components";
+import { MaterialPicker } from "@grid/block-materials/components";
 import { formatMoney } from "@grid/block-quotes/money";
-import { marginLow, priceKit, type ItemPrice, type KitLineKind } from "../pricing";
+import { kitMaterialKey, marginLow, priceKit, type ItemPrice, type KitLineKind } from "../pricing";
 
 export interface KitJson {
   id: string;
@@ -26,6 +26,8 @@ export interface KitJson {
     id: string;
     kind: KitLineKind;
     priceItemId: string | null;
+    /** A material line picked from Materials (Materials part 5). */
+    materialId?: string | null;
     description: string;
     qty: number;
     unit: string;
@@ -36,6 +38,16 @@ export interface KitJson {
     optional: boolean;
     wholeUnits: boolean;
   }[];
+}
+
+/** A material's price for a Kit line (GET /api/kits/materials): cost, and its price before the quote's own markups. */
+interface MaterialPriceJson {
+  materialId: string;
+  name: string;
+  unit: string;
+  costCents: number | null;
+  sellCents: number;
+  removed: boolean;
 }
 
 interface PriceItemJson {
@@ -107,19 +119,31 @@ export function KitEditor({
       .catch(() => setItems([]));
   }, []);
   const itemMap = useMemo(() => new Map((items ?? []).map((item) => [item.id, item])), [items]);
+  // Materials the lines use (Materials part 5), priced by the server: cost, and the price before the quote's own markups.
+  const [materialPrices, setMaterialPrices] = useState<Map<string, MaterialPriceJson>>(new Map());
+  const loadMaterialPrices = useCallback(async (ids: string[]) => {
+    const wanted = [...new Set(ids)].filter(Boolean);
+    if (!wanted.length) return;
+    const rows = await api<MaterialPriceJson[]>(`/kits/materials?ids=${wanted.join(",")}`).catch(() => []);
+    setMaterialPrices((current) => new Map([...current, ...rows.map((row) => [row.materialId, row] as const)]));
+  }, []);
+  useEffect(() => {
+    void loadMaterialPrices((initial?.lines ?? []).flatMap((line) => (line.materialId ? [line.materialId] : [])));
+  }, [initial, loadMaterialPrices]);
   const prices = useMemo(
     () =>
-      new Map<string, ItemPrice>(
-        (items ?? []).map((item) => [item.id, { name: item.name, unit: item.unit, costCents: item.cost == null ? null : Math.round(item.cost * 100), sellCents: Math.round(item.sell * 100), removed: false }]),
-      ),
-    [items],
+      new Map<string, ItemPrice>([
+        ...(items ?? []).map((item) => [item.id, { name: item.name, unit: item.unit, costCents: item.cost == null ? null : Math.round(item.cost * 100), sellCents: Math.round(item.sell * 100), removed: false }] as const),
+        ...[...materialPrices.values()].map((material) => [kitMaterialKey(material.materialId), { name: material.name, unit: material.unit, costCents: material.costCents, sellCents: material.sellCents, removed: material.removed }] as const),
+      ]),
+    [items, materialPrices],
   );
   const pricingLines = lines.map((line) => ({ ...line, sellCents: line.sell == null ? null : Math.round(line.sell * 100), costCents: line.cost == null ? null : Math.round(line.cost * 100) }));
   const kitPricing = { pricing: form.pricing, fixedSellCents: form.pricing === "FIXED" && form.fixedSell.trim() ? Math.round(toNum(form.fixedSell) * 100) : null, markupPct: optNum(form.markupPct) };
   const price = priceKit(kitPricing, pricingLines, prices);
   const withOptional = priceKit(kitPricing, pricingLines, prices, { chosenOptional: new Set(lines.map((_line, index) => index)) });
   const pricedByKey = new Map(withOptional.lines.map((priced) => [(priced.line as EditLine).key, priced]));
-  const missing = items ? lines.filter((line) => line.priceItemId && !itemMap.has(line.priceItemId)).length : 0;
+  const missing = items ? lines.filter((line) => (line.materialId ? materialPrices.get(line.materialId)?.removed : line.priceItemId && !itemMap.has(line.priceItemId))).length : 0;
 
   const putLine = (line: EditLine) => setLines((current) => (current.some((existing) => existing.key === line.key) ? current.map((existing) => (existing.key === line.key ? line : existing)) : [...current, line]));
   const move = (key: string, direction: -1 | 1) =>
@@ -225,7 +249,8 @@ export function KitEditor({
               {lines.map((line) => {
                 const priced = pricedByKey.get(line.key);
                 const item = line.priceItemId ? itemMap.get(line.priceItemId) : undefined;
-                const name = line.description || item?.name || (line.priceItemId && items ? "Removed from the price list" : "Pick an item");
+                const material = line.materialId ? materialPrices.get(line.materialId) : undefined;
+                const name = line.description || material?.name || item?.name || (line.priceItemId && items ? "Removed from the price list" : "Pick an item");
                 return (
                   <TapRow
                     key={line.key}
@@ -238,7 +263,7 @@ export function KitEditor({
                         {line.customRate && <Badge>Custom rate</Badge>}
                         {canSeeCosts && line.markupPct != null && <Badge>Custom markup {line.markupPct}%</Badge>}
                         {line.wholeUnits && <Badge>Whole units</Badge>}
-                        {line.priceItemId && items && !item && <Badge variant="destructive">Swap item</Badge>}
+                        {((line.priceItemId && !line.materialId && items && !item) || material?.removed) && <Badge variant="destructive">Swap item</Badge>}
                       </>
                     }
                     onClick={() => editable && setEditing(line)}
@@ -351,6 +376,8 @@ export function KitEditor({
           line={editing}
           isNew={!lines.some((line) => line.key === editing.key)}
           items={items ?? []}
+          materialPrices={materialPrices}
+          onMaterialPicked={(materialId) => void loadMaterialPrices([materialId])}
           canSeeCosts={canSeeCosts}
           money={money}
           onClose={() => setEditing(null)}
@@ -364,6 +391,7 @@ export function KitEditor({
           onClose={() => setFromQuote(false)}
           onPick={(picked, title) => {
             setLines((current) => [...current, ...picked]);
+            void loadMaterialPrices(picked.flatMap((line) => (line.materialId ? [line.materialId] : [])));
             if (!form.name.trim()) setForm((current) => ({ ...current, name: title }));
             setFromQuote(false);
           }}
@@ -417,6 +445,8 @@ function LineSheet({
   line,
   isNew,
   items,
+  materialPrices,
+  onMaterialPicked,
   canSeeCosts,
   money,
   onClose,
@@ -427,6 +457,8 @@ function LineSheet({
   line: EditLine;
   isNew: boolean;
   items: PriceItemJson[];
+  materialPrices: Map<string, MaterialPriceJson>;
+  onMaterialPicked: (materialId: string) => void;
   canSeeCosts: boolean;
   money: (cents: number) => string;
   onClose: () => void;
@@ -436,6 +468,7 @@ function LineSheet({
 }) {
   const [draft, setDraft] = useState({
     priceItemId: line.priceItemId,
+    materialId: line.materialId ?? null,
     rate: line.customRate ? "CUSTOM" : (line.priceItemId ?? ""),
     description: line.description,
     qty: String(line.qty),
@@ -446,25 +479,22 @@ function LineSheet({
     optional: line.optional,
     wholeUnits: line.wholeUnits,
   });
-  const [query, setQuery] = useState("");
-  const materials = items.filter((item) => item.kind === "MATERIAL");
+  // A material line picks from Materials (Materials part 5); an older line's price list material still shows until swapped.
+  const [pickingMaterial, setPickingMaterial] = useState(false);
+  const [pickedName, setPickedName] = useState<{ name: string; unit: string } | null>(null);
   const rates = items.filter((item) => item.kind === "LABOUR");
-  const picked = draft.priceItemId ? items.find((item) => item.id === draft.priceItemId) : undefined;
-  const words = query.trim().toLowerCase();
-  const matching = materials.filter((item) => !words || `${item.name} ${item.brand ?? ""}`.toLowerCase().includes(words));
-  // The person's Favourites on top in their own group, then the first 30 of the rest.
-  const { favourites, others } = splitFavourites(matching);
-  const matches = [...favourites, ...others.slice(0, 30)];
-  const { isStarred, setStarred } = useStarred(items);
+  const picked = draft.priceItemId && !draft.materialId ? items.find((item) => item.id === draft.priceItemId) : undefined;
+  const pickedMaterial = draft.materialId ? materialPrices.get(draft.materialId) : undefined;
 
   const done = () => {
     const customRate = line.kind === "LABOUR" && draft.rate === "CUSTOM";
     onSave({
       ...line,
-      priceItemId: line.kind === "OTHER" ? null : line.kind === "LABOUR" ? (customRate ? null : draft.rate || null) : draft.priceItemId,
+      priceItemId: line.kind === "OTHER" ? null : line.kind === "LABOUR" ? (customRate ? null : draft.rate || null) : draft.materialId ? null : draft.priceItemId,
+      materialId: line.kind === "MATERIAL" ? draft.materialId : null,
       description: draft.description.trim(),
       qty: toNum(draft.qty),
-      unit: draft.unit.trim() || (line.kind === "MATERIAL" ? (picked?.unit ?? "each") : "each"),
+      unit: draft.unit.trim() || (line.kind === "MATERIAL" ? (pickedMaterial?.unit ?? pickedName?.unit ?? picked?.unit ?? "each") : "each"),
       sell: line.kind === "OTHER" || customRate ? toNum(draft.sell) : null,
       cost: line.kind === "OTHER" && canSeeCosts ? optNum(draft.cost) : line.kind === "OTHER" ? line.cost : null,
       customRate,
@@ -473,7 +503,7 @@ function LineSheet({
       wholeUnits: line.kind === "MATERIAL" && draft.wholeUnits,
     });
   };
-  const ready = line.kind === "MATERIAL" ? !!draft.priceItemId : line.kind === "LABOUR" ? !!draft.rate : !!draft.description.trim();
+  const ready = line.kind === "MATERIAL" ? !!(draft.materialId || draft.priceItemId) : line.kind === "LABOUR" ? !!draft.rate : !!draft.description.trim();
 
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -488,53 +518,40 @@ function LineSheet({
           {line.kind === "MATERIAL" && (
             <div className="flex flex-col gap-2">
               <Label>Material</Label>
-              {picked ? (
+              {draft.materialId || picked ? (
                 <div className="flex items-center justify-between gap-3 rounded-md bg-muted/50 px-3 py-2">
                   <span className="min-w-0">
-                    <span className="block font-medium">{picked.name}</span>
+                    <span className="block font-medium">{pickedMaterial?.name ?? pickedName?.name ?? picked?.name ?? "Material"}</span>
                     <span className="block text-sm text-muted-foreground tabular-nums">
-                      {money(Math.round(picked.sell * 100))} / {picked.unit}
-                      {canSeeCosts && picked.cost != null && ` · cost ${money(Math.round(picked.cost * 100))}`}
+                      {pickedMaterial
+                        ? `${money(pickedMaterial.sellCents)} / ${pickedMaterial.unit}${canSeeCosts && pickedMaterial.costCents != null ? ` · cost ${money(pickedMaterial.costCents)}` : ""}`
+                        : picked
+                          ? `${money(Math.round(picked.sell * 100))} / ${picked.unit} · from the price list`
+                          : "Loading the price…"}
                     </span>
+                    {pickedMaterial?.removed && <span className="block text-sm text-destructive">Removed from Materials: pick another.</span>}
                   </span>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setDraft({ ...draft, priceItemId: null })}>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setPickingMaterial(true)}>
                     Change
                   </Button>
                 </div>
               ) : (
-                <>
-                  <SearchInput label="Search materials" placeholder="Search your price list" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
-                  <div className="flex max-h-72 flex-col gap-1 overflow-y-auto">
-                    {[
-                      { key: "favourites", heading: favourites.length ? "Favourites" : null, rows: favourites },
-                      { key: "others", heading: favourites.length && others.length ? "All materials" : null, rows: others.slice(0, 30) },
-                    ].map((group) =>
-                      group.rows.length || (group.key === "others" && !matches.length) ? (
-                        <div key={group.key} className="flex flex-col gap-1">
-                          {group.heading && <PickerGroupHeading favourites={group.key === "favourites"}>{group.heading}</PickerGroupHeading>}
-                          <ul className={cn("flex flex-col rounded-md border", pickerLines)}>
-                            {group.rows.map((item) => (
-                              <li key={item.id} className="flex items-center">
-                                <button
-                                  type="button"
-                                  className="flex min-h-touch min-w-0 flex-1 items-center justify-between gap-3 px-3 py-2 text-left hover:bg-hover"
-                                  onClick={() => setDraft({ ...draft, priceItemId: item.id, unit: item.unit })}
-                                >
-                                  <span className="min-w-0 truncate">{item.name}</span>
-                                  <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                                    {money(Math.round(item.sell * 100))}/{item.unit}
-                                  </span>
-                                </button>
-                                {item.materialId && <FavouriteStar materialId={item.materialId} favourite={isStarred(item)} onChange={(favourite) => setStarred(item.id, favourite)} />}
-                              </li>
-                            ))}
-                            {!matches.length && <li className="px-3 py-3 text-sm text-muted-foreground">{materials.length ? "Nothing matches" : "No materials in the price list yet. Add them in Settings › Price list."}</li>}
-                          </ul>
-                        </div>
-                      ) : null,
-                    )}
-                  </div>
-                </>
+                <Button type="button" variant="outline" onClick={() => setPickingMaterial(true)}>
+                  <Package /> Pick a material
+                </Button>
+              )}
+              <p className="text-sm text-muted-foreground">Priced at its cost plus the line's or Kit's markup, else your category or business markup. On a quote, the job's and client's markups apply too.</p>
+              {pickingMaterial && (
+                <MaterialPicker
+                  canAdd={false}
+                  onClose={() => setPickingMaterial(false)}
+                  onPick={(material) => {
+                    setDraft({ ...draft, materialId: material.id, priceItemId: null, unit: material.unit });
+                    setPickedName({ name: material.name, unit: material.unit });
+                    onMaterialPicked(material.id);
+                    setPickingMaterial(false);
+                  }}
+                />
               )}
             </div>
           )}
@@ -575,10 +592,10 @@ function LineSheet({
             <Field
               label="Markup % for this line"
               inputMode="decimal"
-              placeholder="The Kit's, or the price list price"
+              placeholder="The Kit's, else your category or business markup"
               value={draft.markupPct}
               onChange={(event) => setDraft({ ...draft, markupPct: event.target.value })}
-              hint="Wins over the Kit's markup. Needs the item's cost. Only you see it."
+              hint="Wins over every other markup. Needs the material's cost. Only you see it."
             />
           )}
           {line.kind === "MATERIAL" && (
@@ -629,7 +646,7 @@ interface QuoteRow {
 
 interface QuoteLinesJson {
   title: string;
-  lines: { priceItemId: string | null; kind: "LABOUR" | "MATERIAL" | null; description: string; qty: number; unit: string; sell: number; cost: number | null; optional: boolean; customRate?: boolean }[];
+  lines: { priceItemId: string | null; materialId?: string | null; kind: "LABOUR" | "MATERIAL" | null; description: string; qty: number; unit: string; sell: number; cost: number | null; optional: boolean; customRate?: boolean }[];
 }
 
 /** Start a Kit from a quote you've done: tick its lines and they come across (quantities as they were, to change for one). */
@@ -715,14 +732,16 @@ function FromQuoteSheet({ onClose, onPick }: { onClose: () => void; onPick: (lin
                     onPick(
                       quote.lines.flatMap((line, index) => {
                         if (!ticked.has(index)) return [];
-                        // Price list lines stay linked to their item; anything else becomes an Other line.
-                        const kind: KitLineKind = line.priceItemId && line.kind ? line.kind : line.kind === "LABOUR" ? "LABOUR" : "OTHER";
+                        // Materials and price list lines stay linked; anything else becomes an Other line.
+                        const fromMaterials = line.kind === "MATERIAL" && !!line.materialId;
+                        const kind: KitLineKind = fromMaterials ? "MATERIAL" : line.priceItemId && line.kind ? line.kind : line.kind === "LABOUR" ? "LABOUR" : "OTHER";
                         const custom = kind === "LABOUR" && (!line.priceItemId || !!line.customRate);
                         return [
                           {
                             key: newKey(),
                             kind,
-                            priceItemId: kind === "OTHER" || custom ? null : line.priceItemId,
+                            priceItemId: kind === "OTHER" || custom || fromMaterials ? null : line.priceItemId,
+                            materialId: fromMaterials ? line.materialId : null,
                             description: line.description,
                             qty: line.qty,
                             unit: line.unit,

@@ -29,7 +29,8 @@ export async function jobMaterials({ companyId, projectId }: { companyId: string
         label: `${quote.number}: ${line.description}`,
         levelId: null,
         groupId: quote.id,
-        materialId: item?.materialId ?? null,
+        // Picked straight from Materials (Materials part 5), else through its price list item.
+        materialId: line.materialId ?? item?.materialId ?? null,
         priceItemId: line.priceItemId,
         qty: Number(line.qty),
         fromPlans: !!line.takeoffKey,

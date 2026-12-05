@@ -221,7 +221,7 @@ Brands used to be a card at the top of Settings › Materials with an "Add brand
 
 ### Still to decide (part 5)
 
-- Decided 5 Dec 2026: see §8. Part 5 is built in steps; step 1 (the markups) is done.
+- Decided 5 Dec 2026: see §8. Part 5 is built in steps; steps 1 (the markups) and 2 (quotes and Kits pick from Materials) are done.
 
 ### What part 4 built (Dec 2026)
 
@@ -251,7 +251,7 @@ Brands used to be a card at the top of Settings › Materials with an "Add brand
 Part 5 takes markups off the price list: quotes and invoices will pick materials straight from Materials, and a material line's price is **its cost plus a markup**. The full plan (decided 5 Dec 2026) is `blocks/materials-part5-markups-plan.md` in the Grid Project. In steps:
 
 1. **Markup settings and the order** (built, below).
-2. Quotes and Kits pick from Materials; lines priced from cost + markup.
+2. Quotes and Kits pick from Materials; lines priced from cost + markup (built, below).
 3. Invoices the same.
 4. Take-off icon numbers link to Materials; the price list's material items go; the price list is renamed **Labour & set prices**.
 5. Draft quotes offer **"Costs have changed"** / **"Markups have changed"** with a Review (tick lines, Update, or Keep as is). Sent quotes never change.
@@ -290,4 +290,12 @@ A quote keeps the job's, client's, category and business markups and the order i
 - Data (migration `20261205120526_markup_settings`): `MaterialMarkupSettings` (`businessPct`, `markupOrder`, empty for Grid's order), `MaterialCategory.markupPct`, `Client.materialMarkupPct`, `ClientBusiness.materialMarkupPct`, `ProjectCompany.materialMarkupPct`, `Quote.markupContext`, `QuoteLine.categoryId` (filled in for material lines already on quotes).
 - API: `GET`/`PUT /api/materials/markups`; `PUT /api/quotes/markups/client/:id`, `/client-business/:id`, `GET`/`PUT /api/quotes/markups/job/:id`.
 - The `job.settings` panel slot on Job settings (`JobSettingsPanelProps`), and `ClientPagePanelProps.kind` (a person's page or a client business's).
+
+### What step 2 built (Dec 2026): quotes and Kits pick from Materials
+
+- **Quotes:** Add a line › **Materials** ("From your Materials, at cost plus your markup") opens the Materials picker: Favourites on top, search, the ☆ on each row, Add a new material (with `materials.manage`). It stays open and counts what's added ("Added ×2"); tapping the same material again adds one more to its line. The line takes the material's name, unit, cost and category (`QuoteLine.materialId`, `categoryId`), and is priced from its cost by the markup order. A material line with a cost but no markup anywhere shows **At cost: no markup set**; one with no cost shows "No cost, so not marked up" as before. The price list choice now reads "Labour and set prices you've saved".
+- **Saving checks the material** is this business's (else "That material isn't in your Materials any more"). A line already on the quote keeps working if its material is removed later. For people who can't see costs, a new material line takes its cost from the material, so the markup still prices it.
+- **Kits:** a material line picks from Materials (`KitLine.materialId`), with **Pick a material** / **Change**. Settings › Kits prices it at its cost plus the line's or Kit's markup, else the business's category or business markup (in its order), else cost, from `GET /api/kits/materials?ids=` (`materialPricesByIds`). Added to a quote, the line keeps its material, and when the line and Kit have no markup the quote's job, client, category and business markups price it. **From a quote** brings material lines across linked to their Material.
+- **Handover** "Bring in from the accepted quote" reads the material straight off the quote line.
+- **Still on the price list until step 4:** its material items keep working on quotes, Kits and the take-off.
 

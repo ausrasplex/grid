@@ -26,7 +26,7 @@ A **Kit** is a saved bundle of quote lines for a job done over and over: "Replac
 - **Optional lines** in a Kit (a ceiling patch) are ticked off when adding it and aren't in its price on the list.
 - **Whole units:** a material sold whole (a 100 m roll) rounds up after multiplying: 0.05 roll × 4 = 1 roll.
 - **Removed price list items:** a Kit using one shows **Needs fixing** and can't be added to a quote until it's swapped, so it never quietly prices at $0.
-- **Picking a material line (Dec 2026):** the person's Favourites sit in their own group on top, with a ☆ on each row (`materials-block.md` §7).
+- **Picking a material line (Dec 2026):** from Materials (Materials part 5 step 2, `materials-block.md` §8): the Materials picker with Favourites on top. Priced at cost plus the line's or Kit's markup, else the business's category or business markup; on a quote, the job's and client's markups apply too.
 - **Start from a quote:** a new Kit can take ticked lines from any quote (price list lines stay linked to their item; anything else becomes an Other line). This is the "Save as Kit" idea, from the Kit's side.
 - **Duplicate** makes "(copy)" to change into a variant, e.g. "Replace downlight — high ceiling".
 

@@ -8,8 +8,8 @@
 import { randomUUID } from "node:crypto";
 import { badRequest, conflict, forbidden, notFound, requireCompany, type KitSettingsInfo, type RequestContext } from "@grid/core";
 import { audit, db, type Prisma } from "@grid/db";
-import { appendQuoteLines, getQuote, priceItemsByIds, taxSettings, type NewQuoteLine, type PriceItemPrice } from "@grid/block-quotes";
-import { marginLow, priceKit, type KitForPricing, type KitLineForPricing } from "./pricing";
+import { appendQuoteLines, getQuote, materialPricesByIds, priceItemsByIds, taxSettings, type NewQuoteLine, type PriceItemPrice } from "@grid/block-quotes";
+import { marginLow, priceKit, type KitForPricing, type KitLineForPricing, itemFor, kitMaterialKey } from "./pricing";
 import type { AddToQuoteInput, KitInput, KitSettingsInput } from "./validation";
 
 const MOD = "kits";
@@ -63,6 +63,7 @@ const linesForPricing = (kit: KitRecord): (KitLineForPricing & { id: string })[]
     id: line.id,
     kind: line.kind as KitLineForPricing["kind"],
     priceItemId: line.priceItemId,
+    materialId: line.materialId,
     description: line.description,
     qty: Number(line.qty),
     unit: line.unit,
@@ -74,10 +75,18 @@ const linesForPricing = (kit: KitRecord): (KitLineForPricing & { id: string })[]
     wholeUnits: line.wholeUnits,
   }));
 
+/** Price list items and Materials the lines use, in one map (materials keyed "material:<id>"). */
+async function pricesFor(companyId: string, priceItemIds: string[], materialIds: string[]): Promise<Map<string, PriceItemPrice>> {
+  const [items, materials] = await Promise.all([priceItemsByIds(companyId, priceItemIds), materialPricesByIds(companyId, materialIds)]);
+  return new Map<string, PriceItemPrice>([...items, ...materials]);
+}
+
 async function itemsFor(companyId: string, kits: KitRecord[]) {
-  return priceItemsByIds(
+  const lines = kits.flatMap((kit) => kit.lines);
+  return pricesFor(
     companyId,
-    kits.flatMap((kit) => kit.lines.flatMap((line) => (line.priceItemId ? [line.priceItemId] : []))),
+    lines.flatMap((line) => (line.priceItemId ? [line.priceItemId] : [])),
+    lines.flatMap((line) => (line.materialId ? [line.materialId] : [])),
   );
 }
 
@@ -102,14 +111,15 @@ function kitView(ctx: RequestContext, kit: KitRecord, items: Map<string, PriceIt
     lastUsedAt: kit.lastUsedAt,
     updatedAt: kit.updatedAt,
     lines: kit.lines.map((line) => {
-      const item = line.priceItemId ? items.get(line.priceItemId) : undefined;
+      const item = itemFor(line, items);
       const result = priced.get(line.id) ?? pricedAll.get(line.id);
       return {
         id: line.id,
         kind: line.kind as "LABOUR" | "MATERIAL" | "OTHER",
         priceItemId: line.priceItemId,
+        materialId: line.materialId,
         itemName: item?.name ?? null,
-        itemRemoved: !!line.priceItemId && (!item || item.removed),
+        itemRemoved: (!!line.priceItemId || !!line.materialId) && (!item || item.removed),
         description: line.description,
         qty: Number(line.qty),
         unit: line.unit,
@@ -149,6 +159,25 @@ export async function listKits(ctx: RequestContext) {
   return kits.map((kit) => kitView(ctx, kit, items, settings.marginTargetPct));
 }
 
+/**
+ * What the Kit editor needs to price material lines from Materials: each
+ * one's name, unit, cost (only with costs) and price before the quote's,
+ * job's and client's markups (its category or business markup, else cost).
+ */
+export async function materialPrices(ctx: RequestContext, ids: string[]) {
+  const companyId = requireCompany(ctx);
+  const showCost = canSeeCosts(ctx);
+  const prices = await materialPricesByIds(companyId, ids);
+  return [...prices.values()].map((price) => ({
+    materialId: price.id,
+    name: price.name,
+    unit: price.unit,
+    costCents: showCost ? price.costCents : null,
+    sellCents: price.sellCents,
+    removed: price.removed,
+  }));
+}
+
 export async function getKit(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);
   const kit = await ownKit(companyId, id);
@@ -160,8 +189,17 @@ export async function getKit(ctx: RequestContext, id: string) {
 export async function saveKit(ctx: RequestContext, id: string | null, input: KitInput) {
   const companyId = requireCompany(ctx);
   const showCost = canSeeCosts(ctx);
-  const items = await priceItemsByIds(companyId, input.lines.flatMap((line) => (line.priceItemId ? [line.priceItemId] : [])));
+  const items = await pricesFor(
+    companyId,
+    input.lines.flatMap((line) => (line.priceItemId && !line.materialId ? [line.priceItemId] : [])),
+    input.lines.flatMap((line) => (line.kind === "MATERIAL" && line.materialId ? [line.materialId] : [])),
+  );
   input.lines.forEach((line, index) => {
+    if (line.kind === "MATERIAL" && line.materialId) {
+      const material = items.get(kitMaterialKey(line.materialId));
+      if (!material || material.removed) throw badRequest(`Line ${index + 1}: pick a material that's in your Materials`);
+      return;
+    }
     if (!line.priceItemId) return;
     const item = items.get(line.priceItemId);
     if (!item || item.removed) throw badRequest(`Line ${index + 1}: pick an item that's on the price list`);
@@ -171,7 +209,8 @@ export async function saveKit(ctx: RequestContext, id: string | null, input: Kit
     const existing = id ? await tx.kit.findFirst({ where: { id, companyId, deletedAt: null }, include: kitInclude }) : null;
     if (id && !existing) throw notFound("That Kit isn't on the list any more");
     // Kept as they were for people who can't see costs (their form doesn't have them).
-    const oldLine = new Map((existing?.lines ?? []).map((line) => [`${line.kind}|${line.priceItemId ?? line.description}`, line]));
+    const lineKey = (line: { kind: string; materialId?: string | null; priceItemId: string | null; description: string }) => `${line.kind}|${line.materialId ?? line.priceItemId ?? line.description}`;
+    const oldLine = new Map((existing?.lines ?? []).map((line) => [lineKey(line), line]));
     const fields = {
       name: input.name,
       description: input.description,
@@ -185,12 +224,14 @@ export async function saveKit(ctx: RequestContext, id: string | null, input: Kit
     await tx.kitLine.deleteMany({ where: { kitId: kit.id } });
     await tx.kitLine.createMany({
       data: input.lines.map((line, index) => {
-        const before = oldLine.get(`${line.kind}|${line.priceItemId ?? line.description}`);
+        const fromMaterials = line.kind === "MATERIAL" && !!line.materialId;
+        const before = oldLine.get(lineKey({ ...line, materialId: fromMaterials ? line.materialId : null }));
         return {
           kitId: kit.id,
           sort: index,
           kind: line.kind,
-          priceItemId: line.kind === "OTHER" ? null : line.priceItemId,
+          priceItemId: line.kind === "OTHER" || fromMaterials ? null : line.priceItemId,
+          materialId: fromMaterials ? line.materialId : null,
           description: line.description,
           qty: line.qty,
           unit: line.unit,
@@ -268,23 +309,29 @@ export async function addToQuote(ctx: RequestContext, kitId: string, input: AddT
   const customRateTyped = input.labour && "customRate" in input.labour ? input.labour.customRate : null;
   if (labourItemId) lines = lines.map((line) => (line.kind === "LABOUR" ? { ...line, priceItemId: labourItemId, customRate: false } : line));
 
-  const items = await priceItemsByIds(companyId, [...lines.flatMap((line) => (line.priceItemId ? [line.priceItemId] : [])), ...(labourItemId ? [labourItemId] : [])]);
+  const items = await pricesFor(
+    companyId,
+    [...lines.flatMap((line) => (line.priceItemId ? [line.priceItemId] : [])), ...(labourItemId ? [labourItemId] : [])],
+    lines.flatMap((line) => (line.materialId ? [line.materialId] : [])),
+  );
   if (labourItemId && items.get(labourItemId)?.kind !== "LABOUR") throw badRequest("Pick a labour rate from the price list");
   const chosen = new Set(lines.flatMap((line, index) => (line.optional && input.optionalLineIds.includes(line.id) ? [index] : [])));
   const price = priceKit(forPricing(kit), lines, items, { kitQty: input.qty, chosenOptional: chosen });
-  if (price.missing) throw badRequest(`${price.missing === 1 ? "A line" : `${price.missing} lines`} in this Kit ${price.missing === 1 ? "has" : "have"} no price list item. Fix the Kit in Settings › Kits first.`);
+  if (price.missing) throw badRequest(`${price.missing === 1 ? "A line" : `${price.missing} lines`} in this Kit ${price.missing === 1 ? "has" : "have"} no material or price list item. Fix the Kit in Settings › Kits first.`);
 
   const rateOf = (taxCodeId: string | null) => settings.codes.find((code) => code.id === taxCodeId)?.rate ?? 0;
   const group = randomUUID();
   const newLines: NewQuoteLine[] = price.lines.map(({ line, qty, unitSellCents, unitCostCents, markupPct }) => {
-    const item = line.priceItemId ? items.get(line.priceItemId) : undefined;
+    const item = itemFor(line, items);
     const taxCodeId = item?.taxCodeId ?? settings.defaultTaxCodeId;
     const typed = line.kind === "LABOUR" && customRateTyped != null;
     // Kit prices are ex tax; the quote may be typed incl. A rate typed while adding is already as the quote is.
     const unitSell = typed ? Math.round(customRateTyped * 100) : quote.pricesIncludeTax ? Math.round(unitSellCents * (1 + rateOf(taxCodeId))) : unitSellCents;
     return {
       section: input.section ?? null,
-      priceItemId: line.kind === "OTHER" ? null : line.priceItemId,
+      priceItemId: line.kind === "OTHER" || line.materialId ? null : line.priceItemId,
+      // A material from Materials: the quote prices it from its cost with every markup (job, client…) after the Kit's.
+      materialId: line.kind === "MATERIAL" ? (line.materialId ?? null) : null,
       kind: line.kind === "OTHER" ? null : line.kind,
       description: line.description || item?.name || "Line",
       qty,

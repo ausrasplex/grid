@@ -6,7 +6,7 @@
 // with what was typed.
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
-import { Button, EmptyState, List, SearchInput, Sheet, SheetContent, api } from "@grid/ui";
+import { Badge, Button, EmptyState, List, SearchInput, Sheet, SheetContent, api } from "@grid/ui";
 import { materialMeta } from "../words";
 import { MaterialSheet } from "./MaterialSheet";
 import { MaterialPicture, type MaterialJson } from "./shared";
@@ -17,8 +17,11 @@ export function MaterialPicker({
   canAdd,
   onPick,
   onClose,
+  added,
 }: {
   title?: string;
+  /** How many of each material were added while it's open (a quote's Add materials stays open): shows "Added ×2". */
+  added?: Record<string, number>;
   /** Can make new materials (materials.manage). */
   canAdd: boolean;
   onPick: (material: MaterialJson) => void;
@@ -50,6 +53,7 @@ export function MaterialPicker({
           <span className="block truncate font-semibold">{row.name}</span>
           <span className="block truncate text-sm text-muted-foreground">{[row.itemType, materialMeta(row)].filter(Boolean).join(" · ") || "No details yet"}</span>
         </span>
+        {added?.[row.id] ? <Badge variant="success">Added{added[row.id]! > 1 ? ` ×${added[row.id]}` : ""}</Badge> : added ? <Plus className="size-5 shrink-0 text-primary" aria-hidden /> : null}
       </button>
       <FavouriteStar materialId={row.id} favourite={isStarred(row)} onChange={(favourite) => setStarred(row.id, favourite)} />
     </li>

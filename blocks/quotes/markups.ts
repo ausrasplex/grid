@@ -6,7 +6,7 @@
 import { badRequest, notFound, requireCompany, type RequestContext } from "@grid/core";
 import { audit, db, type Prisma, type Tx } from "@grid/db";
 import { businessMarkups } from "@grid/block-materials";
-import type { MarkupContext } from "@grid/block-materials/markups";
+import { chooseMarkup, type MarkupContext } from "@grid/block-materials/markups";
 
 const MOD = "quotes";
 const percentOrNull = (value: Prisma.Decimal | null | undefined) => (value == null ? null : Number(value));
@@ -60,6 +60,53 @@ export async function keepMarkupContext(tx: Tx, companyId: string, quoteId: stri
   const context = await markupContextFor(tx, companyId, quote.clientId, quote.projectId);
   await tx.quote.update({ where: { id: quoteId }, data: { markupContext: context as unknown as Prisma.InputJsonValue } });
 }
+
+/**
+ * What material lines need from Materials (Materials part 5): each one's
+ * category (category markups) and cost (for people who can't see costs, so
+ * the markup still prices it), by material id. A material that isn't this
+ * business's, or was removed, is refused.
+ */
+export async function materialsForLines(tx: Tx, companyId: string, materialIds: (string | null | undefined)[], options: { allowRemoved?: string[] } = {}) {
+  const ids = [...new Set(materialIds.filter((id): id is string => !!id))];
+  const result = new Map<string, { categoryId: string | null; cost: Prisma.Decimal | null; unit: string }>();
+  if (!ids.length) return result;
+  const rows = await tx.material.findMany({ where: { id: { in: ids }, companyId }, select: { id: true, categoryId: true, cost: true, unit: true, deletedAt: true } });
+  const allowRemoved = new Set(options.allowRemoved ?? []);
+  for (const id of ids) {
+    const row = rows.find((material) => material.id === id);
+    // A line already on the quote keeps working if its material is removed later; a new one can't use it.
+    if (!row || (row.deletedAt && !allowRemoved.has(id))) throw badRequest("That material isn't in your Materials any more. Pick it again.");
+    result.set(id, { categoryId: row.categoryId, cost: row.cost, unit: row.unit });
+  }
+  return result;
+}
+
+/**
+ * Materials as Kits price them (Materials part 5): their cost, and a price
+ * before the quote's, job's and client's markups are known: cost plus the
+ * business's category or business markup (in its order), else cost. Keyed
+ * "material:<id>" beside price list items.
+ */
+export async function materialPricesByIds(companyId: string, ids: string[]) {
+  const unique = [...new Set(ids)].filter(Boolean);
+  const result = new Map<string, { id: string; kind: "MATERIAL"; name: string; unit: string; costCents: number | null; sellCents: number; taxCodeId: string | null; removed: boolean }>();
+  if (!unique.length) return result;
+  const [rows, business] = await Promise.all([
+    db.material.findMany({ where: { companyId, id: { in: unique } }, select: { id: true, name: true, finish: true, unit: true, cost: true, categoryId: true, deletedAt: true } }),
+    businessMarkups(companyId),
+  ]);
+  for (const row of rows) {
+    const costCents = row.cost == null ? null : Math.round(Number(row.cost) * 100);
+    const choice = chooseMarkup({ CATEGORY: row.categoryId ? business.categories[row.categoryId]?.percent : null, BUSINESS: business.business }, business.order);
+    const sellCents = costCents == null ? 0 : choice ? Math.round(costCents * (1 + choice.percent / 100)) : costCents;
+    result.set(materialKey(row.id), { id: row.id, kind: "MATERIAL", name: row.finish ? `${row.name}, ${row.finish}` : row.name, unit: row.unit, costCents, sellCents, taxCodeId: null, removed: !!row.deletedAt });
+  }
+  return result;
+}
+
+/** How a material sits beside price list items in a Kit's price map. */
+export const materialKey = (materialId: string) => `material:${materialId}`;
 
 /** The material's category for each price list item, so a line keeps it (category markups). */
 export async function categoriesForItems(tx: Tx, companyId: string, priceItemIds: (string | null | undefined)[]): Promise<Map<string, string>> {

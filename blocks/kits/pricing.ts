@@ -17,6 +17,8 @@ export interface KitLineForPricing {
   id?: string;
   kind: KitLineKind;
   priceItemId: string | null;
+  /** A material line picked from Materials (Materials part 5): priced from the material, keyed by materialKey(). */
+  materialId?: string | null;
   description: string;
   /** How many for one of the Kit. */
   qty: number;
@@ -80,6 +82,15 @@ export function lineQty(perOne: number, kitQty: number, wholeUnits: boolean): nu
   return wholeUnits ? Math.ceil(raw - 1e-9) : raw;
 }
 
+/** How a material sits beside price list items in the price map ("material:<id>"). */
+export const kitMaterialKey = (materialId: string) => `material:${materialId}`;
+
+/** The price list item or material that prices a line. */
+export function itemFor<T extends ItemPrice>(line: Pick<KitLineForPricing, "priceItemId" | "materialId">, items: Map<string, T>): T | undefined {
+  if (line.materialId) return items.get(kitMaterialKey(line.materialId));
+  return line.priceItemId ? items.get(line.priceItemId) : undefined;
+}
+
 /** A line's price and cost per unit, before any fixed Kit price. */
 function unitPrice(kit: KitForPricing, line: KitLineForPricing, item: ItemPrice | undefined) {
   if (line.kind === "OTHER") return { sell: line.sellCents ?? 0, cost: line.costCents, markupPct: null, missing: false };
@@ -107,7 +118,7 @@ export function priceKit<T extends KitLineForPricing>(
   const kitQty = options.kitQty ?? 1;
   const used = lines.flatMap((line, index) => (!line.optional || options.chosenOptional?.has(index) ? [line] : []));
   let priced: PricedLine<T>[] = used.map((line) => {
-    const price = unitPrice(kit, line, line.priceItemId ? items.get(line.priceItemId) : undefined);
+    const price = unitPrice(kit, line, itemFor(line, items));
     const qty = lineQty(line.qty, kitQty, line.wholeUnits);
     return {
       line,

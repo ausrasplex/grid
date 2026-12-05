@@ -34,7 +34,7 @@ import { clientIdsNamed, clientsById, quoteDetails, requireClient, setPreferredT
 import { createSignRequest, latestSignRequest, maskEmail, revokeSignRequests } from "@grid/block-signatures";
 import { favouriteMaterialIds, isFavouriteItem, materialCosts, materialIdsMatching, materialsById, priceBookName, requireMaterial, type MaterialChangedEvent, type MaterialCostsChangedEvent, type MaterialRow } from "@grid/block-materials";
 import { markupLabel, readMarkupContext, type MarkupContext } from "@grid/block-materials/markups";
-import { categoriesForItems, keepMarkupContext } from "./markups";
+import { categoriesForItems, keepMarkupContext, materialsForLines } from "./markups";
 import { calculate, formatMoney, type LineInput, type LineResult, type Settings as MathSettings, type TaxRate } from "./money";
 import { totalsFor, type QuoteSnapshot } from "./snapshot";
 import type { QuoteDocData } from "./doc/values";
@@ -616,6 +616,7 @@ export async function getQuote(ctx: RequestContext, id: string) {
       id: line.id,
       section: line.section,
       priceItemId: line.priceItemId,
+      materialId: line.materialId,
       kind: line.kind,
       description: line.description,
       qty: Number(line.qty),
@@ -697,15 +698,24 @@ export async function updateQuote(ctx: RequestContext, id: string, input: Update
       // Without permission to see costs, keep the costs that were there, and
       // take a new price list line's cost from its item (the markup needs it).
       const keepCosts = !showCost;
-      const oldCost = new Map(quote.lines.map((line) => [line.priceItemId ?? line.description, line.cost]));
+      // Lines are matched by their material, else price list item, else description.
+      const lineKey = (line: { materialId?: string | null; priceItemId?: string | null; description: string }) => line.materialId ?? line.priceItemId ?? line.description;
+      const oldCost = new Map(quote.lines.map((line) => [lineKey(line), line.cost]));
       // Their own markups are kept the same way (they can't see or change them).
-      const oldMarkup = new Map(quote.lines.map((line) => [`${line.kitGroup ?? ""}|${line.priceItemId ?? line.description}`, { markupPct: line.markupPct, markupFrom: line.markupFrom }]));
+      const oldMarkup = new Map(quote.lines.map((line) => [`${line.kitGroup ?? ""}|${lineKey(line)}`, { markupPct: line.markupPct, markupFrom: line.markupFrom }]));
       const newItemIds = keepCosts ? lines.flatMap((line) => (line.priceItemId && !oldCost.has(line.priceItemId) ? [line.priceItemId] : [])) : [];
       const itemCost = new Map(
         newItemIds.length ? (await tx.priceItem.findMany({ where: { companyId, id: { in: newItemIds } }, select: { id: true, cost: true } })).map((item) => [item.id, item.cost]) : [],
       );
       // Each material line keeps its material's category (category markups).
-      const categoryOf = await categoriesForItems(tx, companyId, lines.map((line) => (line.kind === "MATERIAL" ? line.priceItemId : null)));
+      const categoryOf = await categoriesForItems(tx, companyId, lines.map((line) => (line.kind === "MATERIAL" && !line.materialId ? line.priceItemId : null)));
+      // Lines picked from Materials: checked, with their category and (for people who can't see costs) their cost.
+      const materials = await materialsForLines(
+        tx,
+        companyId,
+        lines.map((line) => (line.kind === "MATERIAL" ? line.materialId : null)),
+        { allowRemoved: quote.lines.flatMap((line) => (line.materialId ? [line.materialId] : [])) },
+      );
       await tx.quoteLine.deleteMany({ where: { quoteId: id } });
       if (lines.length) {
         await tx.quoteLine.createMany({
@@ -713,21 +723,24 @@ export async function updateQuote(ctx: RequestContext, id: string, input: Update
             quoteId: id,
             sort: index,
             section: line.section ?? null,
-            priceItemId: line.priceItemId ?? null,
+            priceItemId: line.materialId ? null : (line.priceItemId ?? null),
+            materialId: line.kind === "MATERIAL" ? (line.materialId ?? null) : null,
             kind: line.kind,
             description: line.description,
             qty: line.qty,
             unit: line.unit,
-            cost: keepCosts ? (oldCost.get(line.priceItemId ?? line.description) ?? itemCost.get(line.priceItemId ?? "") ?? null) : (line.cost ?? null),
+            cost: keepCosts
+              ? (oldCost.get(lineKey(line)) ?? (line.materialId ? (materials.get(line.materialId)?.cost ?? null) : (itemCost.get(line.priceItemId ?? "") ?? null)))
+              : (line.cost ?? null),
             sell: line.sell,
             taxCodeId: line.taxCodeId,
             optional: line.optional,
             takeoffKey: line.takeoffKey ?? null,
             ...(keepCosts
-              ? (oldMarkup.get(`${line.kitGroup ?? ""}|${line.priceItemId ?? line.description}`) ?? { markupPct: null, markupFrom: null })
+              ? (oldMarkup.get(`${line.kitGroup ?? ""}|${lineKey(line)}`) ?? { markupPct: null, markupFrom: null })
               : { markupPct: line.markupPct ?? null, markupFrom: line.markupPct == null ? null : (line.markupFrom ?? "LINE") }),
             customRate: line.kind === "LABOUR" ? (line.customRate ?? false) : false,
-            categoryId: line.kind === "MATERIAL" ? (categoryOf.get(line.priceItemId ?? "") ?? null) : null,
+            categoryId: line.kind !== "MATERIAL" ? null : line.materialId ? (materials.get(line.materialId)?.categoryId ?? null) : (categoryOf.get(line.priceItemId ?? "") ?? null),
             ...kitColumns(line),
           })),
         });
@@ -770,13 +783,15 @@ export async function appendQuoteLines(ctx: RequestContext, quoteId: string, lin
     if (quote.uploadedFileId) throw conflict("This quote was made outside Grid, so it has no lines");
     const start = quote.lines.reduce((highest, line) => Math.max(highest, line.sort + 1), 0);
     if (quote.lines.length + lines.length > 500) throw badRequest("A quote can have up to 500 lines");
-    const categoryOf = await categoriesForItems(tx, companyId, lines.map((line) => (line.kind === "MATERIAL" ? line.priceItemId : null)));
+    const categoryOf = await categoriesForItems(tx, companyId, lines.map((line) => (line.kind === "MATERIAL" && !line.materialId ? line.priceItemId : null)));
+    const materials = await materialsForLines(tx, companyId, lines.map((line) => (line.kind === "MATERIAL" ? line.materialId : null)));
     await tx.quoteLine.createMany({
       data: lines.map((line, index) => ({
         quoteId,
         sort: start + index,
         section: line.section ?? null,
-        priceItemId: line.priceItemId ?? null,
+        priceItemId: line.materialId ? null : (line.priceItemId ?? null),
+        materialId: line.kind === "MATERIAL" ? (line.materialId ?? null) : null,
         kind: line.kind,
         description: line.description,
         qty: line.qty,
@@ -789,7 +804,7 @@ export async function appendQuoteLines(ctx: RequestContext, quoteId: string, lin
         markupPct: line.markupPct ?? null,
         markupFrom: line.markupPct == null ? null : (line.markupFrom ?? "KIT"),
         customRate: line.kind === "LABOUR" ? (line.customRate ?? false) : false,
-        categoryId: line.kind === "MATERIAL" ? (categoryOf.get(line.priceItemId ?? "") ?? null) : null,
+        categoryId: line.kind !== "MATERIAL" ? null : line.materialId ? (materials.get(line.materialId)?.categoryId ?? null) : (categoryOf.get(line.priceItemId ?? "") ?? null),
         ...kitColumns(line),
       })),
     });

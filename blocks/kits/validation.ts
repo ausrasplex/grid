@@ -18,6 +18,8 @@ export const kitLineSchema = z
     kind: z.enum(["LABOUR", "MATERIAL", "OTHER"]),
     /** A material, or a named labour rate. Other lines have none. */
     priceItemId: uuid.nullable().default(null),
+    /** A material line picked from Materials (Materials part 5). */
+    materialId: uuid.nullable().default(null),
     /** Blank: the price list item's name. */
     description: z.string().trim().max(2000).default(""),
     /** How many for one of the Kit. */
@@ -32,7 +34,7 @@ export const kitLineSchema = z
     wholeUnits: z.boolean().default(false),
   })
   .strict()
-  .refine((line) => line.kind === "OTHER" || line.priceItemId || (line.kind === "LABOUR" && line.customRate), "Pick a price list item for each labour and material line")
+  .refine((line) => line.kind === "OTHER" || line.priceItemId || (line.kind === "MATERIAL" && line.materialId) || (line.kind === "LABOUR" && line.customRate), "Pick a material or labour rate for each line")
   .refine((line) => line.kind !== "OTHER" || line.description, "Say what each Other line is");
 
 export const kitSchema = z
