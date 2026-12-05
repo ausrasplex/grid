@@ -108,22 +108,6 @@ export async function materialPricesByIds(companyId: string, ids: string[]) {
 /** How a material sits beside price list items in a Kit's price map. */
 export const materialKey = (materialId: string) => `material:${materialId}`;
 
-/** The material's category for each price list item, so a line keeps it (category markups). */
-export async function categoriesForItems(tx: Tx, companyId: string, priceItemIds: (string | null | undefined)[]): Promise<Map<string, string>> {
-  const ids = [...new Set(priceItemIds.filter((id): id is string => !!id))];
-  if (!ids.length) return new Map();
-  const items = await tx.priceItem.findMany({ where: { id: { in: ids }, companyId }, select: { id: true, materialId: true } });
-  const materialIds = items.flatMap((item) => (item.materialId ? [item.materialId] : []));
-  const materials = materialIds.length ? await tx.material.findMany({ where: { id: { in: materialIds }, companyId }, select: { id: true, categoryId: true } }) : [];
-  const categoryOf = new Map(materials.map((material) => [material.id, material.categoryId]));
-  const result = new Map<string, string>();
-  for (const item of items) {
-    const categoryId = item.materialId ? categoryOf.get(item.materialId) : null;
-    if (categoryId) result.set(item.id, categoryId);
-  }
-  return result;
-}
-
 // ---------------------------------------------------------------------
 // The client's and job's own markup settings (quotes.costs.view)
 // ---------------------------------------------------------------------

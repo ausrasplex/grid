@@ -18,8 +18,14 @@ export function MaterialPicker({
   onPick,
   onClose,
   added,
+  description,
+  action,
 }: {
   title?: string;
+  /** A line under the title ("What this icon number is priced as on the quote."). */
+  description?: string;
+  /** One more button under the search (the take-off's "Labour or set price instead"). */
+  action?: { label: string; onClick: () => void };
   /** How many of each material were added while it's open (a quote's Add materials stays open): shows "Added ×2". */
   added?: Record<string, number>;
   /** Can make new materials (materials.manage). */
@@ -71,9 +77,14 @@ export function MaterialPicker({
   }
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent desktop="dialog" title={title}>
+      <SheetContent desktop="dialog" title={title} description={description}>
         <div className="flex flex-col gap-3 px-2">
           <SearchInput label="Search materials" placeholder="Name, type, brand, model or finish" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
+          {action && (
+            <Button variant="outline" onClick={action.onClick}>
+              {action.label}
+            </Button>
+          )}
           {canAdd && (
             <Button variant="outline" onClick={() => setAdding({ name: query.trim() })}>
               <Plus aria-hidden /> Add a new material…

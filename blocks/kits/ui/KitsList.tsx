@@ -59,7 +59,7 @@ export function KitsList({
     <>
       <PageHeader
         title="Kits"
-        subtitle={`Saved bundles of labour and materials for jobs you do over and over. Add a Kit to a quote, say how many, and it's priced from your price list that day. Prices here are ex ${taxName}, for one.`}
+        subtitle={`Saved bundles of labour and materials for jobs you do over and over. Add a Kit to a quote, say how many, and it's priced from your material costs and rates that day. Prices here are ex ${taxName}, for one.`}
         actions={canManage && <ActionButton icon={<Plus />} label="New Kit" onClick={() => (window.location.href = "/kits/new")} />}
       />
       <Stack>

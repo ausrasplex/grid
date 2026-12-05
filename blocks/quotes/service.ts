@@ -32,9 +32,8 @@ import { getSite } from "@grid/block-sites";
 import { emailTrail } from "@grid/block-sending";
 import { clientIdsNamed, clientsById, quoteDetails, requireClient, setPreferredTemplate, type ClientRow } from "@grid/block-clients";
 import { createSignRequest, latestSignRequest, maskEmail, revokeSignRequests } from "@grid/block-signatures";
-import { favouriteMaterialIds, isFavouriteItem, materialCosts, materialIdsMatching, materialsById, priceBookName, requireMaterial, type MaterialChangedEvent, type MaterialCostsChangedEvent, type MaterialRow } from "@grid/block-materials";
 import { markupLabel, readMarkupContext, type MarkupContext } from "@grid/block-materials/markups";
-import { categoriesForItems, keepMarkupContext, materialsForLines } from "./markups";
+import { keepMarkupContext, materialsForLines } from "./markups";
 import { calculate, formatMoney, type LineInput, type LineResult, type Settings as MathSettings, type TaxRate } from "./money";
 import { totalsFor, type QuoteSnapshot } from "./snapshot";
 import type { QuoteDocData } from "./doc/values";
@@ -202,107 +201,69 @@ export async function deleteTaxCode(ctx: RequestContext, id: string, moveTo: str
 }
 
 // ---------------------------------------------------------------------
-// Price list
+// Labour & set prices (was the price list; Materials part 5 step 4)
 // ---------------------------------------------------------------------
 
 type PriceItemRecord = Prisma.PriceItemGetPayload<object>;
 
 /**
- * A price list item as lists show it. A material item takes its name, brand,
- * photo and finish from its material (materials block); the price list holds
- * the money.
+ * A Labour & set prices item as lists show it: a labour rate or a set price.
+ * Materials aren't here any more: quotes pick them from Materials
+ * (docs/materials-block.md §8).
  */
-function priceItemView(item: PriceItemRecord, material: MaterialRow | undefined, showCost: boolean, favourite: boolean) {
+function priceItemView(item: PriceItemRecord, showCost: boolean) {
   return {
     id: item.id,
     kind: item.kind,
-    name: material ? priceBookName(material) : item.name,
+    name: item.name,
     unit: item.unit,
     cost: showCost ? (item.cost == null ? null : Number(item.cost)) : null,
     sell: Number(item.sell),
     taxCodeId: item.taxCodeId,
     supplier: item.supplier,
     supplierCode: item.supplierCode,
-    /** A material item: the person's own Favourite in Materials. Labour and the rest: the price list's star, shared by the business. */
-    favourite,
-    materialId: item.materialId,
-    costFromMaterials: material?.cost != null,
-    brand: material?.brand ?? null,
-    /** The material's category, for the business's category markups (docs/materials-block.md §8). */
-    categoryId: material?.categoryId ?? null,
-    model: material?.model ?? null,
-    photoFileId: material?.photoFileId ?? null,
-    swatch: material?.swatch ?? null,
+    /** Starred: shown first when quoting (shared by the business). */
+    favourite: item.favourite,
   };
 }
 
 export type PriceItemView = ReturnType<typeof priceItemView>;
 
-async function priceItemViews(ctx: RequestContext, rows: PriceItemRecord[], showCost: boolean) {
-  const materialIds = rows.flatMap((row) => (row.materialId ? [row.materialId] : []));
-  const [materials, favourites] = await Promise.all([materialsById(ctx, materialIds), favouriteMaterialIds(ctx, materialIds)]);
-  return rows.map((row) =>
-    priceItemView(row, row.materialId ? materials.get(row.materialId) : undefined, showCost, isFavouriteItem(row, favourites)),
-  );
-}
-
-export async function listPriceItems(ctx: RequestContext, options: { q?: string; kind?: "LABOUR" | "MATERIAL"; brand?: string; ids?: string[] } = {}) {
+export async function listPriceItems(ctx: RequestContext, options: { q?: string; kind?: "LABOUR" | "SET"; ids?: string[] } = {}) {
   const companyId = requireCompany(ctx);
   const words = (options.q ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 5);
-  // Brands and the rest of a material's details live in Materials: find the
-  // matching materials there first.
-  const byBrand = options.brand ? await materialIdsMatching(ctx, { brand: options.brand }) : null;
-  const byWord = await Promise.all(words.map((word) => materialIdsMatching(ctx, { q: word })));
   const where: Prisma.PriceItemWhereInput = {
     companyId,
     deletedAt: null,
+    // Old material items were moved to Materials; never show one if any is left.
+    kind: options.kind ?? { in: ["LABOUR", "SET"] },
     ...(options.ids ? { id: { in: options.ids } } : {}),
-    ...(options.kind ? { kind: options.kind } : {}),
-    ...(byBrand ? { kind: "MATERIAL" as const, materialId: { in: byBrand } } : {}),
-    AND: words.map((word, index) => ({
+    AND: words.map((word) => ({
       OR: [
         { name: { contains: word, mode: "insensitive" as const } },
         { supplierCode: { contains: word, mode: "insensitive" as const } },
         { supplier: { contains: word, mode: "insensitive" as const } },
-        { materialId: { in: byWord[index]! } },
       ],
     })),
   };
-  // Favourites first, never cut off by the limit: material items the person
-  // has starred in Materials, and other items starred on the price list.
-  const favouriteIds = [...(await favouriteMaterialIds(ctx))];
-  // Written both ways round (not NOT), because a labour item's empty materialId never matches "not in".
-  const favourite: Prisma.PriceItemWhereInput = { OR: [{ materialId: { in: favouriteIds } }, { materialId: null, favourite: true }] };
-  const notFavourite: Prisma.PriceItemWhereInput = { OR: [{ materialId: { not: null, notIn: favouriteIds } }, { materialId: null, favourite: false }] };
+  // Starred first, never cut off by the limit.
   const [favourites, others] = await Promise.all([
-    db.priceItem.findMany({ where: { AND: [where, favourite] }, orderBy: { name: "asc" }, take: 200 }),
-    db.priceItem.findMany({ where: { AND: [where, notFavourite] }, orderBy: { name: "asc" }, take: 300 }),
+    db.priceItem.findMany({ where: { AND: [where, { favourite: true }] }, orderBy: { name: "asc" }, take: 200 }),
+    db.priceItem.findMany({ where: { AND: [where, { favourite: false }] }, orderBy: { name: "asc" }, take: 300 }),
   ]);
-  const rows = [...favourites, ...others];
-  return priceItemViews(ctx, rows, ctx.permissions.has("quotes.costs.view"));
+  const showCost = ctx.permissions.has("quotes.costs.view");
+  return [...favourites, ...others].map((row) => priceItemView(row, showCost));
 }
 
 export async function savePriceItem(ctx: RequestContext, id: string | null, input: PriceItemInput) {
   const companyId = requireCompany(ctx);
   const saved = await db.$transaction(async (tx) => {
-    // A material item is one of this business's materials, and takes its name.
-    let name = input.name;
-    let materialId: string | null = null;
-    if (input.kind === "MATERIAL") {
-      if (!input.materialId) throw badRequest("Pick a material for this item");
-      const material = await requireMaterial(ctx, input.materialId, tx);
-      materialId = material.id;
-      name = priceBookName(material);
-    }
-    if (!name) throw badRequest("Give the item a name");
-    // A material with a cost in Materials gives the item its cost (docs/materials-block.md §6).
-    const fromMaterials = materialId ? (await materialCosts(companyId, [materialId])).get(materialId)?.cost : null;
-    // A material item's star is each person's own, in Materials; the price list's star is for the rest.
-    const data = { ...input, name, materialId, favourite: materialId ? false : input.favourite, ...(fromMaterials != null ? { cost: Math.round(fromMaterials * 100) / 100 } : {}) };
+    if (!input.name) throw badRequest("Give the item a name");
+    const data = { ...input };
     let item;
     if (id) {
       const result = await tx.priceItem.updateMany({ where: { id, companyId, deletedAt: null }, data });
-      if (!result.count) throw notFound("Price list item not found");
+      if (!result.count) throw notFound("Item not found");
       item = await tx.priceItem.findUniqueOrThrow({ where: { id } });
     } else {
       item = await tx.priceItem.create({ data: { companyId, ...data } });
@@ -310,38 +271,14 @@ export async function savePriceItem(ctx: RequestContext, id: string | null, inpu
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "PriceItem", entityId: item.id, action: id ? "updated" : "created", diff: data as Prisma.InputJsonValue });
     return item;
   });
-  return (await priceItemViews(ctx, [saved], true))[0]!;
+  return priceItemView(saved, true);
 }
 
 export async function deletePriceItem(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);
   const result = await db.priceItem.updateMany({ where: { id, companyId, deletedAt: null }, data: { deletedAt: new Date() } });
-  if (!result.count) throw notFound("Price list item not found");
+  if (!result.count) throw notFound("Item not found");
   return { id, deleted: true };
-}
-
-/**
- * "materials.costsChanged": material items take their material's cost, to the
- * cent (a supplier's file, typed in Materials, or a new "buy from").
- * Quotes already made keep their own copies.
- */
-export async function materialCostsChanged(payload: MaterialCostsChangedEvent) {
-  const costs = await materialCosts(payload.companyId, payload.materialIds);
-  const changed = [...costs].flatMap(([id, entry]) => (entry.cost == null ? [] : [{ id, cost: Math.round(entry.cost * 100) / 100 }]));
-  for (let start = 0; start < changed.length; start += 1000) {
-    const batch = changed.slice(start, start + 1000);
-    await db.$executeRaw`
-      UPDATE "PriceItem" AS item
-      SET "cost" = changed."cost", "updatedAt" = NOW()
-      FROM UNNEST(${batch.map((entry) => entry.id)}::text[], ${batch.map((entry) => entry.cost)}::numeric[]) AS changed("materialId", "cost")
-      WHERE item."materialId" = changed."materialId" AND item."companyId" = ${payload.companyId} AND item."kind" = 'MATERIAL' AND item."deletedAt" IS NULL
-        AND item."cost" IS DISTINCT FROM changed."cost"`;
-  }
-}
-
-/** "materials.changed": a material item's name follows its material (search and quote lines use it). */
-export async function materialChanged(payload: MaterialChangedEvent) {
-  await db.priceItem.updateMany({ where: { companyId: payload.companyId, materialId: payload.materialId, name: { not: payload.name } }, data: { name: payload.name } });
 }
 
 // ---------------------------------------------------------------------
@@ -708,7 +645,6 @@ export async function updateQuote(ctx: RequestContext, id: string, input: Update
         newItemIds.length ? (await tx.priceItem.findMany({ where: { companyId, id: { in: newItemIds } }, select: { id: true, cost: true } })).map((item) => [item.id, item.cost]) : [],
       );
       // Each material line keeps its material's category (category markups).
-      const categoryOf = await categoriesForItems(tx, companyId, lines.map((line) => (line.kind === "MATERIAL" && !line.materialId ? line.priceItemId : null)));
       // Lines picked from Materials: checked, with their category and (for people who can't see costs) their cost.
       const materials = await materialsForLines(
         tx,
@@ -740,7 +676,7 @@ export async function updateQuote(ctx: RequestContext, id: string, input: Update
               ? (oldMarkup.get(`${line.kitGroup ?? ""}|${lineKey(line)}`) ?? { markupPct: null, markupFrom: null })
               : { markupPct: line.markupPct ?? null, markupFrom: line.markupPct == null ? null : (line.markupFrom ?? "LINE") }),
             customRate: line.kind === "LABOUR" ? (line.customRate ?? false) : false,
-            categoryId: line.kind !== "MATERIAL" ? null : line.materialId ? (materials.get(line.materialId)?.categoryId ?? null) : (categoryOf.get(line.priceItemId ?? "") ?? null),
+            categoryId: line.kind === "MATERIAL" && line.materialId ? (materials.get(line.materialId)?.categoryId ?? null) : null,
             ...kitColumns(line),
           })),
         });
@@ -783,7 +719,6 @@ export async function appendQuoteLines(ctx: RequestContext, quoteId: string, lin
     if (quote.uploadedFileId) throw conflict("This quote was made outside Grid, so it has no lines");
     const start = quote.lines.reduce((highest, line) => Math.max(highest, line.sort + 1), 0);
     if (quote.lines.length + lines.length > 500) throw badRequest("A quote can have up to 500 lines");
-    const categoryOf = await categoriesForItems(tx, companyId, lines.map((line) => (line.kind === "MATERIAL" && !line.materialId ? line.priceItemId : null)));
     const materials = await materialsForLines(tx, companyId, lines.map((line) => (line.kind === "MATERIAL" ? line.materialId : null)));
     await tx.quoteLine.createMany({
       data: lines.map((line, index) => ({
@@ -804,7 +739,7 @@ export async function appendQuoteLines(ctx: RequestContext, quoteId: string, lin
         markupPct: line.markupPct ?? null,
         markupFrom: line.markupPct == null ? null : (line.markupFrom ?? "KIT"),
         customRate: line.kind === "LABOUR" ? (line.customRate ?? false) : false,
-        categoryId: line.kind !== "MATERIAL" ? null : line.materialId ? (materials.get(line.materialId)?.categoryId ?? null) : (categoryOf.get(line.priceItemId ?? "") ?? null),
+        categoryId: line.kind === "MATERIAL" && line.materialId ? (materials.get(line.materialId)?.categoryId ?? null) : null,
         ...kitColumns(line),
       })),
     });
@@ -1426,7 +1361,7 @@ export async function priceItemsByIds(companyId: string, ids: string[]) {
 
 export interface PriceItemPrice {
   id: string;
-  kind: "LABOUR" | "MATERIAL";
+  kind: "LABOUR" | "MATERIAL" | "SET";
   name: string;
   unit: string;
   /** Ex tax, cents. */

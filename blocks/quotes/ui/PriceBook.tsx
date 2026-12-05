@@ -1,14 +1,12 @@
 "use client";
 
-// The price list: labour rates and materials you quote often. Prices here
-// are ex tax; a quote typed incl. tax converts them when you add a line.
-// A material item points at a material (Materials, core), which holds its
-// name, brand, photo and finish; the price list adds the money
-// (docs/materials-block.md "The price list adds the money").
+// Labour & set prices (was the price list; Materials part 5 step 4,
+// docs/materials-block.md §8): your labour rates, and things you quote at a
+// set price ("Supply and install a GPO $165"). Materials aren't here: quotes
+// and invoices pick them from Materials, priced at cost plus your markup.
+// Prices here are ex tax; a quote typed incl. tax converts them when you add a line.
 import { useEffect, useState } from "react";
 import { Plus, Star } from "lucide-react";
-import { BrandChips, FavouriteStar, MaterialPicker, MaterialPicture, type BrandFilter, type BrandJson, type MaterialJson } from "@grid/block-materials/components";
-import { materialMeta } from "@grid/block-materials/words";
 import {
   ActionButton,
   Alert,
@@ -32,9 +30,12 @@ import {
 } from "@grid/ui";
 import { formatMoney } from "../money";
 
+/** "Labour" or "Set price", as the screens say it. */
+export const KIND_WORDS: Record<string, string> = { LABOUR: "Labour", SET: "Set price", MATERIAL: "Material" };
+
 export interface PriceItemRow {
   id: string;
-  kind: "LABOUR" | "MATERIAL";
+  kind: "LABOUR" | "SET";
   name: string;
   unit: string;
   cost: number | null;
@@ -43,21 +44,12 @@ export interface PriceItemRow {
   supplier: string | null;
   supplierCode: string | null;
   favourite: boolean;
-  /** A material item's material, with what lists show of it. */
-  materialId: string | null;
-  /** The cost comes from the material in Materials (its supplier or typed there). */
-  costFromMaterials: boolean;
-  brand: string | null;
-  model: string | null;
-  photoFileId: string | null;
-  swatch: string | null;
 }
 
 type Codes = { id: string; name: string; active: boolean }[];
 
 export function PriceBook({
   initial,
-  initialBrands,
   codes,
   defaultTaxCodeId,
   taxName,
@@ -65,10 +57,8 @@ export function PriceBook({
   locale,
   canManage,
   canSeeCosts,
-  canAddMaterials,
 }: {
   initial: PriceItemRow[];
-  initialBrands: BrandJson[];
   codes: Codes;
   defaultTaxCodeId: string | null;
   taxName: string;
@@ -76,35 +66,31 @@ export function PriceBook({
   locale: string;
   canManage: boolean;
   canSeeCosts: boolean;
-  /** Can make new materials from here (materials.manage). */
-  canAddMaterials: boolean;
 }) {
   const [rows, setRows] = useState(initial);
-  const [kind, setKind] = useState<"ALL" | "LABOUR" | "MATERIAL">("ALL");
+  const [kind, setKind] = useState<"ALL" | "LABOUR" | "SET">("ALL");
   const [query, setQuery] = useState("");
-  const [brand, setBrand] = useState<BrandFilter>("ALL");
   const [editing, setEditing] = useState<Partial<PriceItemRow> | null>(null);
 
   const load = async () => {
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
     if (kind !== "ALL") params.set("kind", kind);
-    if (brand !== "ALL") params.set("brand", brand);
     setRows(await api<PriceItemRow[]>(`/quotes/items?${params}`));
   };
   useEffect(() => {
     const timer = setTimeout(() => void load().catch(() => {}), 200);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, kind, brand]);
+  }, [query, kind]);
 
   const money = (dollars: number) => formatMoney(Math.round(dollars * 100), currency, locale);
   return (
     <>
       <PageHeader
-        title="Price list"
-        subtitle={`Labour rates and the prices of your materials. Prices are ex ${taxName}. Starred items come first: your own Favourite materials, and labour starred for everyone. Photos, brands and finishes are kept in Settings › Materials.`}
-        actions={canManage && <ActionButton icon={<Plus />} label="Add item" onClick={() => setEditing({ kind: kind === "MATERIAL" ? "MATERIAL" : "LABOUR" })} />}
+        title="Labour & set prices"
+        subtitle={`Your labour rates, and anything you quote at a set price. Prices are ex ${taxName}. Starred items come first when quoting. Materials come from Materials, at cost plus your markup.`}
+        actions={canManage && <ActionButton icon={<Plus />} label="Add" onClick={() => setEditing({ kind: kind === "SET" ? "SET" : "LABOUR" })} />}
       />
       <Stack>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -115,30 +101,32 @@ export function PriceBook({
             items={[
               { value: "ALL", label: "All" },
               { value: "LABOUR", label: "Labour" },
-              { value: "MATERIAL", label: "Materials" },
+              { value: "SET", label: "Set prices" },
             ]}
           />
-          <SearchInput label="Search the price list" placeholder="Name, brand, model, supplier or code" value={query} onChange={(event) => setQuery(event.target.value)} className="flex-1" />
+          <SearchInput label="Search labour and set prices" placeholder="Name, supplier or code" value={query} onChange={(event) => setQuery(event.target.value)} className="flex-1" />
         </div>
-        <BrandChips brands={initialBrands} value={brand} onChange={setBrand} counts={false} />
         <Section flush>
           {rows.length === 0 ? (
-            <EmptyState title={query || brand !== "ALL" ? "Nothing matches" : "Your price list is empty"}>
-              {!query && brand === "ALL" && canManage && "Add your hourly rate and the materials you use most, then add them to quotes with a tap."}
+            <EmptyState title={query ? "Nothing matches" : "Nothing here yet"}>
+              {!query && canManage && (
+                <>
+                  Add your hourly rates and anything you quote at a set price, then add them to quotes with a tap. Materials are in{" "}
+                  <a href="/materials" className="font-semibold text-primary">
+                    Materials
+                  </a>
+                  .
+                </>
+              )}
             </EmptyState>
           ) : (
             <List>
               {rows.map((row) => (
                 <TapRow
                   key={row.id}
-                  leading={
-                    <span className="flex shrink-0 items-center gap-2">
-                      {row.favourite ? <Star aria-label="Starred" className="size-4 shrink-0 fill-current text-warning" /> : <span className="size-4 shrink-0" />}
-                      {row.kind === "MATERIAL" && <MaterialPicture material={row} className="size-10" />}
-                    </span>
-                  }
+                  leading={row.favourite ? <Star aria-label="Starred" className="size-4 shrink-0 fill-current text-warning" /> : <span className="size-4 shrink-0" />}
                   title={row.name}
-                  meta={`${row.kind === "LABOUR" ? "Labour" : "Material"} · ${money(row.sell)} / ${row.unit}${canSeeCosts && row.cost != null ? ` · cost ${money(row.cost)}` : ""}${row.brand ? ` · ${row.brand}` : ""}${row.supplier ? ` · ${row.supplier}` : ""}`}
+                  meta={`${KIND_WORDS[row.kind] ?? "Item"} · ${money(row.sell)} / ${row.unit}${canSeeCosts && row.cost != null ? ` · cost ${money(row.cost)}` : ""}${row.supplier ? ` · ${row.supplier}` : ""}`}
                   onClick={() => canManage && setEditing(row)}
                 />
               ))}
@@ -153,7 +141,6 @@ export function PriceBook({
           defaultTaxCodeId={defaultTaxCodeId}
           taxName={taxName}
           canSeeCosts={canSeeCosts}
-          canAddMaterials={canAddMaterials}
           onClose={() => setEditing(null)}
           onSaved={async () => (setEditing(null), await load())}
         />
@@ -162,16 +149,12 @@ export function PriceBook({
   );
 }
 
-/** The material a material item is for: what the item sheet shows of it. */
-type ChosenMaterial = Pick<MaterialJson, "id" | "name" | "photoFileId" | "swatch" | "brand" | "model" | "finish">;
-
 function ItemSheet({
   item,
   codes,
   defaultTaxCodeId,
   taxName,
   canSeeCosts,
-  canAddMaterials,
   onClose,
   onSaved,
 }: {
@@ -180,14 +163,13 @@ function ItemSheet({
   defaultTaxCodeId: string | null;
   taxName: string;
   canSeeCosts: boolean;
-  canAddMaterials: boolean;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [form, setForm] = useState({
     kind: item.kind ?? "LABOUR",
     name: item.name ?? "",
-    unit: item.unit ?? (item.kind === "MATERIAL" ? "each" : "hr"),
+    unit: item.unit ?? (item.kind === "SET" ? "each" : "hr"),
     cost: item.cost == null ? "" : String(item.cost),
     markup: "",
     sell: item.sell == null ? "" : String(item.sell),
@@ -196,13 +178,6 @@ function ItemSheet({
     supplierCode: item.supplierCode ?? "",
     favourite: item.favourite ?? false,
   });
-  /** A material item's star is the person's own, kept in Materials (docs/materials-block.md §7). */
-  const [materialStarred, setMaterialStarred] = useState(!!(item.materialId && item.favourite));
-  const [material, setMaterial] = useState<ChosenMaterial | null>(
-    item.materialId ? { id: item.materialId, name: item.name ?? "", photoFileId: item.photoFileId ?? null, swatch: item.swatch ?? null, brand: item.brand ?? null, model: item.model ?? null, finish: null } : null,
-  );
-  // A new material item starts by picking its material.
-  const [picking, setPicking] = useState(!item.id && item.kind === "MATERIAL");
   const action = useAction();
   const toNumber = (text: string) => (text.trim() === "" ? null : Number(text.replace(/[$,\s]/g, "")));
   const applyMarkup = (markup: string, cost = form.cost) => {
@@ -210,40 +185,17 @@ function ItemSheet({
     const markupPercent = toNumber(markup);
     return costValue != null && markupPercent != null && Number.isFinite(costValue) && Number.isFinite(markupPercent) ? (Math.round(costValue * (1 + markupPercent / 100) * 100) / 100).toFixed(2) : form.sell;
   };
-  // Picking the material swaps this sheet for the picker; the form keeps what was typed.
-  if (picking) {
-    return (
-      <MaterialPicker
-        canAdd={canAddMaterials}
-        onPick={(picked) => {
-          setMaterial(picked);
-          setMaterialStarred(!!picked.favourite);
-          setPicking(false);
-        }}
-        onClose={() => {
-          setPicking(false);
-          // Closed without picking on a brand new material item: nothing to price.
-          if (!material && !item.id) onClose();
-        }}
-      />
-    );
-  }
+  const isSet = form.kind === "SET";
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent desktop="dialog" title={item.id ? "Price list item" : "New price list item"}>
+      <SheetContent desktop="dialog" title={item.id ? (isSet ? "Set price" : "Labour rate") : isSet ? "New set price" : "New labour rate"}>
         <form
           className="flex flex-col gap-3 px-2"
           onSubmit={async (event) => {
             event.preventDefault();
-            const isMaterial = form.kind === "MATERIAL";
-            if (isMaterial && !material) {
-              setPicking(true);
-              return;
-            }
             const body = {
               kind: form.kind,
-              name: isMaterial ? "" : form.name,
-              materialId: isMaterial ? material!.id : null,
+              name: form.name,
               unit: form.unit || "each",
               cost: canSeeCosts ? toNumber(form.cost) : (item.cost ?? null),
               sell: toNumber(form.sell) ?? 0,
@@ -262,67 +214,37 @@ function ItemSheet({
             onChange={(kind) => setForm({ ...form, kind, unit: form.unit === "hr" || form.unit === "each" ? (kind === "LABOUR" ? "hr" : "each") : form.unit })}
             items={[
               { value: "LABOUR", label: "Labour" },
-              { value: "MATERIAL", label: "Material" },
+              { value: "SET", label: "Set price" },
             ]}
           />
-          {form.kind === "LABOUR" ? (
-            <Field label="Name" placeholder="e.g. Electrician" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required autoFocus={!item.id} />
-          ) : (
-            <div className="flex flex-col gap-2">
-              <span className="text-sm font-medium">Material</span>
-              <button type="button" onClick={() => setPicking(true)} className="flex min-h-touch-lg w-full items-center gap-3 rounded-lg bg-muted px-3 py-2 text-left hover:bg-hover">
-                {material ? (
-                  <>
-                    <MaterialPicture material={material} className="size-10" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{material.name}</span>
-                      <span className="block truncate text-sm text-muted-foreground">{materialMeta(material) || "Tap to pick another"}</span>
-                    </span>
-                    <span className="text-sm font-semibold text-primary">Change</span>
-                  </>
-                ) : (
-                  <span className="font-semibold text-primary">Pick a material</span>
-                )}
-              </button>
-            </div>
-          )}
+          <Field
+            label="Name"
+            placeholder={isSet ? "e.g. Supply and install a GPO" : "e.g. Electrician"}
+            value={form.name}
+            onChange={(event) => setForm({ ...form, name: event.target.value })}
+            hint={isSet ? "Quoted at this price, never marked up. For a material on its own, use Materials." : undefined}
+            required
+            autoFocus={!item.id}
+          />
           <div className="grid grid-cols-2 gap-3">
             <Field label="Unit" placeholder="hr, each, m" value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })} />
             {canSeeCosts && (
-              <Field
-                label="Your cost"
-                inputMode="decimal"
-                value={form.cost}
-                disabled={form.kind === "MATERIAL" && item.costFromMaterials}
-                hint={form.kind === "MATERIAL" && item.costFromMaterials ? "From Materials" : undefined}
-                onChange={(event) => setForm({ ...form, cost: event.target.value, sell: form.markup ? applyMarkup(form.markup, event.target.value) : form.sell })} />
+              <Field label="Your cost" inputMode="decimal" value={form.cost} onChange={(event) => setForm({ ...form, cost: event.target.value, sell: form.markup ? applyMarkup(form.markup, event.target.value) : form.sell })} />
             )}
-            {canSeeCosts && <Field label="Markup %" inputMode="decimal" placeholder="e.g. 30" value={form.markup} onChange={(event) => setForm({ ...form, markup: event.target.value, sell: applyMarkup(event.target.value) })} />}
-            <Field label={`Sell price ex ${taxName}`} inputMode="decimal" value={form.sell} onChange={(event) => setForm({ ...form, sell: event.target.value })} required />
+            {canSeeCosts && <Field label="Markup %" inputMode="decimal" placeholder="e.g. 30" hint="Works out the price once" value={form.markup} onChange={(event) => setForm({ ...form, markup: event.target.value, sell: applyMarkup(event.target.value) })} />}
+            <Field label={`Price ex ${taxName}`} inputMode="decimal" value={form.sell} onChange={(event) => setForm({ ...form, sell: event.target.value })} required />
           </div>
           <SelectField label="Tax" value={form.taxCodeId} onChange={(event) => setForm({ ...form, taxCodeId: event.target.value })} options={[{ value: "", label: "No tax" }, ...codes.filter((code) => code.active).map((code) => ({ value: code.id, label: code.name }))]} />
-          {form.kind === "MATERIAL" && (
+          {isSet && (
             <div className="grid grid-cols-2 gap-3">
               <Field label="Supplier" value={form.supplier} onChange={(event) => setForm({ ...form, supplier: event.target.value })} />
               <Field label="Supplier code" value={form.supplierCode} onChange={(event) => setForm({ ...form, supplierCode: event.target.value })} />
             </div>
           )}
-          {form.kind === "MATERIAL" ? (
-            material && (
-              <div className="flex items-center gap-2">
-                <FavouriteStar materialId={material.id} favourite={materialStarred} onChange={setMaterialStarred} className="-ml-2" />
-                <span>
-                  <span className="block">{materialStarred ? "In your Favourites" : "Add to your Favourites"}</span>
-                  <span className="block text-sm text-muted-foreground">Shows first when you pick materials. Your own, saved straight away.</span>
-                </span>
-              </div>
-            )
-          ) : (
-            <label className="flex items-center gap-3">
-              <Checkbox checked={form.favourite} onCheckedChange={(checked) => setForm({ ...form, favourite: checked === true })} />
-              <span>Star it (shows first when quoting, for everyone)</span>
-            </label>
-          )}
+          <label className="flex items-center gap-3">
+            <Checkbox checked={form.favourite} onCheckedChange={(checked) => setForm({ ...form, favourite: checked === true })} />
+            <span>Star it (shows first when quoting, for everyone)</span>
+          </label>
           <Alert variant="error">{action.error}</Alert>
           <FormActions>
             {item.id && (

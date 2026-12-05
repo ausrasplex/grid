@@ -22,8 +22,13 @@ interface Row {
   number: number;
   label: string;
   count: number;
+  /** What it becomes on the quote: a Material, or a Labour & set prices item (Materials part 5 step 4). */
+  materialId: string | null;
   priceItemId: string | null;
 }
+
+/** The id a row is linked to, whichever kind it is. */
+const linkOf = (row: { materialId: string | null; priceItemId: string | null }) => row.materialId ?? row.priceItemId;
 
 export function QuoteTakeoff({ initial, canEditIcons, customIcons, groupColours }: { initial: JobIconsJson | null; canEditIcons: boolean; customIcons: CustomIconRow[]; groupColours: GroupColours }) {
   const takeoff = useQuoteTakeoff();
@@ -57,6 +62,7 @@ export function QuoteTakeoff({ initial, canEditIcons, customIcons, groupColours 
         number: entry.number,
         label: lookup.label(entry.iconKey, entry.number, version?.name, versions.length >= 2),
         count: 0,
+        materialId: version?.materialId ?? null,
         priceItemId: version?.priceItemId ?? null,
       };
       row.count += entry.count;
@@ -66,7 +72,7 @@ export function QuoteTakeoff({ initial, canEditIcons, customIcons, groupColours 
   }, [job, lookup]);
 
   // What each linked item is called.
-  const linked = rows.flatMap((row) => (row.priceItemId ? [row.priceItemId] : []));
+  const linked = rows.flatMap((row) => (linkOf(row) ? [linkOf(row)!] : []));
   const linkedKey = [...new Set(linked)].sort().join(",");
   useEffect(() => {
     if (!linkedKey) return;
@@ -103,8 +109,8 @@ export function QuoteTakeoff({ initial, canEditIcons, customIcons, groupColours 
 
   const changed = rows.filter((row) => takeoff.onQuote[row.takeoffKey] !== undefined && takeoff.onQuote[row.takeoffKey] !== row.count);
   const gone = Object.keys(takeoff.onQuote).filter((key) => !rows.some((row) => row.takeoffKey === key) && takeoff.onQuote[key]! > 0);
-  const toAdd = rows.filter((row) => row.priceItemId && takeoff.onQuote[row.takeoffKey] === undefined && row.count > 0);
-  const lineFor = (row: Row): TakeoffLine => ({ takeoffKey: row.takeoffKey, qty: row.count, priceItemId: row.priceItemId! });
+  const toAdd = rows.filter((row) => linkOf(row) && takeoff.onQuote[row.takeoffKey] === undefined && row.count > 0);
+  const lineFor = (row: Row): TakeoffLine => ({ takeoffKey: row.takeoffKey, qty: row.count, materialId: row.materialId, priceItemId: row.priceItemId });
 
   return (
     <Section
@@ -147,11 +153,11 @@ export function QuoteTakeoff({ initial, canEditIcons, customIcons, groupColours 
                   onClick={() =>
                     void action.run(async () => {
                       await takeoff.addLines([
-                        ...changed.filter((row) => row.priceItemId).map(lineFor),
+                        ...changed.filter((row) => linkOf(row)).map(lineFor),
                         // Gone from the plans: the line stays, at 0, so you decide whether to delete it.
                         ...gone.flatMap((key) => {
                           const row = job.versions.find((version) => `${version.iconKey}#${version.number}` === key);
-                          return row?.priceItemId ? [{ takeoffKey: key, qty: 0, priceItemId: row.priceItemId }] : [];
+                          return row && linkOf(row) ? [{ takeoffKey: key, qty: 0, materialId: row.materialId, priceItemId: row.priceItemId }] : [];
                         }),
                       ]);
                     })
@@ -185,24 +191,26 @@ export function QuoteTakeoff({ initial, canEditIcons, customIcons, groupColours 
                       <span className="block truncate font-semibold">
                         {row.label} <span className="tabular-nums">× {row.count}</span>
                       </span>
-                      <span className="block truncate text-sm text-muted-foreground">{row.priceItemId ? (names[row.priceItemId] ?? "Linked item") : "No price list item yet"}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{linkOf(row) ? (names[linkOf(row)!] ?? "Linked") : "Not linked to a material or price yet"}</span>
                     </span>
                     {onQuote !== undefined && onQuote === row.count && <Badge variant="success">On the quote</Badge>}
                     {takeoff.editable && canEditIcons && (
                       <Button
-                        variant={row.priceItemId ? "ghost" : "outline"}
+                        variant={linkOf(row) ? "ghost" : "outline"}
                         size="sm"
                         disabled={action.busy}
                         onClick={() =>
                           void action.run(async () => {
-                            const item = await takeoff.chooseItem();
-                            if (!item) return;
-                            setJob(await api<JobIconsJson>(`/markups/job/${takeoff.projectId}/icon-item`, { method: "PUT", body: { iconKey: row.iconKey, number: row.number, priceItemId: item.id } }));
-                            setNames((current) => ({ ...current, [item.id]: item.name }));
+                            const link = await takeoff.chooseItem();
+                            if (!link) return;
+                            const body = { iconKey: row.iconKey, number: row.number, materialId: link.materialId ?? null, priceItemId: link.materialId ? null : (link.priceItemId ?? null) };
+                            setJob(await api<JobIconsJson>(`/markups/job/${takeoff.projectId}/icon-item`, { method: "PUT", body }));
+                            const linkedId = link.materialId ?? link.priceItemId;
+                            if (linkedId) setNames((current) => ({ ...current, [linkedId]: link.name }));
                           })
                         }
                       >
-                        {row.priceItemId ? "Change" : "Pick an item"}
+                        {linkOf(row) ? "Change" : "Pick a material"}
                       </Button>
                     )}
                   </li>
@@ -214,9 +222,9 @@ export function QuoteTakeoff({ initial, canEditIcons, customIcons, groupColours 
           {takeoff.editable && (
             <div className="flex flex-col gap-2 border-t px-4 py-3 sm:px-6">
               <Button disabled={action.busy || !toAdd.length} onClick={() => void action.run(() => takeoff.addLines(toAdd.map(lineFor)))}>
-                {toAdd.length ? `Add ${toAdd.length} to the quote` : "Everything with an item is on the quote"}
+                {toAdd.length ? `Add ${toAdd.length} to the quote` : "Everything linked is on the quote"}
               </Button>
-              {rows.some((row) => !row.priceItemId) && <p className="text-xs text-muted-foreground">Icons without a price list item can&apos;t be added until you pick one.</p>}
+              {rows.some((row) => !linkOf(row)) && <p className="text-xs text-muted-foreground">Icons not linked to a material (or a labour rate or set price) can&apos;t be added until you pick one.</p>}
               <Alert variant="error">{action.error}</Alert>
             </div>
           )}

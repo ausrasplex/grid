@@ -55,6 +55,8 @@ export interface IconVersionJson {
   iconKey: string;
   number: number;
   name: string | null;
+  /** What it becomes on a quote: a Material, or a Labour & set prices item. */
+  materialId: string | null;
   priceItemId: string | null;
 }
 

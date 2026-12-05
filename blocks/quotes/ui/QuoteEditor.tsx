@@ -7,13 +7,13 @@
 import { addressOf, isEmptyAddress, type Address } from "@grid/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Boxes, Copy, FileText, FolderInput, ListPlus, Package, Plus, Send, Star, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
-import { AddressField, Alert, Badge, Button, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, rowLines, pickerLines } from "@grid/ui";
+import { AddressField, Alert, Badge, Button, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, type TakeoffLink, rowLines, pickerLines } from "@grid/ui";
 import { calculate, formatMoney, groupBySection, markedUpUnitCents, markupChoiceFor, markupFor, withKits } from "../money";
 import { markupLabel, type MarkupContext } from "@grid/block-materials/markups";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
-import { FavouriteStar, MaterialPicker, PickerGroupHeading, splitFavourites, useStarred } from "@grid/block-materials/components";
+import { FavouriteStar, MaterialPicker, PickerGroupHeading, splitFavourites, useStarred, type MaterialJson } from "@grid/block-materials/components";
 import { StatusBadge } from "./StatusBadge";
-import { PriceBookPicker, type PriceItemJson } from "./PriceBookPicker";
+import { PriceBookPicker, lineKindOf, type PriceItemJson } from "./PriceBookPicker";
 import { KitHeader, KitSheet, useLabourRates } from "./QuoteKit";
 import { isSwipeAction, type SwipeAction } from "../swipe";
 import { EmailTrail, type TrackedEmailJson } from "@grid/block-sending/trail";
@@ -190,6 +190,44 @@ export function QuoteEditor({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [editing, setEditing] = useState<LineJson | null>(null);
   const [picking, setPicking] = useState(false);
+  // The take-off choosing what an icon number becomes: a material first.
+  const [choosingMaterial, setChoosingMaterial] = useState(false);
+  /** Closes the take-off's question with "nothing". */
+  const stopChoosing = () => {
+    chooser.current?.(null);
+    chooser.current = null;
+  };
+  /** A material as a new line: at its cost (ex tax) until a markup prices it, converted when this quote is typed incl. tax. */
+  const materialLine = (material: MaterialJson): LineJson => {
+    const taxCodeId = settings.defaultTaxCodeId;
+    const rate = settings.codes.find((code) => code.id === taxCodeId)?.rate ?? 0;
+    const atCost = material.cost ?? 0;
+    return {
+      ...blank(),
+      materialId: material.id,
+      kind: "MATERIAL",
+      description: material.name,
+      unit: material.unit,
+      sell: form.pricesIncludeTax ? Math.round(atCost * (1 + rate) * 100) / 100 : atCost,
+      cost: material.cost,
+      taxCodeId,
+      categoryId: material.categoryId ?? null,
+    };
+  };
+  /** A labour rate or set price as a new line (its price ex tax, converted when this quote is typed incl.). */
+  const itemLine = (item: PriceItemJson): LineJson => {
+    const rate = settings.codes.find((code) => code.id === item.taxCodeId)?.rate ?? 0;
+    return {
+      ...blank(),
+      priceItemId: item.id,
+      kind: lineKindOf(item),
+      description: item.name,
+      unit: item.unit,
+      sell: form.pricesIncludeTax ? Math.round(item.sell * (1 + rate) * 100) / 100 : item.sell,
+      cost: item.cost,
+      taxCodeId: item.taxCodeId ?? settings.defaultTaxCodeId,
+    };
+  };
   // Add materials (Materials part 5): stays open, counting what's been added.
   const [addedMaterials, setAddedMaterials] = useState<Record<string, number> | null>(null);
   const [adding, setAdding] = useState(false);
@@ -384,13 +422,8 @@ export function QuoteEditor({
   });
 
   // --- take-off from plans (the "quote.takeoff" slot) --------------------
-  /** Waiting for the price list picker to choose an item for a take-off number. */
-  const chooser = useRef<((item: { id: string; name: string } | null) => void) | null>(null);
-  const priceOf = (item: PriceItemJson) => {
-    // Price list prices are ex tax; convert when this quote is typed incl.
-    const rate = settings.codes.find((code) => code.id === item.taxCodeId)?.rate ?? 0;
-    return form.pricesIncludeTax ? Math.round(item.sell * (1 + rate) * 100) / 100 : item.sell;
-  };
+  /** Waiting for the pickers to choose what a take-off number becomes (a material, or a labour rate or set price). */
+  const chooser = useRef<((link: TakeoffLink | null) => void) | null>(null);
   const takeoff: QuoteTakeoffValue = {
     editable: draft,
     projectId: quote.projectId,
@@ -404,32 +437,27 @@ export function QuoteEditor({
     },
     addLines: async (wanted) => {
       if (!wanted.length) return;
-      const ids = [...new Set(wanted.map((line) => line.priceItemId))];
-      const items = new Map((await api<PriceItemJson[]>(`/quotes/items?ids=${ids.join(",")}`)).map((item) => [item.id, item]));
+      // A number links to a Material (cost plus markup) or a Labour & set prices item.
+      const itemIds = [...new Set(wanted.flatMap((line) => (line.priceItemId ? [line.priceItemId] : [])))];
+      const materialIds = [...new Set(wanted.flatMap((line) => (line.materialId ? [line.materialId] : [])))];
+      const [itemRows, materialRows] = await Promise.all([
+        itemIds.length ? api<PriceItemJson[]>(`/quotes/items?ids=${itemIds.join(",")}`) : [],
+        materialIds.length ? api<MaterialJson[]>(`/materials?ids=${materialIds.join(",")}`) : [],
+      ]);
+      const items = new Map(itemRows.map((item) => [item.id, item]));
+      const materials = new Map(materialRows.map((material) => [material.id, material]));
       setLines((currentLines) => {
         let next = [...currentLines];
         for (const want of wanted) {
-          const item = items.get(want.priceItemId);
-          if (!item) continue;
           const existing = next.find((line) => line.takeoffKey === want.takeoffKey);
           if (existing) {
             next = next.map((line) => (line.key === existing.key ? { ...line, qty: want.qty } : line));
             continue;
           }
-          next.push({
-            ...blank(),
-            section: "Take-off",
-            priceItemId: item.id,
-            kind: item.kind,
-            description: item.name,
-            unit: item.unit,
-            sell: priceOf(item),
-            cost: item.cost,
-            taxCodeId: item.taxCodeId ?? settings.defaultTaxCodeId,
-            categoryId: item.categoryId ?? null,
-            qty: want.qty,
-            takeoffKey: want.takeoffKey,
-          });
+          const material = want.materialId ? materials.get(want.materialId) : undefined;
+          const item = want.priceItemId ? items.get(want.priceItemId) : undefined;
+          if (material) next.push({ ...materialLine(material), section: "Take-off", qty: want.qty, takeoffKey: want.takeoffKey });
+          else if (item) next.push({ ...itemLine(item), section: "Take-off", qty: want.qty, takeoffKey: want.takeoffKey });
         }
         return next;
       });
@@ -438,12 +466,14 @@ export function QuoteEditor({
       new Promise((resolve) => {
         chooser.current?.(null);
         chooser.current = resolve;
-        setPicking(true);
+        // Materials first; Labour & set prices a tap away.
+        setChoosingMaterial(true);
       }),
     itemNames: async (ids) => {
-      if (!ids.length) return {};
-      const items = await api<PriceItemJson[]>(`/quotes/items?ids=${[...new Set(ids)].join(",")}`);
-      return Object.fromEntries(items.map((item) => [item.id, item.name]));
+      const unique = [...new Set(ids)];
+      if (!unique.length) return {};
+      const [items, materials] = await Promise.all([api<PriceItemJson[]>(`/quotes/items?ids=${unique.join(",")}`), api<MaterialJson[]>(`/materials?ids=${unique.join(",")}`)]);
+      return Object.fromEntries([...items.map((item) => [item.id, item.name] as const), ...materials.map((material) => [material.id, material.name] as const)]);
     },
   };
 
@@ -828,26 +858,25 @@ export function QuoteEditor({
           added={addedMaterials}
           onClose={() => setAddedMaterials(null)}
           onPick={(material) => {
-            // At its cost (ex tax) until a markup prices it; converted when this quote is typed incl. tax.
-            const taxCodeId = settings.defaultTaxCodeId;
-            const rate = settings.codes.find((code) => code.id === taxCodeId)?.rate ?? 0;
-            const atCost = material.cost ?? 0;
-            const sell = form.pricesIncludeTax ? Math.round(atCost * (1 + rate) * 100) / 100 : atCost;
             setAddedMaterials((current) => ({ ...current, [material.id]: (current?.[material.id] ?? 0) + 1 }));
             // Tapping the same material again adds one more rather than a second line.
             const same = lines.find((line) => line.materialId === material.id && !line.optional && !line.kitGroup);
             if (same) return putLine({ ...same, qty: same.qty + 1 });
-            putLine({
-              ...blank(),
-              materialId: material.id,
-              kind: "MATERIAL",
-              description: material.name,
-              unit: material.unit,
-              sell,
-              cost: material.cost,
-              taxCodeId,
-              categoryId: material.categoryId ?? null,
-            });
+            putLine(materialLine(material));
+          }}
+        />
+      )}
+      {choosingMaterial && (
+        <MaterialPicker
+          title="Pick what this number is"
+          description="What this icon number is priced as on the quote."
+          canAdd={canAddMaterials}
+          action={{ label: "A labour rate or set price instead", onClick: () => (setChoosingMaterial(false), setPicking(true)) }}
+          onClose={() => (setChoosingMaterial(false), stopChoosing())}
+          onPick={(material) => {
+            chooser.current?.({ materialId: material.id, name: material.name });
+            chooser.current = null;
+            setChoosingMaterial(false);
           }}
         />
       )}
@@ -865,21 +894,20 @@ export function QuoteEditor({
         includesTax={form.pricesIncludeTax}
         codes={settings.codes}
         money={money}
+        onMaterialsInstead={() => (setPicking(false), setChoosingMaterial(true))}
         onPick={(item) => {
           // Choosing an item for a take-off number, not adding a line.
           if (chooser.current) {
-            chooser.current({ id: item.id, name: item.name });
+            chooser.current({ priceItemId: item.id, name: item.name });
             chooser.current = null;
             setPicking(false);
             return;
           }
-          // Price list prices are ex tax; convert when this quote is typed incl.
-          const rate = settings.codes.find((code) => code.id === item.taxCodeId)?.rate ?? 0;
-          const sell = form.pricesIncludeTax ? Math.round(item.sell * (1 + rate) * 100) / 100 : item.sell;
+          const line = itemLine(item);
           // Tapping the same item again adds one more rather than a second line.
-          const same = lines.find((line) => line.priceItemId === item.id && !line.optional && line.sell === sell);
+          const same = lines.find((existing) => existing.priceItemId === item.id && !existing.optional && existing.sell === line.sell);
           if (same) return putLine({ ...same, qty: same.qty + 1 });
-          putLine({ ...blank(), priceItemId: item.id, kind: item.kind, description: item.name, unit: item.unit, sell, cost: item.cost, taxCodeId: item.taxCodeId ?? settings.defaultTaxCodeId, categoryId: item.categoryId ?? null });
+          putLine(line);
         }}
       />
       {sending && (
@@ -1132,7 +1160,7 @@ function LineSheet({
                 ...(rates ?? []).map((rate) => ({ value: rate.id, label: `${rate.name} · ${rate.sell.toFixed(2)}/${rate.unit}` })),
                 { value: "CUSTOM", label: "Custom rate (type it below)" },
               ]}
-              hint={draft.rate === "CUSTOM" ? "Shown as Custom rate on the quote" : "From the price list. Pick Custom rate to type your own."}
+              hint={draft.rate === "CUSTOM" ? "Shown as Custom rate on the quote" : "From Labour & set prices. Pick Custom rate to type your own."}
             />
           )}
           <div className="grid grid-cols-2 gap-3">
@@ -1391,7 +1419,7 @@ function AddLineSheet({
 }) {
   const choices: { id: string; label: string; description: string; icon: ReactNode; onClick: () => void }[] = [
     { id: "materials", label: "Materials", description: "From your Materials, at cost plus your markup", icon: <Boxes className="size-5 shrink-0 text-primary" aria-hidden />, onClick: onMaterials },
-    { id: "price-list", label: "Price list", description: "Labour and set prices you've saved", icon: <Star className="size-5 shrink-0 text-primary" aria-hidden />, onClick: onPriceBook },
+    { id: "price-list", label: "Labour & set prices", description: "Your labour rates and set prices", icon: <Star className="size-5 shrink-0 text-primary" aria-hidden />, onClick: onPriceBook },
     ...extraChoices.map((choice) => ({
       id: choice.id,
       label: choice.label,
@@ -1402,7 +1430,7 @@ function AddLineSheet({
         choice.open();
       },
     })),
-    { id: "custom", label: "Custom line", description: "Type in anything that isn't in the price list", icon: <Plus className="size-5 shrink-0 text-primary" aria-hidden />, onClick: onCustom },
+    { id: "custom", label: "Custom line", description: "Type in anything else", icon: <Plus className="size-5 shrink-0 text-primary" aria-hidden />, onClick: onCustom },
   ];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

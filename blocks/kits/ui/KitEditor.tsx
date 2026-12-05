@@ -1,7 +1,7 @@
 "use client";
 
 // One Kit (docs/kits-block.md): its name, the client-facing description,
-// category, lines (materials and labour from the price list, and Other
+// category, lines (materials from Materials, labour from Labour & set prices, and Other
 // items), how it's priced (adds up, or a fixed price) and how it shows on
 // the PDF. The price for one updates as you go. A new Kit can start from
 // the lines of a quote you've already done.
@@ -50,17 +50,15 @@ interface MaterialPriceJson {
   removed: boolean;
 }
 
+/** A labour rate (or set price) as GET /api/quotes/items gives it. */
 interface PriceItemJson {
   id: string;
-  kind: "LABOUR" | "MATERIAL";
+  kind: "LABOUR" | "SET";
   name: string;
   unit: string;
   cost: number | null;
   sell: number;
-  brand: string | null;
-  /** A material item: the person's own Favourite in Materials (docs/materials-block.md §7). */
   favourite: boolean;
-  materialId: string | null;
 }
 
 type EditLine = Omit<KitJson["lines"][number], "id"> & { key: string };
@@ -202,7 +200,7 @@ export function KitEditor({
         }
       />
       <Stack>
-        {missing > 0 && <Alert variant="error">{`${missing === 1 ? "A line's" : `${missing} lines'`} price list item has been removed. Swap ${missing === 1 ? "it" : "them"} for another, or this Kit can't be added to quotes.`}</Alert>}
+        {missing > 0 && <Alert variant="error">{`${missing === 1 ? "A line's" : `${missing} lines'`} material or labour rate has been removed. Swap ${missing === 1 ? "it" : "them"} for another, or this Kit can't be added to quotes.`}</Alert>}
         <Section title="Kit">
           <div className="flex flex-col gap-4">
             <Field label="Name" placeholder="e.g. Replace downlight" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} disabled={!editable} required />
@@ -250,7 +248,7 @@ export function KitEditor({
                 const priced = pricedByKey.get(line.key);
                 const item = line.priceItemId ? itemMap.get(line.priceItemId) : undefined;
                 const material = line.materialId ? materialPrices.get(line.materialId) : undefined;
-                const name = line.description || material?.name || item?.name || (line.priceItemId && items ? "Removed from the price list" : "Pick an item");
+                const name = line.description || material?.name || item?.name || (line.priceItemId && items ? "Removed from Labour & set prices" : "Pick an item");
                 return (
                   <TapRow
                     key={line.key}
@@ -319,7 +317,7 @@ export function KitEditor({
                   value={form.markupPct}
                   onChange={(event) => setForm({ ...form, markupPct: event.target.value })}
                   disabled={!editable}
-                  hint="Prices its materials at cost plus this %, instead of their price list price. A line's own markup wins. Only you see it."
+                  hint="Prices its materials at cost plus this %, over your category and business markups. A line's own markup wins. Only you see it."
                 />
               )
             )}
@@ -526,7 +524,7 @@ function LineSheet({
                       {pickedMaterial
                         ? `${money(pickedMaterial.sellCents)} / ${pickedMaterial.unit}${canSeeCosts && pickedMaterial.costCents != null ? ` · cost ${money(pickedMaterial.costCents)}` : ""}`
                         : picked
-                          ? `${money(Math.round(picked.sell * 100))} / ${picked.unit} · from the price list`
+                          ? `${money(Math.round(picked.sell * 100))} / ${picked.unit}`
                           : "Loading the price…"}
                     </span>
                     {pickedMaterial?.removed && <span className="block text-sm text-destructive">Removed from Materials: pick another.</span>}
@@ -566,7 +564,7 @@ function LineSheet({
                 ...rates.map((rate) => ({ value: rate.id, label: `${rate.name} · ${money(Math.round(rate.sell * 100))}/${rate.unit}` })),
                 { value: "CUSTOM", label: "Custom rate" },
               ]}
-              hint={rates.length ? "Your rates are the labour items in the price list." : "Add your labour rates (Standard, After hours…) to the price list."}
+              hint={rates.length ? "Your rates are the labour items in Labour & set prices." : "Add your labour rates (Standard, After hours…) in Labour & set prices."}
             />
           )}
           {((line.kind === "LABOUR" && draft.rate === "CUSTOM") || line.kind === "OTHER") && (
@@ -732,7 +730,7 @@ function FromQuoteSheet({ onClose, onPick }: { onClose: () => void; onPick: (lin
                     onPick(
                       quote.lines.flatMap((line, index) => {
                         if (!ticked.has(index)) return [];
-                        // Materials and price list lines stay linked; anything else becomes an Other line.
+                        // Materials and labour rates stay linked; anything else becomes an Other line.
                         const fromMaterials = line.kind === "MATERIAL" && !!line.materialId;
                         const kind: KitLineKind = fromMaterials ? "MATERIAL" : line.priceItemId && line.kind ? line.kind : line.kind === "LABOUR" ? "LABOUR" : "OTHER";
                         const custom = kind === "LABOUR" && (!line.priceItemId || !!line.customRate);

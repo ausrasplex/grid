@@ -368,7 +368,7 @@ export function InvoicePage({
                     <Boxes /> Materials
                   </Button>
                   <Button variant="outline" onClick={() => setPickerOpen(true)}>
-                    <ListPlus /> Price list
+                    <ListPlus /> Labour & set prices
                   </Button>
                   <Button variant="outline" onClick={() => change({ lines: [...form.lines, { key: newId(), section: "", description: "", qty: "1", unit: "each", unitPrice: "0.00", taxCodeId: invoice.defaultTaxCodeId ?? "" }] })}>
                     <Plus /> Add line

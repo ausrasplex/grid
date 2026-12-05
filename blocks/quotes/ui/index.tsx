@@ -22,7 +22,6 @@ import { getSite } from "@grid/block-sites";
 import type { PlaceSite } from "@grid/block-sites/components";
 import { getClient, type ClientPagePanelProps } from "@grid/block-clients";
 import { formatMoney } from "../money";
-import { listBrands } from "@grid/block-materials";
 import { getQuote, getTaxSettings, listPriceItems, listQuotes, quoteForJob, userSettings } from "../service";
 import { CustomerQuote, type CustomerViewJson } from "./CustomerQuote";
 import { NewQuote } from "./NewQuote";
@@ -111,12 +110,12 @@ export const pages: BlockPages = {
   // Was /quotes/price-book; old links and bookmarks still land here.
   "price-book": async () => redirect("/quotes/price-list"),
 
+  // Labour & set prices (the address stays /quotes/price-list so old links work).
   "price-list": async ({ ctx }) => {
-    const [items, brands, settings] = await Promise.all([listPriceItems(ctx), listBrands(ctx), getTaxSettings(ctx)]);
+    const [items, settings] = await Promise.all([listPriceItems(ctx), getTaxSettings(ctx)]);
     return (
       <PriceBook
         initial={json<PriceItemRow[]>(items)}
-        initialBrands={brands}
         codes={settings.codes}
         defaultTaxCodeId={settings.defaultTaxCodeId}
         taxName={settings.taxName}
@@ -124,7 +123,6 @@ export const pages: BlockPages = {
         locale={settings.locale}
         canManage={can(ctx, "quotes.pricebook.manage")}
         canSeeCosts={can(ctx, "quotes.costs.view")}
-        canAddMaterials={can(ctx, "materials.manage")}
       />
     );
   },

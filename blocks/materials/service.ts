@@ -138,6 +138,7 @@ export function materialSearch(query: string | undefined, supplierId?: string): 
 export function materialWhere(companyId: string, options: ListQuery = {}, userId?: string): Prisma.MaterialWhereInput {
   const and: Prisma.MaterialWhereInput[] = [...materialSearch(options.q, options.supplier)];
   if (options.supplier) and.push({ supplierPrices: { some: { supplierId: options.supplier, supplier: { deletedAt: null } } } });
+  if (options.ids) and.push({ id: { in: options.ids } });
   // The Favourites chip: just this person's own.
   if (options.favourites === "only" && userId) and.push({ favourites: { some: { userId } } });
   // "Starts with": the name begins with the search ("ZIP" but not "EZIPIT").

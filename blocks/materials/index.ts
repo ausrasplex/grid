@@ -22,5 +22,5 @@ export {
 } from "./service";
 export { MATERIAL_TRADES, tradeName, tradeForCompany } from "./trades";
 export { priceBookName, materialMeta } from "./words";
-export { splitFavourites, isFavouriteItem } from "./favourites";
+export { splitFavourites } from "./favourites";
 export { businessMarkups } from "./markup-settings";

@@ -27,9 +27,8 @@ const markupBody = z.object({ percent: z.number().min(0).max(10000).nullable() }
 const listQuery = z.object({ tab: z.enum(["open", "draft", "sent", "won", "all"]).optional(), q: z.string().max(200).optional() });
 const itemsQuery = z.object({
   q: z.string().max(200).optional(),
-  kind: z.enum(["LABOUR", "MATERIAL"]).optional(),
-  /// A brand's id, or "none" for items without one.
-  brand: z.union([z.string().uuid(), z.literal("none")]).optional(),
+  /** Labour rates or set prices (materials come from Materials). */
+  kind: z.enum(["LABOUR", "SET"]).optional(),
   /** Comma-separated item ids (the take-off's linked items). */
   ids: z
     .string()

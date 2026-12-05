@@ -221,7 +221,7 @@ Brands used to be a card at the top of Settings › Materials with an "Add brand
 
 ### Still to decide (part 5)
 
-- Decided 5 Dec 2026: see §8. Part 5 is built in steps; steps 1 (the markups), 2 (quotes and Kits pick from Materials) and 3 (invoices) are done.
+- Decided 5 Dec 2026: see §8. Part 5 is built in steps; steps 1 (the markups), 2 (quotes and Kits pick from Materials), 3 (invoices) and 4 (Labour & set prices, take-off links) are done.
 
 ### What part 4 built (Dec 2026)
 
@@ -253,7 +253,7 @@ Part 5 takes markups off the price list: quotes and invoices will pick materials
 1. **Markup settings and the order** (built, below).
 2. Quotes and Kits pick from Materials; lines priced from cost + markup (built, below).
 3. Invoices the same (built, below).
-4. Take-off icon numbers link to Materials; the price list's material items go; the price list is renamed **Labour & set prices**.
+4. Take-off icon numbers link to Materials; the price list's material items go; the price list is renamed **Labour & set prices** (built, below).
 5. Draft quotes offer **"Costs have changed"** / **"Markups have changed"** with a Review (tick lines, Update, or Keep as is). Sent quotes never change.
 
 ### Which markup prices a line
@@ -307,4 +307,12 @@ A quote keeps the job's, client's, category and business markups and the order i
 - A material that isn't this business's, or was removed, can't be added ("that material isn't in your Materials any more").
 - An invoice made from accepted quotes still takes their agreed lines as they were (one line per Kit shown as one line), without linking them to Materials.
 - Invoices now depends on Materials (for the picker).
+
+### What step 4 built (Dec 2026): Labour & set prices, take-off links to Materials
+
+- **The price list is now Labour & set prices** (Settings › Labour & set prices; the address `/quotes/price-list` stays so old links work). Two kinds: **Labour** (rates) and **Set price** (`PriceItemKind.SET`: "Supply and install a double GPO $165", a call-out fee, test & tag per item), quoted at their price and never marked up. A set price goes on a quote as an Other line (no kind). Starred items come first when quoting, shared by the business. Materials can't be added here any more ("For a material on its own, use Materials").
+- **Migration** `20261205210000_price_list_materials_moved`: quote lines, Kit lines and take-off icon numbers that pointed at a price list *material* item now point at the Material itself (`materialId`); a material item with no Material became a Set price; the material items were removed; `PriceItem.materialId` was dropped. `PriceItemKind.MATERIAL` stays in the database's list but isn't used.
+- **Take-off:** an icon number links to a **Material** (`JobIconVersion.materialId`) or a Labour & set prices item, never both. **Pick a material** opens the Materials picker ("What this icon number is priced as on the quote"), with **A labour rate or set price instead** (and back again: **Pick a material instead**). A material from the take-off goes on the quote like one added from Materials, priced from its cost by the markup order. Handover's Bring in from plans now reads the material straight off the icon number.
+- `GET /api/materials?ids=` looks materials up by id (the take-off's names and lines).
+- Gone with the price list's materials: the "materials.changed" and "materials.costsChanged" handlers that kept material items' names and costs in step, Quotes' `priceItemMaterials` hook, `isFavouriteItem`, and brand filtering of the price list. Supplier price lists (a wholesaler's file in Settings › Suppliers) keep that name: they're a different thing.
 

@@ -34,7 +34,8 @@ export const kitLineSchema = z
     wholeUnits: z.boolean().default(false),
   })
   .strict()
-  .refine((line) => line.kind === "OTHER" || line.priceItemId || (line.kind === "MATERIAL" && line.materialId) || (line.kind === "LABOUR" && line.customRate), "Pick a material or labour rate for each line")
+  // Materials come from Materials (Materials part 5); labour from Labour & set prices, or a typed rate.
+  .refine((line) => line.kind === "OTHER" || (line.kind === "MATERIAL" ? !!line.materialId : !!line.priceItemId || line.customRate), "Pick a material or labour rate for each line")
   .refine((line) => line.kind !== "OTHER" || line.description, "Say what each Other line is");
 
 export const kitSchema = z
