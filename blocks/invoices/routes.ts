@@ -2,7 +2,7 @@
 import { requireCompany, type Routes } from "@grid/core";
 import * as svc from "./service";
 import * as pdf from "./pdf";
-import { approveSchema, createSchema, paymentSchema, receiptSchema, sendAgainSchema, settingsSchema, updateSchema, voidSchema, type ListTabInput } from "./validation";
+import { approveSchema, createSchema, materialLinesSchema, paymentSchema, receiptSchema, sendAgainSchema, settingsSchema, updateSchema, voidSchema, type ListTabInput } from "./validation";
 
 const TABS = new Set(["drafts", "waiting", "unpaid", "overdue", "paid", "all"]);
 
@@ -22,6 +22,8 @@ export const routes: Routes = {
 
   "GET /:id": { permission: "invoices.view", handler: (ctx, request) => svc.getInvoice(ctx, request.params.id!) },
   "PUT /:id": { permission: "invoices.create", handler: (ctx, request) => svc.updateDraft(ctx, request.params.id!, updateSchema.parse(request.body)) },
+  // Materials as new lines, priced for this invoice's job and client (Materials part 5 step 3).
+  "POST /:id/material-lines": { permission: "invoices.create", handler: (ctx, request) => svc.materialLines(ctx, request.params.id!, materialLinesSchema.parse(request.body)) },
   // Drafts (invoices.create) and voided invoices (invoices.delete, Owners): deleting.ts checks which.
   "DELETE /:id": { permission: "invoices.view", handler: async (ctx, request) => (await import("./deleting")).deleteInvoice(ctx, request.params.id!) },
   "POST /:id/restore": { permission: "invoices.delete", handler: async (ctx, request) => (await import("./deleting")).restoreInvoice(ctx, request.params.id!) },

@@ -42,9 +42,15 @@ export const lineSchema = z
     unit: z.string().trim().min(1).max(20).default("each"),
     unitPrice: money,
     taxCodeId: uuid.nullable(),
+    /** Picked from Materials (Materials part 5). Its cost and markup are worked out and kept on the server. */
+    materialId: uuid.nullable().optional(),
   })
   .strict();
 export type LineInput = z.infer<typeof lineSchema>;
+
+/** Materials to add as lines (Materials part 5): priced for this invoice's job and client. */
+export const materialLinesSchema = z.object({ materialIds: z.array(uuid).min(1).max(200) }).strict();
+export type MaterialLinesInput = z.infer<typeof materialLinesSchema>;
 
 export const updateSchema = z
   .object({

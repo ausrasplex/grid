@@ -144,6 +144,15 @@ model InvoiceLine {
   taxLabel    String   @default("")
   /// 0.1000 = 10%
   taxRate     Decimal  @default(0) @db.Decimal(6, 4)
+  /// Picked from Materials (Materials part 5): the material, its cost (ex
+  /// tax, per unit) and the markup that priced it when it was added
+  /// ("Job 15%"), kept as they were. Never on the PDF.
+  materialId  String?
+  cost        Decimal? @db.Decimal(12, 2)
+  markupPct   Decimal? @db.Decimal(7, 2)
+  /// JOB | CLIENT | CATEGORY | BUSINESS (or TYPED: its price was typed over), and how it reads ("Client: Hammond Builders 18%").
+  markupFrom  String?
+  markupLabel String?
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
