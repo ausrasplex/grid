@@ -19,6 +19,10 @@ import {
   termsUpdateSchema,
 } from "./validation";
 import * as terms from "./terms";
+import * as markups from "./markups";
+
+/** A markup %: 0 or more, or empty for "not set here" (docs/materials-block.md §8). */
+const markupBody = z.object({ percent: z.number().min(0).max(10000).nullable() });
 
 const listQuery = z.object({ tab: z.enum(["open", "draft", "sent", "won", "all"]).optional(), q: z.string().max(200).optional() });
 const itemsQuery = z.object({
@@ -61,6 +65,11 @@ export const routes: Routes = {
 
 
   // Price list
+  // A client's and a job's own materials markup (docs/materials-block.md §8): only for people who see costs.
+  "PUT /markups/client/:id": { permission: "quotes.costs.view", handler: (ctx, request) => markups.setClientMarkup(ctx, "client", request.params.id!, markupBody.parse(request.body).percent) },
+  "PUT /markups/client-business/:id": { permission: "quotes.costs.view", handler: (ctx, request) => markups.setClientMarkup(ctx, "business", request.params.id!, markupBody.parse(request.body).percent) },
+  "GET /markups/job/:id": { permission: "quotes.costs.view", handler: (ctx, request) => markups.jobMarkupView(ctx, request.params.id!) },
+  "PUT /markups/job/:id": { permission: "quotes.costs.view", handler: (ctx, request) => markups.setJobMarkup(ctx, request.params.id!, markupBody.parse(request.body).percent) },
   "GET /items": { permission: "quotes.view", handler: (ctx, request) => svc.listPriceItems(ctx, itemsQuery.parse(queryParams(request))) },
   "POST /items": { permission: "quotes.pricebook.manage", handler: (ctx, request) => svc.savePriceItem(ctx, null, priceItemSchema.parse(request.body)) },
   "PUT /items/:id": { permission: "quotes.pricebook.manage", handler: (ctx, request) => svc.savePriceItem(ctx, request.params.id!, priceItemSchema.parse(request.body)) },

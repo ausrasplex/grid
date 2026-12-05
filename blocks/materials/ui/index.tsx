@@ -3,11 +3,14 @@
 //   /materials/<id>   one material: its picture and details, and the rest of its family
 //   /brands           Settings › Brands (shown at /brands, drawn here at /materials/brands)
 //   /materials/categories, /materials/suppliers, /materials/import   §6: categories, suppliers, a price list's import
+//   /materials/markups   §8: the business markup, category markups and the order
 
 import { can, notFound, type RequestContext } from "@grid/core";
 import { Alert, List, PageHeader, Section, Stack, type BlockPages, rowLines } from "@grid/ui";
 import { canSeeCosts, defaultTrade, listBrands, listMaterials, materialPage } from "../service";
 import { listCategories, listSuppliers, materialPrices } from "../prices";
+import { getMarkupSettings } from "../markup-settings";
+import { MarkupSettings } from "./MarkupSettings";
 import { formatCost } from "../words";
 import { CategoriesPage, MaterialPricesSection, SuppliersPage } from "./Prices";
 import { ImportPriceList } from "./ImportPriceList";
@@ -27,6 +30,10 @@ export const pages: BlockPages = {
       if (!can(ctx, "materials.costs.view")) throw notFound("Page not found");
       return <SuppliersPage initial={await listSuppliers(ctx)} canImport={can(ctx, "materials.import")} />;
     }
+    if (first === "markups") {
+      if (!can(ctx, "materials.markups.manage")) throw notFound("Page not found");
+      return <MarkupSettings initial={await getMarkupSettings(ctx)} />;
+    }
     if (first === "import") {
       if (!can(ctx, "materials.import")) throw notFound("Page not found");
       const [suppliers, trade] = await Promise.all([listSuppliers(ctx), defaultTrade(ctx)]);
@@ -44,6 +51,7 @@ export const pages: BlockPages = {
         canManage={can(ctx, "materials.manage")}
         canImport={can(ctx, "materials.import")}
         canSeeCosts={canSeeCosts(ctx)}
+        canSetMarkups={can(ctx, "materials.markups.manage")}
       />
     );
   },

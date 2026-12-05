@@ -98,6 +98,10 @@ model ProjectCompany {
   invitedById String?
   /// Trade/scope, may subcontract, which plan sets (2b).
   termsJson   Json?
+  /// This business's materials markup % for everything on the job: its
+  /// quotes, variations and invoices (docs/materials-block.md §8). On the
+  /// company's part of the job, so each business on a shared job has its own.
+  materialMarkupPct Decimal? @db.Decimal(7, 2)
   expiresAt   DateTime?
   createdAt   DateTime             @default(now())
   updatedAt   DateTime             @updatedAt

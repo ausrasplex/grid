@@ -2,7 +2,8 @@
 import type { Routes } from "@grid/core";
 import * as svc from "./service";
 import * as prices from "./prices";
-import { brandDetailsSchema, brandSchema, brandSupportSchema, bulkSchema, buyFromSchema, categorySchema, listQuery, materialSchema, sameQuery, supplierSchema } from "./validation";
+import * as markups from "./markup-settings";
+import { brandDetailsSchema, brandSchema, brandSupportSchema, bulkSchema, buyFromSchema, categorySchema, listQuery, markupSettingsSchema, materialSchema, sameQuery, supplierSchema } from "./validation";
 
 const importing = async () => import("./import-service");
 
@@ -25,6 +26,9 @@ export const routes: Routes = {
   "POST /brands/details": { permission: "materials.manage", handler: (ctx, request) => svc.saveBrandDetails(ctx, null, brandDetailsSchema.parse(request.body)) },
   "PUT /brands/:id/details": { permission: "materials.manage", handler: (ctx, request) => svc.saveBrandDetails(ctx, request.params.id!, brandDetailsSchema.parse(request.body)) },
   "DELETE /brands/:id": { permission: "materials.manage", handler: (ctx, request) => svc.deleteBrand(ctx, request.params.id!) },
+  // Markups: business, per category and the order (docs/materials-block.md §8).
+  "GET /markups": { permission: "materials.markups.manage", handler: (ctx) => markups.getMarkupSettings(ctx) },
+  "PUT /markups": { permission: "materials.markups.manage", handler: (ctx, request) => markups.saveMarkupSettings(ctx, markupSettingsSchema.parse(request.body)) },
   // Categories (docs/materials-block.md §6).
   "GET /categories": { permission: "materials.view", handler: (ctx) => prices.listCategories(ctx) },
   "POST /categories": { permission: "materials.manage", handler: (ctx, request) => prices.saveCategory(ctx, null, categorySchema.parse(request.body)) },

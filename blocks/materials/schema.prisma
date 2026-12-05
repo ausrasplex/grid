@@ -125,12 +125,28 @@ model MaterialCategory {
   parent    MaterialCategory?  @relation("MaterialCategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
   children  MaterialCategory[] @relation("MaterialCategoryTree")
   sort      Int                @default(0)
+  /// The business's markup % for materials in this category (§8). A
+  /// subcategory with none uses its parent's. Empty: not set here.
+  markupPct Decimal?           @db.Decimal(7, 2)
   createdAt DateTime           @default(now())
   updatedAt DateTime           @updatedAt
   deletedAt DateTime?
   materials Material[]
 
   @@index([companyId, parentId])
+}
+
+/// The business's markups for materials (docs/materials-block.md §8):
+/// its one business %, and the order Grid tries the places a markup can come
+/// from (Line always first). Materials themselves never hold a markup.
+model MaterialMarkupSettings {
+  companyId   String   @id
+  /// The one business markup %, used when nothing above it in the order has one.
+  businessPct Decimal? @db.Decimal(7, 2)
+  /// LINE, KIT, QUOTE, JOB, CLIENT, CATEGORY, BUSINESS in the business's
+  /// order. Empty: Grid's order.
+  markupOrder String[] @default([])
+  updatedAt   DateTime @updatedAt
 }
 
 /// A wholesaler you buy from (Middy's, Rexel, L&H…), with the columns of

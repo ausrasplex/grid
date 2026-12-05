@@ -32,6 +32,7 @@ const THINGS: Record<string, string> = {
   PriceBrand: "price list brand",
   MaterialBrand: "brand",
   MaterialCategory: "material category",
+  MaterialMarkups: "materials markups",
   MaterialSupplier: "supplier",
   Materials: "materials",
   HandoverItem: "handover line",

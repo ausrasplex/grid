@@ -153,6 +153,11 @@ model Quote {
   /// Set per quote; the client only ever sees the resulting prices.
   materialsMarkup    Boolean       @default(false)
   materialsMarkupPct Decimal?      @db.Decimal(7, 2)
+  /// The job's, client's, category and business markups and the business's
+  /// order, as they were when worked out for this quote (MarkupContext in
+  /// blocks/materials/markups.ts). Kept so a draft doesn't change by itself
+  /// when a setting changes, and a sent one never does. Empty: none.
+  markupContext      Json?
   /// A quote made outside Grid: its PDF (StoredFile, block quotes) and the
   /// total written on it (including tax). It has no lines and no revisions;
   /// Grid tracks its answer and makes the job like any other quote.
@@ -220,6 +225,9 @@ model QuoteLine {
   markupPct   Decimal? @db.Decimal(7, 2)
   /// "LINE" | "KIT"
   markupFrom  String?
+  /// The material's category when the line was added, for the business's
+  /// category markups (docs/materials-block.md §8).
+  categoryId  String?
   /// A labour line with a rate typed in, instead of a named labour rate from
   /// the price list. Shown as "Custom".
   customRate  Boolean  @default(false)

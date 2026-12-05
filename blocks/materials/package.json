@@ -9,9 +9,13 @@
     "./ui": "./ui/index.tsx",
     "./components": "./ui/components.ts",
     "./words": "./words.ts",
-    "./trades": "./trades.ts"
+    "./trades": "./trades.ts",
+    "./markups": "./markups.ts"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "@grid/core": "workspace:*",
     "@grid/db": "workspace:*",
     "@grid/ui": "workspace:*",

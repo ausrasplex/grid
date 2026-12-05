@@ -141,3 +141,15 @@ export type CategoryInput = z.infer<typeof categorySchema>;
 export type SupplierInput = z.infer<typeof supplierSchema>;
 export type ListQuery = Partial<z.infer<typeof listQuery>>;
 export type SameQuery = z.infer<typeof sameQuery>;
+
+/** A markup %: 0 or more (selling at cost is a choice), empty for "not set here". */
+const markupPercent = z.number().min(0).max(10000).nullable();
+
+/** Settings › Materials › Markups (docs/materials-block.md §8). */
+export const markupSettingsSchema = z.object({
+  businessPct: markupPercent,
+  /** The places in the business's order; Line is always put first. */
+  order: z.array(z.string()).max(20),
+  categories: z.array(z.object({ id: z.string(), markupPct: markupPercent })).max(5000).default([]),
+});
+export type MarkupSettingsInput = z.infer<typeof markupSettingsSchema>;

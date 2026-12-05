@@ -1,7 +1,8 @@
-// Quote maths (no imports, so it's unit-tested directly and runs the same
-// in the browser for live totals). Money is whole cents; quantities can
+// Quote maths (no imports but the plain markup rules, so it's unit-tested
+// directly and runs the same in the browser for live totals). Money is whole cents; quantities can
 // have up to 3 decimal places. Nothing here knows about GST: tax names and
 // rates come from the company's settings (docs/quotations-block.md §3a).
+import { chooseMarkup, type MarkupChoice, type MarkupContext } from "@grid/block-materials/markups";
 
 export interface TaxRate {
   id: string;
@@ -27,6 +28,10 @@ export interface LineInput {
    * over the quote's materials markup and prices the line even when that's off.
    */
   markupPct?: number | null;
+  /** Where the line's own markup came from: typed on it, or its Kit's. */
+  markupFrom?: "LINE" | "KIT" | null;
+  /** The material's category, for the business's category markups. */
+  categoryId?: string | null;
   /** Part of a fixed-price Kit: its price is set, so no markup touches it. */
   fixedPrice?: boolean;
 }
@@ -42,13 +47,21 @@ export interface Settings {
    * prices include it); their own price is ignored.
    */
   materialsMarkupPct?: number | null;
+  /**
+   * The job's, client's, category and business markups and the business's
+   * order (docs/materials-block.md §8), as kept on the quote. None: only
+   * the line's, Kit's and quote's own markups apply (as before).
+   */
+  markupContext?: MarkupContext | null;
 }
 
 export interface LineResult {
   /** The price per unit used, cents: the line's own, or from the materials markup. */
   unitCents: number;
-  /** Priced by the materials markup. */
+  /** Priced by a markup on its cost. */
   markedUp: boolean;
+  /** The markup that priced it and where it came from, when one did. */
+  markup: MarkupChoice | null;
   /** The line's price as entered (qty × unit), cents. */
   amountCents: number;
   exCents: number;
@@ -77,22 +90,54 @@ const milli = (quantity: number) => Math.round(quantity * 1000);
 const lineAmount = (qty: number, unitCents: number) => Math.round((milli(qty) * unitCents) / 1000);
 
 /**
- * The markup % that prices a line, most specific first: the line's own (or
- * its Kit's), then the quote's materials markup. None for a fixed-price Kit.
+ * The markup that prices a line: the first place in the business's order
+ * with a % (docs/materials-block.md §8). Without a context that's the line's
+ * own (or its Kit's), then the quote's materials markup, as before. None for
+ * a fixed-price Kit.
  */
-export function markupFor(line: Pick<LineInput, "markupPct" | "fixedPrice">, quoteMarkupPct: number | null | undefined): number | null {
+export function markupChoiceFor(
+  line: Pick<LineInput, "markupPct" | "markupFrom" | "fixedPrice" | "categoryId">,
+  quoteMarkupPct: number | null | undefined,
+  context?: MarkupContext | null,
+): MarkupChoice | null {
   if (line.fixedPrice) return null;
-  return line.markupPct ?? quoteMarkupPct ?? null;
+  const own = line.markupPct ?? null;
+  return chooseMarkup(
+    {
+      LINE: line.markupFrom === "KIT" ? null : own,
+      KIT: line.markupFrom === "KIT" ? own : null,
+      QUOTE: quoteMarkupPct ?? null,
+      JOB: context?.job,
+      CLIENT: context?.client,
+      CATEGORY: line.categoryId ? context?.categories[line.categoryId]?.percent : null,
+      BUSINESS: context?.business,
+    },
+    context?.order,
+  );
+}
+
+/** Just the % of markupChoiceFor. */
+export function markupFor(
+  line: Pick<LineInput, "markupPct" | "markupFrom" | "fixedPrice" | "categoryId">,
+  quoteMarkupPct: number | null | undefined,
+  context?: MarkupContext | null,
+): number | null {
+  return markupChoiceFor(line, quoteMarkupPct, context)?.percent ?? null;
 }
 
 /**
- * The price per unit for a material line under the materials markup, in
- * cents, or null when the markup doesn't price it (off, not a material, or
- * no cost to mark up). Costs are ex tax; tax is added when the quote's
- * prices include it.
+ * The price per unit for a material line priced by a markup, in cents, or
+ * null when no markup prices it (none set, not a material, or no cost to
+ * mark up). Costs are ex tax; tax is added when the quote's prices include it.
  */
-export function markedUpUnitCents(line: Pick<LineInput, "material" | "unitCostCents" | "markupPct" | "fixedPrice">, markupPct: number | null | undefined, taxRate: number, pricesIncludeTax: boolean): number | null {
-  const percent = markupFor(line, markupPct);
+export function markedUpUnitCents(
+  line: Pick<LineInput, "material" | "unitCostCents" | "markupPct" | "markupFrom" | "fixedPrice" | "categoryId">,
+  markupPct: number | null | undefined,
+  taxRate: number,
+  pricesIncludeTax: boolean,
+  context?: MarkupContext | null,
+): number | null {
+  const percent = markupFor(line, markupPct, context);
   if (percent == null || !line.material || line.unitCostCents == null) return null;
   const exTax = sellFromMarkup(line.unitCostCents, percent);
   return pricesIncludeTax ? Math.round(exTax * (1 + taxRate)) : exTax;
@@ -102,7 +147,7 @@ export function calculate(lines: LineInput[], settings: Settings): Totals {
   const rate = (id: string | null) => settings.codes.find((code) => code.id === id)?.rate ?? 0;
   const results: LineResult[] = lines.map((line) => {
     const taxRate = rate(line.taxCodeId);
-    const markedUp = markedUpUnitCents(line, settings.materialsMarkupPct, taxRate, settings.pricesIncludeTax);
+    const markedUp = markedUpUnitCents(line, settings.materialsMarkupPct, taxRate, settings.pricesIncludeTax, settings.markupContext);
     const unitCents = markedUp ?? line.unitCents;
     const amount = lineAmount(line.qty, unitCents);
     // Exact (unrounded) tax, rounded below as the settings say.
@@ -113,6 +158,7 @@ export function calculate(lines: LineInput[], settings: Settings): Totals {
     return {
       unitCents,
       markedUp: markedUp != null,
+      markup: markedUp != null ? markupChoiceFor(line, settings.materialsMarkupPct, settings.markupContext) : null,
       amountCents: amount,
       exCents: amountEx,
       taxCents: tax,

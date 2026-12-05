@@ -38,6 +38,12 @@ export interface JobTopPanelProps {
  */
 export type JobMoneyPanelProps = JobTopPanelProps;
 
+/**
+ * What a block's "job.settings" panel receives (a card on Job settings, under
+ * the job's details, like Quotes' materials markup): the same as "job.top".
+ */
+export type JobSettingsPanelProps = JobTopPanelProps;
+
 /** What a block's "job.quick" panel receives (the quick buttons under the job header: QuickTile from @grid/ui): the same as "job.top". */
 export type JobQuickPanelProps = JobTopPanelProps;
 
