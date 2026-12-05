@@ -211,6 +211,13 @@ Brands used to be a card at the top of Settings › Materials with an "Add brand
 - It works with the other filters (category, trade, brand, Name starts with), the count, and bulk changes' "all that match" (`supplier` in `listQuery`, used by `materialWhere()`).
 - Suppliers has a **Materials** button on each supplier with prices, opening `/materials?supplier=<id>`.
 
+### Filters button (decided Dec 2026)
+
+- The supplier, category (and subcategory), trade and brand chips moved off the page into a **Filters** sheet, opened by a **Filters** button across from **Select** at the top of the list. The button shows how many filters are on. It hides while selecting (the header shows how many are ticked instead).
+- The sheet's chips change the list straight away; the footer has **Clear all** and **Show N materials** (closes it).
+- On the page, under the search, the filters that are on show as chips with ✕ to take each one off, and **Clear all** when there's more than one. Search, Name starts with and the Categories / Suppliers / Import links stay on the page.
+- `Section` in `@grid/ui` takes `leading` (a button where the title goes); `BrandChips` takes `bare` (just the chips, no Brands card).
+
 ### Still to decide (part 5)
 
 - Material price list items still have a **sell price and markup %**. With markups belonging to quotes and jobs, the plan is: a material line's price is its cost plus the markup from the **line, Kit, quote, job, or a business default**, and the price list keeps only labour and what's quoted at a set price. Needs deciding: a business default markup (and per category?), a job's markup, what happens to sell prices already typed in, and how quotes pick materials straight from Materials.
