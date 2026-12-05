@@ -157,6 +157,10 @@ model Quote {
   /// blocks/materials/markups.ts). Kept so a draft doesn't change by itself
   /// when a setting changes, and a sent one never does. Empty: none.
   markupContext      Json?
+  /// "Keep as is" on a draft's "Costs have changed" / "Markups have changed"
+  /// (Materials part 5 step 5): what was there then, so the note stays
+  /// hidden until something changes again.
+  changesKept        String?
   /// A quote made outside Grid: its PDF (StoredFile, block quotes) and the
   /// total written on it (including tax). It has no lines and no revisions;
   /// Grid tracks its answer and makes the job like any other quote.
