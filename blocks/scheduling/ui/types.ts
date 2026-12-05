@@ -30,7 +30,33 @@ export interface AgendaVisitJson extends VisitJson {
 export interface AgendaDayJson {
   day: string;
   visits: AgendaVisitJson[];
-  away: { part: "WHOLE" | "MORNING" | "AFTERNOON" | "HOURS"; lastDayPart: "WHOLE" | "MORNING" | "AFTERNOON" | "HOURS"; type: string; startsOn: string; endsOn: string } | null;
+  away: {
+    id: string;
+    part: DayPartJson;
+    firstDayPart: DayPartJson;
+    lastDayPart: DayPartJson;
+    /** "Annual" */
+    type: string;
+    /** "ANNUAL" */
+    typeKey: string;
+    startsOn: string;
+    endsOn: string;
+    note: string | null;
+  } | null;
+}
+
+type DayPartJson = "WHOLE" | "MORNING" | "AFTERNOON" | "HOURS";
+
+/** The week view's settings: the business's working day (sizes the grid) and your busy day limit (Full and Over). */
+export interface WeekSettingsJson {
+  dayStartsAt: string;
+  dayEndsAt: string;
+  defaultVisitLengthMinutes: number;
+  dailyVisitWarningLimit: number | null;
+  userId: string;
+  canBook: boolean;
+  /** The server's TZ, for the line at now. */
+  timeZone: string;
 }
 
 export interface ToBookJson {

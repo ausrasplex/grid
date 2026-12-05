@@ -295,8 +295,20 @@ export interface AgendaVisit extends VisitRow {
 export interface AgendaDay {
   day: string;
   visits: AgendaVisit[];
-  /** Your time off that day: "Away" with the part of the day. */
-  away: { part: "WHOLE" | "MORNING" | "AFTERNOON" | "HOURS"; lastDayPart: "WHOLE" | "MORNING" | "AFTERNOON" | "HOURS"; type: string; startsOn: string; endsOn: string } | null;
+  /** Your time off that day: "Away" with the part of the day; the rest is the time off itself, so the week view can change it. */
+  away: {
+    id: string;
+    part: DayPartWord;
+    firstDayPart: DayPartWord;
+    lastDayPart: DayPartWord;
+    /** "Annual" */
+    type: string;
+    /** "ANNUAL" */
+    typeKey: string;
+    startsOn: string;
+    endsOn: string;
+    note: string | null;
+  } | null;
 }
 
 /**
@@ -304,6 +316,8 @@ export interface AgendaDay {
  * time off. Cancelled visits are left out. The whole business's visits:
  * while solo that's yours; teams get a "just mine" view later.
  */
+type DayPartWord = "WHOLE" | "MORNING" | "AFTERNOON" | "HOURS";
+
 export async function agenda(ctx: RequestContext, range: { from: string; to: string }): Promise<AgendaDay[]> {
   const companyId = requireCompany(ctx);
   const timeZone = serverTimeZone();
@@ -322,7 +336,9 @@ export async function agenda(ctx: RequestContext, range: { from: string; to: str
   for (let day = range.from; day <= range.to; day = addDays(day, 1)) {
     const timeOff = leave.find((entry) => day >= entry.startsOn && day <= entry.endsOn);
     const part = timeOff ? (day === timeOff.startsOn ? timeOff.firstDayPart : day === timeOff.endsOn ? timeOff.lastDayPart : "WHOLE") : null;
-    days.push({ day, visits: [], away: timeOff && part ? { part, lastDayPart: timeOff.lastDayPart, type: LEAVE_TYPE_WORDS[timeOff.type], startsOn: timeOff.startsOn, endsOn: timeOff.endsOn } : null });
+    days.push({ day, visits: [], away: timeOff && part
+        ? { id: timeOff.id, part, firstDayPart: timeOff.firstDayPart, lastDayPart: timeOff.lastDayPart, type: LEAVE_TYPE_WORDS[timeOff.type], typeKey: timeOff.type, startsOn: timeOff.startsOn, endsOn: timeOff.endsOn, note: timeOff.note }
+        : null });
   }
   const byDay = new Map(days.map((entry) => [entry.day, entry]));
   for (const record of records) {

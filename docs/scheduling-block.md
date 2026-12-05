@@ -1,6 +1,6 @@
 # Scheduling Block
 
-Status: **part 1 built (Nov 2026); part 2 (week view, phone calendar feed) next.** Block id `scheduling`, **core** (`required: true`, always on; decided Nov 2026), pages at `/schedule`, API `/api/scheduling`, depends on `companies` and `projects`. Agreed in the Grid project's `blocks/scheduling-block-plan.md` (Nov 2026); this doc is the record in the repo.
+Status: **part 1 built (Nov 2026); part 2: the week view built (Dec 2026), the phone calendar feed and the away hint next.** Block id `scheduling`, **core** (`required: true`, always on; decided Nov 2026), pages at `/schedule`, API `/api/scheduling`, depends on `companies` and `projects`. Agreed in the Grid project's `blocks/scheduling-block-plan.md` (Nov 2026); this doc is the record in the repo.
 
 ## Principles
 
@@ -102,11 +102,30 @@ Finishing a job from "Mark job complete?" also needs `projects.complete`.
 - `times.ts` (timezones, days a visit covers, part days) and `words.ts`, both tested. `scheduleJobs()` in projects gives a job's name, number, suburb and client to other Blocks.
 - Core, so on for every business, new and existing.
 
-## Part 2 (next)
+## Part 2
 
-- **Week view** (Mon–Sun) with drag to reschedule, "Full" and over-limit markers, greyed Away days, long-press a day → Block out.
+- **Week view** (Mon–Sun) with drag to reschedule, "Full" and over-limit markers, greyed Away days, Block out from a day's ⋯ menu. **Built (Dec 2026)**, see below.
 - **Calendar feed (iCal):** a private subscribe link per person, read-only. Event title job + label, location the job's address, description client, phone and a link back. Tentative marked "(Tentative)", time off as all-day "Away", the past 30 days and everything ahead. Regenerate to stop the old link.
 - A date picker that greys out days you're away (the phone's own date box can't, so part 1 warns after picking).
+
+## What part 2 built: the week view (Dec 2026)
+
+- **Week** is a tab on the Schedule between Agenda and To be booked (`/schedule?show=week`). Whichever of Agenda and Week you picked last is remembered on that device.
+- **‹ ›** go a week at a time and **This week** comes back. The heading says "Mon 7 – Sun 13 Dec 2026 · 4 visits".
+- **Tablets and computers** get seven columns:
+  - The grid runs over the business's working day (Settings › Scheduling), stretched to whole hours to fit any visit outside it. An hour is 60 px tall.
+  - All-day visits sit along the top; a visit over several days shows on each of its days.
+  - Timed visits that overlap sit side by side. Tentative ones have a dashed edge, done ones are faded with a tick, and a yellow line marks now on today.
+- **Drag a visit** to another day or time to move it. It snaps to the quarter hour and keeps its length; an all-day visit moves by whole days.
+  - The move gets the same warnings as booking (clash, busy day, time off). They come up as **Move anyway?** with **Put it back**.
+  - Only booked visits move, and only for people who can book; done visits stay put.
+  - Timed stays timed and all day stays all day (Change visit switches them).
+- **Tap a visit** to open **Change visit**, the booking sheet, with a link to the job for Confirm, Mark done and Cancel. A done visit, or one you can't change, opens its job instead.
+- **Day headings** show the date (today in yellow), **Full** when your own visits reach your busy day warning and **Over** past it (Settings › Scheduling & time off, empty = never), and **Away**.
+- **Away shading:** your time off shades the whole day, or just the morning (up to 12 pm) or the afternoon.
+- **A day's ⋯ menu** has **Block out this day**: the time off sheet with that day filled in, so the type and morning or afternoon can still be picked. When you're already away that day it has **Change time off** instead. Saving still lists any visits booked while you're away.
+- **Phones** get the seven days as a list: day and date, Full or Over, Away, each visit's time (or All day, or Day 2) and label, and the ⋯ menu. Tapping a visit opens Change visit. Dragging is tablet and up only (decided in the plan: a list is easier on a phone).
+- The agenda's `away` now carries the time off itself (id, type, both day parts, note) so the week can change it. `blocks/scheduling/ui/Week.tsx`.
 
 ## Later
 

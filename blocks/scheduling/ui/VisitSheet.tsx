@@ -28,6 +28,7 @@ export function VisitSheet({
   onOpenChange,
   jobId,
   jobName,
+  jobHref,
   visit,
   today,
   defaultLengthMinutes,
@@ -37,6 +38,8 @@ export function VisitSheet({
   onOpenChange: (open: boolean) => void;
   jobId: string;
   jobName: string;
+  /** From the Schedule: an Open job link (the job page has Confirm, Mark done and Cancel). */
+  jobHref?: string;
   /** Changing this visit; none: booking a new one. */
   visit?: VisitJson | null;
   /** "2026-11-28" on the server. */
@@ -132,6 +135,11 @@ export function VisitSheet({
                 </p>
               ))}
             </div>
+          )}
+          {jobHref && (
+            <a href={jobHref} className="flex min-h-touch items-center text-sm font-semibold text-primary hover:underline">
+              Open the job to confirm, mark done or cancel
+            </a>
           )}
           <Field label={isAllDay ? "First day" : "Day"} type="date" value={day} onChange={(event) => (setDay(event.target.value), setWarnings([]))} required />
           <label className="flex min-h-touch items-center justify-between gap-3 text-sm font-medium">
