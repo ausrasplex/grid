@@ -221,7 +221,7 @@ Brands used to be a card at the top of Settings › Materials with an "Add brand
 
 ### Still to decide (part 5)
 
-- Decided 5 Dec 2026: see §8. Part 5 is built in steps; steps 1 (the markups), 2 (quotes and Kits pick from Materials), 3 (invoices) and 4 (Labour & set prices, take-off links) are done.
+- Decided 5 Dec 2026: see §8. Part 5 is built in steps; steps 1 (the markups), 2 (quotes and Kits pick from Materials), 3 (invoices), 4 (Labour & set prices, take-off links) and 5 (Costs have changed) are done, which finishes part 5.
 
 ### What part 4 built (Dec 2026)
 
@@ -254,7 +254,7 @@ Part 5 takes markups off the price list: quotes and invoices will pick materials
 2. Quotes and Kits pick from Materials; lines priced from cost + markup (built, below).
 3. Invoices the same (built, below).
 4. Take-off icon numbers link to Materials; the price list's material items go; the price list is renamed **Labour & set prices** (built, below).
-5. Draft quotes offer **"Costs have changed"** / **"Markups have changed"** with a Review (tick lines, Update, or Keep as is). Sent quotes never change.
+5. Draft quotes offer **"Costs have changed"** / **"Markups have changed"** with a Review (tick lines, Update, or Keep as is). Sent quotes never change (built, below).
 
 ### Which markup prices a line
 
@@ -315,4 +315,12 @@ A quote keeps the job's, client's, category and business markups and the order i
 - **Take-off:** an icon number links to a **Material** (`JobIconVersion.materialId`) or a Labour & set prices item, never both. **Pick a material** opens the Materials picker ("What this icon number is priced as on the quote"), with **A labour rate or set price instead** (and back again: **Pick a material instead**). A material from the take-off goes on the quote like one added from Materials, priced from its cost by the markup order. Handover's Bring in from plans now reads the material straight off the icon number.
 - `GET /api/materials?ids=` looks materials up by id (the take-off's names and lines).
 - Gone with the price list's materials: the "materials.changed" and "materials.costsChanged" handlers that kept material items' names and costs in step, Quotes' `priceItemMaterials` hook, `isFavouriteItem`, and brand filtering of the price list. Supplier price lists (a wholesaler's file in Settings › Suppliers) keep that name: they're a different thing.
+
+### What step 5 built (Dec 2026): "Costs have changed" / "Markups have changed"
+
+- A **draft** quote checks, when it's opened (and when you come back to the tab), whether any material line's cost is different from its material's cost now (a supplier's price list, Buy from, typed in Materials), and whether the job's, client's, category or business markups or their order are different from the ones the quote kept, in a way that would change a price. If so, a note sits over the prices: **"Costs have changed on 2 lines · Markups have changed"** with **Review**.
+- **Review** lists each line: cost old → new (up or down) and its price old → new, ticked; and **Use the markups as they are now** with the lines it would re-price ("Job 15% → Job 20%"). **Update** takes the ticked costs and (if ticked) the markups as they are now; **Keep as is** hides the note until something changes again (`Quote.changesKept` keeps what was there).
+- Only drafts (a revision of a sent quote is a draft too), only for people with `quotes.costs.view`; Update also needs `quotes.create`. Lines in a fixed-price Kit aren't offered (their price is the Kit's). Written to Activity: "prices updated" (how many lines' costs, and markups) and "prices kept".
+- Invoices don't need it: a material line is priced when it's added and kept (step 3).
+- `GET /api/quotes/:id/changes`, `POST /api/quotes/:id/changes` (`{ lines, markups }`, lines by their place on the quote), `POST /api/quotes/:id/changes/keep`. `blocks/quotes/changes.ts`.
 

@@ -1,6 +1,6 @@
 // HTTP routes, mounted at /api/quotes.
 import { z } from "zod";
-import type { Routes } from "@grid/core";
+import { forbidden, type Routes } from "@grid/core";
 import * as svc from "./service";
 import {
   acceptSchema,
@@ -20,6 +20,10 @@ import {
 } from "./validation";
 import * as terms from "./terms";
 import * as markups from "./markups";
+
+/** Update a draft's costs and markups (Materials part 5 step 5): the lines by their place on the quote. */
+const applyChangesSchema = z.object({ lines: z.array(z.number().int().min(0)).max(500), markups: z.boolean() }).strict();
+const keepChangesSchema = z.object({ fingerprint: z.string().min(8).max(64) }).strict();
 
 /** A markup %: 0 or more, or empty for "not set here" (docs/materials-block.md §8). */
 const markupBody = z.object({ percent: z.number().min(0).max(10000).nullable() });
@@ -81,6 +85,16 @@ export const routes: Routes = {
   // A quote made outside Grid: upload its PDF first (/api/files), then this.
   "POST /upload": { permission: "quotes.create", handler: (ctx, request) => svc.uploadQuote(ctx, uploadQuoteSchema.parse(request.body)) },
   "GET /:id": { permission: "quotes.view", handler: (ctx, request) => svc.getQuote(ctx, request.params.id!) },
+  // "Costs have changed" / "Markups have changed" on a draft (Materials part 5 step 5): see, update, or keep as is.
+  "GET /:id/changes": { permission: "quotes.costs.view", handler: async (ctx, request) => (await import("./changes")).quoteChanges(ctx, request.params.id!) },
+  "POST /:id/changes": {
+    permission: "quotes.create",
+    handler: async (ctx, request) => {
+      if (!ctx.permissions.has("quotes.costs.view")) throw forbidden("Updating costs needs See costs and margins");
+      return (await import("./changes")).applyQuoteChanges(ctx, request.params.id!, applyChangesSchema.parse(request.body));
+    },
+  },
+  "POST /:id/changes/keep": { permission: "quotes.costs.view", handler: async (ctx, request) => (await import("./changes")).keepQuoteChanges(ctx, request.params.id!, keepChangesSchema.parse(request.body).fingerprint) },
   "PATCH /:id": { permission: "quotes.create", handler: (ctx, request) => svc.updateQuote(ctx, request.params.id!, updateQuoteSchema.parse(request.body)) },
   // A never-sent draft (quotes.create), or a finished quote (quotes.delete, Owners and Admins): deleting.ts checks which.
   "DELETE /:id": { permission: "quotes.view", handler: async (ctx, request) => (await import("./deleting")).deleteQuote(ctx, request.params.id!) },

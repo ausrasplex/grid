@@ -317,7 +317,7 @@ async function event(tx: Tx, quoteId: string, type: string, byUserId: string | n
   await tx.quoteEvent.create({ data: { quoteId, type, byUserId, note: note ?? null } });
 }
 
-function linesForMaths(
+export function linesForMaths(
   lines: {
     qty: Prisma.Decimal | number;
     sell: Prisma.Decimal | number;
@@ -375,7 +375,7 @@ function kitOf(line: { kitGroup: string | null; kitName: string | null; kitDetai
 }
 
 /** The quote's maths settings: its tax mode, the company's rounding and rates, and its materials markup. */
-function mathSettings(
+export function mathSettings(
   quote: { pricesIncludeTax: boolean; materialsMarkup: boolean; materialsMarkupPct: Prisma.Decimal | null; markupContext?: Prisma.JsonValue | null },
   settings: { rounding: string; codes: TaxRate[] },
 ): MathSettings {

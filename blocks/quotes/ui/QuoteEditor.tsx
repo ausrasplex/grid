@@ -13,6 +13,7 @@ import { markupLabel, type MarkupContext } from "@grid/block-materials/markups";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
 import { FavouriteStar, MaterialPicker, PickerGroupHeading, splitFavourites, useStarred, type MaterialJson } from "@grid/block-materials/components";
 import { StatusBadge } from "./StatusBadge";
+import { QuoteChanges } from "./QuoteChanges";
 import { PriceBookPicker, lineKindOf, type PriceItemJson } from "./PriceBookPicker";
 import { KitHeader, KitSheet, useLabourRates } from "./QuoteKit";
 import { isSwipeAction, type SwipeAction } from "../swipe";
@@ -595,6 +596,18 @@ export function QuoteEditor({
 
         {!draft && <Outcome quote={quote} permissions={permissions} onAnswer={setAnswer} reload={reload} />}
         <EmailTrail emails={quote.emails} />
+
+        {/* "Costs have changed" / "Markups have changed" (Materials part 5 step 5): drafts, for people who see costs. */}
+        {draft && quote.canSeeCosts && (
+          <QuoteChanges
+            quoteId={quote.id}
+            money={money}
+            beforeChange={async () => {
+              if (saving.current || json !== lastSaved.current) await flush();
+            }}
+            onUpdated={reload}
+          />
+        )}
 
         {/* Lines */}
         <Section
