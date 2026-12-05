@@ -48,8 +48,8 @@ export const taxCodeSchema = z
 
 export const priceItemSchema = z
   .object({
-    kind: z.enum(["LABOUR", "MATERIAL"]),
-    /** Labour's name; a material item takes its material's name. */
+    /** A labour rate, or a set price ("Supply and install a GPO $165"). Materials come from Materials (docs/materials-block.md §8). */
+    kind: z.enum(["LABOUR", "SET"]),
     name: z.string().trim().max(200).default(""),
     unit: z.string().trim().min(1).max(20),
     cost: money.nullable(),
@@ -57,8 +57,6 @@ export const priceItemSchema = z
     taxCodeId: uuid.nullable(),
     supplier: optText(100),
     supplierCode: optText(100),
-    /** A material item's material (materials block). */
-    materialId: uuid.nullable().default(null),
     favourite: z.boolean().default(false),
   })
   .strict();

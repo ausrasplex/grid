@@ -164,7 +164,7 @@ export function ImportPriceList({ suppliers, defaultTrade }: { suppliers: Suppli
               .
             </p>
             {done.categorised > 0 && <p className="text-sm text-muted-foreground">{plural(done.categorised, "material", "materials")} without a category got the file&apos;s.</p>}
-            {done.costChanged > 0 && <p className="text-sm text-muted-foreground">Price list items for these materials now have the new costs. Quotes already made keep theirs.</p>}
+            {done.costChanged > 0 && <p className="text-sm text-muted-foreground">New quote and invoice lines use the new costs. Quotes and invoices already made keep theirs.</p>}
             <FormActions>
               <a href="/materials/suppliers" className={buttonVariants({ variant: "outline" })}>
                 Suppliers

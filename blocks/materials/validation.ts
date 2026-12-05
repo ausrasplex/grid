@@ -82,6 +82,12 @@ export const brandDetailsSchema = brandSupportSchema.extend(brandSchema.shape).s
 
 export const listQuery = z.object({
   q: z.string().optional(),
+  /** Comma-separated material ids (the take-off's linked materials). */
+  ids: z
+    .string()
+    .max(20000)
+    .transform((value) => value.split(",").filter((id) => /^[0-9a-f-]{36}$/i.test(id)))
+    .optional(),
   trade: z.string().optional(),
   /// A brand's id, or "none" for materials without one.
   brand: z.union([uuid, z.literal("none")]).optional(),

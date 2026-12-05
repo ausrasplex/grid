@@ -1,6 +1,6 @@
 // What a job's plans say it has (docs/materials-block.md §2, "Bring in from
-// plans"): placed icons counted per level and icon number, with the price
-// list item each number is linked to (from the quote's Take-off). The
+// plans"): placed icons counted per level and icon number, with the Material
+// each number is linked to (from the quote's Take-off). The
 // handover list adds these up by material. Icons marked "Just me" don't count.
 
 import "server-only";
@@ -39,7 +39,7 @@ export async function jobMaterials({ companyId, projectId }: { companyId: string
     const linked = version.get(`${group.iconKey}#${number}`);
     const name = custom.get(group.iconKey) ?? iconByKey(group.iconKey)?.name ?? "Icon";
     const label = [numbered.has(group.iconKey) ? `${name} ${number}` : name, linked?.name ? `(${linked.name})` : null].filter(Boolean).join(" ");
-    rows.set(key, { source: "PLANS", label, levelId, groupId: null, materialId: null, priceItemId: linked?.priceItemId ?? null, qty: group._count._all });
+    rows.set(key, { source: "PLANS", label, levelId, groupId: null, materialId: linked?.materialId ?? null, priceItemId: null, qty: group._count._all });
   }
   return [...rows.values()];
 }

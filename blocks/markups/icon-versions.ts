@@ -24,6 +24,8 @@ export interface IconVersionView {
   iconKey: string;
   number: number;
   name: string | null;
+  /** What it becomes on a quote: a Material, or a Labour & set prices item. */
+  materialId: string | null;
   priceItemId: string | null;
 }
 
@@ -39,11 +41,12 @@ export interface IconCount {
   count: number;
 }
 
-const versionView = (row: { id: string; iconKey: string; number: number; name: string | null; priceItemId: string | null }): IconVersionView => ({
+const versionView = (row: { id: string; iconKey: string; number: number; name: string | null; materialId: string | null; priceItemId: string | null }): IconVersionView => ({
   id: row.id,
   iconKey: row.iconKey,
   number: row.number,
   name: row.name,
+  materialId: row.materialId,
   priceItemId: row.priceItemId,
 });
 
@@ -113,10 +116,17 @@ async function ownVersion(ctx: RequestContext, id: string) {
 }
 
 /** A number's short name, and (from the quote's Take-off, part 2) its price list item. */
-export async function updateIconVersion(ctx: RequestContext, id: string, input: { name?: string | null; priceItemId?: string | null }) {
+export async function updateIconVersion(ctx: RequestContext, id: string, input: { name?: string | null; priceItemId?: string | null; materialId?: string | null }) {
   const version = await ownVersion(ctx, id);
   await db.$transaction(async (tx) => {
-    await tx.jobIconVersion.update({ where: { id }, data: { ...(input.name !== undefined ? { name: input.name || null } : {}), ...(input.priceItemId !== undefined ? { priceItemId: input.priceItemId } : {}) } });
+    // Linking one clears the other: a number is a material, or a labour rate or set price.
+    const link =
+      input.materialId !== undefined || input.priceItemId !== undefined
+        ? input.materialId
+          ? { materialId: input.materialId, priceItemId: null }
+          : { materialId: null, priceItemId: input.priceItemId ?? null }
+        : {};
+    await tx.jobIconVersion.update({ where: { id }, data: { ...(input.name !== undefined ? { name: input.name || null } : {}), ...link } });
     await audit(tx, {
       blockId: MOD,
       actorId: ctx.userId,
@@ -125,7 +135,7 @@ export async function updateIconVersion(ctx: RequestContext, id: string, input: 
       entityType: "JobIconVersion",
       entityId: id,
       action: "updated",
-      diff: { icon: iconByKey(version.iconKey)?.name, number: version.number, before: { name: version.name, priceItemId: version.priceItemId }, after: input },
+      diff: { icon: iconByKey(version.iconKey)?.name, number: version.number, before: { name: version.name, materialId: version.materialId, priceItemId: version.priceItemId }, after: input },
     });
   });
   return jobIcons(ctx, version.projectId);
@@ -191,7 +201,7 @@ export async function renumberIcons(ctx: RequestContext, input: { ids: string[];
  * quote's Take-off. An unnumbered icon gets a row for number 1 (it stays
  * unnumbered: numbers show from two rows up).
  */
-export async function linkIconItem(ctx: RequestContext, projectId: string, input: { iconKey: string; number: number; priceItemId: string | null }) {
+export async function linkIconItem(ctx: RequestContext, projectId: string, input: { iconKey: string; number: number; priceItemId: string | null; materialId: string | null }) {
   const companyId = requireCompany(ctx);
   await jobOrThrow(ctx, projectId);
   const icon = iconByKey(input.iconKey);
@@ -199,10 +209,21 @@ export async function linkIconItem(ctx: RequestContext, projectId: string, input
   await db.$transaction(async (tx) => {
     const existing = await tx.jobIconVersion.findUnique({ where: { companyId_projectId_iconKey_number: { companyId, projectId, iconKey: input.iconKey, number: input.number } } });
     if (!existing && input.number !== 1) throw notFound(`There's no number ${input.number} for that icon on this job`);
+    // A Material, or a Labour & set prices item (Materials part 5 step 4): linking one clears the other.
+    const link = { materialId: input.materialId, priceItemId: input.materialId ? null : input.priceItemId };
     const row = existing
-      ? await tx.jobIconVersion.update({ where: { id: existing.id }, data: { priceItemId: input.priceItemId } })
-      : await tx.jobIconVersion.create({ data: { companyId, projectId, iconKey: input.iconKey, number: 1, priceItemId: input.priceItemId, createdById: ctx.userId } });
-    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId, entityType: "JobIconVersion", entityId: row.id, action: "item_linked", diff: { icon: icon.name, number: input.number, before: existing?.priceItemId ?? null, after: input.priceItemId } });
+      ? await tx.jobIconVersion.update({ where: { id: existing.id }, data: link })
+      : await tx.jobIconVersion.create({ data: { companyId, projectId, iconKey: input.iconKey, number: 1, ...link, createdById: ctx.userId } });
+    await audit(tx, {
+      blockId: MOD,
+      actorId: ctx.userId,
+      companyId,
+      projectId,
+      entityType: "JobIconVersion",
+      entityId: row.id,
+      action: "item_linked",
+      diff: { icon: icon.name, number: input.number, before: { materialId: existing?.materialId ?? null, priceItemId: existing?.priceItemId ?? null }, after: link },
+    });
   });
   return jobIcons(ctx, projectId);
 }

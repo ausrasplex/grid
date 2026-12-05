@@ -134,7 +134,7 @@ export function BringInSheet({ projectId, sources, onClose, onDone }: { projectI
             </Group>
           )}
           {plan && plan.unlinked.length > 0 && (
-            <Group title={`Not linked to a material (${plan.unlinked.length})`} note="Link the icon number to a price list item in a quote's Take-off, and the item to a material in the Price list. Then bring in again.">
+            <Group title={`Not linked to a material (${plan.unlinked.length})`} note="Link the icon number to a material in a quote's Take-off, then bring in again.">
               {plan.unlinked.map((row) => (
                 <li key={`${row.source}:${row.label}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                   <span className="min-w-0">{row.label}</span>

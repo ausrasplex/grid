@@ -210,7 +210,7 @@ function AddKitSheet({ currency, locale, taxName, displayLocked, onClose }: { cu
               {estimate != null && (
                 <p className="text-sm tabular-nums">
                   About <strong>{money(estimate)}</strong> ex {taxName}
-                  {form.rate !== "KIT" && " before the labour rate change"}. Priced from today&apos;s price list.
+                  {form.rate !== "KIT" && " before the labour rate change"}. Priced from today&apos;s costs and rates.
                 </p>
               )}
               <FormActions>

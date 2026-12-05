@@ -13,9 +13,13 @@ enum QuoteStatus {
   VOID
 }
 
+/// Labour & set prices (was the price list; Materials part 5 step 4):
+/// LABOUR rates and SET prices ("Supply and install a GPO $165"). MATERIAL
+/// items were moved to Materials in Dec 2026 and aren't made any more.
 enum PriceItemKind {
   LABOUR
   MATERIAL
+  SET
 }
 
 /// How much detail the customer sees.
@@ -91,18 +95,13 @@ model PriceItem {
   taxCodeId    String?
   supplier     String?
   supplierCode String?
-  /// A material item's material (materials block, core): its name, brand,
-  /// photo and finish live there; the price list adds the money. The name
-  /// above is kept in step ("materials.changed"). Null for labour.
-  materialId   String?
-  /// Shown first when adding to a quote on the phone.
+  /// Shown first when adding to a quote on the phone (shared by the business).
   favourite    Boolean       @default(false)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   deletedAt    DateTime?
 
   @@index([companyId, kind])
-  @@index([materialId])
 }
 
 model Quote {

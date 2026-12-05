@@ -132,6 +132,8 @@ Built after 5b (Documents) and before 5c (Assets). Trade symbols placed on plans
 2. **Take-offs into quotes and Quoting jobs:** the quote's Take-off section, a price list item per number, Add to quote, "Take-off changed", `QUOTING` / `NOT_WON` jobs. **Done**, see "What part 2 built".
 3. **Custom icons and manuals linked to an icon type:** `CustomIcon` per business, and tapping a placed icon offers its documents. **Done**, see "What part 3 built".
 
+> Dec 2026 (Materials part 5 step 4): an icon number now links to a **Material** (`JobIconVersion.materialId`) or a Labour & set prices item; the price list's material items are gone. See `materials-block.md` §8.
+
 **What part 1 built (Nov 2026):**
 - **The library** (`blocks/markups/icons.ts`, unit-tested): about 80 original line symbols in 8 trades: Electrical, Data & comms, Plumbing, HVAC, Fire, Security, Gas, and Solar & batteries.
   - Each is an outline (circle, square, triangle, diamond, hexagon or none), an inner path and an optional short label, drawn by `IconGlyph`.

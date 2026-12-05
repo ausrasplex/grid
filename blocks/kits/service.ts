@@ -202,7 +202,7 @@ export async function saveKit(ctx: RequestContext, id: string | null, input: Kit
     }
     if (!line.priceItemId) return;
     const item = items.get(line.priceItemId);
-    if (!item || item.removed) throw badRequest(`Line ${index + 1}: pick an item that's on the price list`);
+    if (!item || item.removed) throw badRequest(`Line ${index + 1}: pick a labour rate that's in Labour & set prices`);
     if (line.kind !== "OTHER" && item.kind !== line.kind) throw badRequest(`Line ${index + 1}: that item is ${item.kind === "LABOUR" ? "labour" : "a material"}`);
   });
   const savedId = await db.$transaction(async (tx) => {
@@ -314,10 +314,10 @@ export async function addToQuote(ctx: RequestContext, kitId: string, input: AddT
     [...lines.flatMap((line) => (line.priceItemId ? [line.priceItemId] : [])), ...(labourItemId ? [labourItemId] : [])],
     lines.flatMap((line) => (line.materialId ? [line.materialId] : [])),
   );
-  if (labourItemId && items.get(labourItemId)?.kind !== "LABOUR") throw badRequest("Pick a labour rate from the price list");
+  if (labourItemId && items.get(labourItemId)?.kind !== "LABOUR") throw badRequest("Pick a labour rate from Labour & set prices");
   const chosen = new Set(lines.flatMap((line, index) => (line.optional && input.optionalLineIds.includes(line.id) ? [index] : [])));
   const price = priceKit(forPricing(kit), lines, items, { kitQty: input.qty, chosenOptional: chosen });
-  if (price.missing) throw badRequest(`${price.missing === 1 ? "A line" : `${price.missing} lines`} in this Kit ${price.missing === 1 ? "has" : "have"} no material or price list item. Fix the Kit in Settings › Kits first.`);
+  if (price.missing) throw badRequest(`${price.missing === 1 ? "A line" : `${price.missing} lines`} in this Kit ${price.missing === 1 ? "has" : "have"} no material or labour rate. Fix the Kit in Settings › Kits first.`);
 
   const rateOf = (taxCodeId: string | null) => settings.codes.find((code) => code.id === taxCodeId)?.rate ?? 0;
   const group = randomUUID();

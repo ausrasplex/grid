@@ -181,7 +181,7 @@ export function KitSheet({
                   ...(rates ?? []).map((rate) => ({ value: rate.id, label: `${rate.name} · ${money(Math.round(rate.sell * 100))}/${rate.unit}` })),
                   { value: "CUSTOM", label: "Custom rate" },
                 ]}
-                hint={rates && !rates.length ? "Add labour rates to the price list to pick them here" : "For every labour line in this Kit"}
+                hint={rates && !rates.length ? "Add labour rates in Labour & set prices to pick them here" : "For every labour line in this Kit"}
               />
               {draft.rate === "CUSTOM" && (
                 <Field

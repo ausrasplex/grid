@@ -73,9 +73,21 @@ export const setScaleSchema = z.discriminatedUnion("method", [
 
 /** A new number for an icon on a job ("+" on the number chips). */
 export const addIconVersionSchema = z.object({ iconKey: z.string().max(80).refine(anyIconKey, "Pick an icon"), name: z.string().trim().max(40).nullable().optional() }).strict();
-export const updateIconVersionSchema = z.object({ name: z.string().trim().max(40).nullable(), priceItemId: z.uuid().nullable() }).partial().strict();
-/** The price list item an icon number becomes on a quote (from the quote's Take-off). */
-export const linkItemSchema = z.object({ iconKey: z.string().max(80).refine(anyIconKey, "Pick an icon"), number: z.number().int().min(1).max(99), priceItemId: z.uuid().nullable() }).strict();
+export const updateIconVersionSchema = z.object({ name: z.string().trim().max(40).nullable(), priceItemId: z.uuid().nullable(), materialId: z.uuid().nullable() }).partial().strict();
+/**
+ * What an icon number becomes on a quote (from the quote's Take-off): a
+ * Material, or a Labour & set prices item (Materials part 5 step 4). One or
+ * the other; both empty clears it.
+ */
+export const linkItemSchema = z
+  .object({
+    iconKey: z.string().max(80).refine(anyIconKey, "Pick an icon"),
+    number: z.number().int().min(1).max(99),
+    priceItemId: z.uuid().nullable().default(null),
+    materialId: z.uuid().nullable().default(null),
+  })
+  .strict()
+  .refine((link) => !(link.priceItemId && link.materialId), "Link a material or a labour rate or set price, not both");
 /** Switch placed icons to another number. */
 export const renumberSchema = z.object({ ids: z.array(z.uuid()).min(1).max(2000), iconNumber }).strict();
 

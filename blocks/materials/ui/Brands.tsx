@@ -146,7 +146,7 @@ export function BrandsPage({ initial, canManage }: { initial: BrandJson[]; canMa
       <PageHeader
         title="Brands"
         meta={`${brands.length} ${brands.length === 1 ? "brand" : "brands"}`}
-        subtitle="The makes you buy and use, with their logo and support details. Materials, the price list and assets all pick from this list."
+        subtitle="The makes you buy and use, with their logo and support details. Materials and assets pick from this list."
         actions={canManage && <ActionButton icon={<Plus />} label="Add" aria-label="Add a brand" onClick={() => setOpen("new")} />}
       />
       <Stack>

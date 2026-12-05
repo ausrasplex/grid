@@ -14,12 +14,24 @@ export interface QuoteTakeoffPanelProps {
   quote: { id: string; number: string; title: string; projectId: string | null };
 }
 
-/** One line a take-off wants on the quote: a count of an icon and number, priced from its price list item. */
+/**
+ * One line a take-off wants on the quote: a count of an icon and number,
+ * priced from what the number links to: a Material (cost plus markup), or a
+ * Labour & set prices item (Materials part 5 step 4).
+ */
 export interface TakeoffLine {
   /** "<icon key>#<number>": how the quote recognises the line later. */
   takeoffKey: string;
   qty: number;
-  priceItemId: string;
+  materialId?: string | null;
+  priceItemId?: string | null;
+}
+
+/** What an icon number links to, as the quote's pickers give it. */
+export interface TakeoffLink {
+  materialId?: string | null;
+  priceItemId?: string | null;
+  name: string;
 }
 
 export interface QuoteTakeoffValue {
@@ -33,9 +45,9 @@ export interface QuoteTakeoffValue {
   start: () => Promise<string>;
   /** Adds each line (or updates the quantity of the one already there), priced from its item. */
   addLines: (lines: TakeoffLine[]) => Promise<void>;
-  /** The quote's price list picker; resolves with the item picked, or null if closed. */
-  chooseItem: () => Promise<{ id: string; name: string } | null>;
-  /** Names of price list items, for showing what each number is linked to. */
+  /** The quote's Materials picker (with Labour & set prices a tap away); resolves with what was picked, or null if closed. */
+  chooseItem: () => Promise<TakeoffLink | null>;
+  /** Names of materials and Labour & set prices items, by id, for showing what each number is linked to. */
   itemNames: (ids: string[]) => Promise<Record<string, string>>;
 }
 

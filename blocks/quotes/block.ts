@@ -4,14 +4,14 @@ export default defineBlock({
   id: "quotes",
   name: "Quotes",
   version: "1.0.0",
-  description: "Quick quotes from your phone with a price list, your logo on a proper PDF, emailed to the client. Accepted quotes become jobs.",
+  description: "Quick quotes from your phone with your materials, labour rates and set prices, your logo on a proper PDF, emailed to the client. Accepted quotes become jobs.",
   dependsOn: ["clients", "materials", "sites", "projects", "templates", "signatures", "sending"],
   permissions: [
     { key: "quotes.view", label: "See quotes" },
     { key: "quotes.create", label: "Write quotes", description: "Draft and change quotes" },
     { key: "quotes.send", label: "Send quotes", description: "Email quotes to clients and mark them accepted or declined" },
-    { key: "quotes.costs.view", label: "See costs and margins", description: "Buy prices in the price list and the margin on each quote" },
-    { key: "quotes.pricebook.manage", label: "Change the price list" },
+    { key: "quotes.costs.view", label: "See costs and margins", description: "Costs, markups and the margin on each quote" },
+    { key: "quotes.pricebook.manage", label: "Change labour and set prices" },
     { key: "quotes.settings.manage", label: "Change tax and currency settings" },
     // Owners and Admins only (no grants); Put back is Admins only. Never-sent drafts can be deleted by whoever can write quotes. docs/recently-deleted.md.
     { key: "quotes.delete", label: "Delete quotes", description: "Any quote, sent or accepted too, unless an invoice was made from it. Removed for good once Recently deleted runs out" },
@@ -22,7 +22,7 @@ export default defineBlock({
   },
   menus: [
     { id: "quotes.list", slot: "sidebar.main", label: "Quotes", icon: "dollar", href: "/quotes", permission: "quotes.view", prominence: "main", order: 30 },
-    { id: "quotes.pricebook", group: "Clients & quotes", keywords: ["price book", "prices", "supplier", "labour", "items"], slot: "settings.company", label: "Price list", icon: "clipboard", href: "/quotes/price-list", permission: "quotes.view", order: 50 },
+    { id: "quotes.pricebook", group: "Clients & quotes", keywords: ["price list", "price book", "prices", "labour", "rates", "set prices", "call-out"], slot: "settings.company", label: "Labour & set prices", icon: "clipboard", href: "/quotes/price-list", permission: "quotes.view", order: 50 },
     { id: "quotes.tax", group: "Finance", keywords: ["GST", "tax", "currency", "quote numbers"], slot: "settings.company", label: "Tax & currency", icon: "dollar", href: "/quotes/settings", permission: "quotes.settings.manage", order: 52 },
     { id: "quotes.terms", group: "Clients & quotes", keywords: ["T&C", "conditions", "contract", "PDF"], slot: "settings.company", label: "Terms & conditions", icon: "file", href: "/quotes/terms", permission: "quotes.settings.manage", order: 53 },
     // Each person's own (Settings › You); shown while the Quotes Block is on.
@@ -56,15 +56,8 @@ export default defineBlock({
     Quote: (id) => `/quotes/${id}`,
   },
   fileAccess: async () => (await import("./service")).canReadQuoteFile,
-  // The handover list's Bring in: what accepted quotes agreed, and the
-  // material behind a price list item (docs/materials-block.md §2).
+  // The handover list's Bring in: what accepted quotes agreed (docs/materials-block.md §2).
+  // Price list items no longer stand for materials (§8, step 4), so there's no priceItemMaterials.
   jobMaterials: async () => (await import("./job-materials")).jobMaterials,
-  priceItemMaterials: async () => (await import("./job-materials")).priceItemMaterials,
-  on: {
-    // A material item's name follows its material (Materials, core).
-    "materials.changed": async (payload) => (await import("./service")).materialChanged(payload),
-    // And its cost follows the material's (Materials keep costs, docs/materials-block.md §6).
-    "materials.costsChanged": async (payload) => (await import("./service")).materialCostsChanged(payload),
-  },
   emits: ["quotes.created", "quotes.sent", "quotes.accepted", "quotes.declined", "quotes.withdrawn", "quotes.voided", "quotes.reopened"],
 });

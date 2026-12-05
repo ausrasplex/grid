@@ -14,34 +14,25 @@ export async function jobMaterials({ companyId, projectId }: { companyId: string
     include: { lines: { orderBy: { sort: "asc" } } },
     orderBy: { acceptedAt: "asc" },
   });
-  const itemIds = [...new Set(quotes.flatMap((quote) => quote.lines.flatMap((line) => (line.priceItemId ? [line.priceItemId] : []))))];
-  const items = new Map((await db.priceItem.findMany({ where: { companyId, id: { in: itemIds } }, select: { id: true, kind: true, materialId: true } })).map((item) => [item.id, item]));
   const rows: JobMaterialRow[] = [];
   for (const quote of quotes) {
     const chosen = new Set(Array.isArray(quote.acceptedOptions) ? (quote.acceptedOptions as number[]) : []);
     quote.lines.forEach((line, index) => {
       if (line.optional && !chosen.has(index)) return;
-      const item = line.priceItemId ? items.get(line.priceItemId) : undefined;
-      // Labour and the like aren't on a handover sheet.
-      if ((item?.kind ?? line.kind) !== "MATERIAL") return;
+      // Labour, set prices and the like aren't on a handover sheet.
+      if (line.kind !== "MATERIAL" || !line.materialId) return;
       rows.push({
         source: "QUOTE",
         label: `${quote.number}: ${line.description}`,
         levelId: null,
         groupId: quote.id,
-        // Picked straight from Materials (Materials part 5), else through its price list item.
-        materialId: line.materialId ?? item?.materialId ?? null,
-        priceItemId: line.priceItemId,
+        // Every material line is picked from Materials (Materials part 5).
+        materialId: line.materialId,
+        priceItemId: null,
         qty: Number(line.qty),
         fromPlans: !!line.takeoffKey,
       });
     });
   }
   return rows;
-}
-
-/** The material behind each price list item (plan icons only know their item). */
-export async function priceItemMaterials(companyId: string, priceItemIds: string[]): Promise<Record<string, string>> {
-  const items = await db.priceItem.findMany({ where: { companyId, id: { in: [...new Set(priceItemIds)] }, materialId: { not: null } }, select: { id: true, materialId: true } });
-  return Object.fromEntries(items.map((item) => [item.id, item.materialId!]));
 }
