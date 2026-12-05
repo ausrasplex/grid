@@ -28,11 +28,11 @@ export async function register() {
   } catch (error) {
     console.error("[startup] couldn't split existing addresses", error);
   }
-  // Names typed before Grid kept them with capitals (jobs, quotes, visits, sites, buildings, levels, people, clients, businesses).
+  // Names typed before Grid kept them with capitals (jobs, quotes, draft invoices, visits, sites, buildings, levels, people, clients, businesses).
   try {
     const { capitaliseJobNames } = await import("./lib/job-name-capitals");
     const changed = await capitaliseJobNames();
-    if (changed) console.log(`[startup] put capitals on ${changed} name(s) (jobs, quotes, visits, sites, people, clients)`);
+    if (changed) console.log(`[startup] put capitals on ${changed} name(s) (jobs, quotes, invoices, visits, sites, people, clients)`);
   } catch (error) {
     console.error("[startup] couldn't put capitals on saved names", error);
   }

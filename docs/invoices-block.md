@@ -13,6 +13,7 @@ Invoices depends on Quotes (tax settings, tax codes and the money maths live the
   - The lines are the job's **accepted quotes**: each accepted quote's sent revision, its lines plus the optional extras the client chose. A quote made outside Grid (an uploaded PDF) becomes one line for its total.
   - No accepted quote: the draft has no lines, titled with the job's name, so it's still on the list as something to do.
 - **New invoice** on the job page (the **+** on the Invoices card at the top of the job), for a deposit or a job invoiced in parts too.
+- **Lines from the price list (Dec 2026):** a draft's Lines card has **Price list** beside Add line, the same picker as quotes (search, Labour / Materials, Favourites on top), so materials and labour go on at their sell price (with tax added when the invoice's prices include it). "What's it for?" is kept in title case like quote titles.
 - The Owner reviews every draft. Nothing is sent without someone pressing **Approve**.
 
 Reopening a job leaves its invoices alone.

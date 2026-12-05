@@ -5,7 +5,7 @@
 // how it's going in Xero.
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Download, FileText, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, FileText, ListPlus, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
 import {
   Alert,
   Button,
@@ -25,6 +25,7 @@ import {
 } from "@grid/ui";
 import { ClientPicker } from "@grid/block-clients/components";
 import { formatMoney } from "@grid/block-quotes/money";
+import { PriceBookPicker, type PriceItemJson } from "@grid/block-quotes/price-book-picker";
 import { invoiceTotals } from "../maths";
 import { StatusBadge } from "./StatusBadge";
 import { SEND_WITH_WORDS, dayText, todayIso, type InvoiceJson } from "./shared";
@@ -86,8 +87,19 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
   });
   const [form, setForm] = useState(() => formFrom(initial));
   const [dirty, setDirty] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const change = (next: Partial<typeof form>) => {
     setForm({ ...form, ...next });
+    setDirty(true);
+  };
+  /** A price list item as a new line: its name, unit and sell price (with tax added when this invoice's prices include it). */
+  const addFromPriceList = (item: PriceItemJson) => {
+    const taxCodeId = item.taxCodeId ?? invoice.defaultTaxCodeId ?? "";
+    const rate = invoice.taxCodes.find((code) => code.id === taxCodeId)?.rate ?? 0;
+    setForm((current) => {
+      const unitPrice = (current.pricesIncludeTax ? item.sell * (1 + rate) : item.sell).toFixed(2);
+      return { ...current, lines: [...current.lines, { key: newId(), section: "", description: item.name, qty: "1", unit: item.unit, unitPrice, taxCodeId }] };
+    });
     setDirty(true);
   };
   const setLine = (key: string, next: Partial<LineForm>) => change({ lines: form.lines.map((line) => (line.key === key ? { ...line, ...next } : line)) });
@@ -280,9 +292,15 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
             <Section
               title="Lines"
               actions={
-                <Button variant="outline" onClick={() => change({ lines: [...form.lines, { key: newId(), section: "", description: "", qty: "1", unit: "each", unitPrice: "0.00", taxCodeId: invoice.defaultTaxCodeId ?? "" }] })}>
-                  <Plus /> Add line
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {/* Materials and labour from the price list, like on quotes (Dec 2026). */}
+                  <Button variant="outline" onClick={() => setPickerOpen(true)}>
+                    <ListPlus /> Price list
+                  </Button>
+                  <Button variant="outline" onClick={() => change({ lines: [...form.lines, { key: newId(), section: "", description: "", qty: "1", unit: "each", unitPrice: "0.00", taxCodeId: invoice.defaultTaxCodeId ?? "" }] })}>
+                    <Plus /> Add line
+                  </Button>
+                </div>
               }
             >
               {form.lines.length === 0 && <p className="text-sm text-muted-foreground">No lines yet. This job had no accepted quote, so add what you&apos;re charging for.</p>}
@@ -321,6 +339,15 @@ export function InvoicePage({ initial, canEdit, canSend, canDelete }: { initial:
                 })}
               </ul>
             </Section>
+
+            <PriceBookPicker
+              open={pickerOpen}
+              onOpenChange={setPickerOpen}
+              onPick={addFromPriceList}
+              includesTax={form.pricesIncludeTax}
+              codes={invoice.taxCodes}
+              money={money}
+            />
 
             <Section title="Notes">
               <div className="flex flex-col gap-4">
