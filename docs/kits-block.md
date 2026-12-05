@@ -14,7 +14,7 @@ A **Kit** is a saved bundle of quote lines for a job done over and over: "Replac
   - A one-line Kit always has **its description under it**. Its unit price is the Kit's total ÷ how many.
 - **Pricing:** a Kit **adds up** from its lines by default, or has a **fixed price** for one. A fixed price is shared over the lines in proportion to what they'd add up to (so itemised lines still add up to it, to the cent give or take rounding a unit price), and no markup changes it. Cost and margin still show.
 - **Labour rates are price list labour items** (Standard, After hours, Apprentice…), as they already were; no separate Settings page. Any labour line, in a Kit or on a quote, uses a named rate or a **custom rate** (a typed $/hr, shown as "Custom rate"). When adding a Kit, and on a Kit on the quote, the labour rate can be changed for every labour line at once.
-- **Markup, most specific wins: line → Kit → quote → price list.**
+- **Markup, most specific wins: line → Kit → quote → price list.** (Dec 2026: now the business's markup order, with job, client, category and business markups after the quote's; see `materials-block.md` §8.)
   - A material line can have its own markup % (in the Kit, or on the quote).
   - A Kit can have a markup % for all its materials.
   - The quote's materials markup (already built) prices the rest.
@@ -53,5 +53,5 @@ A **Kit** is a saved bundle of quote lines for a job done over and over: "Replac
   - It sits on a job like a quote: one with no job yet starts a Quoting job. **A job whose only quotes are Estimates shows as "Estimating"** (a label on the Quoting status, not a new job status); it shows "Quoting" once a Quote is on it, then Won as now. One job keeps the whole story: Estimate → Quote → Won.
   - A part the Owner can switch off for businesses that only ever quote.
 - Kits in take-offs: a markup icon linked to a Kit (`quotations-block.md` §2 "Markup icons link to assemblies").
-- Kit choices (pick the downlight model when adding), Kits inside Kits, starter Kit packs per trade from the Store, a Kit's labour hours suggesting a visit length, a default markup per client, and for teams a default rate per worker and who may use custom rates and markups.
+- Kit choices (pick the downlight model when adding), Kits inside Kits, starter Kit packs per trade from the Store, a Kit's labour hours suggesting a visit length, and for teams a default rate per worker and who may use custom rates and markups.
 - Analytics: most-used Kits and Kit revenue (`timesUsed` and `lastUsedAt` are kept now).

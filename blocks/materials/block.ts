@@ -17,6 +17,8 @@ export default defineBlock({
     // Owners and Admins only by default, like the quote's costs and margins.
     { key: "materials.costs.view", label: "See material costs", description: "What each material costs you, its suppliers' prices and the price history" },
     { key: "materials.import", label: "Import supplier price lists", description: "Suppliers, their price list files, and which supplier each material is bought from" },
+    // Owners and Admins only by default (docs/materials-block.md §8).
+    { key: "materials.markups.manage", label: "Set materials markups", description: "The business markup, a markup per category and the order markups are used in" },
   ],
   grants: {
     FOREMAN: ["materials.view", "materials.manage"],
@@ -27,6 +29,7 @@ export default defineBlock({
     { id: "materials.list", group: "Materials & assets", keywords: ["products", "fittings", "swatches", "trades"], slot: "settings.company", label: "Materials", icon: "package", href: "/materials", permission: "materials.view", order: 48 },
     // Its own page (decided Nov 2026, UI Tweaks): materials, the price list and assets all use brands.
     { id: "materials.suppliers", group: "Materials & assets", keywords: ["wholesalers", "price list", "import", "costs", "trade prices"], slot: "settings.company", label: "Suppliers", icon: "truck", href: "/materials/suppliers", permission: "materials.costs.view", order: 48.5 },
+    { id: "materials.markups", group: "Materials & assets", keywords: ["markup", "margin", "sell price", "profit", "category markup", "order"], slot: "settings.company", label: "Markups", icon: "percent", href: "/materials/markups", permission: "materials.markups.manage", order: 48.7 },
     { id: "materials.brands", group: "Materials & assets", keywords: ["makes", "manufacturers", "support"], slot: "settings.company", label: "Brands", icon: "tag", href: "/brands", permission: "materials.view", order: 49 },
   ],
   routes: async () => (await import("./routes")).routes,

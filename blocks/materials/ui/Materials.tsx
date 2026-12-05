@@ -26,6 +26,7 @@ export function Materials({
   canManage,
   canImport,
   canSeeCosts,
+  canSetMarkups = false,
 }: {
   initial: MaterialJson[];
   initialBrands: BrandJson[];
@@ -35,6 +36,8 @@ export function Materials({
   canManage: boolean;
   canImport: boolean;
   canSeeCosts: boolean;
+  /** Settings › Materials › Markups (docs/materials-block.md §8). */
+  canSetMarkups?: boolean;
 }) {
   const [rows, setRows] = useState(initial);
   const [query, setQuery] = useState("");
@@ -188,6 +191,11 @@ export function Materials({
           {canImport && (
             <a href="/materials/import" className="flex min-h-touch items-center font-semibold text-primary">
               Import a price list
+            </a>
+          )}
+          {canSetMarkups && (
+            <a href="/materials/markups" className="flex min-h-touch items-center font-semibold text-primary">
+              Markups
             </a>
           )}
         </div>

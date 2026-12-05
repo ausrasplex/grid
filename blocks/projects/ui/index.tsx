@@ -599,10 +599,12 @@ export const pages: BlockPages = {
       const seesStorage = can(ctx, "projects.complete");
       if (!canEdit && !seesStorage) return <Alert variant="error">You don't have permission to change this job.</Alert>;
       const seesClients = can(ctx, "clients.view");
-      const [client, sources, storage] = await Promise.all([
+      const [client, sources, storage, settingsPanels] = await Promise.all([
         canEdit && job.clientId && seesClients ? getClient(ctx, job.clientId) : null,
         canEdit && seesClients ? listLeadSources(ctx, true) : null,
         seesStorage ? jobStorage(ctx, job.id) : null,
+        // Other Blocks' cards for the job (Quotes: the job's materials markup).
+        canEdit ? panels("job.settings", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } }) : null,
       ]);
       return (
         <>
@@ -635,6 +637,7 @@ export const pages: BlockPages = {
                 }
               />
             )}
+            {settingsPanels}
             {storage && <JobStorage storage={storage} />}
             {/* Owners only, and only an empty job set up by mistake (docs/stage-2-projects.md "Deleting a job"). Quoting jobs go with their quote. */}
             {job.isHost && can(ctx, "projects.delete") && job.status !== "QUOTING" && job.status !== "NOT_WON" && <DeleteJob jobId={job.id} jobName={job.name} jobNumber={job.jobNumber} />}

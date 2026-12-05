@@ -15,9 +15,9 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { app, can } from "@grid/core";
+import { app, can, type RequestContext } from "@grid/core";
 import { AttentionRow, Badge, HomeTile, Icon, List, Section, buttonVariants, cn, NumberWidget, type BlockHomeWidgets, type BlockPages, type BlockPanels, type PublicPages, type QuoteTakeoffPanelProps } from "@grid/ui";
-import { getProject, type JobActionsPanelProps, type JobMoneyPanelProps, type PlaceStartPanelProps } from "@grid/block-projects";
+import { getProject, type JobActionsPanelProps, type JobMoneyPanelProps, type JobSettingsPanelProps, type PlaceStartPanelProps } from "@grid/block-projects";
 import { getSite } from "@grid/block-sites";
 import type { PlaceSite } from "@grid/block-sites/components";
 import { getClient, type ClientPagePanelProps } from "@grid/block-clients";
@@ -35,6 +35,8 @@ import { StatusBadge } from "./StatusBadge";
 import { TaxSettingsForm, type TaxSettingsJson } from "./TaxSettingsForm";
 import { TermsSettings, type TermsJson } from "./TermsSettings";
 import { listTerms } from "../terms";
+import { clientMarkupView, jobMarkupView } from "../markups";
+import { MarkupCard } from "./MarkupCard";
 import { UploadQuote } from "./UploadQuote";
 import { UploadedQuote, type UploadedQuoteJson } from "./UploadedQuote";
 
@@ -161,13 +163,19 @@ export const panels: BlockPanels = {
   },
   // On a client's page: quotes waiting on them (drafts and sent).
   "client.page": async (props) => {
-    const { ctx, clientIds } = props as typeof props & ClientPagePanelProps;
+    const { ctx, clientIds, clientId, kind } = props as typeof props & ClientPagePanelProps;
     if (!can(ctx, "quotes.view")) return null;
-    const [rows, settings] = await Promise.all([listQuotes(ctx, { tab: "open", clientIds }), getTaxSettings(ctx)]);
-    if (!rows.length) return null;
+    const [rows, settings, markup] = await Promise.all([
+      listQuotes(ctx, { tab: "open", clientIds }),
+      getTaxSettings(ctx),
+      can(ctx, "quotes.costs.view") && kind ? clientMarkupCard(ctx, kind, clientId) : null,
+    ]);
+    if (!rows.length) return markup;
     const money = (cents: number) => formatMoney(cents, settings.currency, settings.locale);
     const waiting = rows.reduce((total, row) => total + row.totalCents, 0);
     return (
+      <>
+      {markup}
       <Section title={`Open quotes (${rows.length})`} description={`${money(waiting)} waiting for an answer`} flush>
         <List>
           {rows.map((row) => (
@@ -187,6 +195,7 @@ export const panels: BlockPanels = {
           ))}
         </List>
       </Section>
+      </>
     );
   },
   // On an empty building or floor: "Add quote", with the place filled in.
@@ -213,6 +222,22 @@ export const panels: BlockPanels = {
     );
   },
 
+  // On Job settings: this business's materials markup for the job (docs/materials-block.md §8).
+  "job.settings": async (props) => {
+    const { ctx, job } = props as typeof props & JobSettingsPanelProps;
+    if (!can(ctx, "quotes.costs.view")) return null;
+    const view = await jobMarkupView(ctx, job.id);
+    if (!view) return null;
+    return (
+      <MarkupCard
+        title="Materials markup"
+        description="For every quote, variation and invoice on this job. Handy for a rate agreed for this one job."
+        saveTo={`/quotes/markups/job/${job.id}`}
+        initial={view.percent}
+        otherwise={view.otherwise?.label ?? null}
+      />
+    );
+  },
   "job.money": async (props) => {
     const { ctx, job } = props as typeof props & JobMoneyPanelProps;
     if (!can(ctx, "quotes.view")) return null;
@@ -264,3 +289,18 @@ export const homeWidgets: BlockHomeWidgets = {
     );
   },
 };
+
+/** The client's (or client business's) standing materials markup card. */
+async function clientMarkupCard(ctx: RequestContext, kind: "client" | "business", id: string) {
+  const view = await clientMarkupView(ctx, kind, id);
+  if (!view) return null;
+  return (
+    <MarkupCard
+      title="Materials markup"
+      description={kind === "business" ? "A standing markup for every job anyone here gives you. A person's own markup wins." : "A standing markup for every job they give you."}
+      saveTo={`/quotes/markups/${kind === "business" ? "client-business" : "client"}/${id}`}
+      initial={view.percent}
+      otherwise={view.otherwise}
+    />
+  );
+}
