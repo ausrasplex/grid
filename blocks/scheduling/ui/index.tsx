@@ -9,10 +9,15 @@ import { onSiteNow, type JobVisitsPanelProps } from "@grid/block-projects";
 import { AttentionRow, WidgetCard, cn, type HomeWidgetProps, type BlockHomeWidgets, type BlockPages, type BlockPanels, rowLines } from "@grid/ui";
 import { agenda, businessSettings, getSettings, jobVisits, toBeBooked, today as todaysVisits } from "../service";
 import { addDays, localDay, weekStart } from "../times";
+import { fortnightMondays, monthGridDays, monthStartOf, weekRangeWords } from "../calendar";
 import { timeWords } from "../words";
+import { CalendarWidget } from "./CalendarWidget";
+import { FortnightWidget } from "./FortnightWidget";
+import { glanceDays, visitCountWords, type GlanceViewer } from "./glance";
 import { JobVisits } from "./JobVisits";
 import { Schedule } from "./Schedule";
 import { BusinessSchedulingSettings, SchedulingSettings } from "./SchedulingSettings";
+import { WeekGlance } from "./WeekGlance";
 import { json, type AgendaDayJson, type LeaveJson, type ToBookJson, type VisitJson, type WeekSettingsJson } from "./types";
 
 export const pages: BlockPages = {
@@ -150,89 +155,56 @@ export const homeWidgets: BlockHomeWidgets = {
     );
   },
   "scheduling.thisWeek": ThisWeek,
+  "scheduling.fortnight": Fortnight,
+  "scheduling.calendar": Calendar,
 };
 
-const AWAY_WORDS = { WHOLE: "Away", MORNING: "Away morning", AFTERNOON: "Away afternoon", HOURS: "Away some hours" } as const;
+/** Who's looking at Home: whose visits they see, and first names to say who each is for (never while solo). */
+async function glanceViewer(ctx: HomeWidgetProps["ctx"]): Promise<GlanceViewer> {
+  const seesEveryone = can(ctx, "scheduling.everyone.view");
+  const firstNames = seesEveryone && !ctx.solo ? Object.fromEntries((await listMembers(ctx)).map((member) => [member.user.id, member.user.name.split(" ")[0] ?? member.user.name])) : null;
+  return { userId: ctx.userId, seesEveryone, firstNames };
+}
 
 /**
  * This week, Monday to Sunday: each day's visits (yours, or everyone's for
- * people who may see the whole business's day) and your time away. Wide:
+ * people who may see the whole business's day) and your time away. Wide
  * (or full width): seven columns from tablet up, a list of days on phones. Normal: the list.
  */
 async function ThisWeek({ ctx, look, title, size }: HomeWidgetProps) {
   const today = localDay(new Date());
   const monday = weekStart(today);
-  const days = await agenda(ctx, { from: monday, to: addDays(monday, 6) });
-  const seesEveryone = can(ctx, "scheduling.everyone.view");
-  const showWho = seesEveryone && !ctx.solo;
-  const firstNames = showWho ? new Map((await listMembers(ctx)).map((member) => [member.user.id, member.user.name.split(" ")[0] ?? member.user.name])) : null;
-  const whoFor = (assignedUserId: string | null) => (!firstNames || !assignedUserId ? null : assignedUserId === ctx.userId ? "You" : (firstNames.get(assignedUserId) ?? "Someone else"));
-  const week = days.map((entry) => ({
-    ...entry,
-    visits: entry.visits.filter((visit) => seesEveryone || !visit.assignedUserId || visit.assignedUserId === ctx.userId),
-  }));
-  const visitCount = week.reduce((sum, entry) => sum + entry.visits.filter((visit) => visit.status !== "CANCELLED").length, 0);
-  const dayName = (day: string, style: "short" | "long") => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-AU", { weekday: style, timeZone: "UTC" });
-  const dateOf = (day: string) => Number(day.slice(8));
-  const range = `${dayName(monday, "short")} ${dateOf(monday)} – ${dayName(addDays(monday, 6), "short")} ${new Date(`${addDays(monday, 6)}T00:00:00Z`).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" })}`;
-  const visitWords = (visit: (typeof week)[number]["visits"][number]) => [visit.label, visit.job.name].filter(Boolean).join(" – ");
-  const visitTime = (visit: (typeof week)[number]["visits"][number]) => (visit.isAllDay ? "All day" : timeWords(visit.startTime));
-
-  const columns = (
-    <div className="hidden grid-cols-7 gap-1.5 px-3 pb-3 sm:grid">
-      {week.map((entry) => (
-        <div key={entry.day} className={cn("flex min-h-36 min-w-0 flex-col gap-1.5 rounded-lg bg-muted/40 p-2", entry.day === today && "ring-2 ring-primary")}>
-          <div className="text-center">
-            <p className="text-xs font-semibold text-muted-foreground uppercase">{dayName(entry.day, "short")}</p>
-            <p className="text-lg leading-tight font-bold">{dateOf(entry.day)}</p>
-          </div>
-          {entry.away && <span className="rounded bg-warning/20 px-1.5 py-0.5 text-center text-xs font-semibold">{AWAY_WORDS[entry.away.part]}</span>}
-          {entry.visits.map((visit) => (
-            <a
-              key={`${visit.id}-${entry.day}`}
-              href={`/jobs/${visit.job.id}`}
-              className={cn("block min-w-0 rounded px-1 py-0.5 text-xs hover:bg-muted", (visit.isTentative || visit.status === "DONE") && "opacity-60")}
-              title={visitWords(visit)}
-            >
-              <span className="font-semibold tabular-nums">{visit.status === "DONE" ? "✓ " : ""}{visitTime(visit)}</span>
-              <span className="line-clamp-2 break-words">{visitWords(visit)}</span>
-              {whoFor(visit.assignedUserId) && <span className="text-muted-foreground">{whoFor(visit.assignedUserId)}</span>}
-            </a>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-
-  const list = (
-    <ul className={cn(rowLines, size !== "normal" && "sm:hidden")}>
-      {week.map((entry) => (
-        <li key={entry.day} className={cn("flex gap-3 px-4 py-2.5 sm:px-6", entry.day < today && "opacity-60")}>
-          <div className={cn("w-12 shrink-0", entry.day === today && "text-primary")}>
-            <p className="text-xs font-semibold uppercase">{dayName(entry.day, "short")}</p>
-            <p className="text-lg leading-tight font-bold">{dateOf(entry.day)}</p>
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
-            {entry.away && <span className="w-fit rounded bg-warning/20 px-1.5 py-0.5 text-xs font-semibold">{AWAY_WORDS[entry.away.part]}</span>}
-            {entry.visits.map((visit) => (
-              <a key={`${visit.id}-${entry.day}`} href={`/jobs/${visit.job.id}`} className={cn("flex min-w-0 gap-2 text-sm hover:underline", (visit.isTentative || visit.status === "DONE") && "opacity-60")}>
-                <span className="w-16 shrink-0 font-semibold tabular-nums">{visit.status === "DONE" ? "✓ " : ""}{visitTime(visit)}</span>
-                <span className="min-w-0 flex-1 truncate">{visitWords(visit)}</span>
-                {whoFor(visit.assignedUserId) && <span className="shrink-0 text-xs text-muted-foreground">{whoFor(visit.assignedUserId)}</span>}
-              </a>
-            ))}
-            {!entry.away && !entry.visits.length && <span className="text-sm text-muted-foreground">Nothing booked</span>}
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-
+  const [agendaDays, viewer] = await Promise.all([agenda(ctx, { from: monday, to: addDays(monday, 6) }), glanceViewer(ctx)]);
+  const week = glanceDays(json<AgendaDayJson[]>(agendaDays), viewer);
   return (
-    <WidgetCard look={look} title={title} subtitle={`${range} · ${visitCount ? `${visitCount} visit${visitCount === 1 ? "" : "s"}` : "nothing booked"}`} href="/schedule" linkLabel="Schedule">
-      {size !== "normal" && columns}
-      {list}
+    <WidgetCard look={look} title={title} subtitle={`${weekRangeWords(monday)} · ${visitCountWords(week)}`} href="/schedule" linkLabel="Schedule">
+      <WeekGlance days={week} today={today} size={size} />
     </WidgetCard>
   );
 }
 
+/** This week and next, one week at a time with arrows (docs/home-widgets.md "Fortnight"). */
+async function Fortnight({ ctx, look, title, size }: HomeWidgetProps) {
+  const today = localDay(new Date());
+  const [thisMonday] = fortnightMondays(today);
+  const [agendaDays, viewer] = await Promise.all([agenda(ctx, { from: thisMonday, to: addDays(thisMonday, 13) }), glanceViewer(ctx)]);
+  return <FortnightWidget look={look} title={title} size={size} today={today} days={glanceDays(json<AgendaDayJson[]>(agendaDays), viewer)} />;
+}
+
+/** The month with a dot per visit; tap a day for its visits (docs/home-widgets.md "Calendar"). */
+async function Calendar({ ctx, look, title, size }: HomeWidgetProps) {
+  const today = localDay(new Date());
+  const shownDays = monthGridDays(monthStartOf(today));
+  const [agendaDays, viewer, settings] = await Promise.all([agenda(ctx, { from: shownDays[0]!, to: shownDays.at(-1)! }), glanceViewer(ctx), getSettings(ctx)]);
+  return (
+    <CalendarWidget
+      look={look}
+      title={title}
+      size={size}
+      today={today}
+      initialDays={json<AgendaDayJson[]>(agendaDays)}
+      viewer={viewer}
+      dailyVisitWarningLimit={settings.mine.dailyVisitWarningLimit}
+    />
+  );
+}

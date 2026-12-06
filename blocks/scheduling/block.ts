@@ -56,6 +56,25 @@ export default defineBlock({
       defaultSize: "wide",
       defaultOrder: 50,
     },
+    // Not on the built-in Home: added from + Add widget (docs/home-widgets.md "Fortnight" and "Calendar").
+    {
+      id: "scheduling.fortnight",
+      name: "Fortnight",
+      description: "This week and next, one week at a time: each day's visits and any time away.",
+      icon: "calendar",
+      permission: "scheduling.view",
+      sizes: ["wide", "normal"],
+      defaultSize: "wide",
+    },
+    {
+      id: "scheduling.calendar",
+      name: "Calendar",
+      description: "The month with a dot for each visit. Tap a day to see what's booked.",
+      icon: "calendar",
+      permission: "scheduling.view",
+      sizes: ["normal", "wide"],
+      defaultSize: "normal",
+    },
   ],
   // "Active • Scheduled" on jobs, from their visits.
   jobSecondStatus: async () => (await import("./service")).secondStatusFor,
