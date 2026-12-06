@@ -40,7 +40,7 @@ Home is made of **widgets** each person picks, arranges and sizes. Every Block c
 | 70 | This week's earnings | `invoices.earnings` | Normal |
 | 80 | Shortcuts | `home.shortcuts` | Normal |
 
-- Offered in Add widget but not on the built-in Home: **Active jobs (number)** `projects.activeJobsNumber`, **Quotes out** `quotes.quotesOut`, **Wallet** `credentials.wallet`, **Tickets running out** `credentials.expiring`, **Tools and gear** `assets.attention`, and every Analytics tile (`docs/analytics-block.md`).
+- Offered in Add widget but not on the built-in Home: **Active jobs (number)** `projects.activeJobsNumber`, **Quotes out** `quotes.quotesOut`, **Wallet** `credentials.wallet`, **Tickets running out** `credentials.expiring`, **Tools and gear** `assets.attention`, **Fortnight** `scheduling.fortnight`, **Calendar** `scheduling.calendar`, and every Analytics tile (`docs/analytics-block.md`).
 - Ruled out: a "Business performance" widget with labour costs and gross profit (labour costs need time or wage entry).
 
 ## Who sees what
@@ -143,6 +143,27 @@ At `/settings/widgets`, under the business's settings. Owners and Admins only: t
 - Tentative and done visits are dimmed; done ones have a tick. A visit over several days shows on each day.
 - The heading line says the dates and how many visits ("Mon 30 – Sun 6 Dec · 2 visits"), with Schedule to open `/schedule`.
 
+## Fortnight (Scheduling)
+
+`scheduling.fortnight`, Wide by default (Normal allowed), from + Add widget (not on the built-in Home). Decided Dec 2026, from a mockup.
+
+- This week and next: Monday of this week to Sunday of next week (server timezone), from the same `agenda` and drawn the same way as This week (`WeekGlance`): columns on Wide from tablet up, the list on phones and Normal, Away chips, tentative and done dimmed, ticks on done visits, who each visit is for.
+- **One week at a time** at every size (decided Dec 2026: easier to see each week than one long list). Under the heading, ‹ and › step between "This week" and "Next week", with the week's dates and visit count and two small dots for which week is showing. ‹ is greyed on this week, › on next week. It always opens on this week.
+- The heading line covers both weeks: "7 – 20 Dec · 17 visits", with Schedule to open `/schedule`.
+
+## Calendar (Scheduling)
+
+`scheduling.calendar`, Normal by default (Wide allowed), from + Add widget. Decided Dec 2026, from a mockup.
+
+- The month as a calendar, Monday first, whole weeks (days from the months either side shown faded, without dots). Today's date is in a filled circle.
+- **Dots**: one for each visit that day that the person sees (their own, or everyone's with "See everyone's visits on Home"), up to four, then a "+". **Hollow** dots are tentative. Past days' dots are faded. Cancelled visits don't count.
+- **Busy days**: against your own busy day warning (Settings › Scheduling & time off), the same as the week view: the dots turn the warning colour at the limit (**Full**) and red past it (**Over**). Only your own visits count towards it. No limit set, no colours.
+- **Away**: a day away all day is shaded with a line along the bottom; part of a day away has a short bar under the dots.
+- **Tap a day** to show its visits under the calendar (beside it on Wide from tablet up): the day, how many visits and how many tentative, Full/Over and Away chips, then each visit with its time, "Label – Job", suburb and who it's for, tapping through to the job. It opens on today.
+- ‹ and › change month (loaded from `GET /api/scheduling/agenda`, kept while Home is open); **Today** comes back to this month and today.
+- A legend under it: Visit, Tentative, Full and Over (only with a busy day limit set), Away.
+- The heading line: "December 2026 · 29 visits", with Schedule to open `/schedule`.
+
 ## This week's earnings (Invoices)
 
 `invoices.earnings`, needs the Invoices Block and **See earnings** (`invoices.earnings.view`, no grants: Owners and Admins, or a role the Owner gives it to). On the built-in Home after Active jobs.
@@ -168,6 +189,7 @@ An **estimate** of what this week's jobs could add if each is paid this week, sh
 
 ## What part 4 built
 
-- This week: `ThisWeek` in `blocks/scheduling/ui/index.tsx`, the manifest entry.
+- This week: `ThisWeek` in `blocks/scheduling/ui/index.tsx`, the manifest entry. Its week is drawn by `WeekGlance.tsx` (shared with Fortnight since Dec 2026) from `glanceDays()` in `ui/glance.ts` (whose visits, who for, time words).
+- Fortnight and Calendar (Dec 2026): manifest entries in `blocks/scheduling/block.ts`, server parts `Fortnight` and `Calendar` in `ui/index.tsx`, the screens `ui/FortnightWidget.tsx` and `ui/CalendarWidget.tsx`, and the date sums in `blocks/scheduling/calendar.ts` (month grid, week dates, Full/Over, dots; tested in `test/calendar.test.ts`).
 - This week's earnings: now `blocks/invoices/earnings.ts` (`earningsSummary`) and `blocks/invoices/ui/EarningsWidget.tsx`, the `invoices.earnings.view` permission and the widget with its `weeklyEarningsGoal` business setting. Invoices depends on Scheduling (core) for its week helpers; Scheduling's index also exports `addDays`. (First built in Quotes from accepted quotes; moved Dec 2026.)
 
