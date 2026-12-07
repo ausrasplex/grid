@@ -346,7 +346,7 @@ function PageOptions({
       )}
       {kit.settings.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold">{kit.kind === "email" ? "Subject" : `${kit.name} settings`}</h3>
+          <h3 className="text-sm font-semibold">{kit.kind === "email" ? "In the inbox" : `${kit.name} settings`}</h3>
           {visibleFields(kit.settings, settings).map((field) => (
             <FieldControl key={field.key} field={field} value={settings[field.key]} onChange={(value) => onSettings({ ...settings, [field.key]: value })} placeholders={kit.placeholders} palette={palette} hasLogo={hasLogo} />
           ))}
@@ -436,6 +436,11 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
   const isEmail = kit.kind === "email";
   const listHref = isEmail ? "/templates/emails" : "/templates/documents";
   const [device, setDevice] = useState<keyof typeof EMAIL_FRAME>("desktop");
+  // On a phone, show the email as it looks on a phone.
+  const phoneScreen = useMedia("(max-width: 640px)");
+  useEffect(() => {
+    if (phoneScreen) setDevice("phone");
+  }, [phoneScreen]);
   const [emailInfo, setEmailInfo] = useState<EmailInfo | null>(null);
   const [testNote, setTestNote] = useState<string | null>(null);
 
@@ -761,14 +766,14 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
 
       {/* Top bar */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex min-w-0 flex-1 basis-80 items-center gap-2">
           {editable ? (
-            <Input aria-label="Template name" value={name} onChange={(event) => setName(event.target.value)} onBlur={rename} onKeyDown={(event) => event.key === "Enter" && (event.target as HTMLInputElement).blur()} className="max-w-xs text-lg font-semibold" />
+            <Input aria-label="Template name" value={name} onChange={(event) => setName(event.target.value)} onBlur={rename} onKeyDown={(event) => event.key === "Enter" && (event.target as HTMLInputElement).blur()} className="max-w-xs min-w-40 text-lg font-semibold" />
           ) : (
             <h1 className="truncate text-xl font-bold">{template.name}</h1>
           )}
           {template.isDefault && <Badge variant="secondary">Default</Badge>}
-          <span className={cn("hidden text-sm sm:inline", status === "error" ? "text-destructive" : "text-muted-foreground")}>{statusText[status]}</span>
+          <span className={cn("hidden text-sm whitespace-nowrap sm:inline", status === "error" ? "text-destructive" : "text-muted-foreground")}>{statusText[status]}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1">
           {editable && (
@@ -782,11 +787,11 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
             </>
           )}
           <Button type="button" variant="outline" onClick={() => setHistoryOpen(true)}>
-            <History /> <span className="hidden md:inline">History</span>
+            <History /> <span className="hidden lg:inline">History</span>
           </Button>
           {isEmail ? (
             <Button type="button" variant="outline" onClick={sendTest} disabled={action.busy}>
-              <Send /> <span className="hidden md:inline">Send test</span>
+              <Send /> <span className="hidden lg:inline">Send test</span>
             </Button>
           ) : (
             <Button type="button" variant="outline" onClick={openPdf}>

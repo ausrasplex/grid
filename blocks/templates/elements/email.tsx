@@ -232,7 +232,7 @@ export const emailElements: ElementDef[] = [
               <tr key={index}>
                 {label !== null ? (
                   <>
-                    <td valign="top" className="muted" style={{ padding: "3px 12px 3px 0", whiteSpace: "nowrap", width: "1%", fontSize: big ? 15 : undefined }}>
+                    <td valign="top" className="muted detail-label" style={{ padding: "3px 12px 3px 0", whiteSpace: "nowrap", width: "1%", fontSize: big ? 15 : undefined }}>
                       {label}
                     </td>
                     <td valign="top" style={{ padding: "3px 0", fontWeight: big ? 700 : 600, fontSize: big ? 20 : undefined, color: big ? colour("theme:accent") : undefined }}>

@@ -36,7 +36,7 @@ export const sentEmail = emailTypeParts({
         part.message(),
         part.details("Total: {quote_total} incl. {tax_name}\nValid until: {valid_until}\n{document_title}: {quote_number}"),
         part.button("View, accept and sign online", "{view_link}", "view_link"),
-        part.text("Reply to this email with any questions.\n\n{sender_name}"),
+        part.text("Reply to this email with any questions.\n{sender_name}"),
         part.divider(),
         part.footer(),
       ],

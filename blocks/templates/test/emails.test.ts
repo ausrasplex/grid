@@ -10,12 +10,12 @@ test("an email's plain text: the words in order, links written out, the hidden p
     '<html><body><div class="preheader" style="display:none">Valid until 31 Dec</div>' +
     '<table><tr><td><img src="cid:logo" alt="Sparks"><div>Sparks Electrical</div></td></tr>' +
     '<tr><td><p>Hi Sam,</p><p>Please find attached our quote.</p></td></tr>' +
-    '<tr><td><table><tr><td>Total</td><td>$1,980.00</td></tr></table></td></tr>' +
+    '<tr><td><table><tr><td class="muted detail-label">Total</td><td>$1,980.00</td></tr></table></td></tr>' +
     '<tr><td><a href="https://grid.example.com/q/abc">View and accept</a></td></tr></table></body></html>';
   const text = textFromHtml(html);
   assert.ok(!text.includes("Valid until"), "the preview line isn't in the text");
   assert.ok(text.indexOf("Hi Sam,") < text.indexOf("Please find attached"));
-  assert.match(text, /Total\s*\$1,980\.00/);
+  assert.match(text, /^Total: \$1,980\.00$/m);
   assert.match(text, /View and accept \(https:\/\/grid\.example\.com\/q\/abc\)/);
   assert.ok(!/\n{3,}/.test(text));
 });

@@ -12,6 +12,17 @@ import type { PlaceholderValue, PlaceholderValues } from "./types.ts";
 export function textFromHtml(html: string): string {
   return convert(html, {
     wordwrap: false,
+    formatters: {
+      // Table cells side by side: a space between them, and "Label: value" in a details box.
+      cell: (element, walk, builder) => {
+        walk(element.children, builder);
+        builder.addInline(" ");
+      },
+      label: (element, walk, builder) => {
+        walk(element.children, builder);
+        builder.addInline(": ");
+      },
+    },
     selectors: [
       { selector: ".preheader", format: "skip" },
       { selector: "img", format: "skip" },
@@ -21,7 +32,8 @@ export function textFromHtml(html: string): string {
       { selector: "h3", options: { uppercase: false } },
       { selector: "table", format: "block" },
       { selector: "tr", format: "block" },
-      { selector: "td", format: "inline" },
+      { selector: "td", format: "cell" },
+      { selector: "td.detail-label", format: "label" },
     ],
   })
     .split("\n")

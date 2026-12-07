@@ -25,7 +25,7 @@ export const linkEmail = emailTypeParts({
         part.text("Hi {client_first_name|there},"),
         part.message(),
         part.button("See the handover sheet", "{handover_link}", "handover_link"),
-        part.text("You can see it any time, or download it again. The PDF is attached too.\n\n{sender_name}"),
+        part.text("You can see it any time, or download it again. The PDF is attached too.\n{sender_name}"),
         part.divider(),
         part.footer(),
       ],
