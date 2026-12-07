@@ -188,6 +188,25 @@ export async function saveImageUpload(
   });
 }
 
+/**
+ * A PNG or WebP photo without its camera details (EXIF, XMP: where GPS
+ * positions are kept), drawn again without losing anything. JPEGs are done
+ * without redrawing by the invoices Block (photo-location.ts). Returns null
+ * when there were no details to take out, or it isn't a PNG or WebP.
+ */
+export async function pngOrWebpWithoutDetails(data: Buffer): Promise<Buffer | null> {
+  let meta: sharp.Metadata;
+  try {
+    meta = await sharp(data).metadata();
+  } catch {
+    return null;
+  }
+  if (!meta.exif && !meta.xmp) return null;
+  if (meta.format === "png") return sharp(data).png({ compressionLevel: 9 }).toBuffer();
+  if (meta.format === "webp") return sharp(data).webp({ lossless: true }).toBuffer();
+  return null;
+}
+
 /** True for a PDF (by its first bytes, not its name). */
 export function isPdf(data: Buffer) {
   return data.subarray(0, 5).toString("latin1") === "%PDF-";

@@ -12,6 +12,9 @@ import { acceptedQuotesForJob, formatMoney, priceMaterialsFor, taxSettings } fro
 import { emailTrail } from "@grid/block-sending";
 import { formatNumber, invoiceTotals, isoDay, isOverdue, paymentStatus, type InvoiceSnapshot } from "./maths";
 import { sendAgainMessage } from "./resend-email";
+import { attachmentsFor, carryAttachments, copyAttachments, isAttachmentFile } from "./attachments";
+import { filesLinkEmailLines, linkView, makeLink } from "./files-link";
+import { addRecipient } from "./files-link-rules";
 import type { InvoiceDocData } from "./doc/values";
 import type { ApproveInput, LineInput, MaterialLinesInput, PaymentInput, SettingsInput, UpdateInput } from "./validation";
 
@@ -88,6 +91,9 @@ export async function getSettings(ctx: RequestContext) {
     receiptOnPaid: settings.receiptOnPaid,
     receiptTitle: settings.receiptTitle,
     receiptMessage: settings.receiptMessage,
+    /** Attachments (§3d): take the GPS position out of photos; how long the files link works once paid. */
+    removePhotoLocation: settings.removePhotoLocation,
+    filesLinkDaysAfterPaid: settings.filesLinkDaysAfterPaid,
     /** The Xero choices only show while the Xero Block is on. */
     xeroAvailable: ctx.enabledBlocks.has("xero"),
     xeroDefaultPrefix: XERO_DEFAULT_PREFIX,
@@ -109,7 +115,7 @@ export async function saveSettings(ctx: RequestContext, input: SettingsInput) {
     }, 0);
     if (input.nextNumber <= highest) throw badRequest(`${formatNumber(input.prefix, highest)} has already been used. Start at ${highest + 1} or higher.`);
     await tx.invoiceSettings.update({ where: { companyId }, data: input });
-    const changed = Object.fromEntries(Object.entries(input).filter(([key, value]) => (before as Record<string, unknown>)[key] !== value));
+    const changed = Object.fromEntries(Object.entries(input).filter(([key, value]) => value !== undefined && (before as Record<string, unknown>)[key] !== value));
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "InvoiceSettings", entityId: companyId, action: "updated", diff: changed });
   });
   return getSettings(ctx);
@@ -331,6 +337,11 @@ export async function getInvoice(ctx: RequestContext, id: string) {
     voidedAt: invoice.voidedAt,
     voidReason: invoice.voidReason,
     hasPdf: !!invoice.pdfFileId,
+    /** What goes with it from the job (docs/invoices-block.md §3d), and the private link to them once approved. */
+    attachments: await attachmentsFor(invoice.id),
+    filesLink: ctx.permissions.has("invoices.send") ? await linkView(companyId, invoice.id) : null,
+    /** Settings › Invoicing › Remove location from photos: said on the Attachments card. */
+    removePhotoLocation: settings.removePhotoLocation,
     external: invoice.externalProvider || invoice.sendWith === "XERO" || invoice.sendWith === "GRID_COPY_XERO"
       ? { provider: invoice.externalProvider ?? "xero", id: invoice.externalId, number: invoice.externalNumber, url: invoice.externalUrl, status: invoice.externalStatus, error: invoice.externalError, syncedAt: invoice.externalSyncedAt }
       : null,
@@ -560,6 +571,7 @@ export async function invoicePreviewData(ctx: RequestContext, id: string): Promi
 /** Who may download a file this Block made: someone who can see invoices in that business. */
 export async function canReadInvoiceFile(ctx: RequestContext, fileId: string) {
   if (!ctx.companyId || !ctx.permissions.has("invoices.view")) return false;
+  if (await isAttachmentFile(ctx.companyId, fileId)) return true;
   return !!(await db.invoice.findFirst({ where: { companyId: ctx.companyId, pdfFileId: fileId }, select: { id: true } }));
 }
 
@@ -568,7 +580,7 @@ export async function canReadInvoiceFile(ctx: RequestContext, fileId: string) {
 // ---------------------------------------------------------------------
 
 /** The email Grid sends with the PDF attached (Send with Grid, and with a copy in Xero). */
-export function invoiceEmail(snapshot: InvoiceSnapshot, options: { message: string | null; payLink: string | null }) {
+export function invoiceEmail(snapshot: InvoiceSnapshot, options: { message: string | null; payLink: string | null; filesLink?: { url: string; count: number } | null }) {
   const money = (amount: number) => formatMoney(amount, snapshot.tax.currency, snapshot.tax.locale);
   const greeting = snapshot.client?.contactName || snapshot.client?.name || "there";
   const lines = [
@@ -580,6 +592,7 @@ export function invoiceEmail(snapshot: InvoiceSnapshot, options: { message: stri
     ...(snapshot.dueDate ? [`Due: ${snapshot.dueDate}`] : []),
     ...(options.payLink ? ["", `Pay online:`, options.payLink] : []),
     ...(snapshot.paymentDetails ? ["", "How to pay:", snapshot.paymentDetails] : []),
+    ...(options.filesLink ? filesLinkEmailLines(options.filesLink.url, options.filesLink.count) : []),
     "",
     "Reply to this email with any questions.",
     "",
@@ -654,6 +667,9 @@ export async function approveInvoice(ctx: RequestContext, id: string, input: App
   // Xero numbers it: the PDF is made once its number comes back (externalSent).
   const pdf = sentNow ? await keepPdf(companyId, id, snapshot, ctx.userId).catch((error: unknown) => (console.error(`[invoices] PDF for ${id} failed`, error), null)) : null;
 
+  // Attachments (§3d): the invoice's own copies, then the private link to them.
+  const filesLink = await shareAttachments(ctx, id, input.how === "email" ? input.to! : null);
+
   // Xero does its part now (the xero Block): pushes it, numbers and emails
   // it for Send with Xero, or saves the copy's Pay now link. Failing leaves
   // the reason on the invoice and it's tried again in the background.
@@ -663,7 +679,7 @@ export async function approveInvoice(ctx: RequestContext, id: string, input: App
     // The kept PDF, or (if keeping it failed) one drawn again now: the email always goes with it.
     const attachment = pdf ?? (await renderInvoicePdf(companyId, snapshot, false));
     const after = await db.invoice.findUniqueOrThrow({ where: { id }, select: { externalUrl: true } });
-    const email = invoiceEmail(snapshot, { message: input.message, payLink: after.externalUrl });
+    const email = invoiceEmail(snapshot, { message: input.message, payLink: after.externalUrl, filesLink });
     await app().mail.send({
       to: input.to!,
       replyTo: snapshot.preparedBy.email || undefined,
@@ -676,8 +692,64 @@ export async function approveInvoice(ctx: RequestContext, id: string, input: App
     await db.$transaction((tx) => logEvent(tx, id, "SENT", ctx.userId, `Emailed to ${input.to}`));
   } else if (sendWith !== "XERO") {
     await db.$transaction((tx) => logEvent(tx, id, "SENT", ctx.userId, "Marked sent (you're sending it yourself)"));
+  } else if (filesLink && input.how === "email") {
+    // Xero emails the invoice, and Xero's email can't carry the link: Grid sends the link on its own.
+    await emailFilesLink(ctx, { id, projectId: draft.projectId, title: snapshot.title, documentTitle: snapshot.documentTitle, to: input.to!, link: filesLink, from: snapshot.preparedBy });
   }
   return getInvoice(ctx, id);
+}
+
+/**
+ * Copies the draft's attachments and makes the files link (Approve). Codes go
+ * to where it's emailed, else the client's email. History says what went,
+ * what had gone from the job, and how many photos had their location taken out.
+ */
+async function shareAttachments(ctx: RequestContext, invoiceId: string, emailedTo: string | null): Promise<{ url: string; count: number } | null> {
+  const companyId = requireCompany(ctx);
+  const result = await copyAttachments(ctx, invoiceId).catch((error: unknown) => {
+    console.error(`[invoices] attachments for ${invoiceId} failed`, error);
+    return null;
+  });
+  if (!result || (!result.copied && !result.missing.length)) return null;
+  const invoice = await db.invoice.findUniqueOrThrow({ where: { id: invoiceId }, select: { clientId: true, projectId: true } });
+  const client = invoice.clientId ? await getClient(ctx, invoice.clientId).catch(() => null) : null;
+  const recipients = addRecipient(addRecipient([], emailedTo), emailedTo ? null : (client?.email ?? client?.business?.email ?? null));
+  const note = [
+    `${result.copied} attachment${result.copied === 1 ? "" : "s"} copied`,
+    result.locationRemoved ? `location taken out of ${result.locationRemoved} photo${result.locationRemoved === 1 ? "" : "s"}` : null,
+    result.missing.length ? `left off, gone from the job: ${result.missing.join(", ")}` : null,
+  ].filter(Boolean).join("; ");
+  return db.$transaction(async (tx) => {
+    await logEvent(tx, invoiceId, "ATTACHMENTS", ctx.userId, note);
+    if (!result.copied) return null;
+    if (!recipients.length) {
+      await logEvent(tx, invoiceId, "FILES_LINK", ctx.userId, "No files link: there's no email address for the client to get a code at");
+      return null;
+    }
+    const url = await makeLink(tx, { companyId, invoiceId, recipients, userId: ctx.userId });
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: invoice.projectId, entityType: "Invoice", entityId: invoiceId, action: "files_link_made", diff: { attachments: result.copied, codesTo: recipients } });
+    return { url, count: result.copied };
+  });
+}
+
+/** Send with Xero: the files link in its own email from the business (Xero's email can't carry it). */
+async function emailFilesLink(ctx: RequestContext, input: { id: string; projectId: string | null; title: string; documentTitle: string; to: string; link: { url: string; count: number }; from: { name: string; email: string } }) {
+  const companyId = requireCompany(ctx);
+  try {
+    await app().mail.send(
+      {
+        to: input.to,
+        replyTo: input.from.email || undefined,
+        subject: `Photos and files for ${input.title}`,
+        text: [`Hi,`, "", `Your ${input.documentTitle.toLowerCase()} for ${input.title} is on its way in a separate email.`, ...filesLinkEmailLines(input.link.url, input.link.count), "", input.from.name].join("\n"),
+        track: { blockId: MOD, recordId: input.id, kind: "Files link", projectId: input.projectId, sentById: ctx.userId },
+      },
+      { companyId },
+    );
+    await db.$transaction((tx) => logEvent(tx, input.id, "FILES_LINK", ctx.userId, `Files link emailed to ${input.to}`));
+  } catch (error) {
+    await db.$transaction((tx) => logEvent(tx, input.id, "FILES_LINK", ctx.userId, `Couldn't email the files link: ${(error as Error).message}`));
+  }
 }
 
 /** Try Xero again now (the invoice page's Try again). */
@@ -767,6 +839,7 @@ export async function voidInvoice(ctx: RequestContext, id: string, input: { reas
         lines: { create: invoice.lines.map(({ id: _id, invoiceId: _invoiceId, ...line }) => line) },
       },
     });
+    await carryAttachments(tx, invoice.id, redo.id, ctx.userId);
     await logEvent(tx, redo.id, "REDO", ctx.userId, `Redoing ${invoice.number ?? "a voided invoice"}`);
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: invoice.projectId, entityType: "Invoice", entityId: redo.id, action: "created", diff: { redoOf: invoice.number } });
     return redo.id;

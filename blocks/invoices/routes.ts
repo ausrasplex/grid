@@ -2,7 +2,7 @@
 import { requireCompany, type Routes } from "@grid/core";
 import * as svc from "./service";
 import * as pdf from "./pdf";
-import { approveSchema, createSchema, materialLinesSchema, paymentSchema, receiptSchema, sendAgainSchema, settingsSchema, updateSchema, voidSchema, type ListTabInput } from "./validation";
+import { approveSchema, attachmentsSchema, createSchema, materialLinesSchema, paymentSchema, receiptSchema, sendAgainSchema, settingsSchema, updateSchema, voidSchema, type ListTabInput } from "./validation";
 
 const TABS = new Set(["drafts", "waiting", "unpaid", "overdue", "paid", "all"]);
 
@@ -24,6 +24,24 @@ export const routes: Routes = {
   "PUT /:id": { permission: "invoices.create", handler: (ctx, request) => svc.updateDraft(ctx, request.params.id!, updateSchema.parse(request.body)) },
   // Materials as new lines, priced for this invoice's job and client (Materials part 5 step 3).
   "POST /:id/material-lines": { permission: "invoices.create", handler: (ctx, request) => svc.materialLines(ctx, request.params.id!, materialLinesSchema.parse(request.body)) },
+  // Attachments (docs/invoices-block.md §3d): what the job has, and the draft's picks in order.
+  "GET /:id/attachable": { permission: "invoices.create", handler: async (ctx, request) => (await import("./attachments")).attachableItems(ctx, request.params.id!) },
+  "PUT /:id/attachments": { permission: "invoices.create", handler: async (ctx, request) => (await import("./attachments")).setAttachments(ctx, request.params.id!, attachmentsSchema.parse(request.body)) },
+  // The files link: turn it off, or a new one (the old one stops).
+  "POST /:id/files-link/off": {
+    permission: "invoices.send",
+    handler: async (ctx, request) => {
+      await (await import("./files-link")).turnOffLink(ctx, request.params.id!);
+      return svc.getInvoice(ctx, request.params.id!);
+    },
+  },
+  "POST /:id/files-link/new": {
+    permission: "invoices.send",
+    handler: async (ctx, request) => {
+      await (await import("./files-link")).newLink(ctx, request.params.id!);
+      return svc.getInvoice(ctx, request.params.id!);
+    },
+  },
   // Drafts (invoices.create) and voided invoices (invoices.delete, Owners): deleting.ts checks which.
   "DELETE /:id": { permission: "invoices.view", handler: async (ctx, request) => (await import("./deleting")).deleteInvoice(ctx, request.params.id!) },
   "POST /:id/restore": { permission: "invoices.delete", handler: async (ctx, request) => (await import("./deleting")).restoreInvoice(ctx, request.params.id!) },

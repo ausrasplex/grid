@@ -27,6 +27,8 @@ export default defineBlock({
   },
   levelUsage: async () => (await import("./service")).levelUsage,
   jobStorage: async () => (await import("./storage")).jobStorage,
+  // Photos that can go with an invoice (docs/invoices-block.md §3d).
+  jobAttachables: async () => (await import("./attachables")).jobAttachables,
   emits: ["photos.added"],
   on: {
     // A plan sheet layer was deleted (Plans): its photo pins go back on Default.

@@ -32,6 +32,7 @@ import { invoiceTotals } from "../maths";
 import { StatusBadge } from "./StatusBadge";
 import { SEND_WITH_WORDS, dayText, todayIso, type InvoiceJson } from "./shared";
 import { EmailTrail } from "@grid/block-sending/trail";
+import { InvoiceAttachments } from "./InvoiceAttachments";
 
 interface LineForm {
   key: string;
@@ -454,6 +455,9 @@ export function InvoicePage({
           </Section>
         )}
 
+        {/* Photos, documents and quotes from the job, and the files link once approved (docs/invoices-block.md §3d). */}
+        <InvoiceAttachments invoice={invoice} editable={editable} canSend={canSend} onChange={setInvoice} />
+
         <Section title="Totals">
           <div className="flex flex-col gap-1.5 lg:max-w-md">
             <Row label={`Subtotal (ex ${invoice.taxName})`}>{money(shownTotals.subtotalExCents)}</Row>
@@ -694,6 +698,16 @@ export function InvoicePage({
                 <Field label="To" type="email" value={to} onChange={(event) => setTo(event.target.value)} required hint={invoice.sendWithNow === "XERO" ? "The client's contact in Xero gets this email address." : undefined} />
                 {invoice.sendWithNow !== "XERO" && <TextBox id="approve-message" label="Message (optional)" value={message} onChange={setMessage} />}
               </>
+            )}
+            {invoice.attachments.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {invoice.attachments.length} attachment{invoice.attachments.length === 1 ? "" : "s"}{" "}
+                {how === "manual"
+                  ? "will be on a private link you can copy from the invoice once it's approved."
+                  : invoice.sendWithNow === "XERO"
+                    ? "go as a private link that Grid emails separately (Xero's email can't carry it)."
+                    : "go as a private link in the email. The client opens it with a code we email to them."}
+              </p>
             )}
             <Alert variant="error">{approve.error}</Alert>
           </div>

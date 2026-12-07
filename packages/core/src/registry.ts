@@ -21,7 +21,7 @@ import { WIDGET_SIZES, canSeeWidget, cleanWidgetSettings, isAllowedSetting, type
  * for its pages (block pages live at /<address>/..., docs/navigation.md §8).
  */
 export const RESERVED_ADDRESSES: ReadonlySet<string> = new Set([
-  "api", "b", "p", "q", "s", "h", "go", "verify", "scan", "settings", "sign-in", "setup", "reset-password", "join",
+  "api", "b", "p", "q", "s", "h", "w", "i", "go", "verify", "scan", "settings", "sign-in", "setup", "reset-password", "join",
   "icon", "apple-icon", "manifest.webmanifest", "favicon.ico", "_next",
 ]);
 

@@ -43,6 +43,12 @@ model InvoiceSettings {
   receiptTitle    String          @default("Receipt")
   /// Said in the receipt email instead of the standard thank-you.
   receiptMessage  String?
+  /// Attachments (docs/invoices-block.md §3d): take the GPS position out of
+  /// photos as they're copied at Approve. Off: photos go as Grid keeps them.
+  removePhotoLocation Boolean     @default(false)
+  /// The files link keeps working this many days after the invoice is paid
+  /// in full; null keeps it working.
+  filesLinkDaysAfterPaid Int?     @default(90)
   updatedAt       DateTime        @updatedAt
 }
 
@@ -118,9 +124,11 @@ model Invoice {
   deletedAt        DateTime?
   deletedById      String?
 
-  lines    InvoiceLine[]
-  payments InvoicePayment[]
-  events   InvoiceEvent[]
+  lines       InvoiceLine[]
+  payments    InvoicePayment[]
+  events      InvoiceEvent[]
+  attachments InvoiceAttachment[]
+  filesLinks  InvoiceFilesLink[]
 
   @@unique([companyId, number])
   @@index([companyId, status])
@@ -193,4 +201,91 @@ model InvoiceEvent {
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId, at])
+}
+
+/// Something on the job that goes with the invoice (docs/invoices-block.md
+/// §3d), offered by a Block's `jobAttachables` hook. Picked on the draft;
+/// copied at Approve into the invoice's own file, which never changes.
+model InvoiceAttachment {
+  id         String    @id @default(uuid())
+  invoiceId  String
+  companyId  String
+  /// The Block that offered it ("photos") and its own id for it ("photo:<id>").
+  blockId    String
+  itemId     String
+  /// As the picker showed it when it was ticked: "Photos", "Before: switchboard".
+  groupName  String
+  title      String
+  detail     String?
+  /// "image" | "pdf" | "file"
+  kind       String    @default("file")
+  sort       Int       @default(0)
+  /// The invoice's own copy, made at Approve (StoredFile, block invoices).
+  fileId     String?
+  /// The file name the client gets ("Before switchboard 2026-12-03.jpg").
+  fileName   String?
+  mime       String?
+  size       Int?
+  /// The GPS position was taken out of the copy (Settings › Invoicing).
+  locationRemoved Boolean @default(false)
+  copiedAt   DateTime?
+  /// Gone from the job by Approve, so it wasn't sent ("Deleted from the job").
+  missing    Boolean   @default(false)
+  createdById String?
+  createdAt  DateTime  @default(now())
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@unique([invoiceId, blockId, itemId])
+  @@index([invoiceId, sort])
+  @@index([fileId])
+}
+
+/// The private link to an approved invoice and its attachments, /i/<token>
+/// (docs/invoices-block.md §3d). Opened with a code emailed to an address the
+/// invoice went to. One working link per invoice; New link turns this one off.
+/// It stops working when the invoice is voided, or once it has been paid in
+/// full for Settings › Invoicing's days (worked out each time, from the payments).
+model InvoiceFilesLink {
+  id            String    @id @default(uuid())
+  invoiceId     String
+  companyId     String
+  /// SHA-256 of the token (to find it), and the token encrypted (to show and copy it again).
+  tokenHash     String    @unique
+  tokenEnc      String
+  /// Where codes can go: every address the invoice was emailed to.
+  recipients    String[]  @default([])
+  revokedAt     DateTime?
+  /// The current code (hashed), who it went to, when it runs out, wrong tries.
+  codeHash      String?
+  codeSentTo    String?
+  codeExpiresAt DateTime?
+  codeAttempts  Int       @default(0)
+  /// Mixed into the remember-this-device cookie: changing it signs everyone out.
+  cookieSecret  String
+  openCount     Int       @default(0)
+  lastOpenedAt  DateTime?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+
+  invoice Invoice                 @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  events  InvoiceFilesLinkEvent[]
+
+  @@index([invoiceId])
+}
+
+/// What happened on a files link: CODE_SENT | CODE_WRONG | OPENED | DOWNLOADED | DOWNLOADED_ALL | PDF.
+model InvoiceFilesLinkEvent {
+  id        String   @id @default(uuid())
+  linkId    String
+  type      String
+  /// Who it was about: the address a code went to or was checked for; the file's name.
+  note      String?
+  ip        String?
+  userAgent String?
+  at        DateTime @default(now())
+
+  link InvoiceFilesLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+
+  @@index([linkId, at])
 }

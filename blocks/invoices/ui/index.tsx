@@ -4,9 +4,10 @@
 //   /invoices/<id>/pdf      its PDF, inside Grid
 //   /invoices/settings      Settings › Invoicing
 //   panel "job.top"         the job's invoices and New invoice
+//   /i/<token>              the files link (public; rewrites to /p/invoices/i/<token>, §3d)
 
-import { can, notFound } from "@grid/core";
-import type { BlockHomeWidgets, BlockPages, BlockPanels } from "@grid/ui";
+import { can, isHttpError, notFound } from "@grid/core";
+import type { BlockHomeWidgets, BlockPages, BlockPanels, PublicPages } from "@grid/ui";
 import type { JobTopPanelProps } from "@grid/block-projects";
 import { getInvoice, getSettings, invoicesForJob, listInvoices } from "../service";
 import { InvoicePage } from "./InvoicePage";
@@ -15,6 +16,7 @@ import { InvoiceSettings } from "./InvoiceSettings";
 import { InvoicesList } from "./InvoicesList";
 import { JobInvoices } from "./JobInvoices";
 import { EarningsWidget } from "./EarningsWidget";
+import { FilesCodeBox, FilesPage, type LockedFilesJson, type OpenFilesJson } from "./FilesLink";
 import type { InvoiceJson, InvoiceListJson, SettingsJson } from "./shared";
 
 /** Dates → strings, the way they reach a client component anyway. */
@@ -55,4 +57,28 @@ export const panels: BlockPanels = {
 export const homeWidgets: BlockHomeWidgets = {
   // Invoices paid in full this week, against the weekly goal.
   "invoices.earnings": EarningsWidget,
+};
+
+/** The files link, /i/<token> (docs/invoices-block.md §3d): the code box, then the invoice and its files. */
+export const publicPages: PublicPages = {
+  i: async ({ params: [token] }) => {
+    const [{ openFilesLink }, { cookies, headers }] = await Promise.all([import("../files-link"), import("next/headers")]);
+    const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
+    const who = {
+      ip: requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() || requestHeaders.get("x-real-ip") || null,
+      userAgent: requestHeaders.get("user-agent"),
+    };
+    try {
+      const view = await openFilesLink(token ?? "", (name) => cookieStore.get(name)?.value, who);
+      return view.locked ? <FilesCodeBox view={json<LockedFilesJson>(view)} /> : <FilesPage view={json<OpenFilesJson>(view)} />;
+    } catch (error) {
+      if (!isHttpError(error) || error.status !== 404) throw error;
+      return (
+        <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-2 px-4 py-10">
+          <h1 className="text-xl font-bold">This link isn&apos;t working</h1>
+          <p className="text-muted-foreground">It may have been turned off or run out. Ask whoever sent it for a new link.</p>
+        </main>
+      );
+    }
+  },
 };
