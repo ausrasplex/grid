@@ -16,6 +16,7 @@ import "server-only";
 import type { Transporter } from "nodemailer";
 import { db, getEmailSettings, type EmailSettings } from "@grid/db";
 import { businessEmailInUse, prepareTrackedEmail, sendThroughBusiness, smtpTransport } from "@grid/block-sending";
+import { composeEmail } from "@grid/block-templates/emails";
 import { fromHeader, serverSenderHeaders, type BusinessFrom, type MailSender, type OutgoingMail } from "@grid/core";
 
 export type Mail = OutgoingMail;
@@ -60,10 +61,35 @@ export async function signInLinksAvailable(): Promise<boolean> {
   return (await emailConfigured()) || process.env.NODE_ENV !== "production";
 }
 
+/**
+ * The business's own design for the email (docs/templates-block.md "Email
+ * templates"): subject, words and HTML from its template. If it can't be
+ * drawn, the Block's own subject and words go instead: the email still goes.
+ */
+async function withTemplate(companyId: string, mail: Mail): Promise<Mail> {
+  if (!mail.template) return mail;
+  const plain: Mail = { ...mail, template: undefined };
+  try {
+    const composed = await composeEmail(companyId, mail.template);
+    if (!composed) return plain;
+    return {
+      ...plain,
+      subject: composed.subject || mail.subject,
+      text: composed.text,
+      html: composed.html,
+      attachments: [...(mail.attachments ?? []), ...composed.pictures],
+    };
+  } catch (error) {
+    console.error(`[mail] couldn't draw the ${mail.template.type} template for business ${companyId}; sending Grid's usual words`, error);
+    return plain;
+  }
+}
+
 export async function sendMail(original: Mail, sender: MailSender): Promise<void> {
-  // Grid's own emails are never tracked; only a business's emails to clients
-  // (docs/business-email.md "Email tracking").
-  if (sender === "server" && original.track) original = { ...original, track: undefined };
+  // Grid's own emails are never tracked or drawn from a business's template;
+  // only a business's emails to clients (docs/business-email.md "Email tracking").
+  if (sender === "server" && (original.track || original.template)) original = { ...original, track: undefined, template: undefined };
+  if (sender !== "server") original = await withTemplate(sender.companyId, original);
   const active = await serverEmail();
   // Nothing leaves the server without an email server: nothing to track either.
   const leaves = active || (sender !== "server" && (await businessEmailInUse(sender.companyId)));
@@ -96,6 +122,6 @@ async function deliver(mail: Mail, sender: MailSender, active: Awaited<ReturnTyp
     subject: mail.subject,
     text: mail.text,
     html: mail.html,
-    attachments: mail.attachments?.map((attachment) => ({ filename: attachment.filename, content: Buffer.from(attachment.content), contentType: attachment.contentType })),
+    attachments: mail.attachments?.map((attachment) => ({ filename: attachment.filename, content: Buffer.from(attachment.content), contentType: attachment.contentType, cid: attachment.cid })),
   });
 }

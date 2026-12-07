@@ -5,10 +5,13 @@
 // live preview in the middle (the server's real HTML in a sandboxed frame),
 // the chosen element's options on the right. Changes are kept as you go
 // (unsaved changes survive leaving the page); Save makes a new version.
-// Phones get the preview and the outline, read-only.
+// Phones get the preview and the outline, read-only. Emails use the same
+// editor (Settings › Email templates): the preview is the email in an inbox
+// frame, on a computer or a phone, with Send a test email to me.
+// Full screen hides Grid's menus for a focused editing space.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, FileText, History, Loader2, Redo2, Save, Trash2, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, FileText, History, Loader2, Maximize2, Minimize2, Monitor, Redo2, Save, Send, Smartphone, Trash2, Undo2 } from "lucide-react";
 import { Alert, Badge, Button, Input, Label, NativeSelect, PageViewer, Sheet, SheetContent, api, cn, useAction } from "@grid/ui";
 import { FONTS, FONT_SIZES, PAGE_FIELDS, STYLE_FIELDS, STYLE_GROUP_LABELS, newElement, newId } from "../content";
 import type { ElementMeta, ElementNode, FieldDef, FieldValues, PlaceholderDef, TemplateContent } from "../types";
@@ -30,6 +33,8 @@ export interface TemplateJson {
 export interface KitJson {
   docType: string;
   name: string;
+  /** "email": an email template (Settings › Email templates). */
+  kind: "document" | "email";
   elements: ElementMeta[];
   placeholders: PlaceholderDef[];
   footerPlaceholders: PlaceholderDef[];
@@ -38,6 +43,17 @@ export interface KitJson {
 }
 
 type Status = "saved" | "unsaved" | "keeping" | "kept" | "saving" | "error";
+
+/** What the preview says about an email: its subject, preview line and missing business details. */
+interface EmailInfo {
+  from: string;
+  subject: string;
+  preheader: string;
+  missing: string[];
+}
+
+/** Email widths in the preview: a computer's email app, or a phone. */
+const EMAIL_FRAME = { desktop: 680, phone: 390 } as const;
 
 function useMedia(query: string) {
   const [matches, setMatches] = useState(false);
@@ -107,7 +123,7 @@ function Preview({ html, pageWidth, selectedId, onSelect, busy }: { html: string
           // The page has no scripts (everything is escaped by the server); same-origin only so Grid can see which element was tapped.
           sandbox="allow-same-origin"
           srcDoc={html}
-          style={{ width: pageWidth, height: size.height / scale, transform: `scale(${scale})`, transformOrigin: "top left", border: 0 }}
+          style={{ width: pageWidth, height: size.height / scale, transform: `scale(${scale})`, transformOrigin: "top left", border: 0, marginLeft: Math.max(0, (size.width - pageWidth * scale) / 2) }}
           onLoad={() => {
             const document = frame.current?.contentDocument;
             if (!document) return;
@@ -130,6 +146,43 @@ function Preview({ html, pageWidth, selectedId, onSelect, busy }: { html: string
   );
 }
 
+/** An email's inbox line above its preview: who from, the subject and the preview line. */
+function InboxHeader({ info }: { info: EmailInfo | null }) {
+  return (
+    <div className="flex flex-col gap-0.5 rounded-xl border bg-card px-3 py-2 text-sm">
+      <p className="truncate">
+        <span className="text-muted-foreground">From </span>
+        <span className="font-semibold">{info?.from || "…"}</span>
+      </p>
+      <p className="truncate">
+        <span className="text-muted-foreground">Subject </span>
+        <span className="font-semibold">{info?.subject || <span className="font-normal text-muted-foreground italic">No subject yet</span>}</span>
+      </p>
+      {info?.preheader && <p className="truncate text-muted-foreground">{info.preheader}</p>}
+    </div>
+  );
+}
+
+function DeviceToggle({ device, onChange }: { device: keyof typeof EMAIL_FRAME; onChange: (device: keyof typeof EMAIL_FRAME) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Preview on" className="flex gap-1 rounded-lg bg-muted p-1">
+      {(["desktop", "phone"] as const).map((value) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={device === value}
+          onClick={() => onChange(value)}
+          className={cn("flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-semibold", device === value ? "bg-card shadow-sm" : "text-muted-foreground")}
+        >
+          {value === "desktop" ? <Monitor className="size-4" /> : <Smartphone className="size-4" />}
+          {value === "desktop" ? "Computer" : "Phone"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------
 // Options for the selected element
 // ---------------------------------------------------------------------
@@ -137,6 +190,7 @@ function Preview({ html, pageWidth, selectedId, onSelect, busy }: { html: string
 function ElementOptions({
   node,
   meta,
+  kind,
   placeholders,
   palette,
   hasLogo,
@@ -147,6 +201,7 @@ function ElementOptions({
 }: {
   node: ElementNode;
   meta: ElementMeta;
+  kind: KitJson["kind"];
   placeholders: PlaceholderDef[];
   palette: Palette;
   hasLogo: boolean;
@@ -214,6 +269,7 @@ function ElementOptions({
               options={[{ value: "", label: "Always" }, ...placeholders.filter((placeholder) => placeholder.kind !== "image").map((placeholder) => ({ value: placeholder.name, label: `Only when {${placeholder.name}} has a value`, group: placeholder.group }))]}
             />
           </div>
+          {kind === "document" && (
           <div className="flex flex-col gap-1.5">
             <Label>Where</Label>
             <NativeSelect
@@ -226,6 +282,7 @@ function ElementOptions({
               ]}
             />
           </div>
+          )}
         </div>
       </details>
     </div>
@@ -245,6 +302,7 @@ function PageOptions({
   warnings,
   onContent,
   onSettings,
+  missing = [],
 }: {
   content: TemplateContent;
   settings: FieldValues;
@@ -254,6 +312,8 @@ function PageOptions({
   warnings: string[];
   onContent: (content: TemplateContent) => void;
   onSettings: (settings: FieldValues) => void;
+  /** Emails: business details Branding has that the email doesn't show. */
+  missing?: string[];
 }) {
   const page = (key: keyof TemplateContent["page"], value: string) => onContent({ ...content, page: { ...content.page, [key]: value } });
   const defaults = (key: keyof TemplateContent["defaults"], value: string) => onContent({ ...content, defaults: { ...content.defaults, [key]: value } });
@@ -270,14 +330,34 @@ function PageOptions({
           Placeholders Grid doesn&apos;t know: {warnings.map((name) => `{${name}}`).join(", ")}. They&apos;ll be left empty. Check the spelling, or pick from the placeholder list.
         </Alert>
       )}
+      {kit.kind === "email" && (
+        <section className="flex flex-col gap-2 rounded-lg border p-3">
+          <h3 className="text-sm font-semibold">Required in every client email</h3>
+          <p className="text-xs text-muted-foreground">Your business name, a phone or email, and your address (when Branding has them). The Business details element covers all three.</p>
+          <ul className="flex flex-col gap-1 text-sm">
+            {["Business name", "Phone or email", "Address"].map((item) => (
+              <li key={item} className={cn("flex items-center gap-2", missing.includes(item) ? "text-destructive" : "text-muted-foreground")}>
+                <span aria-hidden>{missing.includes(item) ? "✕" : "✓"}</span> {item}
+                {missing.includes(item) && <span className="text-xs">(missing: Grid adds a plain line at the bottom)</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {kit.settings.length > 0 && (
         <section className="flex flex-col gap-3">
-          <h3 className="text-sm font-semibold">{kit.name} settings</h3>
+          <h3 className="text-sm font-semibold">{kit.kind === "email" ? "In the inbox" : `${kit.name} settings`}</h3>
           {visibleFields(kit.settings, settings).map((field) => (
             <FieldControl key={field.key} field={field} value={settings[field.key]} onChange={(value) => onSettings({ ...settings, [field.key]: value })} placeholders={kit.placeholders} palette={palette} hasLogo={hasLogo} />
           ))}
         </section>
       )}
+      {kit.kind === "email" ? (
+        <section className="flex flex-col gap-3">
+          <h3 className="text-sm font-semibold">Email</h3>
+          <ColourField label="Background around the email" value={content.page.background} onChange={(value) => page("background", value)} palette={palette} inheritLabel="Light grey" />
+        </section>
+      ) : (
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold">Page</h3>
         <div className="grid grid-cols-2 gap-2">
@@ -288,6 +368,7 @@ function PageOptions({
         </div>
         <ColourField label="Page background" value={content.page.background} onChange={(value) => page("background", value)} palette={palette} inheritLabel="White" />
       </section>
+      )}
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold">Text</h3>
         <div className="grid grid-cols-2 gap-2">
@@ -296,8 +377,9 @@ function PageOptions({
         </div>
         <ColourField label="Text colour" value={content.defaults.textColor} onChange={(value) => defaults("textColor", value)} palette={palette} inheritLabel="Normal" />
         <ColourField label="Accent colour (headings, table headings, totals)" value={content.defaults.accentColor} onChange={(value) => defaults("accentColor", value)} palette={palette} inheritLabel="Branding colour" />
-        <ContrastWarning text={content.defaults.textColor} background={content.page.background} palette={palette} />
+        <ContrastWarning text={content.defaults.textColor} background={kit.kind === "email" ? "" : content.page.background} palette={palette} />
       </section>
+      {kit.kind === "document" && (
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold">Footer on every page</h3>
         <TextWithPlaceholders
@@ -317,6 +399,7 @@ function PageOptions({
         />
         <p className="text-xs text-muted-foreground">The footer only shows on the PDF, not in this preview.</p>
       </section>
+      )}
     </div>
   );
 }
@@ -345,11 +428,55 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
   const [html, setHtml] = useState<string | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<{ number: number; id: string; content: TemplateContent } | null>(null);
+  const [viewing, setViewing] = useState<{ number: number; id: string; content: TemplateContent; settings?: FieldValues } | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [pdf, setPdf] = useState<{ open: boolean; key?: string; pages?: [number, number][]; error?: string }>({ open: false });
   const [name, setName] = useState(initial.name);
   const action = useAction();
+  const isEmail = kit.kind === "email";
+  const listHref = isEmail ? "/templates/emails" : "/templates/documents";
+  const [device, setDevice] = useState<keyof typeof EMAIL_FRAME>("desktop");
+  // On a phone, show the email as it looks on a phone.
+  const phoneScreen = useMedia("(max-width: 640px)");
+  useEffect(() => {
+    if (phoneScreen) setDevice("phone");
+  }, [phoneScreen]);
+  const [emailInfo, setEmailInfo] = useState<EmailInfo | null>(null);
+  const [testNote, setTestNote] = useState<string | null>(null);
+
+  // --- full screen: Grid's menus hidden, the editor fills the screen -------
+  const [focused, setFocused] = useState(false);
+  const toggleFocus = useCallback(() => {
+    setFocused((current) => {
+      const next = !current;
+      // The browser's own full screen too, where it's allowed (not on iPhones): the whole page, so sheets still show.
+      try {
+        if (next && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => undefined);
+        if (!next && document.fullscreenElement) document.exitFullscreen().catch(() => undefined);
+      } catch {
+        // Full screen not allowed here: the editor still fills the window.
+      }
+      return next;
+    });
+  }, []);
+  useEffect(() => {
+    if (!focused) return;
+    // Leaving the browser's full screen (Esc) leaves focus mode too.
+    const left = () => !document.fullscreenElement && setFocused(false);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.fullscreenElement && !document.querySelector("[role=dialog]")) setFocused(false);
+    };
+    document.addEventListener("fullscreenchange", left);
+    window.addEventListener("keydown", escape);
+    // No scrolling the page behind.
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("fullscreenchange", left);
+      window.removeEventListener("keydown", escape);
+      document.body.style.overflow = overflow;
+    };
+  }, [focused]);
 
   const metas = useMemo(() => new Map(kit.elements.map((element) => [element.type, element])), [kit.elements]);
   const shapeFor = (type: string) => {
@@ -427,15 +554,17 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
 
   // --- the live preview ----------------------------------------------------
   const shown = viewing?.content ?? content;
-  const shownJson = useMemo(() => JSON.stringify(shown), [shown]);
+  const shownSettings = viewing?.settings ?? settings;
+  const shownJson = useMemo(() => JSON.stringify({ shown, shownSettings }), [shown, shownSettings]);
   useEffect(() => {
     let current = true;
     setPreviewBusy(true);
     const timer = setTimeout(() => {
-      api<{ html: string }>("/templates/documents/preview", { method: "POST", body: { docType: template.docType, content: shown, recordId: recordId || null } })
+      api<{ html: string; email?: EmailInfo }>("/templates/documents/preview", { method: "POST", body: { docType: template.docType, content: shown, settings: shownSettings, recordId: recordId || null } })
         .then((result) => {
           if (!current) return;
           setHtml(result.html);
+          setEmailInfo(result.email ?? null);
           setPreviewError(null);
         })
         .catch((error: Error) => current && setPreviewError(error.message))
@@ -516,8 +645,8 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
     });
   const showVersion = (version: TemplateJson["versions"][number]) =>
     action.run(async () => {
-      const result = await api<{ content: TemplateContent }>(`/templates/documents/${template.id}/versions/${version.id}`);
-      setViewing({ number: version.number, id: version.id, content: result.content });
+      const result = await api<{ content: TemplateContent; settings: FieldValues }>(`/templates/documents/${template.id}/versions/${version.id}`);
+      setViewing({ number: version.number, id: version.id, content: result.content, settings: result.settings });
       setSelectedId(null);
       setHistoryOpen(false);
     });
@@ -533,6 +662,13 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
       setFuture([]);
       setStatus("saved");
     });
+  const sendTest = () =>
+    action.run(async () => {
+      setTestNote(null);
+      const result = await api<{ sentTo: string }>(`/templates/documents/${template.id}/test`, { method: "POST", body: { content: shown, settings: shownSettings } });
+      setTestNote(`Test email sent to ${result.sentTo}, with sample details.`);
+    });
+  const previewWidth = isEmail ? EMAIL_FRAME[device] : pageWidthPx(shown);
   const openPdf = () => {
     setPdf({ open: true });
     api<{ key: string; pages: [number, number][] }>("/templates/documents/preview/pages", { method: "POST", body: { docType: template.docType, content: shown, recordId: recordId || null } })
@@ -567,6 +703,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
         key={selected.id}
         node={selected}
         meta={metas.get(selected.type)!}
+        kind={kit.kind}
         placeholders={kit.placeholders}
         palette={palette}
         hasLogo={hasLogo}
@@ -592,6 +729,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
         palette={palette}
         hasLogo={hasLogo}
         warnings={warnings}
+        missing={emailInfo?.missing ?? []}
         onContent={(next) => change({ content: next })}
         onSettings={(next) => change({ settings: next })}
       />
@@ -602,27 +740,40 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
         Selected element
       </button>
       <button type="button" role="tab" aria-selected={panel === "page"} onClick={() => setPanel("page")} className={cn("flex h-10 flex-1 items-center justify-center rounded-md text-sm font-semibold", panel === "page" ? "bg-card shadow-sm" : "text-muted-foreground")}>
-        Page &amp; settings
+        {isEmail ? "Email & subject" : "Page & settings"}
       </button>
     </div>
   );
 
+  const previewPane = (
+    <div className="flex h-full min-h-0 flex-col gap-2">
+      {isEmail && <InboxHeader info={emailInfo} />}
+      <div className="min-h-0 flex-1">
+        <Preview html={html} pageWidth={previewWidth} selectedId={selectedId} onSelect={editable && !viewing ? select : undefined} busy={previewBusy} />
+      </div>
+    </div>
+  );
+  // In full screen the editor fills what's left of the screen; otherwise it fits under Grid's menus.
+  const bodyHeight = focused ? undefined : { height: "calc(100vh - 15rem)", minHeight: 560 };
+
   return (
-    <div className="flex flex-col gap-3">
-      <a href="/templates/documents" className="inline-flex min-h-touch items-center gap-1 self-start text-sm font-semibold text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Document templates
-      </a>
+    <div className={cn("flex flex-col gap-3", focused && "fixed inset-0 z-[45] overflow-hidden bg-background p-3 pt-[max(0.75rem,env(safe-area-inset-top))]")}>
+      {!focused && (
+        <a href={listHref} className="inline-flex min-h-touch items-center gap-1 self-start text-sm font-semibold text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" /> {isEmail ? "Email templates" : "Document templates"}
+        </a>
+      )}
 
       {/* Top bar */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div className="flex min-w-0 flex-1 basis-80 items-center gap-2">
           {editable ? (
-            <Input aria-label="Template name" value={name} onChange={(event) => setName(event.target.value)} onBlur={rename} onKeyDown={(event) => event.key === "Enter" && (event.target as HTMLInputElement).blur()} className="max-w-xs text-lg font-semibold" />
+            <Input aria-label="Template name" value={name} onChange={(event) => setName(event.target.value)} onBlur={rename} onKeyDown={(event) => event.key === "Enter" && (event.target as HTMLInputElement).blur()} className="max-w-xs min-w-40 text-lg font-semibold" />
           ) : (
             <h1 className="truncate text-xl font-bold">{template.name}</h1>
           )}
           {template.isDefault && <Badge variant="secondary">Default</Badge>}
-          <span className={cn("hidden text-sm sm:inline", status === "error" ? "text-destructive" : "text-muted-foreground")}>{statusText[status]}</span>
+          <span className={cn("hidden text-sm whitespace-nowrap sm:inline", status === "error" ? "text-destructive" : "text-muted-foreground")}>{statusText[status]}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1">
           {editable && (
@@ -636,10 +787,19 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
             </>
           )}
           <Button type="button" variant="outline" onClick={() => setHistoryOpen(true)}>
-            <History /> <span className="hidden md:inline">History</span>
+            <History /> <span className="hidden lg:inline">History</span>
           </Button>
-          <Button type="button" variant="outline" onClick={openPdf}>
-            <FileText /> PDF
+          {isEmail ? (
+            <Button type="button" variant="outline" onClick={sendTest} disabled={action.busy}>
+              <Send /> <span className="hidden lg:inline">Send test</span>
+            </Button>
+          ) : (
+            <Button type="button" variant="outline" onClick={openPdf}>
+              <FileText /> PDF
+            </Button>
+          )}
+          <Button type="button" variant="outline" size="icon" onClick={toggleFocus} aria-label={focused ? "Leave full screen" : "Full screen"} aria-pressed={focused} title={focused ? "Leave full screen (Esc)" : "Full screen"}>
+            {focused ? <Minimize2 /> : <Maximize2 />}
           </Button>
           {editable && (template.draft || status !== "saved") && (
             <Button type="button" variant="ghost" onClick={discard} disabled={action.busy || status === "saved"}>
@@ -654,6 +814,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
         </div>
       </div>
       <Alert variant="error">{action.error}</Alert>
+      {testNote && <Alert>{testNote}</Alert>}
       <Alert variant="error">{previewError && `Couldn't draw the preview: ${previewError}`}</Alert>
       {!tablet && <Alert>Look at templates here on your phone. To change one, open it on a tablet or computer.</Alert>}
       {viewing && (
@@ -670,28 +831,42 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Label htmlFor="preview-with" className="text-sm text-muted-foreground">
-          Preview with
-        </Label>
-        <div className="w-64 max-w-full">
-          <NativeSelect id="preview-with" value={recordId} onChange={(event) => setRecordId(event.target.value)} options={[{ value: "", label: "Sample details" }, ...kit.recent.map((record) => ({ value: record.id, label: record.label }))]} />
+      {(kit.recent.length > 0 || isEmail) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {kit.recent.length > 0 && (
+            <>
+              <Label htmlFor="preview-with" className="text-sm text-muted-foreground">
+                Preview with
+              </Label>
+              <div className="w-64 max-w-full">
+                <NativeSelect id="preview-with" value={recordId} onChange={(event) => setRecordId(event.target.value)} options={[{ value: "", label: "Sample details" }, ...kit.recent.map((record) => ({ value: record.id, label: record.label }))]} />
+              </div>
+            </>
+          )}
+          {isEmail && (
+            <>
+              <span className="text-sm text-muted-foreground">Shown with sample details.</span>
+              <div className="ml-auto">
+                <DeviceToggle device={device} onChange={setDevice} />
+              </div>
+            </>
+          )}
         </div>
-      </div>
+      )}
 
       {/* Body: three columns on a computer, preview + one side panel on a tablet, stacked on a phone */}
       {wide ? (
-        <div className="grid grid-cols-[17rem_minmax(0,1fr)_20rem] gap-4" style={{ height: "calc(100vh - 15rem)", minHeight: 560 }}>
+        <div className={cn("grid grid-cols-[17rem_minmax(0,1fr)_20rem] gap-4", focused && "min-h-0 flex-1")} style={bodyHeight}>
           <div className="overflow-y-auto pr-1">{outline}</div>
-          <Preview html={html} pageWidth={pageWidthPx(shown)} selectedId={selectedId} onSelect={editable && !viewing ? select : undefined} busy={previewBusy} />
+          {previewPane}
           <div className="overflow-y-auto pr-1">
             {optionsTabs}
             {!viewing && editable && options}
           </div>
         </div>
       ) : tablet ? (
-        <div className="grid grid-cols-[minmax(0,1fr)_20rem] gap-3" style={{ height: "calc(100vh - 15rem)", minHeight: 520 }}>
-          <Preview html={html} pageWidth={pageWidthPx(shown)} selectedId={selectedId} onSelect={editable && !viewing ? select : undefined} busy={previewBusy} />
+        <div className={cn("grid grid-cols-[minmax(0,1fr)_20rem] gap-3", focused && "min-h-0 flex-1")} style={focused ? undefined : { height: "calc(100vh - 15rem)", minHeight: 520 }}>
+          {previewPane}
           <div className="overflow-y-auto pr-1">
             <div role="tablist" aria-label="Side panel" className="mb-3 flex gap-1 rounded-lg bg-muted p-1">
               {(["elements", "options"] as const).map((value) => (
@@ -711,9 +886,10 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className={cn("flex flex-col gap-3", focused && "min-h-0 flex-1 overflow-y-auto")}>
+          {isEmail && <InboxHeader info={emailInfo} />}
           <div style={{ height: "70vh" }}>
-            <Preview html={html} pageWidth={pageWidthPx(shown)} selectedId={null} busy={previewBusy} />
+            <Preview html={html} pageWidth={previewWidth} selectedId={null} busy={previewBusy} />
           </div>
           <section className="rounded-xl bg-card p-3">
             <h2 className="mb-2 font-semibold">What&apos;s in it</h2>
@@ -724,7 +900,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
 
       {/* History */}
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-        <SheetContent side="right" title="History" description="Every save is kept. Documents already sent keep the version they were made with.">
+        <SheetContent side="right" title="History" description={isEmail ? "Every save is kept. New emails use the newest version." : "Every save is kept. Documents already sent keep the version they were made with."}>
           <ul className="flex flex-col gap-1 px-2">
             {template.versions.map((version) => (
               <li key={version.id} className="flex flex-wrap items-center gap-2 rounded-lg p-2 hover:bg-hover">

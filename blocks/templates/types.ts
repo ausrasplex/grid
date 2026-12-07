@@ -150,7 +150,8 @@ export interface RenderInput<Data = unknown> {
   colour: (value: string) => string | undefined;
   /** Draws child elements (columns, sections). */
   children: (nodes: ElementNode[]) => ReactNode;
-  format: "pdf" | "html";
+  /** "email": drawn for an email (tables and inline styles only). */
+  format: "pdf" | "html" | "email";
   /** In the editor's preview: show empty states instead of nothing. */
   preview: boolean;
 }

@@ -5,7 +5,7 @@ import * as documents from "./documents";
 import { renderPdf, toHtml } from "./render";
 import { SampleDocument } from "./sample";
 import * as svc from "./service";
-import { createTemplateSchema, previewSchema, templateContentSchema, templateDetailsSchema, themeSchema } from "./validation";
+import { createTemplateSchema, previewSchema, templateContentSchema, templateDetailsSchema, testEmailSchema, themeSchema } from "./validation";
 
 const manage = "templates.manage";
 
@@ -22,7 +22,8 @@ export const routes: Routes = {
   "PUT /theme": { permission: "templates.theme.manage", handler: (ctx, request) => svc.updateTheme(ctx, themeSchema.parse(request.body)) },
 
   // Settings › Document templates (docs/templates-block.md "Template editor").
-  "GET /documents": { permission: "templates.view", handler: (ctx) => documents.listTemplates(ctx) },
+  // ?kind=email: Settings › Email templates (docs/templates-block.md "Email templates").
+  "GET /documents": { permission: "templates.view", handler: (ctx, request) => documents.listTemplates(ctx, request.query.get("kind") === "email" ? "email" : "document") },
   "POST /documents": { permission: manage, handler: (ctx, request) => documents.createTemplate(ctx, createTemplateSchema.parse(request.body)) },
   "GET /documents/kit/:docType": { permission: "templates.view", handler: (ctx, request) => documents.editorKit(ctx, request.params.docType!) },
   "POST /documents/preview": {
@@ -38,5 +39,9 @@ export const routes: Routes = {
   "DELETE /documents/:id/draft": { permission: manage, handler: (ctx, request) => documents.discardDraft(ctx, request.params.id!) },
   "POST /documents/:id/save": { permission: manage, handler: (ctx, request) => documents.saveVersion(ctx, request.params.id!, templateContentSchema.parse(request.body)) },
   "GET /documents/:id/versions/:versionId": { permission: "templates.view", handler: (ctx, request) => documents.versionContent(ctx, request.params.id!, request.params.versionId!) },
+  "POST /documents/:id/test": {
+    permission: "templates.view",
+    handler: async (ctx, request) => (await import("./emails")).sendTestEmail(ctx, request.params.id!, testEmailSchema.parse(request.body)),
+  },
   "POST /documents/:id/restore/:versionId": { permission: manage, handler: (ctx, request) => documents.restoreVersion(ctx, request.params.id!, request.params.versionId!) },
 };

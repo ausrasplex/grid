@@ -186,6 +186,8 @@ export async function sendCode(signRequest: SignRequestRow, who: Caller, wording
       `It works for ${CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
     // Shows on the document it's for, e.g. the quote (docs/business-email.md "Email tracking").
     track: { blockId: signRequest.blockId, recordId: signRequest.refId, kind: "Signing code", sentById: null },
+    // The Block's own design for its code email, when it has one ("quotes.codeEmail", Settings › Email templates).
+    template: { type: `${signRequest.blockId}.codeEmail`, values: { code, code_minutes: String(CODE_MINUTES), document_what: wording.what } },
   }, { companyId: signRequest.companyId });
   await logEvent(signRequest.id, "CODE_SENT", who, { to: signRequest.recipientEmail });
   return { sentTo: maskEmail(signRequest.recipientEmail), minutes: CODE_MINUTES };

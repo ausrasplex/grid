@@ -14,11 +14,13 @@ import type { ReactNode } from "react";
 import { app, badRequest, conflict, forbidden, notFound, requireCompany, type RequestContext } from "@grid/core";
 import { attachFile, audit, cacheRoot, db, DbNull, getRenderingSettings, openStoredFile, pageDpi, pdfLongestSideInches, renderPdfPages, type Prisma, type Tx } from "@grid/db";
 import { cleanContent, cleanFields, defaultContent, textsIn, walk, type ElementShape } from "./content";
+import { emailElements } from "./elements/email";
 import { genericElements } from "./elements/generic";
 import { FOOTER_PLACEHOLDERS, SHARED_PLACEHOLDERS, fillText, unknownPlaceholders } from "./placeholders";
 import { pdfPageFor, TemplateDocument } from "./renderer";
 import { renderPdf, toHtml } from "./render";
 import { themeFor } from "./service";
+import { emailContent } from "./email-types";
 import type { DocumentTypeParts, ElementDef, ElementMeta, FieldDef, FieldValues, PlaceholderValues, RenderTheme, TemplateContent } from "./types";
 
 const MOD = "templates";
@@ -29,8 +31,10 @@ const MOD = "templates";
 
 const loaded = new Map<string, Promise<DocumentTypeParts>>();
 
+export type TemplateKind = "document" | "email";
+
 /** A document type's parts (placeholders, elements, starters…), loaded once. */
-export async function typeParts(docType: string): Promise<DocumentTypeParts & { id: string; name: string; permission?: string }> {
+export async function typeParts(docType: string): Promise<DocumentTypeParts & { id: string; name: string; permission?: string; kind: TemplateKind }> {
   const definition = app().registry.documentType(docType);
   if (!definition) throw notFound("There's no document type like that");
   if (!loaded.has(docType)) {
@@ -38,21 +42,24 @@ export async function typeParts(docType: string): Promise<DocumentTypeParts & { 
     loading.catch(() => loaded.delete(docType));
     loaded.set(docType, loading);
   }
-  return { ...(await loaded.get(docType)!), id: definition.id, name: definition.name, permission: definition.permission };
+  return { ...(await loaded.get(docType)!), id: definition.id, name: definition.name, permission: definition.permission, kind: definition.kind ?? "document" };
 }
 
-/** Generic elements, then the document type's own. */
-function elementsFor(parts: DocumentTypeParts): ElementDef[] {
-  return [...genericElements, ...(parts.elements as ElementDef[])];
+type KindedParts = DocumentTypeParts & { kind?: TemplateKind };
+
+/** Generic elements (the email set for emails), then the document type's own. */
+export function elementsFor(parts: KindedParts): ElementDef[] {
+  return [...(parts.kind === "email" ? emailElements : genericElements), ...(parts.elements as ElementDef[])];
 }
 
-const shapesFor = (parts: DocumentTypeParts): ElementShape[] =>
+export const shapesFor = (parts: KindedParts): ElementShape[] =>
   elementsFor(parts).map((element) => ({ type: element.type, fields: element.fields, styleGroups: element.styleGroups, slots: element.container?.slots, single: element.single }));
 
-/** Document types the person can make templates for (their Block is on). */
-export function documentTypesFor(ctx: RequestContext) {
+/** Document types (or email types) the person can make templates for (their Block is on). */
+export function documentTypesFor(ctx: RequestContext, kind: TemplateKind = "document") {
   return app()
     .registry.documentTypesFor(ctx.enabledBlocks)
+    .filter((documentType) => (documentType.kind ?? "document") === kind)
     .map((documentType) => ({ id: documentType.id, name: documentType.name }));
 }
 
@@ -105,7 +112,7 @@ export async function ensureStarters(companyId: string, docType: string, userId:
 }
 
 /** A request context for work done without a person (starters, rendering for a client's link). */
-function systemContext(companyId: string, userId: string | null): RequestContext {
+export function systemContext(companyId: string, userId: string | null): RequestContext {
   return { userId: userId ?? "", companyId, permissions: new Set(), enabledBlocks: new Set(app().registry.blocks.map((block) => block.id)), solo: true } as unknown as RequestContext;
 }
 
@@ -206,7 +213,7 @@ export async function renderTheme(companyId: string, content: TemplateContent, p
 }
 
 /** The business's own placeholders (a document type's values can replace them: a quote's ABN). */
-async function sharedValues(companyId: string, theme: RenderTheme, generatedBy: string | null): Promise<PlaceholderValues> {
+export async function sharedValues(companyId: string, theme: RenderTheme, generatedBy: string | null): Promise<PlaceholderValues> {
   const company = await db.company.findUnique({ where: { id: companyId }, select: { abn: true } });
   return {
     company_name: theme.companyName,
@@ -311,10 +318,10 @@ async function ownTemplate(client: Client, companyId: string, id: string) {
   return template;
 }
 
-/** Every template, grouped by document type. */
-export async function listTemplates(ctx: RequestContext) {
+/** Every template, grouped by document type (or email type, for Settings › Email templates). */
+export async function listTemplates(ctx: RequestContext, kind: TemplateKind = "document") {
   const companyId = requireCompany(ctx);
-  const types = documentTypesFor(ctx);
+  const types = documentTypesFor(ctx, kind);
   for (const documentType of types) await ensureStarters(companyId, documentType.id, ctx.userId).catch((error) => console.error(`[templates] couldn't copy starters for ${documentType.id}`, error));
   const templates = await db.docTemplate.findMany({ where: { companyId, deletedAt: null, docType: { in: types.map((documentType) => documentType.id) } }, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
   const versions = await db.docTemplateVersion.findMany({ where: { id: { in: templates.map((template) => template.currentVersionId ?? "") } }, select: { id: true, number: true, createdAt: true } });
@@ -345,6 +352,7 @@ export async function editorKit(ctx: RequestContext, docType: string) {
   return {
     docType,
     name: parts.name,
+    kind: parts.kind,
     elements,
     placeholders: [...SHARED_PLACEHOLDERS, ...parts.placeholders],
     footerPlaceholders: FOOTER_PLACEHOLDERS,
@@ -380,9 +388,10 @@ async function cleanInput(ctx: RequestContext, docType: string, content: unknown
   const cleanedContent = cleanContent(content, shapes);
   const settingsFields = parts.settings ? await parts.settings(ctx) : [];
   const cleanedSettings = cleanFields(settingsFields, settings);
-  // Placeholder names that don't exist, so the editor can list them.
+  // Placeholder names that don't exist, so the editor can list them (an email's subject too).
   const known = [...SHARED_PLACEHOLDERS, ...parts.placeholders, ...FOOTER_PLACEHOLDERS].map((placeholder) => placeholder.name);
-  const warnings = [...new Set(textsIn(cleanedContent, shapes).flatMap((text) => unknownPlaceholders(text, known)))];
+  const settingTexts = settingsFields.flatMap((field) => (field.kind === "text" && typeof cleanedSettings[field.key] === "string" ? [cleanedSettings[field.key] as string] : []));
+  const warnings = [...new Set([...textsIn(cleanedContent, shapes), ...settingTexts].flatMap((text) => unknownPlaceholders(text, known)))];
   return { content: cleanedContent, settings: cleanedSettings, warnings, parts };
 }
 
@@ -475,7 +484,7 @@ export async function createTemplate(ctx: RequestContext, input: { docType: stri
   const companyId = requireCompany(ctx);
   requireType(ctx, input.docType);
   const parts = await typeParts(input.docType);
-  let content: unknown = defaultContent();
+  let content: unknown = parts.kind === "email" ? emailContent([]) : defaultContent();
   let settings: unknown = {};
   if (input.copyOf) {
     const source = await ownTemplate(db, companyId, input.copyOf);
@@ -528,10 +537,16 @@ export async function deleteTemplate(ctx: RequestContext, id: string) {
  * The editor's live preview: the content being edited, drawn with sample
  * data or a real record (checked with the document type's permission).
  */
-export async function previewTemplate(ctx: RequestContext, input: { docType: string; content: unknown; recordId?: string | null; format: "html" | "pdf" }) {
+export async function previewTemplate(ctx: RequestContext, input: { docType: string; content: unknown; settings?: unknown; recordId?: string | null; format: "html" | "pdf" }) {
   const companyId = requireCompany(ctx);
   requireType(ctx, input.docType);
   const parts = await typeParts(input.docType);
+  // Emails: the email as the client would see it, with its subject (emails.ts).
+  if (parts.kind === "email") {
+    if (input.format === "pdf") throw badRequest("Emails don't have a PDF. Send a test email instead.");
+    const { previewEmail } = await import("./emails");
+    return previewEmail(ctx, { docType: input.docType, content: input.content, settings: input.settings });
+  }
   let data: unknown;
   if (input.recordId) {
     if (!parts.load) throw badRequest("This document can't be previewed with a real one yet");

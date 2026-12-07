@@ -66,6 +66,42 @@ export function htmlFromText(text: string, addresses: TrackedAddresses): string 
   );
 }
 
+const unescapeHtml = (value: string) => value.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const HREF = /href="(https?:\/\/[^"]+)"/g;
+const PICTURE_TAG = (address: string) => `<img src="${escapeHtml(address)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">`;
+
+/** The web links in an email's own HTML (an email drawn from a template), in order, each once. */
+export function linksInHtml(html: string): string[] {
+  const found: string[] = [];
+  for (const match of html.matchAll(HREF)) {
+    const link = unescapeHtml(match[1]!);
+    if (!found.includes(link)) found.push(link);
+  }
+  return found;
+}
+
+/** Links from the text first, then any only the HTML has. */
+export function allLinks(text: string, html: string | undefined): string[] {
+  const links = linksIn(text);
+  for (const link of html ? linksInHtml(html) : []) if (!links.includes(link)) links.push(link);
+  return links;
+}
+
+/**
+ * A tracked email that already has HTML (drawn from the business's email
+ * template, docs/templates-block.md "Email templates"): each web link in it
+ * goes through Grid first, and the picture goes on the end. `links` is the
+ * list stored with the email (allLinks), so the numbers match.
+ */
+export function trackHtml(html: string, links: string[], addresses: TrackedAddresses): string {
+  const tracked = html.replace(HREF, (whole, raw: string) => {
+    const index = links.indexOf(unescapeHtml(raw));
+    return index === -1 ? whole : `href="${escapeHtml(addresses.linkAddress(index))}"`;
+  });
+  const picture = PICTURE_TAG(addresses.pictureAddress);
+  return /<\/body>/i.test(tracked) ? tracked.replace(/<\/body>/i, `${picture}</body>`) : tracked + picture;
+}
+
 /** How long the same device opening the same email again counts as the same open. */
 export const REPEAT_MINUTES = 10;
 

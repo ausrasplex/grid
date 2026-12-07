@@ -29,7 +29,13 @@ export default defineBlock({
     { id: "quotes.me", keywords: ["quotes", "markup", "view"], slot: "settings.user", label: "Quote screen", icon: "dollar", href: "/quotes/me", permission: "quotes.view", order: 30 },
   ],
   // The quote PDF and its templates (Settings › Document templates, docs/templates-block.md).
-  documentTypes: [{ id: "quotes.quote", name: "Quote", permission: "quotes.view", load: async () => (await import("./doc")).default }],
+  documentTypes: [
+    { id: "quotes.quote", name: "Quote", permission: "quotes.view", load: async () => (await import("./doc")).default },
+    // Emails to clients, designed in Settings › Email templates (docs/templates-block.md "Email templates").
+    { id: "quotes.sentEmail", name: "Quote sent", kind: "email", load: async () => (await import("./emails")).sentEmail },
+    { id: "quotes.signedEmail", name: "Signed copy", kind: "email", load: async () => (await import("./emails")).signedEmail },
+    { id: "quotes.codeEmail", name: "Code to sign a quote", kind: "email", load: async () => (await import("./emails")).codeEmail },
+  ],
   routes: async () => (await import("./routes")).routes,
   homeWidgets: [
     {

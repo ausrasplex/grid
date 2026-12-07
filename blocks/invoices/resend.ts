@@ -59,6 +59,7 @@ export async function sendAgain(ctx: RequestContext, invoiceId: string, input: S
         replyTo: snapshot.preparedBy.email || undefined,
         subject: email.subject,
         text: email.text,
+        template: email.template,
         // Opened and clicks show on the invoice's Emails card (docs/business-email.md "Email tracking").
         track: { blockId: MOD, recordId: invoiceId, kind: `${reminder ? "Reminder for " : ""}Invoice ${snapshot.number ?? ""}`.trim(), projectId: invoice.projectId, sentById: ctx.userId },
         attachments: [{ filename: `${snapshot.number ?? "Invoice"}.pdf`, content: new Uint8Array(pdf), contentType: "application/pdf" }],

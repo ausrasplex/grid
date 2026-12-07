@@ -358,6 +358,13 @@ export interface DocumentTypeDef {
   name: string;
   /** Needed to preview it with a real record. */
   permission?: Permission;
+  /**
+   * "document" (a PDF, the default) or "email": an email a business sends a
+   * client, designed in Settings › Email templates with the same editor
+   * (docs/templates-block.md "Email templates"). Email ids end in "Email":
+   * "quotes.sentEmail".
+   */
+  kind?: "document" | "email";
   /** Lazy: the document type's parts. */
   load: () => Promise<unknown>;
 }

@@ -22,6 +22,8 @@ export default defineBlock({
     VIEWER: ["handover.view"],
   },
   menus: [{ id: "handover.settings", group: "Jobs", keywords: ["fixtures", "finishes", "schedule", "client link"], slot: "settings.company", label: "Handover", icon: "clipboard", href: "/handover/settings", permission: "handover.settings", order: 52 }],
+  // The email to the client, designed in Settings › Email templates (docs/templates-block.md "Email templates").
+  documentTypes: [{ id: "handover.linkEmail", name: "Handover link", kind: "email", load: async () => (await import("./emails")).linkEmail }],
   routes: async () => (await import("./routes")).routes,
   // The client's link (/h/<token>): its PDF and pictures.
   publicRoutes: async () => (await import("./public")).publicRoutes,

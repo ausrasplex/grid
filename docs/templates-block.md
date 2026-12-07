@@ -1,6 +1,6 @@
 # Document & Email Templates block: agreed design
 
-Status: **basics built** (phase 3a): `DocTheme` (logo, accent colour, business details, licence, footer) under Settings › Branding with a sample PDF; `DocShell` document frame; `renderPdf` (puppeteer-core + Chromium in the image, JavaScript off, no network, only `data:` URLs). **Template editor built** (Nov 2026) for quotes: see "What the editor build made" below. Email templates are still to come.
+Status: **basics built** (phase 3a): `DocTheme` (logo, accent colour, business details, licence, footer) under Settings › Branding with a sample PDF; `DocShell` document frame; `renderPdf` (puppeteer-core + Chromium in the image, JavaScript off, no network, only `data:` URLs). **Template editor built** (Nov 2026) for quotes: see "What the editor build made" below. **Email templates built** (Dec 2026) for the emails clients get, in the same editor, plus **Full screen** for both editors: see "What the email build made" below.
 
 > **Words:** in this doc a **Block** (capital B) is a Grid feature package (Quotes, Photos…). The drag-and-drop pieces a template is built from are **elements** (heading, rich text, photo grid…), so the two never get mixed up. Block id `templates`, depends on `companies`. **Required (core) block**: always on, because any block that produces a PDF or branded document relies on it.
 Build it just before the first block that needs it (Quotes, phase 3); it can ship earlier with the theme only.
@@ -149,6 +149,8 @@ Elements registered by a Block declare which common options they support plus th
 - Data loaders enforce permissions, so a template preview can't expose records the user can't see.
 
 ## Email templates
+
+> **Built Dec 2026**, simpler than designed here: see "What the email build made" above for what's real. The design below stays as the plan for what's not built yet (layouts, sender details, per-type on/off, the email log).
 
 Emails are a second **kind** of template in this block, sharing the company theme, placeholders, editor and permissions with documents. Emails have different rules (email clients are fussy, subjects matter, a plain-text version is needed), so they get their own element set and renderer.
 
@@ -303,7 +305,7 @@ E4. Attachments from document templates; email log; per-type on/off.
 
 ## Menus
 
-- `settings.company`: "Branding" (theme), "Document templates" and "Email templates" (each grouped by type, from every enabled block)
+- `settings.company`: "Branding" (theme), "Document templates" and "Email templates" (each grouped by type, from every enabled block). Email templates built Dec 2026 (`templates.emails`, `/templates/emails`).
 
 ## Data model
 
@@ -354,7 +356,31 @@ The owner chose the **full editor** as designed above (not a cut-down first vers
 - **Images** in templates are uploaded through `/api/files` and attached to `templates` on save; anyone in the business can see them (`fileAccess`). PNG and WebP are drawn from the original (see-through backgrounds), photos from the display copy.
 - **Placeholders added:** `{company_registration}` ("ABN 12 345 678 901", empty without a number); quotes add `{document_name}` (Quote, never "· Accepted"), `{quote_reference}`, `{quote_options_total}`, `{quote_lines_heading}`, `{quote_accept_instructions}`, `{client_first_name}`, `{client_role}`, `{client_business_name}`, `{signed_by_name}`, `{signed_date}`, `{quote_terms_file_name}`, `{quote_terms_file_where}`.
 - **Document header lines:** a "Label: value" line whose value is empty is left out, including one whose placeholder is the last thing on the line ("Quote: {invoice_quote_numbers}" with no quotes); fixed Dec 2026.
-- **Not yet:** item photos in the line items table (the snapshot has no photos yet), `Client.preferredTemplateId` on the client's own page (it's set from a quote), a quote's online page fully drawn by its template (it keeps its own phone layout and gets **View as document**), email templates.
+- **Not yet:** item photos in the line items table (the snapshot has no photos yet), `Client.preferredTemplateId` on the client's own page (it's set from a quote), a quote's online page fully drawn by its template (it keeps its own phone layout and gets **View as document**).
+- **Full screen** (Dec 2026, both editors): the button beside Save hides Grid's menus and fills the screen with the editor (elements, preview and options get all the room), and asks the browser for its own full screen too where it's allowed (not on iPhones). Leave it with the same button or Esc. Sheets (History, PDF preview) still open over it.
+
+### What the email build made (and decided, Dec 2026)
+
+The owner asked for emails to be customisable like Invoices and Quotes: move details around and add branding with the same drag-and-drop editor.
+
+- **Emails are a kind of document type**, not a second registry: `DocumentTypeDef.kind: "email"` (core), ids ending in `Email` (`quotes.sentEmail`). So templates, versions, unsaved changes, starters, defaults, Duplicate and History all work the same, in the same tables (`DocTemplate`, `DocTemplateVersion`). This replaces the separate `emailTypes` / `EmailTemplate` design above.
+- **Settings › Email templates** at `/templates/emails` (and `/templates/emails/<id>` for the editor): the list grouped by email, like Document templates. Same permissions (`templates.view`, `templates.manage`); no separate `templates.emails.manage` yet.
+- **Which emails:** every business email to a client.
+  - Quotes: **Quote sent** (`quotes.sentEmail`), **Signed copy** (`quotes.signedEmail`), **Code to sign a quote** (`quotes.codeEmail`, sent by Signatures as `<block>.codeEmail`, so any Block that uses signing can add its own).
+  - Invoices: **Invoice sent**, **Invoice sent again** (a copy), **Overdue reminder**, **Receipt**, **Photos and files link (with Xero)**, **Code to open photos and files**.
+  - Handover: **Handover link**.
+  - Team alerts (asset faults, Not seen…) and Grid's own emails (sign-in, Wallet reminders) stay plain words. Grid's own emails never use a business's template.
+- **How a Block sends one:** it keeps writing its subject and plain words as before, and adds `template: { type, values }` to the mail (`EmailTemplateUse` in `@grid/core`). The app's mail pipeline (`apps/web/src/lib/mail.ts`) draws the business's default template for that email with those values (`composeEmail()` in `emails.tsx`). If there's no template for it, or it can't be drawn, the Block's own words go instead and the error is logged: **the email always goes**.
+- **Registering one:** `emailTypeParts({ subject, placeholders, starters })` from `@grid/block-templates/email-types`; starters are built with `emailStarter` (`header()`, `text()`, `message()`, `details()`, `button()`, `code()`, `divider()`, `footer()`, `note()`). Data is the placeholder values themselves; sample values come from each placeholder's sample.
+- **Placeholders:** the business's (`{company_name}`…) plus the email's own. Most client emails have `{client_name}`, `{client_first_name}`, `{message}` (what was typed in the Message box when sending, else Grid's usual words, so it's never empty), `{sender_name}`, `{sender_email}`. Links are placeholders too (`{view_link}`, `{pay_link}`, `{files_link}`, `{handover_link}`), empty when there isn't one.
+- **Subject and preview line** are the template's settings (placeholders work, unknown ones warned about like the body's). A blank subject after filling falls back to the Block's.
+- **Email elements** (`elements/email.tsx`), drawn with tables and inline styles only (no flex, no CSS variables, no shadows, px sizes): Email header (logo and name, left/centred/right), Heading, Text (rich text), **Message** (keeps line breaks), **Details box** ("Label: value" lines, empty ones left out, the first line standing out), Button (a coloured table cell, so it's a button in Outlook too; left out when its link is empty), **Code** (big letters), Picture, Divider, Space, Columns (stacked on phones), Background section, **Business details**. Style groups: colours, spacing, border, alignment and text (no size in mm, no shadow).
+- **The email** (`email-renderer.tsx`): a 600 px white card on a background colour (light grey by default, the template's Email › Background), the preview line hidden at the top. Before sending, `juice` turns the CSS into inline styles (phones' media queries are kept), pictures (the logo, uploads) go as attachments shown inside the email (`cid:`), not `data:` addresses that Gmail and Outlook won't show, and the plain-text version is made from the same HTML (`html-to-text`: links written after their words, "Label: value" in the details box).
+- **Required content** (simplified from the layouts design above): every client email must show the business's name, a phone or email, and the address, each only when Branding has them. The editor lists them with a tick or a cross; at send time, an email missing any gets a plain line with the business's details added at the bottom. The **Business details** element covers all three and is in every starter.
+- **Email tracking** still works: an email drawn from a template brings its own HTML, so its links (`href`s) go through Grid and the picture goes before `</body>` (`trackHtml()` in `blocks/sending/tracking-rules.ts`, tested). Grid's plain-text-to-HTML is only used for emails without a template.
+- **The editor for emails:** the preview is the email under an inbox line (From, Subject, preview line), on a **Computer** (680 px) or **Phone** (390 px; phones start on it). **Send test** emails it to you with sample details ("Test: " in the subject). There's no PDF, and the page, margins and page footer options are replaced by the email's background. Visibility keeps "Only when {placeholder} has a value" (Where is for documents only).
+- **Code:** `email-types.ts` (registering, starters), `email-rules.ts` (plain text, required details, cleaning values, pictures as attachments; pure and tested), `email-renderer.tsx`, `elements/email.tsx`, `emails.tsx` (`composeEmail`, `previewEmail`, `sendTestEmail`; server only). API: `GET /api/templates/documents?kind=email`, `POST /api/templates/documents/<id>/test`; the preview takes the settings so the subject shows.
+- **Not yet:** shared email layouts (one header and footer for every email), Reply-To/CC/BCC per email, attachments on/off per email, turning an email off, the sent email's template version in the email log, dark-mode preview, previewing with a real record.
 
 ## Build order
 

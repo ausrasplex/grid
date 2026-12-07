@@ -36,6 +36,7 @@ import { markupLabel, readMarkupContext, type MarkupContext } from "@grid/block-
 import { keepMarkupContext, materialsForLines } from "./markups";
 import { calculate, formatMoney, type LineInput, type LineResult, type Settings as MathSettings, type TaxRate } from "./money";
 import { totalsFor, type QuoteSnapshot } from "./snapshot";
+import { firstName } from "@grid/block-templates/email-types";
 import type { QuoteDocData } from "./doc/values";
 
 /** A quote's site address columns (siteAddress, siteStreet, siteSuburb…); none clears them. */
@@ -1047,18 +1048,38 @@ export async function sendQuote(ctx: RequestContext, id: string, input: SendInpu
   if (input.how === "email") {
     const money = formatMoney(snapshot.totals.totalCents, snapshot.tax.currency, snapshot.tax.locale);
     const greeting = snapshot.client?.contactName || snapshot.client?.name || "there";
+    const usualWords = `Please find attached our ${snapshot.tax.documentTitle.toLowerCase()} for ${quote.title}.`;
     await app().mail.send({
       to: input.to!,
       replyTo: snapshot.preparedBy.email,
       subject: `${snapshot.tax.documentTitle} ${quote.number}: ${quote.title}`,
       text:
         `Hi ${greeting},\n\n` +
-        (input.message ? `${input.message}\n\n` : `Please find attached our ${snapshot.tax.documentTitle.toLowerCase()} for ${quote.title}.\n\n`) +
+        `${input.message || usualWords}\n\n` +
         `Total: ${money} incl. ${snapshot.tax.taxName}\nValid until: ${snapshot.validUntil}\n\n` +
         (link ? `View, accept and sign online:\n${link}\n\n` : "") +
         `Reply to this email with any questions.\n\n${snapshot.preparedBy.name}`,
       // When the client opens it (docs/business-email.md "Email tracking").
       track: { blockId: MOD, recordId: id, kind: `${snapshot.tax.documentTitle} ${quote.number} Rev ${label}`, projectId: quote.projectId, sentById: ctx.userId },
+      // The business's design for it (Settings › Email templates); the words above are the fallback.
+      template: {
+        type: "quotes.sentEmail",
+        values: {
+          client_name: snapshot.client?.name ?? null,
+          client_first_name: firstName(snapshot.client?.contactName) ?? snapshot.client?.name ?? null,
+          message: input.message || usualWords,
+          sender_name: snapshot.preparedBy.name,
+          sender_email: snapshot.preparedBy.email,
+          document_title: snapshot.tax.documentTitle,
+          quote_number: quote.number,
+          quote_title: quote.title,
+          quote_total: money,
+          tax_name: snapshot.tax.taxName,
+          valid_until: snapshot.validUntil,
+          revision: label,
+          view_link: link,
+        },
+      },
       attachments: [
         { filename, content: new Uint8Array(pdf), contentType: "application/pdf" },
         // T&C as their own file (docs/quotations-block.md "Terms & conditions files").
