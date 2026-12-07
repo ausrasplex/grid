@@ -8,6 +8,7 @@ import { audit, db } from "@grid/db";
 import type { InvoiceSnapshot } from "./maths";
 import { isReminder, sendAgainEmail } from "./resend-email";
 import { invoicePdfFile } from "./service";
+import { linkForEmail, linkView } from "./files-link";
 import type { SendAgainInput } from "./validation";
 
 const MOD = "invoices";
@@ -47,7 +48,11 @@ export async function sendAgain(ctx: RequestContext, invoiceId: string, input: S
   try {
     // The kept PDF (as approved), or drawn again from the same snapshot if it's missing.
     const { pdf } = await invoicePdfFile(ctx, invoiceId);
-    const email = sendAgainEmail(snapshot, { status: invoice.status, dueDate: invoice.dueDate, owingCents, paidCents: invoice.paidCents, message: input.message ?? null, payLink: invoice.externalUrl });
+    // The files link (§3d) goes too while it works, and this address can then get a code.
+    const live = await linkView(companyId, invoiceId);
+    const url = live?.working ? await linkForEmail(companyId, invoiceId, to) : null;
+    const count = url ? await db.invoiceAttachment.count({ where: { invoiceId, fileId: { not: null } } }) : 0;
+    const email = sendAgainEmail(snapshot, { status: invoice.status, dueDate: invoice.dueDate, owingCents, paidCents: invoice.paidCents, message: input.message ?? null, payLink: invoice.externalUrl, filesLink: url ? { url, count } : null });
     await app().mail.send(
       {
         to,

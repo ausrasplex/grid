@@ -13,8 +13,8 @@ export default defineBlock({
   dependsOn: ["projects", "clients", "quotes", "templates", "sending", "scheduling", "materials"],
   permissions: [
     { key: "invoices.view", label: "See invoices" },
-    { key: "invoices.create", label: "Make and change draft invoices" },
-    { key: "invoices.send", label: "Approve and send invoices", description: "Approve, email, add payments, send receipts and void" },
+    { key: "invoices.create", label: "Make and change draft invoices", description: "Lines, notes and what's attached from the job" },
+    { key: "invoices.send", label: "Approve and send invoices", description: "Approve, email, add payments, send receipts, void, and the files link" },
     { key: "invoices.settings", label: "Change the invoicing settings", description: "Numbers, days to pay, how to pay and Send with" },
     // Owners and Admins only (no grants); Put back is Admins only. Drafts can be deleted by whoever makes them. docs/recently-deleted.md.
     // Owners and Admins only (no grants): money the business makes. docs/home-widgets.md.
@@ -34,6 +34,8 @@ export default defineBlock({
     { id: "invoices.receipt", name: "Receipt", permission: "invoices.view", load: async () => (await import("./doc")).receiptParts },
   ],
   routes: async () => (await import("./routes")).routes,
+  // The files link, /i/<token>: the approved invoice and its attachments, opened with an emailed code (docs/invoices-block.md §3d).
+  publicRoutes: async () => (await import("./public")).publicRoutes,
   // Home widget (docs/home-widgets.md). Drawn by ui/EarningsWidget.tsx.
   homeWidgets: [
     {

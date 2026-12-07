@@ -20,6 +20,7 @@
     "@grid/core": "workspace:*",
     "@grid/db": "workspace:*",
     "@grid/ui": "workspace:*",
+    "fflate": "^0.8",
     "lucide-react": "^0.500",
     "zod": "^4"
   },

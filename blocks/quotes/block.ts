@@ -56,6 +56,8 @@ export default defineBlock({
     Quote: (id) => `/quotes/${id}`,
   },
   fileAccess: async () => (await import("./service")).canReadQuoteFile,
+  // The job's quotes as the client saw them, to go with an invoice (docs/invoices-block.md §3d).
+  jobAttachables: async () => (await import("./attachables")).jobAttachables,
   // The handover list's Bring in: what accepted quotes agreed (docs/materials-block.md §2).
   // Price list items no longer stand for materials (§8, step 4), so there's no priceItemMaterials.
   jobMaterials: async () => (await import("./job-materials")).jobMaterials,

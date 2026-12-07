@@ -35,6 +35,8 @@ export default defineBlock({
     return { purgeDeleted: purge.purgeDeleted, dropArchivedCopies: (await import("./archive")).dropArchivedCopies, companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
   },
   jobStorage: async () => (await import("./storage")).jobStorage,
+  // Job documents that can go with an invoice (docs/invoices-block.md §3d).
+  jobAttachables: async () => (await import("./attachables")).jobAttachables,
   jobs: async () => ({
     "documents.render": {
       handler: async (data) => (await import("./service")).renderVersion(String(data.versionId), data.again === true),

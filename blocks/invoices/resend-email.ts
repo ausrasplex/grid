@@ -3,6 +3,7 @@
 
 import { formatMoney } from "@grid/block-quotes/money";
 import { isOverdue, type InvoiceSnapshot } from "./maths.ts";
+import { filesLinkEmailLines } from "./files-link-rules.ts";
 
 export interface SendAgainState {
   status: string;
@@ -31,7 +32,7 @@ export function sendAgainMessage(snapshot: InvoiceSnapshot, state: SendAgainStat
   return `Here's ${name} for ${snapshot.title} again.`;
 }
 
-export function sendAgainEmail(snapshot: InvoiceSnapshot, state: SendAgainState & { paidCents: number; message: string | null; payLink: string | null }) {
+export function sendAgainEmail(snapshot: InvoiceSnapshot, state: SendAgainState & { paidCents: number; message: string | null; payLink: string | null; filesLink?: { url: string; count: number } | null }) {
   const money = (amount: number) => formatMoney(amount, snapshot.tax.currency, snapshot.tax.locale);
   const greeting = snapshot.client?.contactName || snapshot.client?.name || "there";
   const reminder = isReminder(state);
@@ -48,6 +49,8 @@ export function sendAgainEmail(snapshot: InvoiceSnapshot, state: SendAgainState 
     ...(owing && snapshot.paymentDetails ? ["", "How to pay:", snapshot.paymentDetails] : []),
     "",
     `${capitalise(invoiceName(snapshot))} is attached.`,
+    // The files link (§3d), when it has attachments and the link still works.
+    ...(state.filesLink ? filesLinkEmailLines(state.filesLink.url, state.filesLink.count) : []),
     "",
     "Reply to this email with any questions.",
     "",

@@ -30,6 +30,10 @@ export const settingsSchema = z
     receiptOnPaid: z.boolean(),
     receiptTitle: z.string().trim().min(1).max(40),
     receiptMessage: optText(2000),
+    // Attachments (docs/invoices-block.md §3d). Left out keeps what's set.
+    removePhotoLocation: z.boolean().optional(),
+    /** Days the files link keeps working once paid in full; null: always. */
+    filesLinkDaysAfterPaid: z.number().int().min(1).max(3650).nullable().optional(),
   })
   .strict();
 export type SettingsInput = z.infer<typeof settingsSchema>;
@@ -99,6 +103,20 @@ export const sendAgainSchema = z
   })
   .strict();
 export type SendAgainInput = z.infer<typeof sendAgainSchema>;
+
+/** A draft's attachments, in order (docs/invoices-block.md §3d). */
+export const attachmentsSchema = z
+  .object({
+    items: z
+      .array(z.object({ blockId: z.string().regex(/^[a-z][a-z0-9]{0,39}$/), itemId: z.string().min(1).max(200) }).strict())
+      .max(500, "That's a lot of attachments: 500 at most"),
+  })
+  .strict();
+export type AttachmentsInput = z.infer<typeof attachmentsSchema>;
+
+/** The files link's page: which address to send the code to (its place in the list shown). */
+export const sendCodeSchema = z.object({ to: z.number().int().min(0).max(50) }).strict();
+export const checkCodeSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, "The code is 6 numbers"), remember: z.boolean().default(true) }).strict();
 
 export const voidSchema = z.object({ reason: optText(500), redo: z.boolean().default(false) }).strict();
 

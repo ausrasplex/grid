@@ -44,6 +44,8 @@ const config: NextConfig = {
       { source: "/s/:token", destination: "/p/plans/s/:token" },
       { source: "/h/:token", destination: "/p/handover/h/:token" },
       { source: "/w/:token", destination: "/p/credentials/w/:token" },
+      // An approved invoice and its photos and files, opened with an emailed code (docs/invoices-block.md §3d).
+      { source: "/i/:token", destination: "/p/invoices/i/:token" },
       { source: "/verify", destination: "/p/signatures/verify" },
       // Settings › Brands is drawn by the Materials Block (docs/materials-block.md "Brands page").
       { source: "/brands", destination: "/materials/brands" },

@@ -91,6 +91,51 @@ For an overdue invoice, or a client who asks for it again.
 - History gets a line for each one ("Reminder emailed to …", "Copy emailed to …", or why it couldn't go), Totals shows **Emailed again** (how many times, the last day), and Activity says "Sent a reminder for an invoice" or "Emailed a copy of an invoice". `Invoice.resentCount` and `lastResentAt` count them.
 - Not sent again: drafts, voided invoices, and ones still on their way to Xero.
 
+## 3d. Attachments and the files link (decided Dec 2026)
+
+Anything on the job can go with an invoice: before/after photos, a job document, the signed quote. The invoice PDF is still what's attached to the email; everything else sits behind one private link in it, opened with a code emailed to the client.
+
+### Picking what goes (drafts only)
+
+- A draft has an **Attachments** card with **Attach…**. It opens a sheet of everything the job has, grouped by where it comes from, with thumbnails, ticks and a search box. Ticked things are listed on the card in order; the arrows change it, ✕ takes one off.
+- What's offered comes from each Block through the core **`jobAttachables`** hook (`list` what the job has, `file` the one to send). Invoices never imports those Blocks, so a new Block offers its own by adding the hook. Part 1: **Photos** (photos), **Job documents** (documents: job documents and ones pinned to the job, the current version), **Quotes** (quotes: each sent quote's signed copy, else the PDF that was sent, or an uploaded quote's PDF; variations too). Later: plan sheets with markups, the handover schedule, the photo report.
+- Only what the person can see is offered (each Block checks its own view permission). Changing attachments needs `invoices.create`, like the rest of the draft.
+- **Void and redo** brings the attachments across to the new draft (as they are on the job now).
+
+### Approve
+
+- Each attachment is **copied** as Grid keeps it (the invoice's own file, `blockId: "invoices"`). Changing or deleting the photo later never changes what the client gets, the same as prices locking on the day you quote. Something deleted from the job since it was ticked is left off and History says so.
+- **Remove location from photos** (Settings › Invoicing, **off** by default): when on, the GPS position is taken out of each photo's copy as it's made (the picture itself isn't touched). Photos taken with Grid's camera are already shrunk on the phone with no location in them; this is for photos and documents uploaded as files.
+- The email says what's there and gives the link:
+  *Photos and files for this job (6): <link>. You'll be asked for a code, which we'll email to this address.*
+- **Send with Xero**: Xero's own email can't carry the link, so Grid emails the link separately, from the business ("Photos and files for INV-0007"), to the same address. Tracked like every client email.
+- **I'll send it myself**: the link is on the invoice to copy; codes go to the client's email.
+- No attachments: no link, and the email reads as it always has.
+
+### The link: `/i/<token>`
+
+1. Opening it shows the business's name and logo, the invoice number and **Send me a code**. Nothing about the job shows before the code.
+2. The code only goes to an address this invoice was emailed to (the first email and any Send again), shown partly hidden: `j•••@hammondbuilders.com.au`. With more than one, they pick which. There's no box to type an address, so a forwarded link can't get a code sent somewhere else.
+3. **Code rules**: 6 digits, works for 10 minutes and only once, 5 wrong tries and they need a new code, at most 5 codes an hour.
+4. The right code shows the page on that phone or computer for **30 days** (a cookie), never past the link's end. Ticking off "Remember this device" makes it this visit only (12 hours).
+5. The page: the invoice (number, total, due, what's owing, **Download invoice PDF**), the photos in a grid that opens full size, other files with their size, a download for each original, and **Download all** (a .zip).
+
+### When the link stops
+
+- **90 days after it's paid in full** (Settings › Invoicing › *Keep the files link working*: 30, 90, 365 days after paid, or always). Unpaid invoices' links keep working.
+- **Voided**: straight away.
+- **Turn off link** on the invoice (`invoices.send`), and **New link** (the old one stops; use Send again to email it).
+- **Send again** (§3c) puts the link in the email too while it works, and adds that address to the ones that can get a code. (Send with Xero: Xero emails it again without the link; copy the link from the invoice.)
+
+### What's recorded
+
+- History on the invoice, and Settings › Activity with the client's email as who: code sent (to which address), a wrong code, opened, each file downloaded, Download all. Each with the date, time, IP address and device.
+- The invoice's **Attachments** card shows the link, when it was last opened and how many times, Copy link, Turn off and New link.
+
+### Code
+
+`blocks/invoices/attachments.ts` (picking, copying at Approve, location removal in `photo-location.ts`), `files-link.ts` (the link, codes, the cookie), `public.ts` (`/api/public/invoices/i/…`), `ui/InvoiceAttachments.tsx`, `ui/FilesLink.tsx` (the public page). Tables `InvoiceAttachment`, `InvoiceFilesLink`, `InvoiceFilesLinkEvent`.
+
 ## 4. Xero: connecting
 
 Settings › Xero (Owner, `xero.manage`):
@@ -143,7 +188,7 @@ These are business settings in the app, not environment variables: nothing new i
 
 - A receipt for each part payment (only paid in full gets one now).
 - Automatic overdue reminder emails for Send with Grid (Send again by hand is built, §3c; `resentCount` and `lastResentAt` are kept for this).
-- The client's private invoice link (`/i/<token>`), like a quote's.
+- Paying from the `/i/<token>` page (it shows the invoice and its files since §3d).
 - Picking an invoice or receipt template per invoice or per client (one default per business for now).
 - Progress claims and deposits (docs/quotations-block.md §8), variations onto invoices.
 - Credit notes. MYOB as a second connection, the same way as Xero.

@@ -282,6 +282,14 @@ export interface BlockDefinition {
    */
   priceItemMaterials?: () => Promise<(companyId: string, priceItemIds: string[]) => Promise<Record<string, string>>>;
   /**
+   * What this block has on a job that can go with an invoice (photos, job
+   * documents, a signed quote): `list` what the person may see, `file` the
+   * one to send as it is now. Invoices copies it when the invoice is
+   * approved. Asked only when the business has the block on. Lazy.
+   * docs/invoices-block.md §3d.
+   */
+  jobAttachables?: () => Promise<JobAttachablesHook>;
+  /**
    * The one scanner (docs/navigation.md §7a) read something that isn't one
    * of Grid's own links: the page it opens (an asset whose barcode it is),
    * or null when it isn't this block's. Asked only when the business has
@@ -432,6 +440,33 @@ export interface JobMaterialRow {
   qty: number;
   /** A quote line the plans take-off made (the plans bring it in, split by level). */
   fromPlans?: boolean;
+}
+
+/** One thing on a job that can go with an invoice (jobAttachables hook). */
+export interface JobAttachable {
+  /** The block's own id for it, stable while it exists: "photo:<id>", "quote:<id>". */
+  itemId: string;
+  /** Which list it's under in the picker: "Photos", "Job documents", "Quotes". */
+  group: string;
+  /** "Before: switchboard", "Q-1040 Kitchen rewire (signed)". */
+  title: string;
+  /** A second line: "Ground floor · 3 Dec", or null. */
+  detail: string | null;
+  /** "image" shows as a photo; anything else as a file. */
+  kind: "image" | "pdf" | "file";
+  /** A small picture for the picker, for someone signed in ("/api/files/<id>?v=thumb"), or null. */
+  thumbUrl: string | null;
+  /** Bytes, when known. */
+  size: number | null;
+  /** For sorting newest first within a group. */
+  at: Date;
+}
+
+export interface JobAttachablesHook {
+  /** What the job has that this person may see. */
+  list: (ctx: RequestContext, projectId: string) => Promise<JobAttachable[]>;
+  /** The file to send for one of them now (a StoredFile in this business), or null when it's gone. */
+  file: (ctx: RequestContext, projectId: string, itemId: string) => Promise<{ fileId: string; name: string } | null>;
 }
 
 /** What to draw on a plan sheet for a share link or a plan PDF (planDrawing). */
