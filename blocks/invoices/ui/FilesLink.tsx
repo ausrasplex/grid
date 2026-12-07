@@ -238,19 +238,22 @@ export function FilesPage({ view }: { view: OpenFilesJson }) {
             </div>
           )}
         </dl>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
-            <a href={`${base}/pdf`}>
-              <FileText /> Download invoice
-            </a>
-          </Button>
-          {view.attachments.length > 0 && (
-            <Button asChild>
-              <a href={`${base}/all`}>
-                <Download /> Download all
+        {/* Side by side when they fit; otherwise one under the other, both full width (22rem is about what the two need). */}
+        <div className="@container">
+          <div className="grid gap-2 @min-[22rem]:flex">
+            <Button variant="outline" asChild>
+              <a href={`${base}/pdf`}>
+                <FileText /> Download invoice
               </a>
             </Button>
-          )}
+            {view.attachments.length > 0 && (
+              <Button asChild>
+                <a href={`${base}/all`}>
+                  <Download /> Download all
+                </a>
+              </Button>
+            )}
+          </div>
         </div>
       </section>
 
