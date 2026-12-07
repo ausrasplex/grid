@@ -32,6 +32,13 @@ export default defineBlock({
   documentTypes: [
     { id: "invoices.invoice", name: "Invoice", permission: "invoices.view", load: async () => (await import("./doc")).invoiceParts },
     { id: "invoices.receipt", name: "Receipt", permission: "invoices.view", load: async () => (await import("./doc")).receiptParts },
+    // Emails to clients, designed in Settings › Email templates (docs/templates-block.md "Email templates").
+    { id: "invoices.invoiceEmail", name: "Invoice sent", kind: "email", load: async () => (await import("./emails")).invoiceEmail },
+    { id: "invoices.copyEmail", name: "Invoice sent again", kind: "email", load: async () => (await import("./emails")).copyEmail },
+    { id: "invoices.reminderEmail", name: "Overdue reminder", kind: "email", load: async () => (await import("./emails")).reminderEmail },
+    { id: "invoices.receiptEmail", name: "Receipt", kind: "email", load: async () => (await import("./emails")).receiptEmail },
+    { id: "invoices.filesEmail", name: "Photos and files link (with Xero)", kind: "email", load: async () => (await import("./emails")).filesEmail },
+    { id: "invoices.filesCodeEmail", name: "Code to open photos and files", kind: "email", load: async () => (await import("./emails")).filesCodeEmail },
   ],
   routes: async () => (await import("./routes")).routes,
   // The files link, /i/<token>: the approved invoice and its attachments, opened with an emailed code (docs/invoices-block.md §3d).

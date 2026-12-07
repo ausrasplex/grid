@@ -11,6 +11,7 @@ import { getClient, quoteDetails } from "@grid/block-clients";
 import { acceptedQuotesForJob, formatMoney, priceMaterialsFor, taxSettings } from "@grid/block-quotes";
 import { emailTrail } from "@grid/block-sending";
 import { formatNumber, invoiceTotals, isoDay, isOverdue, paymentStatus, type InvoiceSnapshot } from "./maths";
+import { invoiceEmailValues } from "./email-values";
 import { sendAgainMessage } from "./resend-email";
 import { attachmentsFor, carryAttachments, copyAttachments, isAttachmentFile } from "./attachments";
 import { filesLinkEmailLines, linkView, makeLink } from "./files-link";
@@ -583,10 +584,11 @@ export async function canReadInvoiceFile(ctx: RequestContext, fileId: string) {
 export function invoiceEmail(snapshot: InvoiceSnapshot, options: { message: string | null; payLink: string | null; filesLink?: { url: string; count: number } | null }) {
   const money = (amount: number) => formatMoney(amount, snapshot.tax.currency, snapshot.tax.locale);
   const greeting = snapshot.client?.contactName || snapshot.client?.name || "there";
+  const message = options.message || `Please find attached ${snapshot.documentTitle.toLowerCase()} ${snapshot.number ?? ""} for ${snapshot.title}.`.replace("  ", " ");
   const lines = [
     `Hi ${greeting},`,
     "",
-    options.message || `Please find attached ${snapshot.documentTitle.toLowerCase()} ${snapshot.number ?? ""} for ${snapshot.title}.`.replace("  ", " "),
+    message,
     "",
     `Total: ${money(snapshot.totals.totalCents)} incl. ${snapshot.tax.taxName}`,
     ...(snapshot.dueDate ? [`Due: ${snapshot.dueDate}`] : []),
@@ -598,7 +600,12 @@ export function invoiceEmail(snapshot: InvoiceSnapshot, options: { message: stri
     "",
     snapshot.preparedBy.name,
   ];
-  return { subject: `${snapshot.documentTitle} ${snapshot.number ?? ""}: ${snapshot.title}`.replace("  ", " "), text: lines.join("\n") };
+  return {
+    subject: `${snapshot.documentTitle} ${snapshot.number ?? ""}: ${snapshot.title}`.replace("  ", " "),
+    text: lines.join("\n"),
+    // The business's design (Settings › Email templates); the words above are the fallback.
+    template: { type: "invoices.invoiceEmail", values: invoiceEmailValues(snapshot, { message, payLink: options.payLink, filesLink: options.filesLink }) },
+  };
 }
 
 /**
@@ -685,6 +692,7 @@ export async function approveInvoice(ctx: RequestContext, id: string, input: App
       replyTo: snapshot.preparedBy.email || undefined,
       subject: email.subject,
       text: email.text,
+      template: email.template,
       // When the client opens it (docs/business-email.md "Email tracking").
       track: { blockId: MOD, recordId: id, kind: `Invoice ${snapshot.number}`, projectId: draft.projectId, sentById: ctx.userId },
       attachments: [{ filename: `${snapshot.number}.pdf`, content: new Uint8Array(attachment), contentType: "application/pdf" }],
@@ -742,6 +750,10 @@ async function emailFilesLink(ctx: RequestContext, input: { id: string; projectI
         replyTo: input.from.email || undefined,
         subject: `Photos and files for ${input.title}`,
         text: [`Hi,`, "", `Your ${input.documentTitle.toLowerCase()} for ${input.title} is on its way in a separate email.`, ...filesLinkEmailLines(input.link.url, input.link.count), "", input.from.name].join("\n"),
+        template: {
+          type: "invoices.filesEmail",
+          values: { document_title: input.documentTitle, invoice_title: input.title, files_link: input.link.url, files_count: String(input.link.count), sender_name: input.from.name || null, sender_email: input.from.email || null },
+        },
         track: { blockId: MOD, recordId: input.id, kind: "Files link", projectId: input.projectId, sentById: ctx.userId },
       },
       { companyId },

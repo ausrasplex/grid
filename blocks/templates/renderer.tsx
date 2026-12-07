@@ -27,8 +27,11 @@ const LINE_HEIGHT: Record<string, number> = { tight: 1.2, relaxed: 1.65, loose: 
 const LETTER_SPACING: Record<string, string> = { tight: "-0.01em", wide: "0.04em", wider: "0.1em" };
 const SHADOW: Record<string, string> = { subtle: "0 1px 3px rgba(17,24,39,0.14)", medium: "0 4px 14px rgba(17,24,39,0.18)" };
 
-/** An element's shared options as CSS. */
-export function styleCss(style: FieldValues, palette: Palette): CSSProperties {
+/** Pixels for the font size scale in emails (email apps size text in px). */
+export const FONT_SIZE_PX: Record<string, number> = { xs: 12, sm: 13, base: 15, lg: 17, xl: 20, "2xl": 24, "3xl": 30 };
+
+/** An element's shared options as CSS. Emails get font sizes in px. */
+export function styleCss(style: FieldValues, palette: Palette, units: "pt" | "email" = "pt"): CSSProperties {
   const colour = (value: unknown) => (typeof value === "string" ? resolveColour(value, palette) : undefined);
   const number = (value: unknown) => (typeof value === "number" ? value : 0);
   const css: CSSProperties = {};
@@ -60,7 +63,7 @@ export function styleCss(style: FieldValues, palette: Palette): CSSProperties {
   if (style.verticalAlign === "bottom") css.marginTop = "auto";
   if (typeof style.shadow === "string" && SHADOW[style.shadow]) css.boxShadow = SHADOW[style.shadow];
   if (style.fontFamily && FONT_STACKS[style.fontFamily as string]) css.fontFamily = FONT_STACKS[style.fontFamily as string];
-  if (style.fontSize && FONT_SIZE_PT[style.fontSize as string]) css.fontSize = `${FONT_SIZE_PT[style.fontSize as string]}pt`;
+  if (style.fontSize && FONT_SIZE_PT[style.fontSize as string]) css.fontSize = units === "email" ? `${FONT_SIZE_PX[style.fontSize as string]}px` : `${FONT_SIZE_PT[style.fontSize as string]}pt`;
   if (style.fontWeight) css.fontWeight = Number(style.fontWeight);
   if (style.italic) css.fontStyle = "italic";
   if (style.underline) css.textDecoration = "underline";
@@ -175,7 +178,7 @@ export interface DrawInput<Data> {
   theme: RenderTheme;
   values: PlaceholderValues;
   data: Data;
-  format: "pdf" | "html";
+  format: "pdf" | "html" | "email";
   /** The editor's preview: empty states shown, the selected element outlined. */
   preview?: boolean;
   /** Added after the template's own elements (the signing certificate). */

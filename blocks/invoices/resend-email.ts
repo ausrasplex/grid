@@ -4,6 +4,7 @@
 import { formatMoney } from "@grid/block-quotes/money";
 import { isOverdue, type InvoiceSnapshot } from "./maths.ts";
 import { filesLinkEmailLines } from "./files-link-rules.ts";
+import { invoiceEmailValues } from "./email-values.ts";
 
 export interface SendAgainState {
   status: string;
@@ -37,10 +38,11 @@ export function sendAgainEmail(snapshot: InvoiceSnapshot, state: SendAgainState 
   const greeting = snapshot.client?.contactName || snapshot.client?.name || "there";
   const reminder = isReminder(state);
   const owing = state.owingCents > 0;
+  const message = state.message || sendAgainMessage(snapshot, state);
   const lines = [
     `Hi ${greeting},`,
     "",
-    state.message || sendAgainMessage(snapshot, state),
+    message,
     "",
     `Total: ${money(snapshot.totals.totalCents)} incl. ${snapshot.tax.taxName}`,
     ...(state.paidCents > 0 && owing ? [`Paid so far: ${money(state.paidCents)}`, `Still to pay: ${money(state.owingCents)}`] : []),
@@ -59,5 +61,15 @@ export function sendAgainEmail(snapshot: InvoiceSnapshot, state: SendAgainState 
   const subject = reminder
     ? `Reminder: ${capitalise(invoiceName(snapshot))} is overdue`
     : `${snapshot.documentTitle} ${snapshot.number ?? ""}: ${snapshot.title}`.replace("  ", " ");
-  return { subject, text: lines.join("\n") };
+  // The business's design (Settings › Email templates): a reminder or a copy. The words above are the fallback.
+  const values = invoiceEmailValues(snapshot, {
+    message,
+    payLink: state.payLink,
+    filesLink: state.filesLink,
+    paidCents: state.paidCents,
+    owingCents: state.owingCents,
+    dueDate: state.dueDate && owing ? dayText(state.dueDate) : null,
+    overdue: reminder,
+  });
+  return { subject, text: lines.join("\n"), template: { type: reminder ? "invoices.reminderEmail" : "invoices.copyEmail", values } };
 }

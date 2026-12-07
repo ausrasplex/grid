@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PICTURE, checkerNetwork, checkerReason, htmlFromText, isRepeat, linksIn, safeLink } from "../tracking-rules.ts";
+import { allLinks, checkerNetwork, checkerReason, htmlFromText, isRepeat, linksIn, linksInHtml, PICTURE, safeLink, trackHtml } from "../tracking-rules.ts";
 
 const addresses = {
   linkAddress: (index: number) => `https://grid.example.com/api/public/sending/l/token/${index}`,
@@ -72,4 +72,15 @@ test("link checkers are marked, with the reason", () => {
 test("a name only counts when it ends with the network", () => {
   assert.equal(checkerNetwork("google.com.evil.example"), null);
   assert.equal(checkerNetwork("rate-limited-proxy-66-249-84-1.google.com"), "Google");
+});
+
+test("an email drawn from a template: its own links go through Grid, the picture goes before </body>", () => {
+  const html = '<html><body><a href="https://grid.example.com/q/abc?x=1&amp;y=2">View</a> <a href="mailto:office@sparks.com.au">Email us</a> <a href="https://grid.example.com/q/abc?x=1&amp;y=2">Again</a></body></html>';
+  const links = allLinks("Plain text: https://pay.example.com/1", html);
+  assert.deepEqual(links, ["https://pay.example.com/1", "https://grid.example.com/q/abc?x=1&y=2"]);
+  assert.deepEqual(linksInHtml(html), ["https://grid.example.com/q/abc?x=1&y=2"]);
+  const tracked = trackHtml(html, links, { linkAddress: (index) => `https://grid.example.com/api/public/sending/l/t/${index}`, pictureAddress: "https://grid.example.com/api/public/sending/o/t" });
+  assert.equal((tracked.match(/sending\/l\/t\/1/g) ?? []).length, 2, "both copies of the link are tracked");
+  assert.ok(tracked.includes('href="mailto:office@sparks.com.au"'), "email links are left alone");
+  assert.ok(/<img src="https:\/\/grid\.example\.com\/api\/public\/sending\/o\/t"[^>]*><\/body>/.test(tracked));
 });

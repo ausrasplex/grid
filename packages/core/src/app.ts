@@ -11,7 +11,8 @@ export interface OutgoingMail {
   subject: string;
   text: string;
   replyTo?: string;
-  attachments?: { filename: string; content: Uint8Array; contentType?: string }[];
+  /** `cid`: a picture shown inside the email (the logo), not a file to open. */
+  attachments?: { filename: string; content: Uint8Array; contentType?: string; cid?: string }[];
   /**
    * The HTML version. Blocks leave it out: Grid makes it from `text` when
    * the email is tracked (docs/business-email.md "Email tracking").
@@ -23,6 +24,20 @@ export interface OutgoingMail {
    * an invoice). Only for business emails, never `"server"` ones.
    */
   track?: EmailTracking;
+  /**
+   * The business's own design for this email (docs/templates-block.md
+   * "Email templates"): Grid draws the subject, the words and the HTML from
+   * the business's template for `type`, filled with `values`. `subject` and
+   * `text` above are kept as they are when there's no template, or it
+   * couldn't be drawn. Only for business emails.
+   */
+  template?: EmailTemplateUse;
+}
+
+/** Which email template, and its placeholder values ("quotes.sentEmail", { quote_number: "Q-1040" }). */
+export interface EmailTemplateUse {
+  type: string;
+  values: Record<string, unknown>;
 }
 
 /** What a tracked email is about (docs/business-email.md "Email tracking"). */

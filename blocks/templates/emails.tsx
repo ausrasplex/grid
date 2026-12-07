@@ -1,0 +1,125 @@
+// Email templates (docs/templates-block.md "Email templates"): drawing a
+// business's design for an email, for sending (composeEmail, called by the
+// app's mail pipeline for every business email that names a template), for
+// the editor's preview, and for "Send a test email to me".
+
+import "server-only";
+import juice from "juice";
+import { app, badRequest, notFound, requireCompany, type EmailTemplateUse, type RequestContext } from "@grid/core";
+import { db } from "@grid/db";
+import { cleanContent, cleanFields } from "./content";
+import { chooseTemplate, elementsFor, renderTheme, shapesFor, sharedValues, systemContext, typeParts } from "./documents";
+import { EmailDocument } from "./email-renderer";
+import { cleanValues, embedPictures, fallbackDetailsLine, missingDetails, textFromHtml, type BusinessDetails, type InlinePicture } from "./email-rules";
+import { fillText } from "./placeholders";
+import { toHtml } from "./render";
+import type { FieldValues, PlaceholderValues, RenderTheme, TemplateContent } from "./types";
+
+interface DrawRequest {
+  companyId: string;
+  docType: string;
+  content: unknown;
+  settings: unknown;
+  values: PlaceholderValues;
+  preview: boolean;
+}
+
+interface DrawnEmail {
+  subject: string;
+  preheader: string;
+  html: string;
+  text: string;
+  /** Business details Branding has that this email doesn't show. */
+  missing: string[];
+}
+
+const business = (theme: RenderTheme): BusinessDetails => ({ name: theme.companyName, phone: theme.phone, email: theme.email, address: theme.address });
+
+async function drawEmail(request: DrawRequest): Promise<DrawnEmail> {
+  const parts = await typeParts(request.docType);
+  if (parts.kind !== "email") throw notFound("That isn't an email");
+  const content: TemplateContent = cleanContent(request.content, shapesFor(parts));
+  const settingFields = parts.settings ? await parts.settings(systemContext(request.companyId, null)) : [];
+  const settings: FieldValues = cleanFields(settingFields, request.settings);
+  const theme = await renderTheme(request.companyId, content, parts);
+  const values: PlaceholderValues = { ...(await sharedValues(request.companyId, theme, null)), ...request.values };
+  const fill = (text: string) => fillText(text, values, { keepUnknown: request.preview }).replace(/\s+/g, " ").trim();
+  const subject = fill(String(settings.subject ?? ""));
+  const preheader = fill(String(settings.preheader ?? ""));
+  const draw = (after?: string) =>
+    toHtml(
+      EmailDocument({
+        content,
+        elements: elementsFor(parts),
+        theme,
+        values,
+        data: values,
+        preview: request.preview,
+        subject,
+        preheader,
+        after: after ? <p className="small muted" style={{ margin: "18px 0 0", paddingTop: 12, borderTop: "1px solid #e5e7eb" }}>{after}</p> : undefined,
+      }),
+    );
+  let html = await draw();
+  let text = textFromHtml(html);
+  const missing = missingDetails(text, business(theme));
+  // Send-time safety net: a client always gets the business's details, even
+  // if the template (or Branding) changed since it was checked.
+  if (missing.length && !request.preview) {
+    html = await draw(fallbackDetailsLine(business(theme)));
+    text = textFromHtml(html);
+  }
+  return { subject, preheader, html, text, missing };
+}
+
+export interface ComposedEmail {
+  subject: string | null;
+  text: string;
+  html: string;
+  /** Pictures shown inside the email (the logo). */
+  pictures: InlinePicture[];
+  templateVersionId: string;
+}
+
+/**
+ * A business email drawn from its template: the business's default for this
+ * email type (copied from the starter the first time). Null when the type
+ * isn't an email Grid knows, so the Block's own words go instead.
+ */
+export async function composeEmail(companyId: string, use: EmailTemplateUse): Promise<ComposedEmail | null> {
+  const definition = app().registry.documentType(use.type);
+  if (!definition || definition.kind !== "email") return null;
+  const template = await chooseTemplate(companyId, use.type);
+  const drawn = await drawEmail({ companyId, docType: use.type, content: template.content, settings: template.settings, values: cleanValues(use.values), preview: false });
+  // Most email apps drop <style>: every rule goes onto the elements (media queries stay for phones).
+  const inlined = juice(drawn.html, { preserveMediaQueries: true, removeStyleTags: true, applyWidthAttributes: true, applyHeightAttributes: false });
+  const { html, pictures } = embedPictures(inlined);
+  return { subject: drawn.subject || null, text: drawn.text, html, pictures, templateVersionId: template.versionId };
+}
+
+/** The editor's preview of an email: sample details, the subject and preview line, what it's missing. */
+export async function previewEmail(ctx: RequestContext, input: { docType: string; content: unknown; settings?: unknown }) {
+  const companyId = requireCompany(ctx);
+  const parts = await typeParts(input.docType);
+  const drawn = await drawEmail({ companyId, docType: input.docType, content: input.content, settings: input.settings ?? {}, values: parts.sample() as PlaceholderValues, preview: true });
+  const company = await db.company.findUnique({ where: { id: companyId }, select: { name: true } });
+  return { html: drawn.html, email: { from: company?.name ?? "", subject: drawn.subject, preheader: drawn.preheader, text: drawn.text, missing: drawn.missing } };
+}
+
+/** Send a test email to me: the template as it is in the editor, with sample details. */
+export async function sendTestEmail(ctx: RequestContext, templateId: string, input: { content: unknown; settings?: unknown }) {
+  const companyId = requireCompany(ctx);
+  const template = await db.docTemplate.findFirst({ where: { id: templateId, companyId, deletedAt: null } });
+  if (!template) throw notFound("That template isn't there any more");
+  const parts = await typeParts(template.docType);
+  if (parts.kind !== "email" || !ctx.enabledBlocks.has(app().registry.documentType(template.docType)?.blockId ?? "")) throw notFound("That isn't an email");
+  const user = await db.user.findUnique({ where: { id: ctx.userId }, select: { email: true, name: true } });
+  if (!user?.email) throw badRequest("Your account has no email address to send it to");
+  if (!(await app().mail.configured({ companyId }))) throw badRequest("Email isn't set up yet (Settings › Business email, or the server's Settings › Email).");
+  const values = { ...(parts.sample() as PlaceholderValues), sender_name: user.name, sender_email: user.email };
+  const drawn = await drawEmail({ companyId, docType: template.docType, content: input.content, settings: input.settings ?? {}, values, preview: false });
+  const inlined = juice(drawn.html, { preserveMediaQueries: true, removeStyleTags: true, applyWidthAttributes: true, applyHeightAttributes: false });
+  const { html, pictures } = embedPictures(inlined);
+  await app().mail.send({ to: user.email, subject: `Test: ${drawn.subject || parts.name}`, text: drawn.text, html, attachments: pictures }, { companyId });
+  return { sentTo: user.email };
+}

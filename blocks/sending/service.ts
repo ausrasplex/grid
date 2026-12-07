@@ -167,7 +167,7 @@ export async function sendThroughBusiness(companyId: string, mail: OutgoingMail)
       subject: mail.subject,
       text: mail.text,
       html: mail.html,
-      attachments: mail.attachments?.map((attachment) => ({ filename: attachment.filename, content: Buffer.from(attachment.content), contentType: attachment.contentType })),
+      attachments: mail.attachments?.map((attachment) => ({ filename: attachment.filename, content: Buffer.from(attachment.content), contentType: attachment.contentType, cid: attachment.cid })),
     });
   } catch (error) {
     const answer = serverAnswer(error);

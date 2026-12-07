@@ -21,6 +21,7 @@ import {
   type Caller,
   type SignRequestRow,
 } from "@grid/block-signatures";
+import { firstName } from "@grid/block-templates/email-types";
 import { formatMoney } from "./money";
 import { makeJobFromQuote, renderQuotePdf, taxSettings } from "./service";
 import { optionIndexes, totalsFor, type QuoteSnapshot } from "./snapshot";
@@ -176,6 +177,18 @@ async function sign(token: string, body: unknown, caller: Caller) {
       text: `Hi ${input.signerName},\n\nThanks for accepting ${snapshot.tax.documentTitle.toLowerCase()} ${snapshot.number} (${snapshot.title}) for ${money} incl. ${snapshot.tax.taxName}. Your signed copy is attached.\n\n${theme.companyName} will be in touch about the next steps.\n`,
       attachments: [{ filename, content: new Uint8Array(signed.signedPdf), contentType: "application/pdf" }],
       track: { blockId: MOD, recordId: quote.id, kind: "Signed copy", projectId, sentById: null },
+      template: {
+        type: "quotes.signedEmail",
+        values: {
+          client_first_name: firstName(input.signerName),
+          signer_name: input.signerName,
+          document_title: snapshot.tax.documentTitle,
+          quote_number: snapshot.number,
+          quote_title: snapshot.title,
+          quote_total: money,
+          tax_name: snapshot.tax.taxName,
+        },
+      },
     }, { companyId: signRequest.companyId })
     .catch((error) => console.error("[quotes] couldn't email the signed copy to the customer", error));
   await emailBusiness(

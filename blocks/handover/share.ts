@@ -15,6 +15,7 @@ import { audit, db, decryptSecret, encryptSecret, openStoredFile } from "@grid/d
 import { canSeeJob, getProject } from "@grid/block-projects";
 import { getClient } from "@grid/block-clients";
 import { publicUrl } from "@grid/block-signatures";
+import { firstName } from "@grid/block-templates/email-types";
 import { cachedSchedule, pdfResponse, scheduleModel, type ScheduleModel } from "./pdf";
 import type { EmailInput, ShareInput } from "./validation";
 
@@ -105,18 +106,33 @@ export async function emailShare(ctx: RequestContext, projectId: string, input: 
     db.user.findUnique({ where: { id: ctx.userId }, select: { name: true, email: true } }),
     db.company.findUnique({ where: { id: companyId }, select: { name: true } }),
   ]);
+  const usualWords = `Here's the handover sheet for ${model.jobName}: what's installed, room by room, with brands, finishes and links.`;
   await app().mail.send({
     to: input.to,
     replyTo: sender?.email ?? undefined,
     subject: `${model.title}: ${model.jobName}`,
     text:
       `Hi ${client.name ?? "there"},\n\n` +
-      (input.message ? `${input.message}\n\n` : `Here's the handover sheet for ${model.jobName}: what's installed, room by room, with brands, finishes and links.\n\n`) +
+      `${input.message || usualWords}\n\n` +
       `See it any time, or download it again:\n${publicUrl(share.link)}\n\n` +
       `The PDF is attached too.\n\n${sender?.name ?? ""}\n${company?.name ?? ""}`.trim(),
     attachments: [{ filename, content: new Uint8Array(pdf), contentType: "application/pdf" }],
     // When the client opens it (docs/business-email.md "Email tracking"); shows in Settings › Activity.
     track: { blockId: MOD, recordId: projectId, kind: "Handover link", projectId, sentById: ctx.userId },
+    // The business's design for it (Settings › Email templates); the words above are the fallback.
+    template: {
+      type: "handover.linkEmail",
+      values: {
+        client_name: client.name,
+        client_first_name: firstName(client.name),
+        message: input.message || usualWords,
+        sender_name: sender?.name ?? null,
+        sender_email: sender?.email ?? null,
+        document_title: model.title,
+        job_name: model.jobName,
+        handover_link: publicUrl(share.link),
+      },
+    },
   }, { companyId });
   await db.$transaction(async (tx) => {
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId, entityType: "HandoverShare", entityId: share.id, action: "emailed", diff: { to: input.to } });

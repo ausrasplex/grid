@@ -297,6 +297,7 @@ export async function sendCode(token: string, recipientIndex: number, who: Calle
       text: `Your code to open ${what} and its photos and files from ${business.name} is:\n\n    ${code}\n\nIt works for ${CODE_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
       // Shows on the invoice's Emails card (docs/business-email.md "Email tracking").
       track: { blockId: MOD, recordId: invoice.id, kind: "Files link code", projectId: invoice.projectId, sentById: null },
+      template: { type: "invoices.filesCodeEmail", values: { code, code_minutes: String(CODE_MINUTES), document_what: what } },
     },
     { companyId: link.companyId },
   );

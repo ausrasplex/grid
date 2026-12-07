@@ -136,6 +136,7 @@ async function deliver(
       replyTo: snapshot.preparedBy.email || undefined,
       subject: email.subject,
       text: email.text,
+      template: email.template,
       // When the client opens it (docs/business-email.md "Email tracking").
       track: { blockId: MOD, recordId: invoice.id, kind: `${receipt.title} ${snapshot.number ?? ""}`.trim(), projectId: invoice.projectId, sentById: options.userId ?? invoice.approvedById },
       attachments: [{ filename: `${snapshot.number ?? "Invoice"} ${receipt.title.toLowerCase()}.pdf`, content: new Uint8Array(pdf), contentType: "application/pdf" }],

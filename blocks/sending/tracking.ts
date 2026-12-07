@@ -27,7 +27,7 @@ import { randomBytes } from "node:crypto";
 import { requireCompany, type OutgoingMail, type PublicRequest, type RequestContext } from "@grid/core";
 import { audit, db, publicUrl, type Prisma } from "@grid/db";
 import { reverse } from "node:dns/promises";
-import { PICTURE, checkerReason, htmlFromText, isRepeat, linksIn, safeLink } from "./tracking-rules";
+import { PICTURE, allLinks, checkerReason, htmlFromText, isRepeat, safeLink, trackHtml } from "./tracking-rules";
 
 const MOD = "sending";
 
@@ -66,7 +66,8 @@ export async function prepareTrackedEmail(companyId: string, mail: OutgoingMail)
   // Tracking switched off: a plain email, nothing recorded.
   if (!(await trackingOn(companyId))) return { mail: { ...mail, track: undefined }, forget: async () => undefined };
   const token = randomBytes(18).toString("base64url");
-  const links = linksIn(mail.text);
+  // An email drawn from a template brings its own HTML; its links count too.
+  const links = allLinks(mail.text, mail.html);
   const row = await db.sentEmail.create({
     data: {
       companyId,
@@ -81,7 +82,8 @@ export async function prepareTrackedEmail(companyId: string, mail: OutgoingMail)
       links: links as Prisma.InputJsonValue,
     },
   });
-  const html = htmlFromText(mail.text, { linkAddress: (index) => linkAddress(token, index), pictureAddress: pictureAddress(token) });
+  const addresses = { linkAddress: (index: number) => linkAddress(token, index), pictureAddress: pictureAddress(token) };
+  const html = mail.html ? trackHtml(mail.html, links, addresses) : htmlFromText(mail.text, addresses);
   return {
     mail: { ...mail, html },
     forget: async () => {

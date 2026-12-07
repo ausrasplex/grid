@@ -38,5 +38,8 @@ export const templateContentSchema = z
   .strict();
 
 export const previewSchema = z
-  .object({ docType, content: z.unknown(), recordId: z.string().uuid().nullable().optional() })
+  .object({ docType, content: z.unknown(), settings: z.unknown().optional(), recordId: z.string().uuid().nullable().optional() })
   .strict();
+
+/** Send a test email to myself: the template as it is in the editor (docs/templates-block.md "Email templates"). */
+export const testEmailSchema = z.object({ content: z.unknown(), settings: z.unknown().optional() }).strict();
