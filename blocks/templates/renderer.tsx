@@ -4,7 +4,8 @@
 // drawn node by node from its JSON, never as HTML.
 
 import type { CSSProperties, ReactNode } from "react";
-import { FONT_SIZE_PT, FONT_STACKS, MARGINS_MM, resolveColour, styleFieldsFor, cleanFields } from "./content";
+import { FONT_SIZE_PT, MARGINS_MM, resolveColour, styleFieldsFor, cleanFields } from "./content";
+import { fontStack } from "./fonts-rules";
 import { fillText, hasValue } from "./placeholders";
 import type { ElementDef, ElementNode, FieldValues, PlaceholderValues, RenderTheme, RichDoc, RichNode, TemplateContent } from "./types";
 
@@ -12,6 +13,8 @@ export interface Palette {
   accent: string;
   text: string;
   muted: string;
+  /** Custom fonts' kinds ("Serif"…), for their fallback (RenderFonts.categories). */
+  fontCategories?: Record<string, string>;
 }
 
 export function paletteFor(content: TemplateContent, theme: RenderTheme): Palette {
@@ -20,6 +23,7 @@ export function paletteFor(content: TemplateContent, theme: RenderTheme): Palett
     accent: resolveColour(content.defaults.accentColor, base) ?? theme.accent,
     text: resolveColour(content.defaults.textColor, base) ?? theme.text,
     muted: theme.muted,
+    fontCategories: theme.fonts?.categories ?? {},
   };
 }
 
@@ -62,7 +66,7 @@ export function styleCss(style: FieldValues, palette: Palette, units: "pt" | "em
   if (style.verticalAlign === "middle") Object.assign(css, { marginTop: "auto", marginBottom: "auto" });
   if (style.verticalAlign === "bottom") css.marginTop = "auto";
   if (typeof style.shadow === "string" && SHADOW[style.shadow]) css.boxShadow = SHADOW[style.shadow];
-  if (style.fontFamily && FONT_STACKS[style.fontFamily as string]) css.fontFamily = FONT_STACKS[style.fontFamily as string];
+  if (style.fontFamily) css.fontFamily = fontStack(style.fontFamily, palette.fontCategories);
   if (style.fontSize && FONT_SIZE_PT[style.fontSize as string]) css.fontSize = units === "email" ? `${FONT_SIZE_PX[style.fontSize as string]}px` : `${FONT_SIZE_PT[style.fontSize as string]}pt`;
   if (style.fontWeight) css.fontWeight = Number(style.fontWeight);
   if (style.italic) css.fontStyle = "italic";
@@ -78,7 +82,7 @@ export function styleCss(style: FieldValues, palette: Palette, units: "pt" | "em
 }
 
 export function baseCss(content: TemplateContent, palette: Palette): string {
-  const font = FONT_STACKS[content.defaults.fontFamily] ?? FONT_STACKS.theme;
+  const font = fontStack(content.defaults.fontFamily, palette.fontCategories);
   const size = FONT_SIZE_PT[content.defaults.fontSize] ?? 10.5;
   const background = resolveColour(content.page.background, palette) ?? "#ffffff";
   const width = content.defaults.contentWidth === "full" ? "100%" : `${content.defaults.contentWidth}%`;
@@ -236,7 +240,7 @@ export function TemplateDocument<Data>(input: DrawInput<Data>) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{input.title}</title>
-        <style dangerouslySetInnerHTML={{ __html: baseCss(input.content, palette) + previewCss }} />
+        <style dangerouslySetInnerHTML={{ __html: (input.theme.fonts?.css ?? "") + baseCss(input.content, palette) + previewCss }} />
       </head>
       <body>
         {input.watermark && <div className="watermark">{input.watermark}</div>}

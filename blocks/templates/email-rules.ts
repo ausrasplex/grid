@@ -101,6 +101,15 @@ function cleanValue(value: unknown): PlaceholderValue | undefined {
   return undefined;
 }
 
+/**
+ * Double quotes inside style="" (a font's name: font-family: &quot;Roboto&quot;)
+ * as single quotes, which juice can read (it throws on &quot;). Font names
+ * never have quotes in them (fonts-rules.ts).
+ */
+export function singleQuotesInStyles(html: string): string {
+  return html.replace(/ style="([^"]*)"/g, (whole, css: string) => (css.includes("&quot;") ? ` style="${css.replace(/&quot;/g, "'")}"` : whole));
+}
+
 export interface InlinePicture {
   filename: string;
   content: Uint8Array;

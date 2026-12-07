@@ -10,10 +10,17 @@ import { db } from "@grid/db";
 import { cleanContent, cleanFields } from "./content";
 import { chooseTemplate, elementsFor, renderTheme, shapesFor, sharedValues, systemContext, typeParts } from "./documents";
 import { EmailDocument } from "./email-renderer";
-import { cleanValues, embedPictures, fallbackDetailsLine, missingDetails, textFromHtml, type BusinessDetails, type InlinePicture } from "./email-rules";
+import { cleanValues, embedPictures, singleQuotesInStyles, fallbackDetailsLine, missingDetails, textFromHtml, type BusinessDetails, type InlinePicture } from "./email-rules";
 import { fillText } from "./placeholders";
 import { toHtml } from "./render";
 import type { FieldValues, PlaceholderValues, RenderTheme, TemplateContent } from "./types";
+
+/**
+ * CSS onto the elements. Google Fonts' <link> stays as it is (juice would
+ * otherwise try to fetch it and fold it in), and @font-face rules go: they
+ * only exist for the preview.
+ */
+const JUICE = { preserveMediaQueries: true, preserveFontFaces: false, removeStyleTags: true, applyWidthAttributes: true, applyHeightAttributes: false, applyLinkTags: false, removeLinkTags: false } as const;
 
 interface DrawRequest {
   companyId: string;
@@ -41,7 +48,7 @@ async function drawEmail(request: DrawRequest): Promise<DrawnEmail> {
   const content: TemplateContent = cleanContent(request.content, shapesFor(parts));
   const settingFields = parts.settings ? await parts.settings(systemContext(request.companyId, null)) : [];
   const settings: FieldValues = cleanFields(settingFields, request.settings);
-  const theme = await renderTheme(request.companyId, content, parts);
+  const theme = await renderTheme(request.companyId, content, parts, { preview: request.preview, email: true });
   const values: PlaceholderValues = { ...(await sharedValues(request.companyId, theme, null)), ...request.values };
   const fill = (text: string) => fillText(text, values, { keepUnknown: request.preview }).replace(/\s+/g, " ").trim();
   const subject = fill(String(settings.subject ?? ""));
@@ -92,7 +99,7 @@ export async function composeEmail(companyId: string, use: EmailTemplateUse): Pr
   const template = await chooseTemplate(companyId, use.type);
   const drawn = await drawEmail({ companyId, docType: use.type, content: template.content, settings: template.settings, values: cleanValues(use.values), preview: false });
   // Most email apps drop <style>: every rule goes onto the elements (media queries stay for phones).
-  const inlined = juice(drawn.html, { preserveMediaQueries: true, removeStyleTags: true, applyWidthAttributes: true, applyHeightAttributes: false });
+  const inlined = juice(singleQuotesInStyles(drawn.html), JUICE);
   const { html, pictures } = embedPictures(inlined);
   return { subject: drawn.subject || null, text: drawn.text, html, pictures, templateVersionId: template.versionId };
 }
@@ -118,7 +125,7 @@ export async function sendTestEmail(ctx: RequestContext, templateId: string, inp
   if (!(await app().mail.configured({ companyId }))) throw badRequest("Email isn't set up yet (Settings › Business email, or the server's Settings › Email).");
   const values = { ...(parts.sample() as PlaceholderValues), sender_name: user.name, sender_email: user.email };
   const drawn = await drawEmail({ companyId, docType: template.docType, content: input.content, settings: input.settings ?? {}, values, preview: false });
-  const inlined = juice(drawn.html, { preserveMediaQueries: true, removeStyleTags: true, applyWidthAttributes: true, applyHeightAttributes: false });
+  const inlined = juice(singleQuotesInStyles(drawn.html), JUICE);
   const { html, pictures } = embedPictures(inlined);
   await app().mail.send({ to: user.email, subject: `Test: ${drawn.subject || parts.name}`, text: drawn.text, html, attachments: pictures }, { companyId });
   return { sentTo: user.email };

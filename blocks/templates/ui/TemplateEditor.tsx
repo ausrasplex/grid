@@ -13,8 +13,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, FileText, History, Loader2, Maximize2, Minimize2, Monitor, Redo2, Save, Send, Smartphone, Trash2, Undo2 } from "lucide-react";
 import { Alert, Badge, Button, Input, Label, NativeSelect, PageViewer, Sheet, SheetContent, api, cn, useAction } from "@grid/ui";
-import { FONTS, FONT_SIZES, PAGE_FIELDS, STYLE_FIELDS, STYLE_GROUP_LABELS, newElement, newId } from "../content";
+import { FONT_SIZES, PAGE_FIELDS, STYLE_FIELDS, STYLE_GROUP_LABELS, newElement, newId } from "../content";
 import type { ElementMeta, ElementNode, FieldDef, FieldValues, PlaceholderDef, TemplateContent } from "../types";
+import { FontContext, FontField } from "./FontField";
 import { ColourField, ContrastWarning, FieldControl, TextWithPlaceholders, visibleFields, type Palette } from "./fields";
 import { ElementIcon, Outline, type DropTarget } from "./Outline";
 import { ROOT, cloneNode, findNode, insertNode, locate, moveNode, removeNode, resizeSlots, updateNode } from "./tree";
@@ -372,7 +373,7 @@ function PageOptions({
       <section className="flex flex-col gap-3">
         <h3 className="text-sm font-semibold">Text</h3>
         <div className="grid grid-cols-2 gap-2">
-          {select("Font", content.defaults.fontFamily, FONTS, (value) => defaults("fontFamily", value))}
+          <FontField label="Font" value={content.defaults.fontFamily} onChange={(value) => defaults("fontFamily", value)} />
           {select("Size", content.defaults.fontSize, FONT_SIZES, (value) => defaults("fontSize", value))}
         </div>
         <ColourField label="Text colour" value={content.defaults.textColor} onChange={(value) => defaults("textColor", value)} palette={palette} inheritLabel="Normal" />
@@ -434,6 +435,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
   const [name, setName] = useState(initial.name);
   const action = useAction();
   const isEmail = kit.kind === "email";
+  const fontContext = useMemo(() => ({ kind: kit.kind, canManage }), [kit.kind, canManage]);
   const listHref = isEmail ? "/templates/emails" : "/templates/documents";
   const [device, setDevice] = useState<keyof typeof EMAIL_FRAME>("desktop");
   // On a phone, show the email as it looks on a phone.
@@ -757,6 +759,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
   const bodyHeight = focused ? undefined : { height: "calc(100vh - 15rem)", minHeight: 560 };
 
   return (
+    <FontContext.Provider value={fontContext}>
     <div className={cn("flex flex-col gap-3", focused && "fixed inset-0 z-[45] overflow-hidden bg-background p-3 pt-[max(0.75rem,env(safe-area-inset-top))]")}>
       {!focused && (
         <a href={listHref} className="inline-flex min-h-touch items-center gap-1 self-start text-sm font-semibold text-muted-foreground hover:text-foreground">
@@ -942,5 +945,6 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
         </SheetContent>
       </Sheet>
     </div>
+    </FontContext.Provider>
   );
 }

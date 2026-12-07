@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isFontValue, isGoodFamilyName } from "./fonts-rules";
 import { toOptionalAddress } from "@grid/core";
 
 const optionalText = (max: number) => z.string().trim().max(max).nullable().transform((value) => (value ? value : null));
@@ -40,6 +41,11 @@ export const templateContentSchema = z
 export const previewSchema = z
   .object({ docType, content: z.unknown(), settings: z.unknown().optional(), recordId: z.string().uuid().nullable().optional() })
   .strict();
+
+/** A font a template can use: "sans", "folder:Trebuchet MS", "google:Roboto" (fonts-rules.ts). */
+export const fontValueSchema = z.string().max(120).refine(isFontValue, "That isn't a font Grid knows");
+/** Download a Google Font to the server, by its name. */
+export const downloadFontSchema = z.object({ family: z.string().max(100).refine(isGoodFamilyName, "That isn't a Google Font's name") }).strict();
 
 /** Send a test email to myself: the template as it is in the editor (docs/templates-block.md "Email templates"). */
 export const testEmailSchema = z.object({ content: z.unknown(), settings: z.unknown().optional() }).strict();

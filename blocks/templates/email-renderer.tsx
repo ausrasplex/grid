@@ -5,7 +5,8 @@
 // preview uses this HTML as it is, so tapping an element still picks it.
 
 import type { CSSProperties, ReactNode } from "react";
-import { FONT_STACKS, cleanFields, resolveColour, styleFieldsFor } from "./content";
+import { cleanFields, resolveColour, styleFieldsFor } from "./content";
+import { fontStack } from "./fonts-rules";
 import { EmailTable } from "./elements/email";
 import { fillText, hasValue } from "./placeholders";
 import { FONT_SIZE_PX, paletteFor, richText, styleCss, type Palette } from "./renderer";
@@ -15,7 +16,7 @@ import type { ElementDef, ElementNode, PlaceholderValues, RenderTheme, TemplateC
 export const EMAIL_WIDTH = 600;
 
 export function emailCss(content: TemplateContent, palette: Palette): string {
-  const font = FONT_STACKS[content.defaults.fontFamily] ?? FONT_STACKS.theme;
+  const font = fontStack(content.defaults.fontFamily, palette.fontCategories);
   const size = FONT_SIZE_PX[content.defaults.fontSize] ?? 15;
   return `
   body { margin: 0; padding: 0; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
@@ -120,6 +121,10 @@ export function EmailDocument<Data>(input: EmailDrawInput<Data>) {
         <meta name="x-apple-disable-message-reformatting" />
         <meta name="color-scheme" content="light" />
         <title>{input.subject}</title>
+        {/* Google Fonts for email apps that load them (Apple Mail, iPhone); the rest use the fallback. */}
+        {input.theme.fonts?.links.map((link) => <link key={link} rel="stylesheet" href={link} />)}
+        {/* The preview draws the real files; a sent email has only the links above. */}
+        {input.preview && input.theme.fonts?.css && <style dangerouslySetInnerHTML={{ __html: input.theme.fonts.css }} />}
         <style dangerouslySetInnerHTML={{ __html: emailCss(input.content, palette) + previewCss }} />
       </head>
       <body style={{ margin: 0, padding: 0, background }}>

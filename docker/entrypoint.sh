@@ -15,6 +15,10 @@ UMASK="${UMASK:-022}"
 CONFIG_DIR="${CONFIG_DIR:-/config}"
 export FILES_ROOT="${FILES_ROOT:-/data/files}"
 export BACKUPS_ROOT="${BACKUPS_ROOT:-/data/backups}"
+# Fonts put here show in the template editor under Default (docs/templates-block.md "Fonts"):
+# on Unraid, /mnt/user/appdata/grid/fonts.
+export FONTS_ROOT="${FONTS_ROOT:-$CONFIG_DIR/fonts}"
+mkdir -p "$FONTS_ROOT" 2>/dev/null || true
 umask "$UMASK"
 
 log() { echo "[grid] $*"; }

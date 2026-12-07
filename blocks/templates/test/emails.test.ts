@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanValues, embedPictures, fallbackDetailsLine, missingDetails, textFromHtml } from "../email-rules.ts";
+import { cleanValues, embedPictures, fallbackDetailsLine, missingDetails, singleQuotesInStyles, textFromHtml } from "../email-rules.ts";
 import { emailSettingFields, emailStarter, emailTypeParts, firstName, placeholder } from "../email-types.ts";
 
 const business = { name: "Sparks Electrical", phone: "0400 123 456", email: "office@sparks.com.au", address: "12 Smith St, Brunswick VIC 3056" };
@@ -71,4 +71,11 @@ test("an email type: starters keep their subject, sample values come from the pl
   assert.deepEqual((await parts.settings!({} as never)).map((field) => field.key), emailSettingFields("").map((field) => field.key));
   assert.equal(firstName("  Sam  Taylor "), "Sam");
   assert.equal(firstName(""), null);
+});
+
+test("a font's name in quotes inside style=\"\" uses single quotes, so the CSS can be put onto the elements", () => {
+  assert.equal(
+    singleQuotesInStyles('<p style="font-family:&quot;Roboto&quot;, Arial">Say &quot;hi&quot;</p><p style="color:red">x</p>'),
+    "<p style=\"font-family:'Roboto', Arial\">Say &quot;hi&quot;</p><p style=\"color:red\">x</p>",
+  );
 });

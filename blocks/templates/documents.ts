@@ -188,7 +188,8 @@ function imageIds(content: TemplateContent, parts: DocumentTypeParts): string[] 
   return [...ids];
 }
 
-export async function renderTheme(companyId: string, content: TemplateContent, parts: DocumentTypeParts): Promise<RenderTheme> {
+/** `preview`: the editor's preview, which loads font files from the server instead of carrying them (they can be megabytes). */
+export async function renderTheme(companyId: string, content: TemplateContent, parts: DocumentTypeParts, options: { preview?: boolean; email?: boolean } = {}): Promise<RenderTheme> {
   const theme = await themeFor(companyId);
   const images: Record<string, string> = {};
   for (const id of imageIds(content, parts)) {
@@ -209,6 +210,8 @@ export async function renderTheme(companyId: string, content: TemplateContent, p
     licenceNumber: theme.licenceNumber,
     footerText: theme.footerText,
     images,
+    // Custom fonts it uses (docs/templates-block.md "Fonts"): the files inside the HTML, never fetched.
+    fonts: await (await import("./fonts")).renderFonts(content, { preview: !!options.preview, email: !!options.email }),
   };
 }
 
@@ -267,7 +270,7 @@ export async function renderDocument<Data>(request: RenderRequest<Data>): Promis
     content = version.content;
   } else content = request.template.content;
   content = cleanContent(content, shapesFor(parts as DocumentTypeParts));
-  const theme = await renderTheme(request.companyId, content, parts as DocumentTypeParts);
+  const theme = await renderTheme(request.companyId, content, parts as DocumentTypeParts, { preview: request.preview });
   const values = { ...(await sharedValues(request.companyId, theme, request.generatedBy ?? null)), ...parts.values(request.data) };
   const title = parts.title(request.data);
   const html = await toHtml(

@@ -3,30 +3,14 @@
 // helpers (colours, contrast, walking the tree). Pure: the server, the
 // editor and the tests all use it.
 
+import { BUILT_IN_FONTS, isFontValue } from "./fonts-rules.ts";
 import type { Choice, ElementNode, FieldDef, FieldValues, RichDoc, RichMark, RichNode, StyleGroup, TemplateContent } from "./types.ts";
 
 const choices = (...pairs: [string, string][]): Choice[] => pairs.map(([value, label]) => ({ value, label }));
 
-export const FONTS = choices(
-  ["theme", "Business font"],
-  ["sans", "Sans"],
-  ["serif", "Serif"],
-  ["noto-sans", "Noto Sans"],
-  ["noto-serif", "Noto Serif"],
-  ["dejavu", "DejaVu Sans"],
-  ["mono", "Mono"],
-);
-
-/** The fonts in the Docker image, so PDFs never fetch any. */
-export const FONT_STACKS: Record<string, string> = {
-  theme: '"Inter", "Noto Sans", "Liberation Sans", "DejaVu Sans", Arial, sans-serif',
-  sans: '"Liberation Sans", Arial, Helvetica, sans-serif',
-  serif: '"Liberation Serif", "Times New Roman", Times, serif',
-  "noto-sans": '"Noto Sans", "Liberation Sans", Arial, sans-serif',
-  "noto-serif": '"Noto Serif", "Liberation Serif", Georgia, serif',
-  dejavu: '"DejaVu Sans", Verdana, sans-serif',
-  mono: '"Liberation Mono", "DejaVu Sans Mono", Menlo, monospace',
-};
+// Fonts live in fonts-rules.ts (Default, the fonts folder and Google Fonts).
+export { FONT_STACKS } from "./fonts-rules.ts";
+export const FONTS: Choice[] = BUILT_IN_FONTS.map((font) => ({ ...font }));
 
 export const FONT_SIZES = choices(["xs", "Extra small"], ["sm", "Small"], ["base", "Normal"], ["lg", "Large"], ["xl", "Extra large"], ["2xl", "2× large"], ["3xl", "3× large"]);
 /** Points. */
@@ -66,7 +50,7 @@ export const STYLE_FIELDS: Record<StyleGroup, FieldDef[]> = {
   ],
   shadow: [{ key: "shadow", label: "Shadow", kind: "select", choices: choices(["none", "None"], ["subtle", "Subtle"], ["medium", "Medium"]), default: "none", hint: "PDF and online view" }],
   text: [
-    { key: "fontFamily", label: "Font", kind: "select", choices: [{ value: "", label: "Template's font" }, ...FONTS], default: "" },
+    { key: "fontFamily", label: "Font", kind: "font", default: "" },
     { key: "fontSize", label: "Size", kind: "select", choices: [{ value: "", label: "Template's size" }, ...FONT_SIZES], default: "" },
     { key: "fontWeight", label: "Weight", kind: "select", choices: choices(["", "Normal"], ["500", "Medium"], ["700", "Bold"], ["800", "Extra bold"]), default: "" },
     { key: "italic", label: "Italic", kind: "toggle", default: false },
@@ -218,6 +202,8 @@ export function cleanValue(field: FieldDef, value: unknown): unknown {
       return isColour(value) ? value : field.default;
     case "image":
       return typeof value === "string" && (value === "" || value === "logo" || /^[0-9a-f-]{36}$/i.test(value)) ? value : field.default;
+    case "font":
+      return value === "" || isFontValue(value) ? value : field.default;
   }
 }
 
@@ -304,7 +290,7 @@ export function cleanContent(input: unknown, shapes: ElementShape[]): TemplateCo
       background: isColour(page.background) ? page.background : "",
     },
     defaults: {
-      fontFamily: pick(defaults.fontFamily, FONTS, "theme"),
+      fontFamily: isFontValue(defaults.fontFamily) ? defaults.fontFamily : "theme",
       fontSize: pick(defaults.fontSize, FONT_SIZES, "base"),
       textColor: isColour(defaults.textColor) ? defaults.textColor : "",
       accentColor: isColour(defaults.accentColor) ? defaults.accentColor : "",

@@ -9,6 +9,7 @@ import { Braces, ImagePlus, Search, X } from "lucide-react";
 import { Alert, Button, Input, Label, NativeSelect, Sheet, SheetContent, Switch, cn } from "@grid/ui";
 import { contrastRatio, resolveColour } from "../content";
 import type { FieldDef, PlaceholderDef, RichDoc } from "../types";
+import { FontField } from "./FontField";
 import { RichTextField } from "./RichTextField";
 
 export interface Palette {
@@ -280,6 +281,8 @@ export function FieldControl({
 }): ReactNode {
   const id = useId();
   switch (field.kind) {
+    case "font":
+      return <FontField label={field.label} value={typeof value === "string" ? value : field.default} onChange={onChange} inheritLabel="Template's font" />;
     case "select":
       return (
         <div className="flex flex-col gap-1.5">
