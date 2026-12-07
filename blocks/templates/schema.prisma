@@ -100,3 +100,23 @@ model RenderedDocument {
 
   @@index([companyId, docType, recordId])
 }
+
+/// A Google Font downloaded to the server (docs/templates-block.md "Fonts"):
+/// shared by every business on it, kept in the files folder so PDFs never
+/// fetch anything. Fonts in the fonts folder (appdata/grid/fonts) aren't
+/// kept here: Grid reads that folder.
+model DownloadedFont {
+  id             String   @id @default(uuid())
+  /// "Open Sans", as Google names it. Templates ask for "google:Open Sans".
+  family         String   @unique
+  /// Google's group: "Sans Serif", "Serif", "Display", "Handwriting", "Monospace".
+  category       String
+  /// [{ weight, italic, file }], file relative to the files folder ("fonts/google/open-sans/700i.ttf").
+  faces          Json
+  /// All its files together.
+  bytes          Int      @default(0)
+  downloadedById String?
+  /// The business whose person downloaded it (for Settings › Activity).
+  downloadedForCompanyId String?
+  createdAt      DateTime @default(now())
+}

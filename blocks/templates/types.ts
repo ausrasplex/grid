@@ -34,7 +34,9 @@ export type FieldDef =
   /** "theme:accent", "theme:text", "theme:muted", "theme:paper" or "#rrggbb"; "" = inherit. */
   | (FieldBase & { kind: "color"; default: string })
   /** An uploaded picture (StoredFile id) or "logo"; "" = none. */
-  | (FieldBase & { kind: "image"; default: string });
+  | (FieldBase & { kind: "image"; default: string })
+  /** A font (fonts-rules.ts): "sans", "folder:Trebuchet MS", "google:Roboto"; "" = the template's font. */
+  | (FieldBase & { kind: "font"; default: string });
 
 export type FieldValues = Record<string, unknown>;
 
@@ -171,6 +173,17 @@ export interface RenderTheme {
   footerText: string | null;
   /** Pictures used by image elements, already as data: URLs (no network while rendering). */
   images: Record<string, string>;
+  /** Custom fonts the template uses (docs/templates-block.md "Fonts"), made by the server. */
+  fonts?: RenderFonts;
+}
+
+export interface RenderFonts {
+  /** @font-face rules, the files as data: URLs (PDFs and the editor's preview). */
+  css: string;
+  /** Google Fonts style sheets to link to (emails: the email app fetches them, if it does at all). */
+  links: string[];
+  /** Each custom font's kind ("Serif"…), for its fallback. */
+  categories: Record<string, string>;
 }
 
 export interface ElementDef<Data = unknown> {

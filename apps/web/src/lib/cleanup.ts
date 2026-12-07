@@ -180,6 +180,10 @@ export async function runCleanup(options: { trigger: "schedule" | "manual"; user
       for (const business of await db.clientBusiness.findMany({ where: { logoKey: { not: null } }, select: { logoKey: true } })) known.add(business.logoKey!);
       // And brand logos (MaterialBrand.logoKey).
       for (const brand of await db.materialBrand.findMany({ where: { logoKey: { not: null } }, select: { logoKey: true } })) known.add(brand.logoKey!);
+      // And downloaded Google Fonts (DownloadedFont.faces, docs/templates-block.md "Fonts").
+      for (const font of await db.downloadedFont.findMany({ select: { faces: true } })) {
+        for (const face of Array.isArray(font.faces) ? (font.faces as { file?: unknown }[]) : []) if (typeof face?.file === "string") known.add(face.file);
+      }
       for (const stray of await findStrayFiles(known, new Date(now - DAY))) {
         if (!dryRun) await removeStrayFile(stray.key);
         items.push({ companyId: null, kind: "stray", label: `File on disk with no record: ${stray.key}`, refId: null, bytes: stray.bytes });

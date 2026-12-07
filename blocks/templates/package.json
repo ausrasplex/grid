@@ -31,6 +31,7 @@
     "@tiptap/pm": "^3.35.1",
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
+    "fontkit": "^2",
     "html-to-text": "^9",
     "juice": "^11",
     "lucide-react": "^0.500",
@@ -43,6 +44,7 @@
     "react-dom": "^19"
   },
   "devDependencies": {
+    "@types/fontkit": "^2",
     "@types/html-to-text": "^9",
     "next": "^16"
   }

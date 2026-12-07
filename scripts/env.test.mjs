@@ -10,7 +10,7 @@ const root = path.resolve(import.meta.dirname, "..");
 
 // Set by the image itself, by Node/Next, or for tests only.
 const INTERNAL = new Set([
-  "NODE_ENV", "NEXT_RUNTIME", "PORT", "HOSTNAME", "CONFIG_DIR", "FILES_ROOT", "BACKUPS_ROOT", "JOBS_TICK_CRON",
+  "NODE_ENV", "NEXT_RUNTIME", "PORT", "HOSTNAME", "CONFIG_DIR", "FILES_ROOT", "BACKUPS_ROOT", "FONTS_ROOT", "JOBS_TICK_CRON",
   // Set in the image; only changed for development.
   "CHROMIUM_PATH",
 ]);

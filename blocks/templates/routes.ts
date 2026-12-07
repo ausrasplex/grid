@@ -5,7 +5,7 @@ import * as documents from "./documents";
 import { renderPdf, toHtml } from "./render";
 import { SampleDocument } from "./sample";
 import * as svc from "./service";
-import { createTemplateSchema, previewSchema, templateContentSchema, templateDetailsSchema, testEmailSchema, themeSchema } from "./validation";
+import { createTemplateSchema, downloadFontSchema, fontValueSchema, previewSchema, templateContentSchema, templateDetailsSchema, testEmailSchema, themeSchema } from "./validation";
 
 const manage = "templates.manage";
 
@@ -22,6 +22,22 @@ export const routes: Routes = {
   "PUT /theme": { permission: "templates.theme.manage", handler: (ctx, request) => svc.updateTheme(ctx, themeSchema.parse(request.body)) },
 
   // Settings › Document templates (docs/templates-block.md "Template editor").
+  // Fonts (docs/templates-block.md "Fonts"), shared by every business on the server.
+  "GET /fonts": { permission: "templates.view", handler: async () => (await import("./fonts")).listFonts() },
+  "GET /fonts/google": { permission: "templates.view", handler: async () => (await import("./fonts")).googleFonts() },
+  "GET /fonts/preview": {
+    permission: "templates.view",
+    handler: async (_ctx, request) => {
+      const weight = Number(request.query.get("weight"));
+      const style = Number.isInteger(weight) && weight >= 100 && weight <= 900 ? { weight, italic: request.query.get("italic") === "1" } : undefined;
+      return (await import("./fonts")).fontPreviewFile(fontValueSchema.parse(request.query.get("font")), style);
+    },
+  },
+  "POST /fonts/google": {
+    permission: "templates.manage",
+    handler: async (ctx, request) => (await import("./fonts")).downloadGoogleFont(ctx, downloadFontSchema.parse(request.body).family),
+  },
+  "DELETE /fonts/:id": { permission: "templates.manage", handler: async (ctx, request) => (await import("./fonts")).removeDownloadedFont(ctx, request.params.id!) },
   // ?kind=email: Settings › Email templates (docs/templates-block.md "Email templates").
   "GET /documents": { permission: "templates.view", handler: (ctx, request) => documents.listTemplates(ctx, request.query.get("kind") === "email" ? "email" : "document") },
   "POST /documents": { permission: manage, handler: (ctx, request) => documents.createTemplate(ctx, createTemplateSchema.parse(request.body)) },

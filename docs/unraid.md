@@ -101,6 +101,7 @@ The certificate that seals signed PDFs is made on first use and kept in the data
 
 ## Back these up
 
+- **appdata/grid/fonts:** your own font files (.ttf, .otf, .woff, .woff2). Drop them in and they show in the template editor's font list under Default within 30 seconds, no restart. Fonts downloaded from Google Fonts are kept in the Files folder instead (`fonts/google/`), so Grid's backups cover them.
 - **appdata/grid:** `secrets.env`. Without it, saved passwords (email, connections) and the PDF sealing certificate can't be read, and everyone has to sign in again.
 - **appdata/grid-postgres:** the database. Grid's own backups (Settings › Backups) cover it while it's running; the Appdata Backup plugin also works, with the database stopped.
 - **The files share:** photos, plans and documents. Its `.cache` folder (plan tiles) is skipped by backups: Grid makes it again from the originals.
@@ -111,7 +112,7 @@ The certificate that seals signed PDFs is made on first use and kept in the data
 |---|---|---|---|
 | WebUI port | port 3000 | 3000 | |
 | Files (photos) | `/data/files` | `/mnt/user/grid-files` | |
-| Appdata | `/config` | `/mnt/user/appdata/grid` | holds `secrets.env` |
+| Appdata | `/config` | `/mnt/user/appdata/grid` | holds `secrets.env`, and `fonts/` for your own fonts |
 | Backups | `/data/backups` | `/mnt/user/grid-backups` | Settings › Backups |
 | Database host | `DB_HOST` | `grid-postgres` | |
 | Database password | `DB_PASSWORD` | | required |
