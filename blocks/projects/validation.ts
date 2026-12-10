@@ -43,7 +43,7 @@ export const updateProjectSchema = z
 
 export const statusSchema = z
   .object({
-    status: z.enum(["ACTIVE", "COMPLETED"]),
+    status: z.enum(["ACTIVE", "COMPLETED", "NOT_WON"]),
     /** Finishing with things left: "done" marks them all done first; "leave" only cancels visits still to come. */
     tidy: z.enum(["done", "leave"]).optional(),
   })

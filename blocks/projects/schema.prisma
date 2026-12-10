@@ -45,6 +45,12 @@ model Project {
   clientName    String?
   description   String?
   status        ProjectStatus  @default(ACTIVE)
+  /// Where an active job is up to before the work starts (docs/stage-2-projects.md
+  /// "Job first, then quote"): "NEW" (nothing quoted yet), "QUOTED" (a quote
+  /// is with the client) or null (Active: a quote was accepted, a visit was
+  /// marked done or an invoice was made). Only ever moves on to null; shown in
+  /// place of the word Active. Jobs from before Dec 2026 are null.
+  stage         String?
   /// How this job came in, when it's different from the client's own (a repeat
   /// client who found you again on Google). Null: the client's. A LeadSource id
   /// (clients block); no relation across Blocks.

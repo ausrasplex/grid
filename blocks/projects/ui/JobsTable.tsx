@@ -8,7 +8,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import type { JobSecondStatus } from "@grid/core";
-import { SecondStatus } from "./SecondStatus";
+import { SecondStatus, StageChip } from "./SecondStatus";
 import { ActionButton, Badge, EmptyState, List, PageHeader, RowChip, RowChips, Scroller, SearchInput, Section, Segmented, Stack, buttonVariants, cn, formatBytes } from "@grid/ui";
 
 export interface JobsTableRowJson {
@@ -19,6 +19,8 @@ export interface JobsTableRowJson {
   siteName: string;
   address: string;
   status: "ACTIVE" | "COMPLETED" | "QUOTING" | "NOT_WON";
+  /** An active job not started yet: "NEW" or "QUOTED". */
+  stage: "NEW" | "QUOTED" | null;
   /** Finished and archived (phase 2e). */
   archived: boolean;
   startedAt: string;
@@ -33,9 +35,12 @@ type Tab = "active" | "finished" | "archived" | "all";
 type SortKey = string;
 
 const date = (value: string) => new Date(value).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
-/** Quoting and Not won jobs (a quote's job, phase 4c) only show under All. */
+/** Not won jobs (closed by hand) and old Quoting jobs only show under All. */
 const tabOf = (row: JobsTableRowJson): Exclude<Tab, "all"> | null =>
   row.status === "QUOTING" || row.status === "NOT_WON" ? null : row.archived ? "archived" : row.status === "ACTIVE" ? "active" : "finished";
+const STAGE_WORD = { NEW: "New", QUOTED: "Quoted" } as const;
+/** The Active filter's value for a stage ("stage:NEW"), next to the second statuses. */
+const stageKey = (stage: "NEW" | "QUOTED") => `stage:${stage}`;
 const STATUS_BADGE: Partial<Record<JobsTableRowJson["status"], string>> = { COMPLETED: "Finished", QUOTING: "Quoting", NOT_WON: "Not won" };
 const sizeOf = (row: JobsTableRowJson) => (row.storage ? row.storage.originalBytes + row.storage.copyBytes : 0);
 
@@ -63,22 +68,26 @@ export function JobsTable({
     all: rows.length,
   };
 
-  // The second statuses active jobs have, in a fixed order, with counts.
+  // New and Quoted, then the second statuses active jobs have, in a fixed order, with counts.
   const secondOptions = useMemo(() => {
     const found = new Map<string, { label: string; count: number }>();
+    const add = (key: string, label: string) => {
+      const entry = found.get(key) ?? { label, count: 0 };
+      found.set(key, { ...entry, count: entry.count + 1 });
+    };
     for (const row of rows) {
-      if (tabOf(row) !== "active" || !row.secondStatus) continue;
-      const entry = found.get(row.secondStatus.key) ?? { label: row.secondStatus.label, count: 0 };
-      found.set(row.secondStatus.key, { ...entry, count: entry.count + 1 });
+      if (tabOf(row) !== "active") continue;
+      if (row.stage) add(stageKey(row.stage), STAGE_WORD[row.stage]);
+      if (row.secondStatus) add(row.secondStatus.key, row.secondStatus.label);
     }
-    const order = ["scheduled", "tentative", "toBook", "visitsDone"];
+    const order = [stageKey("NEW"), stageKey("QUOTED"), "scheduled", "tentative", "toBook", "visitsDone"];
     return [...found].sort(([first], [other]) => order.indexOf(first) - order.indexOf(other)).map(([value, entry]) => ({ value, label: entry.label, count: entry.count }));
   }, [rows]);
   const secondFilter = tab === "active" && secondOptions.some((option) => option.value === second) ? second : "all";
 
   const shown = useMemo(() => {
     const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const inTab = rows.filter((row) => (tab === "all" || tabOf(row) === tab) && (secondFilter === "all" || row.secondStatus?.key === secondFilter));
+    const inTab = rows.filter((row) => (tab === "all" || tabOf(row) === tab) && (secondFilter === "all" || row.secondStatus?.key === secondFilter || (!!row.stage && stageKey(row.stage) === secondFilter)));
     const matching = words.length
       ? inTab.filter((row) => {
           const text = [row.jobNumber, row.name, row.clientName, row.siteName, row.address].filter(Boolean).join(" ").toLowerCase();
@@ -184,7 +193,16 @@ export function JobsTable({
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2">
                             <span className="truncate font-semibold">{row.name}</span>
-                            {row.archived ? <Badge variant="outline">Archived</Badge> : STATUS_BADGE[row.status] ? <Badge variant="secondary">{STATUS_BADGE[row.status]}</Badge> : row.secondStatus && <SecondStatus status={row.secondStatus} />}
+                            {row.archived ? (
+                              <Badge variant="outline">Archived</Badge>
+                            ) : STATUS_BADGE[row.status] ? (
+                              <Badge variant="secondary">{STATUS_BADGE[row.status]}</Badge>
+                            ) : (
+                              <>
+                                {row.stage && <StageChip word={STAGE_WORD[row.stage]} />}
+                                {row.secondStatus && <SecondStatus status={row.secondStatus} />}
+                              </>
+                            )}
                           </span>
                           <span className="mt-0.5 block truncate text-sm text-muted-foreground">{[row.jobNumber, row.clientName, row.address].filter(Boolean).join(" · ")}</span>
                           <RowChips>
@@ -228,8 +246,17 @@ export function JobsTable({
                             {row.name}
                           </a>
                           <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                            {row.jobNumber}
-                            {row.archived ? <Badge variant="outline">Archived</Badge> : STATUS_BADGE[row.status] ? <Badge variant="secondary">{STATUS_BADGE[row.status]}</Badge> : row.secondStatus && <SecondStatus status={row.secondStatus} />}
+                            <span className="shrink-0 whitespace-nowrap">{row.jobNumber}</span>
+                            {row.archived ? (
+                              <Badge variant="outline">Archived</Badge>
+                            ) : STATUS_BADGE[row.status] ? (
+                              <Badge variant="secondary">{STATUS_BADGE[row.status]}</Badge>
+                            ) : (
+                              <>
+                                {row.stage && <StageChip word={STAGE_WORD[row.stage]} />}
+                                {row.secondStatus && <SecondStatus status={row.secondStatus} />}
+                              </>
+                            )}
                           </span>
                         </td>
                         <td className="max-w-48 truncate px-3 py-2">{row.clientName ?? <span className="text-muted-foreground">—</span>}</td>

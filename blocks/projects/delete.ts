@@ -7,7 +7,10 @@
 //   - only an empty job, at any status: no photos, notes, plans, documents,
 //     handover lines, quotes, invoices, booked or done visits, or ticked
 //     checklist items. Every Block answers through its `inUse` hook. What's
-//     already in Recently deleted doesn't count: it goes with the job
+//     already in Recently deleted doesn't count: it goes with the job. Draft
+//     and voided quotes don't count either (Dec 2026): they go to Recently
+//     deleted with the job ("projects.deleted") and come back with it
+//     ("projects.putBack")
 //   - the person types the job's number (or name) and it must match
 //   - it goes to Recently deleted first (Settings › Recently deleted): hidden
 //     from everyone straight away, and an Admin can put it back until
@@ -17,7 +20,7 @@
 // Every step is written to the activity log.
 
 import "server-only";
-import { badRequest, conflict, forbidden, notFound, requireCompany, requirePutBack, usageWords, whatUses, type DeletedItem, type RequestContext } from "@grid/core";
+import { app, badRequest, conflict, forbidden, notFound, requireCompany, requirePutBack, usageWords, whatUses, type DeletedItem, type RequestContext } from "@grid/core";
 import { audit, db, getStorageSettings, namesById, type Prisma } from "@grid/db";
 import { syncSite } from "./service";
 
@@ -25,8 +28,11 @@ const MOD = "projects";
 const DAY = 86_400_000;
 const VISIBLE: Prisma.ProjectCompanyWhereInput["status"] = { in: ["ACTIVE", "COMPLETED"] };
 const JOB_LABEL = "Job no.";
-/** Quoting jobs belong to their quote: they go to Recently deleted, and come back, with it. */
-const QUOTE_HELD = ["QUOTING", "NOT_WON"];
+/**
+ * Old Quoting jobs (before Dec 2026) belong to their quote: they go to
+ * Recently deleted, and come back, with it. Not won jobs are ordinary jobs now.
+ */
+const QUOTE_HELD = ["QUOTING"];
 /** The host's job number, from its references. */
 const numberOf = (references: { companyId: string; label: string; value: string }[], companyId: string) =>
   references.find((reference) => reference.companyId === companyId && reference.label === JOB_LABEL)?.value ?? null;
@@ -81,25 +87,13 @@ export async function deleteProject(ctx: RequestContext, projectId: string, type
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId, entityType: "Project", entityId: projectId, action: "deleted", diff: { name: project.name, jobNumber } });
     return removedAt;
   });
+  // Its draft and voided quotes go with it, at the same time, so they come back together.
+  await app().events.emit("projects.deleted", { projectId, deletedAt: removedAt.toISOString() }, { emittedBy: MOD, companyId, actorId: ctx.userId });
   const { deletedDays } = await getStorageSettings();
   return { id: projectId, deletedAt: removedAt, goneForGoodAfter: new Date(removedAt.getTime() + deletedDays * DAY) };
 }
 
-/**
- * A quote is being deleted and its Quoting job goes with it (quotes Block).
- * The quote checks the job has nothing else in it first. Same time as the
- * quote, so putting the quote back brings this job back too.
- */
-export async function deleteQuotingJob(tx: Prisma.TransactionClient, ctx: RequestContext, projectId: string, removedAt: Date) {
-  const companyId = requireCompany(ctx);
-  const project = await tx.project.findFirst({ where: { id: projectId, hostCompanyId: companyId, deletedAt: null, status: { in: ["QUOTING", "NOT_WON"] } } });
-  if (!project) return;
-  await tx.project.update({ where: { id: projectId }, data: { deletedAt: removedAt, deletedById: ctx.userId } });
-  await syncSite(tx, project.siteId, companyId, ctx.userId);
-  await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId, entityType: "Project", entityId: projectId, action: "deleted", diff: { name: project.name, withQuote: true } });
-}
-
-/** Putting a quote back: its Quoting job, if it went to Recently deleted with it. */
+/** Putting a quote back: its old Quoting job (before Dec 2026), if it went to Recently deleted with it. */
 export async function restoreQuotingJob(tx: Prisma.TransactionClient, ctx: RequestContext, projectId: string, deletedAt: Date) {
   const companyId = requireCompany(ctx);
   const project = await tx.project.findFirst({ where: { id: projectId, hostCompanyId: companyId, deletedAt, status: { in: ["QUOTING", "NOT_WON"] } } });
@@ -109,12 +103,12 @@ export async function restoreQuotingJob(tx: Prisma.TransactionClient, ctx: Reque
   await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId, entityType: "Project", entityId: projectId, action: "restored_from_deleted", diff: { name: project.name, withQuote: true } });
 }
 
-/** Settings › Recently deleted: this business's deleted jobs (not Quoting jobs, which come back with their quote). */
+/** Settings › Recently deleted: this business's deleted jobs (not old Quoting jobs, which come back with their quote). */
 export async function recentlyDeleted(ctx: RequestContext): Promise<DeletedItem[]> {
   if (!ctx.companyId || !ctx.permissions.has("projects.delete")) return [];
   const companyId = ctx.companyId;
   const rows = await db.project.findMany({
-    where: { hostCompanyId: companyId, deletedAt: { not: null }, status: { notIn: ["QUOTING", "NOT_WON"] } },
+    where: { hostCompanyId: companyId, deletedAt: { not: null }, status: { notIn: ["QUOTING"] } },
     select: { id: true, name: true, clientName: true, deletedAt: true, deletedById: true, references: true },
     orderBy: { deletedAt: "desc" },
     take: 500,
@@ -135,7 +129,7 @@ export async function recentlyDeleted(ctx: RequestContext): Promise<DeletedItem[
 export async function undeleteProject(ctx: RequestContext, projectId: string) {
   const companyId = requireCompany(ctx);
   requirePutBack(ctx);
-  await db.$transaction(async (tx) => {
+  const deletedAt = await db.$transaction(async (tx) => {
     const project = await tx.project.findFirst({ where: { id: projectId, hostCompanyId: companyId, deletedAt: { not: null } } });
     if (!project) throw notFound("That job isn't in Recently deleted any more");
     if (QUOTE_HELD.includes(project.status)) throw conflict("This Quoting job comes back with its quote: put the quote back instead.");
@@ -146,7 +140,10 @@ export async function undeleteProject(ctx: RequestContext, projectId: string) {
     await tx.project.update({ where: { id: projectId }, data: { deletedAt: null, deletedById: null } });
     await syncSite(tx, project.siteId, companyId, ctx.userId);
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId, entityType: "Project", entityId: projectId, action: "restored_from_deleted", diff: { name: project.name } });
+    return project.deletedAt!;
   });
+  // The draft and voided quotes that went with it come back too.
+  await app().events.emit("projects.putBack", { projectId, deletedAt: deletedAt.toISOString() }, { emittedBy: MOD, companyId, actorId: ctx.userId });
   return { id: projectId, deletedAt: null };
 }
 

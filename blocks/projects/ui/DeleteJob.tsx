@@ -59,7 +59,7 @@ export function DeleteJob({ jobId, jobName, jobNumber }: { jobId: string; jobNam
   const empty = !!check && !check.inside.length;
 
   return (
-    <Section title="Delete this job" description="Only for a job set up by mistake, with nothing in it. A job with work in it is finished and archived instead.">
+    <Section title="Delete this job" description="Only for a job set up by mistake, with nothing in it (draft or voided quotes go with it). A job with work in it is finished and archived instead.">
       <Button variant="outline" size="lg" block className="border-destructive/60 text-destructive hover:bg-destructive/10" disabled={loading.busy} onClick={start}>
         <Trash2 /> {loading.busy ? "Checking…" : "Delete job…"}
       </Button>

@@ -16,12 +16,12 @@ import type { ReactNode } from "react";
 import { AddMoreChip, Alert, Badge, CardLink, Icon, QuickButtons, QuickTile, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
 import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/block-clients";
 import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
-import { getProject, previewNextJobNumber, secondStatuses, jobsAt, jobsForClient, recordArea, resumeOnSite, type Area } from "../service";
+import { getProject, previewNextJobNumber, secondStatuses, stageWord, jobsAt, jobsForClient, recordArea, resumeOnSite, type Area } from "../service";
 import type { PlaceStartPanelProps } from "../index";
-import { CopyAddressLine, CopyLink, FinishJob } from "./JobActions";
+import { CopyAddressLine, CopyLink, FinishJob, NotWonButton } from "./JobActions";
 import { DeleteJob } from "./DeleteJob";
 import { JobRows } from "./JobRows";
-import { SecondStatus } from "./SecondStatus";
+import { SecondStatus, StageChip } from "./SecondStatus";
 import { JobStorage } from "./JobStorage";
 import { JobsTable } from "./JobsTable";
 import { jobStorage, jobsTable } from "../storage";
@@ -315,9 +315,12 @@ async function JobPage({
   }));
   const allHref = area?.levelId ? `${siteHref(site.id, area.buildingId, area.levelId)}/all` : area && site.buildings.length > 1 ? siteHref(site.id, area.buildingId) : siteHref(site.id);
   const canEdit = job.isHost && can(ctx, "projects.edit");
-  // A quote's job (Quoting / Not won) is moved along by its quote, not finished by hand.
+  // An old Quoting job is moved along by its quote; a Not won job is opened again before anything else.
   const quoteJob = job.status === "QUOTING" || job.status === "NOT_WON";
   const canFinish = job.isHost && can(ctx, "projects.complete") && !quoteJob;
+  // Close as not won: an open job whose work hasn't started (New or Quoted); Open again once it's closed.
+  const canCloseNotWon = job.isHost && can(ctx, "projects.complete") && job.status === "ACTIVE" && !!job.stage;
+  const canOpenAgain = job.isHost && can(ctx, "projects.complete") && job.status === "NOT_WON";
   const storage = can(ctx, "projects.complete") ? await jobStorage(ctx, job.id) : null;
   const finishLeavesSiteEmpty = job.status === "ACTIVE" && here.site.activeJobs <= 1;
   const plain = isHouse(site);
@@ -379,7 +382,14 @@ async function JobPage({
       <PageHeader
         title={job.name}
         // Active jobs: "Active • Scheduled · Next Thu 3 Dec", from Scheduling, on its own line under the title.
-        status={secondStatus ? <SecondStatus status={secondStatus} withActive withHint /> : undefined}
+        // Not started yet: "New" or "Quoted" in place of Active ("New • To be booked").
+        status={
+          secondStatus ? (
+            <SecondStatus status={secondStatus} withActive withHint lead={stageWord(job.stage)} />
+          ) : job.status === "ACTIVE" && job.stage && !job.archivedAt ? (
+            <StageChip word={stageWord(job.stage)} />
+          ) : undefined
+        }
         // Job number (and Finished, Quoting… for jobs that aren't active).
         meta={metaText || undefined}
         actions={
@@ -396,7 +406,7 @@ async function JobPage({
         {job.status === "QUOTING" && (
           <Alert variant="notice" heading={job.quoteNumber ? `Quoting for ${job.quoteNumber}` : "Quoting"}>It becomes a job when the quote is accepted. Upload plans and place icons for the take-off; it stays out of the Sites list until then.</Alert>
         )}
-        {job.status === "NOT_WON" && <Alert variant="notice" heading="Not won">{job.quoteNumber ? `${job.quoteNumber} was` : "The quote was"} declined or withdrawn. Its plans are kept in case the client comes back; revising the quote picks it up again.</Alert>}
+        {job.status === "NOT_WON" && <Alert variant="notice" heading="Not won">This job was closed because the work wasn&apos;t won. Everything in it is kept in case the client comes back: open it again, or accept a quote for it.</Alert>}
         {job.archivedAt ? (
           <Alert variant="notice" heading={`Archived on ${date(job.archivedAt)}`}>
             Plans and documents are drawn again when you open them, for a quick look, and removed again after a while. Restore it to keep them, or reopen it to carry on.
@@ -492,6 +502,7 @@ async function JobPage({
         {canFinish && (
           <FinishJob jobId={job.id} status={job.status as "ACTIVE" | "COMPLETED"} archived={!!job.archivedAt} archiveBytes={storage?.totals.archiveBytes ?? 0} siteName={site.name} lastActiveHere={finishLeavesSiteEmpty} />
         )}
+        {(canCloseNotWon || canOpenAgain) && <NotWonButton jobId={job.id} closed={canOpenAgain} />}
 
       </Stack>
       </div>
@@ -639,8 +650,8 @@ export const pages: BlockPages = {
             )}
             {settingsPanels}
             {storage && <JobStorage storage={storage} />}
-            {/* Owners only, and only an empty job set up by mistake (docs/stage-2-projects.md "Deleting a job"). Quoting jobs go with their quote. */}
-            {job.isHost && can(ctx, "projects.delete") && job.status !== "QUOTING" && job.status !== "NOT_WON" && <DeleteJob jobId={job.id} jobName={job.name} jobNumber={job.jobNumber} />}
+            {/* Owners only, and only an empty job set up by mistake (docs/stage-2-projects.md "Deleting a job"); draft and voided quotes go with it. Old Quoting jobs go with their quote. */}
+            {job.isHost && can(ctx, "projects.delete") && job.status !== "QUOTING" && <DeleteJob jobId={job.id} jobName={job.name} jobNumber={job.jobNumber} />}
           </Stack>
         </>
       );

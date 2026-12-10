@@ -68,6 +68,8 @@ export interface JobsTableRow {
   siteName: string;
   address: string;
   status: "ACTIVE" | "COMPLETED" | "QUOTING" | "NOT_WON";
+  /** An active job not started yet: "NEW" or "QUOTED" (docs/stage-2-projects.md "Job first, then quote"). */
+  stage: "NEW" | "QUOTED" | null;
   startedAt: Date;
   completedAt: Date | null;
   archivedAt: Date | null;
@@ -96,6 +98,7 @@ export async function jobsTable(ctx: RequestContext): Promise<JobsTable> {
       name: true,
       clientName: true,
       status: true,
+      stage: true,
       startedAt: true,
       completedAt: true,
       archivedAt: true,
@@ -129,6 +132,7 @@ export async function jobsTable(ctx: RequestContext): Promise<JobsTable> {
         siteName: site?.name ?? "",
         address: site?.address ?? "",
         status: project.status,
+        stage: project.stage === "NEW" || project.stage === "QUOTED" ? project.stage : null,
         startedAt: project.startedAt,
         completedAt: project.completedAt,
         archivedAt: project.archivedAt,

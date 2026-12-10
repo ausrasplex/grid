@@ -3,7 +3,7 @@
 // A quote's Take-off section (phase 4c part 2, docs/quotations-block.md
 // "Take-off from plans"), drawn by Markups in the quote editor's
 // "quote.takeoff" slot:
-//   - no job yet: Start a take-off makes a Quoting job and opens its plans
+//   - an old quote with no job yet (before Dec 2026): Start a take-off makes its job and opens its plans
 //   - the job's icon counts (whole job), split by number, each with the
 //     price list item it becomes (Pick an item)
 //   - Add to quote turns counts into lines; when the plans change, "Take-off
@@ -82,7 +82,7 @@ export function QuoteTakeoff({ initial, canEditIcons, customIcons, groupColours 
 
   if (!takeoff.projectId) {
     return (
-      <Section title="Take-off" description="Count icons off the plans and turn them into lines. A quote that isn't for a job yet gets a Quoting job to hold its plans; it becomes the job when the quote is accepted.">
+      <Section title="Take-off" description="Count icons off the plans on the quote's job and turn them into lines.">
         {takeoff.editable ? (
           <div className="flex flex-col gap-2">
             <Button
