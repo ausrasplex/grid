@@ -40,7 +40,12 @@ const shortDate = (value: string) => new Date(value).toLocaleDateString("en-AU",
 const daysUntil = (value: string) => Math.max(0, Math.ceil((new Date(value).getTime() - Date.now()) / 86_400_000));
 
 
-export function CompanySwitcher({ activeCompanyId }: { activeCompanyId: string | null }) {
+/**
+ * lockedTo: on a business's own web address, that business (docs/business-email.md
+ * "Web addresses"); the others open at their address in openAt, and new or
+ * restored businesses are done at the server's address.
+ */
+export function CompanySwitcher({ activeCompanyId, lockedTo = null, openAt = {} }: { activeCompanyId: string | null; lockedTo?: string | null; openAt?: Record<string, string> }) {
   const { data, error, loading, reload } = useApi<MyCompany[]>("/companies/mine");
   const deleted = useApi<DeletedCompany[]>("/companies/deleted");
   const action = useAction();
@@ -54,7 +59,9 @@ export function CompanySwitcher({ activeCompanyId }: { activeCompanyId: string |
     });
 
   const choose = (companyId: string) =>
-    action.run(async () => {
+    lockedTo && openAt[companyId]
+      ? void (window.location.href = openAt[companyId])
+      : action.run(async () => {
       await api("/session/company", { body: { companyId } });
       window.location.href = "/";
     });
@@ -75,9 +82,13 @@ export function CompanySwitcher({ activeCompanyId }: { activeCompanyId: string |
     <PageHeader
       title="Companies"
       meta={meta}
-      subtitle="Switch between the companies you work for, or accept an invitation."
+      subtitle={
+        lockedTo
+          ? "This address is only for one company. The others open at their own address."
+          : "Switch between the companies you work for, or accept an invitation."
+      }
       actions={
-        <ActionButton
+        lockedTo ? undefined : <ActionButton
           icon={<Plus />}
           label="New company"
           variant="outline"
@@ -146,7 +157,7 @@ export function CompanySwitcher({ activeCompanyId }: { activeCompanyId: string |
       </Section>
 
       {/* Deleted businesses you own: restorable until the clean-up removes them for good. */}
-      {!!deleted.data?.length && (
+      {!lockedTo && !!deleted.data?.length && (
         <Section title="Recently deleted" description="Only you and the other Admins see these. Restore one to bring it back for everyone." flush>
           <List>
             {deleted.data.map((company) => (

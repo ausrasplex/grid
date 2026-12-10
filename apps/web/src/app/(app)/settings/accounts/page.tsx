@@ -3,6 +3,7 @@ import { Alert, PageHeader, Stack } from "@grid/ui";
 import { getContext } from "@/lib/context";
 import { AccountsDevices } from "@/components/settings/AccountsDevices";
 import { ServerBusinesses } from "@/components/settings/ServerBusinesses";
+import { OwnerInvites } from "@/components/settings/OwnerInvites";
 
 export const metadata = { title: "Accounts & devices · Grid" };
 
@@ -16,6 +17,7 @@ export default async function AccountsPage() {
       <Stack>
         <AccountsDevices />
         <ServerBusinesses />
+        <OwnerInvites />
       </Stack>
     </>
   );

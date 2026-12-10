@@ -171,3 +171,27 @@ model NumberFloor {
 
   @@id([companyId, series])
 }
+
+/// An invite from the server admin for someone to start their own business
+/// on this server (Settings › Accounts & devices › Invite a new Owner,
+/// docs/business-email.md "Starting a new business"). The link lets them make
+/// an account (the server can stay invite-only) and takes them to Set up your
+/// business; it doesn't put them in anyone else's business.
+model OwnerInvite {
+  id            String    @id @default(uuid())
+  email         String
+  name          String    @default("")
+  /// sha256 of the link's token, to find it; encrypted copy to show the link again.
+  tokenHash     String    @unique
+  tokenEnc      String
+  expiresAt     DateTime
+  createdById   String
+  createdAt     DateTime  @default(now())
+  /// When the link was used, and by whom. Used links stop working.
+  usedAt        DateTime?
+  usedByUserId  String?
+  /// Cancelled by the server admin.
+  cancelledAt   DateTime?
+
+  @@index([email])
+}

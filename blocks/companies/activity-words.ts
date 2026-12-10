@@ -46,6 +46,8 @@ const THINGS: Record<string, string> = {
   Visit: "visit",
   SchedulingSettings: "scheduling settings",
   CompanyEmail: "business email",
+  CompanyDomain: "web address",
+  OwnerInvite: "Owner invite",
   SchedulingUserSettings: "scheduling settings",
   AssetFault: "asset fault",
   AssetLoss: "lost asset report",

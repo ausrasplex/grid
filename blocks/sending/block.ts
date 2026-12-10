@@ -18,15 +18,26 @@ export default defineBlock({
       label: "Set up the business's email",
       description: "The email server quotes, invoices and alerts are sent from. Owners by default",
     },
+    {
+      key: "sending.address.manage",
+      label: "Set up the business's web address",
+      description: "The business's own address for Grid (e.g. app.yourbusiness.com.au), where only its team signs in. Owners by default",
+    },
   ],
-  menus: [{ id: "sending.email", group: "Company", keywords: ["SMTP", "email server", "domain", "tracking", "from address"], slot: "settings.company", label: "Business email", icon: "mail", href: "/sending", permission: "sending.email.manage", order: 15 }],
+  menus: [{ id: "sending.email", group: "Company", keywords: ["SMTP", "email server", "domain", "web address", "sign-in address", "tracking", "from address"], slot: "settings.company", label: "Email & web address", icon: "mail", href: "/sending", permission: "sending.email.manage", order: 15 }],
   routes: async () => (await import("./routes")).routes,
   // The invisible picture and the links in tracked client emails (docs/business-email.md "Email tracking").
   publicRoutes: async () => (await import("./public")).publicRoutes,
   // Settings and tracked emails (no files): they go with a deleted business,
   // and a deleted job's tracked emails go with it.
   cleanup: async () => {
-    const [{ purgeCompanyEmail }, { purgeProjectEmails }] = await Promise.all([import("./service"), import("./tracking")]);
-    return { purgeCompany: purgeCompanyEmail, purgeProject: purgeProjectEmails };
+    const [{ purgeCompanyEmail }, { purgeProjectEmails }, { purgeCompanyAddresses }] = await Promise.all([import("./service"), import("./tracking"), import("./addresses")]);
+    return {
+      purgeCompany: async (companyId: string) => {
+        await purgeCompanyEmail(companyId);
+        await purgeCompanyAddresses(companyId);
+      },
+      purgeProject: purgeProjectEmails,
+    };
   },
 });

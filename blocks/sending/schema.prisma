@@ -94,3 +94,28 @@ model SentEmailView {
 
   @@index([emailId, at])
 }
+
+/// A business's own web address, e.g. app.sparkyco.com.au
+/// (docs/business-email.md "Web addresses"). Once checked, the business's
+/// team signs in there and only that business opens there, and team links
+/// in emails use it. One per business for now (the table allows more later).
+model CompanyDomain {
+  id          String    @id @default(uuid())
+  companyId   String
+  /// Lower case, with a port only when trying it out at home. Unique, so Grid
+  /// knows which business a request's address belongs to.
+  hostname    String    @unique
+  /// The value of the _grid-verify.<hostname> TXT record, and the code the
+  /// reach check asks for at https://<hostname>/api/public/sending/address/<token>.
+  verifyToken String
+  /// When both checks passed. Null: not in use yet (nobody can sign in there).
+  verifiedAt  DateTime?
+  lastCheckedAt DateTime?
+  /// Why the last check didn't pass, in plain words. Null when it passed.
+  lastError   String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([companyId])
+}

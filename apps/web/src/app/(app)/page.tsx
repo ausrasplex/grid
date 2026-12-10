@@ -18,9 +18,11 @@ export default async function HomePage() {
           <Button asChild size="lg" block>
             <a href="/business/switch">See invites</a>
           </Button>
-          <Button asChild size="lg" variant="outline" block>
-            <a href="/setup">Set up my own business</a>
-          </Button>
+          {!ctx.addressCompanyId && (
+            <Button asChild size="lg" variant="outline" block>
+              <a href="/setup">Set up my own business</a>
+            </Button>
+          )}
         </div>
       </Stack>
     );

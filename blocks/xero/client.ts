@@ -8,7 +8,7 @@
 
 import "server-only";
 import { HttpError } from "@grid/core";
-import { appUrl, db, decryptSecret, encryptSecret, publicUrl } from "@grid/db";
+import { appUrlFor, db, decryptSecret, encryptSecret, publicUrl } from "@grid/db";
 import { xeroErrorMessage } from "./mapping";
 
 export const AUTHORIZE_URL = "https://login.xero.com/identity/connect/authorize";
@@ -20,9 +20,19 @@ const API_URL = "https://api.xero.com/api.xro/2.0";
 /** Xero's granular scopes (apps made since 2 March 2026 can only ask for these). */
 export const SCOPES = ["openid", "profile", "email", "offline_access", "accounting.invoices", "accounting.contacts", "accounting.settings.read"].join(" ");
 
-/** Where Xero sends people back after Connect: a signed-in page of this server. */
-export function redirectUri(): string {
-  return appUrl("/api/xero/callback");
+/**
+ * Where Xero sends people back after Connect: a signed-in page, on the
+ * business's own web address when it has one (docs/business-email.md "Web
+ * addresses"), since that's where its team is signed in. It must match the
+ * redirect URI in the business's Xero app.
+ */
+export function redirectUri(companyId: string): Promise<string> {
+  return appUrlFor(companyId, "/api/xero/callback");
+}
+
+/** Where Connect starts: the same address as the redirect URI, so the sign-in cookie is there when Xero sends them back. */
+export function connectUrl(companyId: string): Promise<string> {
+  return appUrlFor(companyId, "/api/xero/connect");
 }
 
 /** Where Xero's webhooks go: a public address (the same one client links use). */
@@ -86,8 +96,8 @@ export async function appDetails(companyId: string) {
 }
 
 /** Connect: swap the code Xero sent back for tokens. */
-export async function exchangeCode(clientId: string, clientSecret: string, code: string) {
-  return tokenRequest(clientId, clientSecret, { grant_type: "authorization_code", code, redirect_uri: redirectUri() });
+export async function exchangeCode(clientId: string, clientSecret: string, code: string, redirect: string) {
+  return tokenRequest(clientId, clientSecret, { grant_type: "authorization_code", code, redirect_uri: redirect });
 }
 
 /** The organisations this sign-in connected (only the one just picked, with authEventId). */

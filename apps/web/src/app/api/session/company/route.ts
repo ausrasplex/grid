@@ -16,6 +16,10 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: { code: "invalid_input", message: "companyId required" } }, { status: 400 });
   }
+  // A business's own address only opens that business (docs/business-email.md "Web addresses").
+  if (ctx.addressCompanyId && ctx.addressCompanyId !== parsed.data.companyId) {
+    return NextResponse.json({ error: { code: "forbidden", message: "This address is only for one business. Open the other business at its own address, or the server's address." } }, { status: 403 });
+  }
   // Only allow switching to a company the user is an active member of.
   const access = await resolveAccess(ctx.userId, parsed.data.companyId);
   if (!access) {

@@ -12,6 +12,8 @@ export const metadata = { title: "Set up your business · Grid" };
 export default async function SetupPage() {
   const ctx = await getContext();
   if (!ctx) redirect("/sign-in");
+  // A business's own address is only for that business: new ones are set up at the server's address.
+  if (ctx.addressCompanyId) redirect("/");
   const deleted = await listMyDeletedCompanies(ctx.userId);
   return (
     <div className="flex flex-col gap-6">

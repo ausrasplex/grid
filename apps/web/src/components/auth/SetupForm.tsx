@@ -1,8 +1,9 @@
 "use client";
 
-// "Just me" setup (docs/roadmap.md, Phase 1): one screen, then Home.
-// Both choices create the same records; size only picks the starting
-// Blocks and where you land.
+// "Just me" setup (docs/roadmap.md, Phase 1): one screen, then an optional
+// "Got your own web address?" (docs/business-email.md "Starting a new
+// business"), then Home. Both sizes create the same records; size only picks
+// the starting Blocks and where you land.
 
 import { useState, type ReactNode } from "react";
 import { capitalWords } from "@grid/core";
@@ -16,6 +17,10 @@ export function SetupForm({ userName }: { userName: string }) {
   const [trade, setTrade] = useState("ELECTRICAL");
   const [size, setSize] = useState<Size>("solo");
   const action = useAction();
+  /** Set once the business is made: where they'd land next. */
+  const [nextPage, setNextPage] = useState<string | null>(null);
+
+  if (nextPage) return <WebAddressStep later={nextPage} />;
 
   return (
     <div className="flex flex-col gap-4">
@@ -31,7 +36,7 @@ export function SetupForm({ userName }: { userName: string }) {
           const created = await action.run(() => api<{ id: string }>("/companies", { body }));
           if (!created) return;
           await api("/session/company", { body: { companyId: created.id } });
-          window.location.href = size === "team" ? "/business/members" : "/";
+          setNextPage(size === "team" ? "/business/members" : "/");
         }}
       >
         <Section>
@@ -70,6 +75,31 @@ export function SetupForm({ userName }: { userName: string }) {
           {action.busy ? "Setting up…" : size === "solo" ? "Start using Grid" : "Next: invite your team"}
         </Button>
       </form>
+    </div>
+  );
+}
+
+/** The optional last step: their own address for Grid, now or later (Settings › Email & web address). */
+function WebAddressStep({ later }: { later: string }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Got your own web address?</h1>
+        <p className="mt-1 text-muted-foreground">
+          Your team can open Grid at your own address, like app.yourbusiness.com.au, where only your business opens. You&apos;ll need your domain (from your web host or Cloudflare), and whoever looks after this Grid server adds the address on their side.
+        </p>
+      </div>
+      <Section>
+        <p className="text-sm text-muted-foreground">Not sure? Skip it. You can add it any time in Settings › Email &amp; web address, and everything works on this address meanwhile.</p>
+      </Section>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button size="lg" block onClick={() => (window.location.href = "/sending#web-address")}>
+          Add it now
+        </Button>
+        <Button size="lg" block variant="outline" onClick={() => (window.location.href = later)}>
+          Later
+        </Button>
+      </div>
     </div>
   );
 }

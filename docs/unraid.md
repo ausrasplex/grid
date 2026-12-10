@@ -132,6 +132,8 @@ The certificate that seals signed PDFs is made on first use and kept in the data
 
 **Not in the template:** settings an admin changes day to day live in the app, stored in the database, so they survive updates and need no restart. These are the **email server** (Settings › Email), the **Google Maps key** for address suggestions (Settings › Maps), the clean-up days, on/off and time (Settings › Storage), the backup schedule, contents and how many to keep (Settings › Backups), plus everything per business.
 
+**Each business's own web address** (e.g. `app.yourbusiness.com.au`) isn't in the template either. The Owner adds it in Settings › Email & web address; you add the same name as a public hostname on your Cloudflare Tunnel, going to Grid the same way as the address people use. Once Grid's Check now passes, that business's team signs in there and only that business opens there (`docs/business-email.md` "Web addresses"). `BETTER_AUTH_URL` stays the server's own address, where everyone can still sign in.
+
 ## Adding a setting (for development)
 
 Decide first which kind it is:

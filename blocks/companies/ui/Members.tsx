@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { Check, Copy, Link2, Mail, Phone, Share2, UserPlus } from "lucide-react";
 import {
   ActionButton,
@@ -41,7 +41,21 @@ type RoleOption = { value: string; label: string };
 const TITLE = "Members";
 const SUBTITLE = "People who work for this company and their roles.";
 
-export function Members({ canInvite, canManage, myUserId }: { canInvite: boolean; canManage: boolean; myUserId: string }) {
+/**
+ * Where join links point: the business's own web address when it has one
+ * (docs/business-email.md "Web addresses"), else wherever this page is open.
+ */
+const InviteBase = createContext<string | null>(null);
+
+export function Members({ canInvite, canManage, myUserId, inviteBase = null }: { canInvite: boolean; canManage: boolean; myUserId: string; inviteBase?: string | null }) {
+  return (
+    <InviteBase.Provider value={inviteBase}>
+      <MembersList canInvite={canInvite} canManage={canManage} myUserId={myUserId} />
+    </InviteBase.Provider>
+  );
+}
+
+function MembersList({ canInvite, canManage, myUserId }: { canInvite: boolean; canManage: boolean; myUserId: string }) {
   const members = useApi<Member[]>("/companies/current/members");
   const roles = useApi<RoleList>("/companies/current/roles");
   const action = useAction();
@@ -212,7 +226,8 @@ function InviteLink({ membershipId, path, name, onRenewed }: { membershipId: str
   const [current, setCurrent] = useState(path);
   const [copied, setCopied] = useState(false);
   const renew = useAction();
-  const url = current && typeof window !== "undefined" ? `${window.location.origin}${current}` : null;
+  const inviteBase = useContext(InviteBase);
+  const url = current && typeof window !== "undefined" ? `${inviteBase ?? window.location.origin}${current}` : null;
   const canShare = typeof navigator !== "undefined" && "share" in navigator;
   return (
     <div className="flex flex-col gap-2">

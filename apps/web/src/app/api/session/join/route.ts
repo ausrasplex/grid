@@ -8,7 +8,8 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { acceptInviteLink, inviteByLink } from "@grid/block-companies";
 import { isHttpError } from "@grid/core";
-import { audit, db } from "@grid/db";
+import { appAddress, audit, businessAddress, db } from "@grid/db";
+import { addressCompanyId } from "@/lib/addresses";
 import { auth } from "@/lib/auth";
 import { ACTIVE_COMPANY_COOKIE, getSessionUserId } from "@/lib/session";
 import "@/blocks"; // sets up the app (events, audit IP and device)
@@ -30,6 +31,12 @@ export async function POST(request: NextRequest) {
 
   const invite = await inviteByLink(token);
   if (!invite) return fail(404, "This invite link has expired or was already used. Ask for a new one.");
+  // On another business's own address: send them to the right one (docs/business-email.md "Web addresses").
+  const hereCompanyId = await addressCompanyId(await headers());
+  if (hereCompanyId && hereCompanyId !== invite.companyId) {
+    const rightAddress = (await businessAddress(invite.companyId)) ?? appAddress();
+    return fail(400, `This invite is for ${invite.companyName}. Open it here instead: ${rightAddress}/join/${token}`);
+  }
 
   let userId = await getSessionUserId();
   if (!userId) {

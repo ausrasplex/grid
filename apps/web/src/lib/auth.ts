@@ -9,6 +9,13 @@
 //
 // Everything else in the app asks lib/session.ts who is signed in, so blocks
 // never talk to Better Auth directly.
+//
+// Addresses (docs/business-email.md "Web addresses"): people sign in at the
+// server's address (BETTER_AUTH_URL), and at each business's own checked
+// address (app.sparkyco.com.au), where only that business's team gets in.
+// Better Auth works out each request's address from its Host and only
+// accepts the hosts in `allowedHosts`; anything else is treated as the
+// server's address, as before. Each address keeps its own sign-in cookie.
 
 import "server-only";
 import { betterAuth } from "better-auth";
@@ -16,9 +23,10 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { magicLink } from "better-auth/plugins";
-import { db } from "@grid/db";
+import { addressProtocol, businessAddresses, businessAtHost, db, serverHost } from "@grid/db";
 import { capitalWords } from "@grid/core";
 import { sendMail } from "./mail";
+import { emailMayUseAddress, notOnTeamMessage, requestHost, userMayUseAddress } from "./addresses";
 
 const DAY = 60 * 60 * 24;
 
@@ -42,9 +50,30 @@ const trustedOrigins = (process.env.TRUSTED_ORIGINS ?? "")
   .map((value) => value.trim())
   .filter(Boolean);
 
+const SERVER_ADDRESS = process.env.BETTER_AUTH_URL?.trim() || undefined;
+
+/**
+ * The hosts people sign in on: the server's own, then businesses' checked
+ * addresses. Better Auth reads this same list on every request (base URL and
+ * trusted origins), so refreshSignInAddresses() changes it in place.
+ */
+const allowedHosts: string[] = serverHost() ? [serverHost()] : [];
+
+/** Brings the list up to date with the businesses' addresses (kept for 30 seconds, see @grid/db). */
+export async function refreshSignInAddresses(): Promise<void> {
+  if (!SERVER_ADDRESS) return;
+  const hosts = [serverHost(), ...(await businessAddresses()).keys()].filter(Boolean);
+  if (hosts.length === allowedHosts.length && hosts.every((host, index) => host === allowedHosts[index])) return;
+  allowedHosts.splice(0, allowedHosts.length, ...hosts);
+}
+
+const SIGN_IN_PATHS = new Set(["/sign-in/email", "/sign-in/magic-link"]);
+
 export const auth = betterAuth({
   appName: "Grid",
-  baseURL: process.env.BETTER_AUTH_URL,
+  // Every address uses the server's own http or https: business addresses sit
+  // behind the same Cloudflare Tunnel (https), or it's a plain-http trial at home.
+  baseURL: SERVER_ADDRESS ? { allowedHosts, fallback: SERVER_ADDRESS, protocol: addressProtocol() } : undefined,
   secret: process.env.BETTER_AUTH_SECRET,
   trustedOrigins,
   database: prismaAdapter(db, { provider: "postgresql" }),
@@ -57,7 +86,11 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     autoSignIn: true,
     revokeSessionsOnPasswordReset: true,
-    sendResetPassword: async ({ user, url }) => {
+    sendResetPassword: async ({ user, url }, request) => {
+      // Asked on a business's own address by someone outside it: say nothing
+      // happened differently (the screen always says "if it has an account"), send nothing.
+      const companyId = await businessAtHost(requestHost(request?.headers));
+      if (companyId && !(await userMayUseAddress(user.id, companyId))) return;
       await sendMail({
         to: user.email,
         subject: "Reset your Grid password",
@@ -90,10 +123,21 @@ export const auth = betterAuth({
 
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      // On a business's own address, only its team (docs/business-email.md "Web addresses").
+      const addressCompanyId = await businessAtHost(requestHost(ctx.headers));
+      if (ctx.path === "/sign-up/email" && addressCompanyId) {
+        throw new APIError("FORBIDDEN", { message: "New accounts can't be made here. Ask the business to invite you." });
+      }
       if (ctx.path === "/sign-up/email" && !(await signUpOpen())) {
         throw new APIError("FORBIDDEN", {
           message: "This server is invite-only. Ask the business you work with to invite you.",
         });
+      }
+      if (addressCompanyId && SIGN_IN_PATHS.has(ctx.path)) {
+        const email = typeof ctx.body?.email === "string" ? ctx.body.email : "";
+        if (!(await emailMayUseAddress(email, addressCompanyId))) {
+          throw new APIError("FORBIDDEN", { message: await notOnTeamMessage(addressCompanyId) });
+        }
       }
     }),
   },
