@@ -10,6 +10,8 @@ import { titleCase } from "@grid/core";
 import { cn } from "./lib/utils";
 import { Button, type ButtonProps } from "./components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/card";
+import { InfoTip } from "./components/info-tip";
+import { isLongDescription } from "./lib/info-tip-length";
 
 /**
  * Page title with optional:
@@ -36,6 +38,7 @@ export function PageHeader({
   subtitle?: string;
   actions?: ReactNode;
 }) {
+  const tipped = isLongDescription(subtitle);
   return (
     <header className={cn("mb-4 flex justify-between gap-3 sm:mb-6", status ? "items-center" : "items-start")}>
       <div className={cn("min-w-0", status && "flex flex-col items-start gap-2")}>
@@ -48,10 +51,16 @@ export function PageHeader({
           )}
         >
           {title}
+          {/* A long subtitle goes behind a "?" beside the title (Dec 2026). */}
+          {tipped && (
+            <InfoTip label={`About ${title}`} className="ml-2 align-middle">
+              {subtitle}
+            </InfoTip>
+          )}
         </h1>
         {status}
         {meta && <p className={cn("text-xs font-medium text-muted-foreground", !status && "mt-0.5")}>{meta}</p>}
-        {subtitle && <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">{subtitle}</p>}
+        {subtitle && !tipped && <p className="mt-1.5 text-sm text-muted-foreground sm:text-base">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>
@@ -103,6 +112,8 @@ export function Section({
   flush?: boolean;
   children: ReactNode;
 }) {
+  // Only with a title to sit beside; a card with no title keeps its description.
+  const tipped = !!title && isLongDescription(description);
   return (
     <Card>
       {(title || description || actions || leading) && (
@@ -110,11 +121,21 @@ export function Section({
           {/* The buttons sit level with the title; the description runs underneath. */}
           {(title || actions || leading) && (
             <div className="flex items-center justify-between gap-3">
-              {title ? <CardTitle className="min-w-0">{titleCase(title)}</CardTitle> : leading ? <div className="flex min-w-0 items-center gap-2">{leading}</div> : <span />}
+              {title ? (
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <CardTitle className="min-w-0">{titleCase(title)}</CardTitle>
+                  {/* A long description goes behind a "?" beside the title (Dec 2026). */}
+                  {tipped && <InfoTip label={`About ${titleCase(title)}`}>{description}</InfoTip>}
+                </div>
+              ) : leading ? (
+                <div className="flex min-w-0 items-center gap-2">{leading}</div>
+              ) : (
+                <span />
+              )}
               {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
             </div>
           )}
-          {description && <CardDescription>{description}</CardDescription>}
+          {description && !tipped && <CardDescription>{description}</CardDescription>}
         </CardHeader>
       )}
       {flush ? children : <CardContent>{children}</CardContent>}

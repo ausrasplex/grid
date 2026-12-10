@@ -6,24 +6,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Boxes, Download, FileText, ListPlus, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
-import {
-  Alert,
-  Badge,
-  Button,
-  Field,
-  FormActions,
-  Label,
-  PageHeader,
-  Section,
-  SelectField,
-  Sheet,
-  SheetContent,
-  Stack,
-  Switch,
-  api,
-  newId,
-  useAction,
-} from "@grid/ui";
+import { Alert, Badge, Button, Field, FormActions, Label, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, Switch, api, newId, useAction, SwitchText } from "@grid/ui";
 import { ClientPicker } from "@grid/block-clients/components";
 import { formatMoney } from "@grid/block-quotes/money";
 import { PriceBookPicker, type PriceItemJson } from "@grid/block-quotes/price-book-picker";
@@ -351,10 +334,7 @@ export function InvoicePage({
                 <ClientPicker value={form.client} onChange={(client) => change({ client: client ? { id: client.id, name: client.label } : null, clientEmail: client?.email ?? client?.business?.email ?? null })} />
                 <Field label="Due" type="date" value={form.dueDate} onChange={(event) => change({ dueDate: event.target.value })} hint="Left empty, it's the days to pay in Settings › Invoicing from the day it's approved." />
                 <label className="flex min-h-touch items-center justify-between gap-3 lg:max-w-2xl">
-                  <span>
-                    <span className="block font-medium">Prices include {invoice.taxName}</span>
-                    <span className="block text-sm text-muted-foreground">The unit prices below already have it in.</span>
-                  </span>
+                  <SwitchText title={<>Prices include {invoice.taxName}</>} description={"The unit prices below already have it in."} />
                   <Switch checked={form.pricesIncludeTax} onCheckedChange={(checked) => change({ pricesIncludeTax: checked })} />
                 </label>
               </div>

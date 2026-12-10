@@ -7,7 +7,7 @@
 import { addressOf, isEmptyAddress, type Address } from "@grid/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Boxes, Copy, FileText, FolderInput, ListPlus, Package, Plus, Send, Star, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
-import { AddressField, Alert, Badge, Button, Icon, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, type TakeoffLink, rowLines, pickerLines } from "@grid/ui";
+import { AddressField, Alert, Badge, Button, Icon, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, type TakeoffLink, rowLines, pickerLines, SwitchText } from "@grid/ui";
 import { calculate, formatMoney, groupBySection, markedUpUnitCents, markupChoiceFor, markupFor, withKits } from "../money";
 import { markupLabel, type MarkupContext } from "@grid/block-materials/markups";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
@@ -668,10 +668,7 @@ export function QuoteEditor({
           {draft && (
             <div className="border-t px-4 py-3 sm:px-5">
               <label className="flex items-center justify-between gap-3">
-                <span>
-                  <span className="block font-medium">Prices include {settings.taxName}</span>
-                  <span className="block text-sm text-muted-foreground">How you type prices on this quote</span>
-                </span>
+                <SwitchText title={<>Prices include {settings.taxName}</>} description={"How you type prices on this quote"} />
                 <Switch checked={form.pricesIncludeTax} onCheckedChange={(checked) => setForm({ ...form, pricesIncludeTax: checked })} />
               </label>
             </div>
@@ -679,10 +676,7 @@ export function QuoteEditor({
           {draft && quote.canSeeCosts && (
             <div className="flex flex-col gap-3 border-t px-4 py-3 sm:px-5">
               <label className="flex items-center justify-between gap-3">
-                <span>
-                  <span className="block font-medium">Materials markup</span>
-                  <span className="block text-sm text-muted-foreground">One markup for every material on this quote, over the job's, client's and your own (in your markup order). Only you see it.</span>
-                </span>
+                <SwitchText title={"Materials markup"} description={"One markup for every material on this quote, over the job's, client's and your own (in your markup order). Only you see it."} />
                 <Switch checked={form.materialsMarkup} onCheckedChange={(checked) => setForm({ ...form, materialsMarkup: checked })} />
               </label>
               {form.materialsMarkup && (
@@ -749,10 +743,7 @@ export function QuoteEditor({
                 />
                 {form.client && form.templateId && (
                   <label className="flex items-center justify-between gap-3">
-                    <span>
-                      <span className="block font-medium">Use this template for {form.client.name} from now on</span>
-                      <span className="block text-sm text-muted-foreground">Their new quotes start with it</span>
-                    </span>
+                    <SwitchText title={<>Use this template for {form.client.name} from now on</>} description={"Their new quotes start with it"} />
                     <Switch
                       checked={templateForClient ?? template.clientTemplateId === form.templateId}
                       onCheckedChange={(checked) => setTemplateForClient(checked)}

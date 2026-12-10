@@ -5,7 +5,7 @@
 // Send with (the Xero choices only while the Xero Block is on).
 
 import { useState } from "react";
-import { Alert, Button, Field, FormActions, Label, PageHeader, Section, SelectField, Stack, Switch, api, useAction } from "@grid/ui";
+import { Alert, Button, Field, FormActions, Label, PageHeader, Section, SelectField, Stack, Switch, api, useAction, SwitchText } from "@grid/ui";
 import { formatNumber } from "../maths";
 import { SEND_WITH_WORDS, type SettingsJson } from "./shared";
 
@@ -95,10 +95,7 @@ export function InvoiceSettings({ initial }: { initial: SettingsJson }) {
               )}
               <Field label="Days to pay" inputMode="numeric" value={form.dueDays} onChange={(event) => setForm({ ...form, dueDays: event.target.value.replace(/\D/g, "") })} hint="The due date is this many days after the invoice is approved. Each invoice can have its own." />
               <label className="flex min-h-touch items-center justify-between gap-3 lg:max-w-2xl">
-                <span>
-                  <span className="block font-medium">Make a draft when a job is finished</span>
-                  <span className="block text-sm text-muted-foreground">From the job&apos;s accepted quotes. You check it before it&apos;s sent.</span>
-                </span>
+                <SwitchText title={"Make a draft when a job is finished"} description={"From the job's accepted quotes. You check it before it's sent."} />
                 <Switch checked={form.draftOnComplete} onCheckedChange={(checked) => setForm({ ...form, draftOnComplete: checked })} />
               </label>
             </div>
@@ -119,12 +116,7 @@ export function InvoiceSettings({ initial }: { initial: SettingsJson }) {
           <Section title="Receipts" description="When an invoice is paid in full, the client gets a receipt with the PDF attached.">
             <div className="flex flex-col gap-4">
               <label className="flex min-h-touch items-center justify-between gap-3 lg:max-w-2xl">
-                <span>
-                  <span className="block font-medium">Email a receipt when it&apos;s paid</span>
-                  <span className="block text-sm text-muted-foreground">
-                    {form.sendWith === "GRID" ? "As soon as the last payment is added." : "As soon as Xero tells Grid it's paid."} Once per invoice. You can always send one from the invoice.
-                  </span>
-                </span>
+                <SwitchText title={"Email a receipt when it's paid"} description={<>{form.sendWith === "GRID" ? "As soon as the last payment is added." : "As soon as Xero tells Grid it's paid."} Once per invoice. You can always send one from the invoice.</>} />
                 <Switch checked={form.receiptOnPaid} onCheckedChange={(checked) => setForm({ ...form, receiptOnPaid: checked })} />
               </label>
               <Field label="Title" value={form.receiptTitle} onChange={(event) => setForm({ ...form, receiptTitle: event.target.value })} required hint="On the PDF and the email's subject." />
@@ -139,12 +131,7 @@ export function InvoiceSettings({ initial }: { initial: SettingsJson }) {
           <Section title="Attachments" description="Photos, documents and quotes from the job can go with an invoice, on a private link opened with a code emailed to the client.">
             <div className="flex flex-col gap-4">
               <label className="flex min-h-touch items-center justify-between gap-3 lg:max-w-2xl">
-                <span>
-                  <span className="block font-medium">Remove location from photos</span>
-                  <span className="block text-sm text-muted-foreground">
-                    Takes the GPS position out of each photo&apos;s copy when the invoice is approved. The picture isn&apos;t changed. Leave it off to keep where each photo was taken as a record. Photos taken with Grid&apos;s camera already have none.
-                  </span>
-                </span>
+                <SwitchText title={"Remove location from photos"} description={"Takes the GPS position out of each photo's copy when the invoice is approved. The picture isn't changed. Leave it off to keep where each photo was taken as a record. Photos taken with Grid's camera already have none."} />
                 <Switch checked={form.removePhotoLocation} onCheckedChange={(checked) => setForm({ ...form, removePhotoLocation: checked })} />
               </label>
               <div className="lg:max-w-2xl">

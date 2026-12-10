@@ -33,6 +33,8 @@ export { NativeSelect, type NativeSelectProps, type SelectOption, type SelectCha
 export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "./components/card";
 export { Badge, badgeVariants } from "./components/badge";
 export { Alert } from "./components/alert";
+export { InfoTip, SwitchText } from "./components/info-tip";
+export { INFO_TIP_LENGTH, isLongDescription } from "./lib/info-tip-length";
 export { Switch } from "./components/switch";
 export { Checkbox } from "./components/checkbox";
 export { Sheet, SheetTrigger, SheetClose, SheetContent } from "./components/sheet";

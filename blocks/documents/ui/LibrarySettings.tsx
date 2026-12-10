@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
-import { Alert, Badge, Button, Field, FormActions, Input, List, ListRow, PageHeader, Section, Sheet, SheetContent, Stack, Switch, api, useAction } from "@grid/ui";
+import { Alert, Badge, Button, Field, FormActions, Input, List, ListRow, PageHeader, Section, Sheet, SheetContent, Stack, Switch, api, useAction, SwitchText } from "@grid/ui";
 import type { LibraryJson } from "./DocumentsHome";
 
 export function LibrarySettings({ libraries: initialLibraries, jobFolders: initialFolders }: { libraries: LibraryJson[]; jobFolders: string[] }) {
@@ -72,10 +72,7 @@ function LibrarySheet({ library, onClose, onSaved }: { library: LibraryJson | nu
         >
           <Field label="Name" value={name} onChange={(event) => setName(event.target.value)} required maxLength={60} autoFocus placeholder="e.g. Procedures" />
           <label className="flex min-h-touch items-center justify-between gap-4">
-            <span>
-              <span className="block font-semibold">Allow download</span>
-              <span className="block text-sm text-muted-foreground">For documents added from now on. Off: people can only read them in Grid.</span>
-            </span>
+            <SwitchText title={"Allow download"} description={"For documents added from now on. Off: people can only read them in Grid."} />
             <Switch checked={allowDownload} onCheckedChange={setAllowDownload} />
           </label>
           <Alert variant="error">{action.error}</Alert>
