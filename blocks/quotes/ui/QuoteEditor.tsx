@@ -502,6 +502,8 @@ export function QuoteEditor({
 
   const codeLabel = (id: string | null) => settings.codes.find((code) => code.id === id)?.label ?? "";
   const lineAmount = (index: number) => totals.lines[index]?.amountCents ?? 0;
+  /** Send is off until there is at least one priced line with words on it. */
+  const canSend = lines.some((line) => !line.optional && line.description.trim());
 
   /** One line on the quote screen (a Kit's lines too). */
   const renderLine = (line: LineJson, index: number) => (
@@ -624,7 +626,7 @@ export function QuoteEditor({
         <Section
           flush
           title="Prices"
-          description={draft ? `Prices ${form.pricesIncludeTax ? "include" : "exclude"} ${settings.taxName}. Tap a line to change it.` : undefined}
+          description={draft ? "Tap a line to change it." : undefined}
           actions={
             draft && (
               <Button variant="outline" size="icon" aria-label="Add a line" onClick={() => setAdding(true)}>
@@ -662,6 +664,18 @@ export function QuoteEditor({
               <li className="px-4 py-6 text-center text-sm text-muted-foreground sm:px-5">{draft ? "No lines yet. Tap + to add labour and materials." : "No lines."}</li>
             )}
           </ul>
+          {/* In the Prices card, beside what it changes (moved from Details, Dec 2026). */}
+          {draft && (
+            <div className="border-t px-4 py-3 sm:px-5">
+              <label className="flex items-center justify-between gap-3">
+                <span>
+                  <span className="block font-medium">Prices include {settings.taxName}</span>
+                  <span className="block text-sm text-muted-foreground">How you type prices on this quote</span>
+                </span>
+                <Switch checked={form.pricesIncludeTax} onCheckedChange={(checked) => setForm({ ...form, pricesIncludeTax: checked })} />
+              </label>
+            </div>
+          )}
           {draft && quote.canSeeCosts && (
             <div className="flex flex-col gap-3 border-t px-4 py-3 sm:px-5">
               <label className="flex items-center justify-between gap-3">
@@ -775,13 +789,6 @@ export function QuoteEditor({
                     />
                   </div>
                 )}
-                <label className="flex items-center justify-between gap-3">
-                  <span>
-                    <span className="block font-medium">Prices include {settings.taxName}</span>
-                    <span className="block text-sm text-muted-foreground">How you type prices on this quote</span>
-                  </span>
-                  <Switch checked={form.pricesIncludeTax} onCheckedChange={(checked) => setForm({ ...form, pricesIncludeTax: checked })} />
-                </label>
                 <TextArea label="Note to the client" hint="Shown above the prices" value={form.intro} onChange={(value) => setForm({ ...form, intro: value })} />
                 <TextArea label="Terms" value={form.terms} onChange={(value) => setForm({ ...form, terms: value })} rows={5} />
                 <TextArea label="Internal notes" hint="Only your business sees these. Never on the PDF." value={form.internalNotes} onChange={(value) => setForm({ ...form, internalNotes: value })} />
@@ -789,9 +796,13 @@ export function QuoteEditor({
             </Section>
             {permissions.send && (
               <div className="sticky bottom-24 z-10 md:bottom-4 flex flex-col gap-2 sm:static sm:flex-row sm:justify-end">
-                <Button size="lg" className="shadow-lg sm:shadow-sm" disabled={!lines.some((line) => !line.optional && line.description.trim())} onClick={() => void flush().then(() => setSending(true)).catch(() => {})}>
-                  <Send /> {quote.revisions.length ? `Send Rev ${String.fromCharCode(65 + quote.revisions.length)}` : "Send quote"}
-                </Button>
+                {/* Disabled, the faded button floats over the page on phones: blur what's behind it so it still reads (Dec 2026).
+                    The blur sits on a wrapper because the button's own fading would fade the blur too. */}
+                <div className={cn("rounded-(--radius-button)", !canSend && "bg-background/40 backdrop-blur-md")}>
+                  <Button size="lg" className="w-full shadow-lg sm:shadow-sm" disabled={!canSend} onClick={() => void flush().then(() => setSending(true)).catch(() => {})}>
+                    <Send /> {quote.revisions.length ? `Send Rev ${String.fromCharCode(65 + quote.revisions.length)}` : "Send quote"}
+                  </Button>
+                </div>
               </div>
             )}
             {(quote.revisions.length === 0 || permissions.delete) && <DeleteQuote id={quote.id} neverSent={quote.revisions.length === 0} />}
