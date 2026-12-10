@@ -38,8 +38,8 @@ export function JobQuotes({ jobId, quotes, canStartMain, canCreate }: { jobId: s
         {choices.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              {/* Nothing quoted yet: + stands out, it's the next step. */}
-              <Button size="icon" variant={nothingYet ? "default" : "outline"} aria-label="Add a quote" title="Add a quote">
+              {/* The same outlined + as the Invoices and Visits cards (Dec 2026). */}
+              <Button size="icon" variant="outline" aria-label="Add a quote" title="Add a quote">
                 <Plus />
               </Button>
             </DropdownMenuTrigger>

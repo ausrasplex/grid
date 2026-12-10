@@ -7,12 +7,11 @@
 // open visit done asks "Mark job complete?" (never automatic).
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarCheck, CalendarDays, CalendarX, Check, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { CalendarCheck, CalendarDays, CalendarX, Check, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import {
   Alert,
   Button,
   Scroller,
-  Section,
   Sheet,
   SheetContent,
   api,
@@ -90,22 +89,23 @@ export function JobVisits({
   const opened = picked ? (visits.find((visit) => visit.id === picked) ?? null) : null;
 
   return (
-    <Section
-      title="Visits"
-      description={live.length === 0 ? "Not booked yet." : cancelled ? `${cancelled} cancelled` : undefined}
-      actions={
-        bookable ? (
-          <Button variant={live.length ? "outline" : "default"} size="sm" onClick={() => setEditing("new")}>
-            <CalendarDays aria-hidden /> Book
+    // Same look as the job's Quote and Invoices cards (Dec 2026): icon, title
+    // and a 44px + in a 60px row, then the visits.
+    <section className="overflow-hidden rounded-xl bg-card" aria-label="Visits">
+      <div className={cn("flex min-h-15 items-center gap-3 px-4 sm:px-5", bookable ? "py-2" : "py-3")}>
+        <CalendarDays className="size-5 text-primary" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Visits</span>
+          {(live.length === 0 || cancelled > 0) && <span className="block truncate text-sm text-muted-foreground">{live.length === 0 ? "Not booked yet" : `${cancelled} cancelled`}</span>}
+        </span>
+        {bookable && (
+          <Button size="icon" variant="outline" onClick={() => setEditing("new")} aria-label="Book a visit" title="Book a visit">
+            <Plus />
           </Button>
-        ) : undefined
-      }
-      // Nothing booked: no empty content area under "Not booked yet.", so the
-      // space below matches the 16px above the title (12px header + 4px here).
-      flush={live.length === 0}
-    >
+        )}
+      </div>
       {live.length > 0 && (
-        <Scroller axis="x" className="-mx-4 px-4 sm:-mx-6 sm:px-6">
+        <Scroller axis="x" className="px-4 pb-4 sm:px-5">
           <ul className="flex gap-2 pb-1">
             {live.map((visit) => (
               <li key={visit.id} className="shrink-0">
@@ -115,9 +115,11 @@ export function JobVisits({
           </ul>
         </Scroller>
       )}
-      <div className={cn(live.length === 0 && "px-4 pb-1 sm:px-5")}>
-        <Alert variant="error">{action.error}</Alert>
-      </div>
+      {action.error && (
+        <div className="px-4 pb-3 sm:px-5">
+          <Alert variant="error">{action.error}</Alert>
+        </div>
+      )}
 
       {/* What can be done with the visit you tapped. */}
       <Sheet open={!!opened} onOpenChange={(open) => !open && setPicked(null)}>
@@ -188,7 +190,7 @@ export function JobVisits({
           <span />
         </SheetContent>
       </Sheet>
-    </Section>
+    </section>
   );
 }
 
