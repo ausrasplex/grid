@@ -4,7 +4,7 @@
 // rates, currency and number format all come from here.
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { Alert, Button, Field, FormActions, Label, List, PageHeader, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, TapRow, api, useAction } from "@grid/ui";
+import { Alert, Button, Field, FormActions, Label, List, PageHeader, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, TapRow, api, useAction, SwitchText } from "@grid/ui";
 
 interface Code {
   id: string;
@@ -85,10 +85,7 @@ export function TaxSettingsForm({ initial }: { initial: TaxSettingsJson }) {
                 options={[{ value: "", label: "No tax" }, ...settings.codes.filter((code) => code.active).map((code) => ({ value: code.id, label: code.name }))]}
               />
               <label className="flex items-center justify-between gap-3">
-                <span>
-                  <span className="block font-medium">Type prices including {form.taxName || "tax"}</span>
-                  <span className="block text-sm text-muted-foreground">For new quotes. Most trades quote ex tax.</span>
-                </span>
+                <SwitchText title={<>Type prices including {form.taxName || "tax"}</>} description={"For new quotes. Most trades quote ex tax."} />
                 <Switch checked={form.pricesIncludeTax} onCheckedChange={(checked) => setForm({ ...form, pricesIncludeTax: checked })} />
               </label>
               <div className="flex flex-col gap-2">

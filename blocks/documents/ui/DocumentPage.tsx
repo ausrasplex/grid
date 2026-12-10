@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeft, Download, Loader2, MoreHorizontal, Upload } from "lucide-react";
-import { ActionButton, Alert, Badge, Button, Field, FormActions, Label, List, ListRow, PageHeader, SelectField, Sheet, SheetContent, Stack, Switch, api, formatBytes, useAction } from "@grid/ui";
+import { ActionButton, Alert, Badge, Button, Field, FormActions, Label, List, ListRow, PageHeader, SelectField, Sheet, SheetContent, Stack, Switch, api, formatBytes, useAction, SwitchText } from "@grid/ui";
 import { KIND_LABEL, UPLOAD_ACCEPT, type DocumentKind } from "../kinds";
 import { PageViewer, type FindMatch, type SheetViewerPanelProps } from "@grid/ui";
 import { SheetViewer } from "./SheetViewer";
@@ -395,10 +395,7 @@ function DetailsSheet({
             />
           </div>
           <label className="flex min-h-touch items-center justify-between gap-4">
-            <span>
-              <span className="block font-semibold">Allow download</span>
-              <span className="block text-sm text-muted-foreground">Off: people can only read it in Grid.</span>
-            </span>
+            <SwitchText title={"Allow download"} description={"Off: people can only read it in Grid."} />
             <Switch checked={form.allowDownload} onCheckedChange={(checked) => set({ allowDownload: checked })} />
           </label>
           <Alert variant="error">{action.error}</Alert>

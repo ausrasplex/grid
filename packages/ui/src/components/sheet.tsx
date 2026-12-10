@@ -4,6 +4,8 @@ import * as React from "react";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "../lib/utils";
+import { InfoTip } from "./info-tip";
+import { isLongDescription } from "../lib/info-tip-length";
 
 // shadcn/ui sheet. On phones a bottom drawer (thumb-reachable). From tablet
 // width up (768px) it becomes, by `desktop`:
@@ -121,6 +123,7 @@ export function SheetContent({
   footer?: React.ReactNode;
 }) {
   const wide = useWide();
+  const tipped = isLongDescription(description);
   const layout = side === "bottom" && wide ? (desktop === "dialog" ? "dialog" : "right") : side;
   const sheetRef = React.useRef<HTMLDivElement>(null);
   const closeRef = React.useRef<HTMLButtonElement>(null);
@@ -151,13 +154,17 @@ export function SheetContent({
           {...draggable}
           className={cn("flex items-center justify-between gap-2 px-4", layout === "bottom" ? "pt-2" : "pt-3", draggable?.className)}
         >
-          <SheetPrimitive.Title className="text-lg font-semibold">{title}</SheetPrimitive.Title>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <SheetPrimitive.Title className="text-lg font-semibold">{title}</SheetPrimitive.Title>
+            {/* A long description goes behind a ? beside the title (Dec 2026). */}
+            {tipped && <InfoTip label={`About ${title}`}>{description}</InfoTip>}
+          </div>
           <SheetPrimitive.Close ref={closeRef} className="inline-flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-hover" aria-label="Close">
             <X className="size-5" />
           </SheetPrimitive.Close>
         </div>
         {description ? (
-          <SheetPrimitive.Description className="px-4 text-sm text-muted-foreground">{description}</SheetPrimitive.Description>
+          <SheetPrimitive.Description className={tipped ? "sr-only" : "px-4 text-sm text-muted-foreground"}>{description}</SheetPrimitive.Description>
         ) : (
           <SheetPrimitive.Description className="sr-only">{title}</SheetPrimitive.Description>
         )}

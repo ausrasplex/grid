@@ -6,17 +6,14 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { Image as ImageIcon } from "lucide-react";
-import { Alert, Button, Field, FormActions, Sheet, SheetContent, Switch, api, useAction } from "@grid/ui";
+import { Alert, Button, Field, FormActions, Sheet, SheetContent, Switch, api, useAction, SwitchText } from "@grid/ui";
 import { photoUrl, uploadPhoto } from "@grid/block-materials/components";
 import type { JobSettingsJson } from "./shared";
 
 function SwitchRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <label className="flex min-h-touch items-center gap-3">
-      <span className="min-w-0 flex-1">
-        <span className="block font-medium">{label}</span>
-        <span className="block text-sm text-muted-foreground">{hint}</span>
-      </span>
+      <SwitchText title={label} description={hint} />
       <Switch checked={checked} onCheckedChange={onChange} />
     </label>
   );

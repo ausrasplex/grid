@@ -8,7 +8,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy, Link2, LockKeyhole, Pencil, Plus, QrCode, Share2 } from "lucide-react";
-import { ActionButton, Alert, Badge, Button, Checkbox, EmptyState, Field, FormActions, PageHeader, Section, Segmented, Sheet, SheetContent, Stack, Switch, api, cn, useAction } from "@grid/ui";
+import { ActionButton, Alert, Badge, Button, Checkbox, EmptyState, Field, FormActions, PageHeader, Section, Segmented, Sheet, SheetContent, Stack, Switch, api, cn, useAction, SwitchText } from "@grid/ui";
 import { expiryWords } from "../types";
 import type { TicketJson } from "./Tickets";
 
@@ -325,21 +325,13 @@ function ShareSheet({ tickets, share, onClose, onSaved }: { tickets: TicketJson[
           </div>
 
           <label className="flex min-h-touch items-center justify-between gap-3">
-            <span>
-              <span className="block font-medium">Allow downloads</span>
-              <span className="block text-sm text-muted-foreground">
-                {allowDownload ? "They can save the card photos as files." : "They can look at the card photos but there's no Download button."} A screenshot can&apos;t be stopped either way.
-              </span>
-            </span>
+            <SwitchText title={"Allow downloads"} description={<>{allowDownload ? "They can save the card photos as files." : "They can look at the card photos but there's no Download button."} A screenshot can&apos;t be stopped either way.</>} />
             <Switch checked={allowDownload} onCheckedChange={setAllowDownload} aria-label="Allow downloads" />
           </label>
 
           <div className="flex flex-col gap-2">
             <label className="flex min-h-touch items-center justify-between gap-3">
-              <span>
-                <span className="block font-medium">PIN</span>
-                <span className="block text-sm text-muted-foreground">Nothing shows until it&apos;s typed in. Send it separately from the link, e.g. read it out or text it on its own.</span>
-              </span>
+              <SwitchText title={"PIN"} description={"Nothing shows until it's typed in. Send it separately from the link, e.g. read it out or text it on its own."} />
               <Switch
                 checked={pinChoice !== "none"}
                 onCheckedChange={(checked) => (setPinChoice(checked ? (share?.hasPin ? "keep" : "set") : "none"), setPin(""))}
