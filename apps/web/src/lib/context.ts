@@ -11,7 +11,7 @@ import { lookOf, themeOf, type Look, type ThemeId } from "@grid/ui";
 import { appliedTheme, type AppliedTheme } from "@grid/block-themes";
 import { defaultCompanyId, resolveAccess } from "@grid/block-companies";
 import { registry } from "@/blocks";
-import { getActiveCompanyId, getSessionUserId } from "./session";
+import { getActiveCompanyId, getAddressCompanyId, getSessionUserId } from "./session";
 
 export interface AppContext extends RequestContext {
   /**
@@ -54,6 +54,7 @@ export const getContext = cache(async (): Promise<AppContext | null> => {
   };
 
   const required = registry.effectiveEnabled([]);
+  const addressCompanyId = await getAddressCompanyId();
   const base: AppContext = {
     userId: user.id,
     user,
@@ -62,13 +63,15 @@ export const getContext = cache(async (): Promise<AppContext | null> => {
     permissions: new Set(),
     enabledBlocks: required,
     solo: false,
+    addressCompanyId,
   };
 
-  // The switcher's choice, else the person's first company, so someone
-  // with one business never has to pick it.
-  let companyId = await getActiveCompanyId();
+  // On a business's own address, always that business (docs/business-email.md
+  // "Web addresses"). Elsewhere, the switcher's choice, else the person's
+  // first company, so someone with one business never has to pick it.
+  let companyId = addressCompanyId ?? (await getActiveCompanyId());
   let access = companyId ? await resolveAccess(user.id, companyId) : null;
-  if (!access) {
+  if (!access && !addressCompanyId) {
     companyId = await defaultCompanyId(user.id);
     access = companyId ? await resolveAccess(user.id, companyId) : null;
   }

@@ -21,7 +21,7 @@ import {
   externalOf,
   type InvoiceToSend,
 } from "@grid/block-invoices";
-import { AUTHORIZE_URL, SCOPES, XeroError, appDetails, disconnectAtXero, exchangeCode, isXeroError, listConnections, redirectUri, saveTokens, webhookUrl, xeroApi } from "./client";
+import { AUTHORIZE_URL, SCOPES, XeroError, appDetails, disconnectAtXero, connectUrl, exchangeCode, isXeroError, listConnections, redirectUri, saveTokens, webhookUrl, xeroApi } from "./client";
 import { chunks, contactNameFilter, defaultTaxType, jwtClaims, stateFromXero, webhookSignatureMatches, xeroInvoiceBody, type XeroInvoice } from "./mapping";
 import type { SettingsInput } from "./validation";
 
@@ -63,7 +63,8 @@ export async function getSettings(ctx: RequestContext) {
     lastSyncAt: connection.lastSyncAt,
     salesAccountCode: connection.salesAccountCode,
     taxCodes: tax.codes.filter((code) => !code.deleted).map((code) => ({ id: code.id, name: code.name, label: code.label, rate: code.rate, xeroTaxType: taxTypes[code.id] ?? defaultTaxType(code.rate) })),
-    redirectUri: redirectUri(),
+    redirectUri: await redirectUri(companyId),
+    connectUrl: await connectUrl(companyId),
     webhookUrl: webhookUrl(),
     waitingCount: waiting,
   };
@@ -130,7 +131,7 @@ export async function startConnect(ctx: RequestContext) {
   const state = randomBytes(24).toString("base64url");
   await db.xeroConnection.update({ where: { companyId }, data: { oauthState: state, oauthUserId: ctx.userId, oauthStartedAt: new Date() } });
   const url = new URL(AUTHORIZE_URL);
-  url.search = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirectUri(), scope: SCOPES, state }).toString();
+  url.search = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: await redirectUri(companyId), scope: SCOPES, state }).toString();
   return Response.redirect(url.toString(), 302);
 }
 
@@ -152,7 +153,7 @@ export async function finishConnect(ctx: RequestContext, query: URLSearchParams)
     if (!code) return backToSettings({ error: "Xero didn't send a sign-in code back. Try again." });
 
     const { clientId, clientSecret } = await appDetails(companyId);
-    const tokens = await exchangeCode(clientId, clientSecret, code);
+    const tokens = await exchangeCode(clientId, clientSecret, code, await redirectUri(companyId));
     const eventId = jwtClaims(tokens.access_token).authentication_event_id;
     const organisations = (await listConnections(tokens.access_token, typeof eventId === "string" ? eventId : undefined)).filter((organisation) => organisation.tenantType === "ORGANISATION");
     const organisation = organisations.sort((first, second) => (second.createdDateUtc ?? "").localeCompare(first.createdDateUtc ?? ""))[0];

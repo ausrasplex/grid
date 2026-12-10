@@ -40,6 +40,21 @@ function CopyLine({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** Connect goes to the business's own web address when it has one: say so when that isn't where this page is open. */
+function ConnectsElsewhere({ connectUrl }: { connectUrl: string }) {
+  const [elsewhere, setElsewhere] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const target = new URL(connectUrl, window.location.href);
+      if (target.origin !== window.location.origin) setElsewhere(target.host);
+    } catch {
+      setElsewhere(null);
+    }
+  }, [connectUrl]);
+  if (!elsewhere) return null;
+  return <p className="text-sm text-muted-foreground">Connect opens at your business&apos;s own address, {elsewhere}. Sign in there first if you haven&apos;t.</p>;
+}
+
 export function XeroSettings({ initial }: { initial: XeroSettingsJson }) {
   const [settings, setSettings] = useState(initial);
   // Back from Xero's sign-in: ?connected=1 or ?error=…, shown once.
@@ -179,13 +194,14 @@ export function XeroSettings({ initial }: { initial: XeroSettingsJson }) {
               )}
               {!connected && (
                 <Button size="lg" asChild disabled={!settings.clientId || !settings.hasSecret}>
-                  <a href={settings.clientId && settings.hasSecret ? "/api/xero/connect" : undefined} aria-disabled={!settings.clientId || !settings.hasSecret}>
+                  <a href={settings.clientId && settings.hasSecret ? settings.connectUrl : undefined} aria-disabled={!settings.clientId || !settings.hasSecret}>
                     <Link2 /> {settings.state === "NEEDS_RECONNECT" ? "Connect again" : "Connect to Xero"}
                   </a>
                 </Button>
               )}
             </FormActions>
             {!connected && (!settings.clientId || !settings.hasSecret) && <p className="text-sm text-muted-foreground">Save the app&apos;s client id and secret first.</p>}
+            {!connected && <ConnectsElsewhere connectUrl={settings.connectUrl} />}
           </div>
         </Section>
 

@@ -65,7 +65,7 @@ Detailed designs: `materials-block.md`, `photos-block.md`, `backups.md`, `stage-
   - Passkeys (Face ID / fingerprint) come after.
   - Google / Microsoft sign-in is optional and switched on per server.
 - **Sessions:** long-lived on the person's own phone or tablet, so nobody signs in every morning. A server admin can see and revoke devices.
-- **Self-hosted:** invite-only (`deployment-modes.md`). The first account on a fresh server becomes the server admin.
+- **Self-hosted:** invite-only (`deployment-modes.md`). The first account on a fresh server becomes the server admin. Someone starting their own business on the server gets an **Owner invite** from the server admin (Settings › Accounts & devices, added Dec 2026; see "Starting a new business" in `business-email.md`).
 - **Hosted (later):** open sign-up uses the same setup, and federation identity builds on it.
 - **Sign-in emails:** sign-in and verification emails stay platform-controlled (`templates-block.md`). They use the server's SMTP settings, or a console log in development.
 

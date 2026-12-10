@@ -21,3 +21,6 @@ export const testEmailSchema = z.object({ to: z.string().trim().email("Check the
 
 /** Settings › Business email › Email tracking: the privacy switch. */
 export const emailTrackingSchema = z.object({ on: z.boolean() }).strict();
+
+/** Settings › Business email › Web address: what the Owner typed (tidied and checked by checkHostname()). */
+export const businessAddressSchema = z.object({ hostname: z.string().max(300) }).strict();

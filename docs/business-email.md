@@ -1,6 +1,6 @@
 # Business email & web address: agreed design
 
-Status: **agreed 30 Nov 2026. Parts 1 and 2 built.**
+Status: **agreed 30 Nov 2026. Parts 1 and 2 built. Web addresses changed 10 Dec 2026 (a business's own address is a full sign-in address, locked to that business) and built.**
 
 One Grid server should be able to serve several businesses properly. Each business sends quotes, invoices and alerts **from its own email** and shares links **on its own web address**, while the server admin keeps the things that belong to the machine.
 
@@ -9,7 +9,7 @@ One Grid server should be able to serve several businesses properly. Each busine
 | Server (server admin) | Business (Owner, Settings › Business email) |
 |---|---|
 | Storage and clean-up, Backups, Plans & PDFs sharpness (they depend on the hardware), sign-up mode, security | Email server (SMTP host, login, From name and address) |
-| **Server email** (Settings › Email): sign-in links, password resets, Wallet reminders, and the fallback for businesses without their own | Public link domain, e.g. `quotes.sparkyco.com.au` |
+| **Server email** (Settings › Email): sign-in links, password resets, Wallet reminders, and the fallback for businesses without their own | Web address for Grid, e.g. `app.sparkyco.com.au` (see "Web addresses") |
 | Default Maps key | Optional own Maps key (later, mainly for the hosted site) |
 
 ## Decisions
@@ -19,25 +19,51 @@ One Grid server should be able to serve several businesses properly. Each busine
   - **Server:** sign-in links, password resets, "Your Grid email was changed", and **Wallet** reminders (they belong to the person, not a business).
 - **Until a business has its own email server**, its email goes through the server's as **"Sparky Co via Grid" <server address>** ("Grid" is the server's From name in Settings › Email). Reply-To is the email's own (usually the person who sent the quote), else the business's email from Branding, so replies never land in the server's inbox. The rule lives in `serverSenderHeaders()` (`packages/core/src/mail.ts`, tested).
 - **One place builds links** (`packages/db/src/links.ts`):
-  - `appUrl(path)`: the app address (`BETTER_AUTH_URL`) for people who sign in, e.g. "Open the quote" and Xero's sign-in return.
+  - `appUrl(path)`: the app address (`BETTER_AUTH_URL`) for people who sign in, e.g. Wallet reminders.
+  - `appUrlFor(companyId, path)` (`packages/db/src/business-addresses.ts`): the business's own web address when it has a checked one, else `appUrl`. Used for that business's team: "Open the quote" and Xero's sign-in return.
   - `publicUrl(path)`: `PUBLIC_LINK_BASE`, else the app address, for people without Grid: `/q/`, `/h/`, `/verify`, `/go` codes, Xero webhooks.
-- **The core `sending` Block** holds the business's settings: **Settings › Business email** at `/sending` (permission `sending.email.manage`, Owners by default). It's core because Quotes, Invoices, Handover, Assets and Signatures all send. **Own email** and **Own domain** each switch on or off per business. Part 3 adds the web address to the same Block (the screen becomes **Email & web address** then).
+- **The core `sending` Block** holds the business's settings: **Settings › Business email** at `/sending` (permission `sending.email.manage`, Owners by default). It's core because Quotes, Invoices, Handover, Assets and Signatures all send. **Own email** and **Own domain** each switch on or off per business. The screen is now **Settings › Email & web address**; the web address has its own permission, `sending.address.manage` (Owners by default).
 - **Tables, not `Company.settings`:**
   - `CompanyEmail` (built): the same fields as the server's `EmailSettings`, password stored with `encryptSecret()`, plus `verifiedAt` and the email server's last answer (`lastError`, `lastErrorAt`).
-  - `CompanyDomain`: `hostname` (unique, so Grid can find which business owns the address a request came in on), `companyId`, `verifyToken`, `verifiedAt`.
-- **Business domains serve public pages only:** `/q/`, `/h/`, `/s/`, `/w/`, `/verify`, `/p/…` and `/api/public/…`. Anything else redirects to the app address, so signing in always happens in one place (Better Auth cookies and trusted origins stay simple).
+  - `CompanyDomain` (built): `hostname` (unique, so Grid can find which business owns the address a request came in on), `companyId`, `verifyToken`, `verifiedAt`, `lastCheckedAt`, `lastError`. One per business for now; the table allows more later.
+- ~~Business domains serve public pages only.~~ **Changed 10 Dec 2026:** a business's own address is a full Grid address for its team, locked to that business. See "Web addresses" below.
 - **When the business's own email is used:** only when it's switched on, filled in and **has worked** with the saved details (`verifiedAt`). **Save** logs in to the email server (nothing is sent); **Send test** sends a real email through the saved details. Either working sets `verifiedAt`. Changing the server, port, security, login, password or From address clears it until it works again; the From name can change freely. Until then, emails go "via Grid".
 - **No quiet fallback once it's in use.** If the business's email server refuses an email, sending fails with its answer ("Your business's email server didn't send it: …") and the answer shows on Settings › Business email until an email goes through. A client never gets an email from a different address without anyone knowing.
-- **A domain only shows its own business's links.** Each public page checks that the token's business is the domain's business, otherwise it shows a 404.
+- **A domain only shows its own business's links.** Each public page checks that the token's business is the domain's business, otherwise it shows a 404. (Still to build, with client links on the business's address.)
 - **QR stickers and `/go` codes stay on the server or tag address,** never a business domain: printed stickers must outlive name and domain changes (`deployment-modes.md`).
 - **The document seal stays the server's.** Its certificate is made once per server, so it keeps naming the server's public address.
 - **No new environment variables.** `BETTER_AUTH_URL` and `PUBLIC_LINK_BASE` are the server defaults; business email and domains live only in the app.
 
-## Setting up a domain (part 3)
+## Web addresses (decided 10 Dec 2026, built)
 
-1. The Owner types the hostname. Grid shows a TXT record (`_grid-verify.<hostname>` = token) and where to point the hostname.
-2. **Self-hosted:** the server admin adds the hostname as a public hostname on the Cloudflare Tunnel; the business points a CNAME at it. **Hosted (later):** Cloudflare's custom hostnames do it automatically.
-3. **Check now** looks for the TXT record and that the address reaches Grid. When both pass, the domain is turned on.
+One Grid container, several addresses: `app.domain1.com` and `app.domain2.com` both reach the same Grid, and each business's team uses its own.
+
+- **Locked to the business.** On a business's checked address, only people in that business (or invited to it) can sign in, and only that business opens there: the business switcher sends other businesses to their own address (else the server's), `POST /api/session/company` refuses another business, and the active-company cookie is ignored. `RequestContext.addressCompanyId` says when a request came in on one.
+- **One login per person.** Accounts stay server-wide: someone in two businesses uses the same email and password at both addresses. Each address keeps its own sign-in (cookies belong to the address), so being signed in at one doesn't sign you in at the other.
+- **Who's turned away, and how.** Signing in (password or sign-in link) with an email that isn't on the team: "This address is only for <Business>'s team…" (the same words for an unknown email, so nothing is given away). A password reset asked for there by someone outside the business sends nothing, and the screen still says "if it has an account". No new accounts on a business's address (sign-up and Set up my own business are hidden and refused); new businesses are set up at the server's address. Someone who leaves or is removed counts as signed out on that address straight away.
+- **The server's address is unchanged.** `BETTER_AUTH_URL` is still where everyone can sign in and switch between their businesses, and the server admin works. Addresses Grid doesn't know (a LAN IP, `TRUSTED_ORIGINS`) still act as the server's address, as before.
+- **Links.** Team links for a business use its address (`appUrlFor`): "Open the quote" in accepted and declined emails, Xero's redirect URI and Connect, and join links on Members. Sign-in links and password resets use the address they were asked for on (Better Auth builds them from the request). Client links (`/q/`, `/h/`, `/i/`, tracking) still use the server's public address for now.
+- **Xero.** Each business's Xero app needs the redirect URI Settings › Xero shows, which is on the business's address once it has one. A business that adds an address after connecting Xero keeps working (refreshing doesn't use it), but must add the new redirect URI in its Xero app before it connects again. Connect starts on the same address, so the sign-in cookie is there when Xero sends them back.
+- **How Better Auth knows.** `baseURL` is the dynamic form: `allowedHosts` (the server's host plus every checked business address), `fallback` = `BETTER_AUTH_URL`, and `protocol` = the server's own http or https. Better Auth reads that same list on every request, so `refreshSignInAddresses()` (`apps/web/src/lib/auth.ts`) changes it in place before each `/api/auth` request and session check. Business addresses are also trusted origins this way. The list is kept 30 seconds (`businessAddresses()` in `@grid/db`); a change on this server clears it at once, other containers catch up within 30 seconds.
+- **No separate proxy container.** Considered 10 Dec 2026: a reverse-proxy container could route the names, but Grid still has to know which address belongs to which business (to lock sign-in and build links), so the list would be kept in two places. The list stays in Grid; the Cloudflare Tunnel (or proxy) only passes traffic. A later idea: Grid adds the tunnel's public hostname itself through Cloudflare's API.
+
+### Starting a new business (decided and built 10 Dec 2026)
+
+How a new Owner gets going on a self-hosted, invite-only server, from nothing to their own address:
+
+1. **Invite a new Owner** (server admin, Settings › Accounts & devices): their email and, if known, name. Grid makes a `/start/<token>` link (`OwnerInvite`, core schema) on the server's own address, emails it through the server's email when that's set up, and always shows it to copy or share by text. It works once, for 14 days; **New link** replaces it, **Cancel** stops it, and a new invite to the same email cancels the one waiting. It never puts them in a business the admin runs. Every invite, new link, cancel and use is in the audit log ("Owner invite").
+2. **The link** (`/start/<token>`, `POST /api/session/start`): new to Grid, they type their name and a password and are signed in; Grid already knows them (a password, or in a business), they sign in first and tap **Set up my business**; signed in as someone else, they're asked to sign out. Then **Set up your business**. On a business's own address the link points them to the server's address instead.
+3. **Set up your business**, as before, then the optional last step **Got your own web address?**: **Add it now** goes to Settings › Email & web address › Web address; **Later** goes where setup always went (Home, or Members for a team). It says the server's admin adds the address on their side too.
+4. **Add the address**, then sign in there once (each address keeps its own sign-in).
+
+`SIGNUP_MODE=open` (the hosted site, later) doesn't need step 1: anyone signs up and goes straight to Set up your business.
+
+### Setting up a web address
+
+1. The Owner types the address in **Settings › Email & web address › Web address** (`checkHostname()` tidies it: no IP addresses, nothing after the name, not the server's own). Grid shows a TXT record (`_grid-verify.<hostname>` = token) and where to point the address.
+2. **Self-hosted:** the server admin adds the hostname as a public hostname on the Cloudflare Tunnel, going to Grid the same way as the server's address; Cloudflare adds the CNAME when the domain is on the same account. **Hosted (later):** Cloudflare's custom hostnames do it automatically.
+3. **Check now** looks for the TXT record, then opens `<address>/api/public/sending/address/<token>`, which only this Grid answers yes to. When both pass, it's in use. A later failed check is shown but doesn't switch off an address that's working (a DNS hiccup mustn't lock the team out). **Change** replaces the address (the old one stops at once); **Remove** stops using it. Every add, check and remove is in Settings › Activity ("web address").
+4. Business addresses use the server's http or https (`addressProtocol()`): https behind the Tunnel, or plain http when trying Grid out at home (a port is allowed then, e.g. `app.one.localhost:3000`).
 
 ## Email deliverability
 
@@ -48,7 +74,7 @@ One Grid server should be able to serve several businesses properly. Each busine
 
 1. **Part 1 (built):** company-aware mail with the "via Grid" fallback and Reply-To; every send says who it's from; one `appUrl`/`publicUrl`.
 2. **Part 2 (built):** `CompanyEmail`, Settings › Business email, Save's login check, Send test, Activity entries; `lib/mail.ts` uses the business's own server when it's working (one connection per business).
-3. **Part 3:** `CompanyDomain`, TXT check, the proxy rule allowing only public pages, the business-matches-domain check, `publicUrl(path, companyId)` using the domain.
+3. **Part 3:** `CompanyDomain`, TXT check, sign-in on the business's address locked to the business, team links on it (**built 10 Dec 2026**, see "Web addresses"). Still to do: the business-matches-domain check on public pages and `publicUrl(path, companyId)` using the domain for client links.
 4. **Part 4:** the server admin's settings grouped under **Settings › Server**; the optional business Maps key.
 
 ### What part 1 built

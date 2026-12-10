@@ -103,6 +103,13 @@ export interface RequestContext {
    * False when there's no active company.
    */
   solo: boolean;
+  /**
+   * Set when the request came in on a business's own web address (e.g.
+   * app.sparkyco.com.au, docs/business-email.md "Web addresses"): that
+   * business is the only one that can be used there. Null or left out on
+   * the server's own address, where people switch freely.
+   */
+  addressCompanyId?: string | null;
 }
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";

@@ -5,7 +5,7 @@
 
 import "server-only";
 import { app, conflict, HttpError, notFound, type PublicRequest, type PublicRoutes, type RequestContext } from "@grid/core";
-import { appUrl, audit, db, readStoredFile, type Prisma } from "@grid/db";
+import { appUrlFor, audit, db, readStoredFile, type Prisma } from "@grid/db";
 import {
   assertOpen,
   checkCode,
@@ -199,7 +199,7 @@ async function sign(token: string, body: unknown, caller: Caller) {
     `${name} signed ${snapshot.tax.documentTitle.toLowerCase()} ${snapshot.number} Rev ${revision.label} online for ${money} incl. ${snapshot.tax.taxName}.\n` +
       (chosen.length ? `Extras chosen: ${chosen.map((index) => snapshot.lines[index]!.description).join("; ")}\n` : "") +
       (projectId && !quote.projectId ? `The job has been made.\n` : jobNote ? `The job couldn't be made: ${jobNote}\n` : "") +
-      `\nOpen the quote: ${appUrl(`/quotes/${quote.id}`)}\nVerify code: ${signed.verifyCode}\n`,
+      `\nOpen the quote: ${await appUrlFor(signRequest.companyId, `/quotes/${quote.id}`)}\nVerify code: ${signed.verifyCode}\n`,
     { filename, content: new Uint8Array(signed.signedPdf) },
   );
   return { signed: true, verifyCode: signed.verifyCode };
@@ -222,7 +222,7 @@ async function decline(token: string, body: unknown, caller: Caller) {
     quote.id,
     revision.sentById,
     `Declined: ${snapshot.number} ${snapshot.title}`,
-    `The client declined ${snapshot.tax.documentTitle.toLowerCase()} ${snapshot.number} Rev ${revision.label} online.\n${reason ? `Reason: ${reason}\n` : ""}\nOpen the quote: ${appUrl(`/quotes/${quote.id}`)}\n`,
+    `The client declined ${snapshot.tax.documentTitle.toLowerCase()} ${snapshot.number} Rev ${revision.label} online.\n${reason ? `Reason: ${reason}\n` : ""}\nOpen the quote: ${await appUrlFor(signRequest.companyId, `/quotes/${quote.id}`)}\n`,
   );
   return { declined: true };
 }

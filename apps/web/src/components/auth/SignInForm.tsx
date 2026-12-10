@@ -10,6 +10,8 @@ interface Props {
   /** Nobody can sign in yet: the first account looks after the server. */
   firstAccount: boolean;
   canSignUp: boolean;
+  /** On a business's own web address: its name, shown on the screen. */
+  businessName?: string | null;
   /** Email is set up (or development), so sign-in links and resets work. */
   linksAvailable: boolean;
   linkError: string | null;
@@ -28,7 +30,7 @@ function message(error: { message?: string; status?: number } | null | undefined
   return error.message || fallback;
 }
 
-export function SignInForm({ firstAccount, canSignUp, linksAvailable, linkError, next }: Props) {
+export function SignInForm({ firstAccount, canSignUp, businessName, linksAvailable, linkError, next }: Props) {
   const [mode, setMode] = useState<Mode>(firstAccount ? "signup" : "password");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -71,7 +73,7 @@ export function SignInForm({ firstAccount, canSignUp, linksAvailable, linkError,
   }
 
   const titles: Record<Mode, [string, string | undefined]> = {
-    password: ["Sign in", undefined],
+    password: [businessName ? `Sign in to ${businessName}` : "Sign in", businessName ? `For ${businessName}'s team.` : undefined],
     link: ["Email me a sign-in link", "Handy on a phone on site: no password to type."],
     forgot: ["Forgot your password?", "We'll email you a link to choose a new one."],
     signup: firstAccount
