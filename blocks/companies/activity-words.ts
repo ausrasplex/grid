@@ -90,6 +90,7 @@ const VERBS: Record<string, string> = {
   reset: "Reset",
   renamed: "Renamed",
   moved: "Moved",
+  moved_area: "Moved to another floor",
   invited: "Invited",
   sent: "Sent",
   accepted: "Accepted",

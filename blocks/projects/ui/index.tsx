@@ -5,6 +5,7 @@
 //   /sites/<site>/resume                         back to where you last were on a site
 //   /jobs/<job>[/area/<building>[/<level>]]      a job, at one of its work areas
 //   /jobs/<job>/settings                         job details and Covers
+//   /jobs/<job>/move[/<building>[/<level>]]      move the job (and what's on a floor) to another floor
 //   /jobs/new[/<site>]                           start a job
 //   /jobs/search                                 Jump to
 //   /jobs                                        every job in one table (phase 2e)
@@ -26,6 +27,8 @@ import { JobStorage } from "./JobStorage";
 import { JobsTable } from "./JobsTable";
 import { jobStorage, jobsTable } from "../storage";
 import { JobSettings } from "./JobSettings";
+import { MoveArea } from "./MoveArea";
+import { jobPlaces, outsideAreas } from "../move";
 import { JumpTo } from "./JumpTo";
 import { LocationBar, type LocBuilding } from "./LocationBar";
 import { NewJobForm } from "./NewJobForm";
@@ -325,6 +328,11 @@ async function JobPage({
   const finishLeavesSiteEmpty = job.status === "ACTIVE" && here.site.activeJobs <= 1;
   const plain = isHouse(site);
   const currentArea = area ? areas.find((entry) => same(entry, area)) : undefined;
+  // Floors the job no longer covers that still have things on them (docs/stage-2-projects.md "Outside current areas").
+  const outside = await outsideAreas(ctx, job.id);
+  // Opened one of those floors from the card: its photos, plans… show as if it were a work area.
+  const outsidePlace = area && !currentArea ? outside.find((place) => same(place, area)) : undefined;
+  const outsideArea = outsidePlace ? placeArea(site, outsidePlace) : undefined;
   // Things for the whole job (the checklist), from whichever Blocks are on.
   // Job number (and Finished, Quoting…). The client is in the Details card, as a tappable line.
   const metaText = [job.jobNumber ?? job.quoteNumber, job.archivedAt ? "Archived" : job.status === "COMPLETED" ? "Finished" : job.status === "QUOTING" ? "Quoting" : job.status === "NOT_WON" ? "Not won" : null].filter(Boolean).join(" · ");
@@ -335,7 +343,7 @@ async function JobPage({
   // Link cards for the area you're in (Plans, Photos & notes, Documents, Handover), from whichever Blocks are on.
   const areaPanels = await panels("job.area", {
     job: { id: job.id, name: job.name, status: job.status, siteId: site.id },
-    area: currentArea ?? null,
+    area: currentArea ?? outsideArea ?? null,
     areas,
     singleArea: areas.length <= 1,
   });
@@ -455,7 +463,17 @@ async function JobPage({
           </section>
         )}
 
-        {area && !currentArea && <Alert>This job doesn't cover this area. Pick one of its work areas above.</Alert>}
+        {area && !currentArea && !outsideArea && <Alert>This job doesn't cover this area. Pick one of its work areas above.</Alert>}
+        {outsideArea && (
+          <Alert heading={`${outsidePlace!.name} isn't on this job any more`}>
+            These were left here when it came off the job.{canEdit && !job.archivedAt ? <> <a className="font-semibold underline" href={`/jobs/${job.id}/move/${outsideArea.buildingId}${outsideArea.levelId ? `/${outsideArea.levelId}` : ""}`}>Move them to another floor</a>.</> : null}
+          </Alert>
+        )}
+
+        {/* Things left on a floor the job no longer covers: never hidden with no way back. */}
+        {outside.length > 0 && (
+          <OutsideAreas jobId={job.id} places={outside} canMove={canEdit && !job.archivedAt} />
+        )}
 
         {areaPanels.length > 0 ? (
           areaPanels
@@ -507,6 +525,41 @@ async function JobPage({
       </Stack>
       </div>
     </>
+  );
+}
+
+/** A place on the site as a work area (for a floor the job no longer covers). */
+function placeArea(site: SiteStructure, place: { buildingId: string; levelId: string | null }): Area | undefined {
+  const building = site.buildings.find((candidate) => candidate.id === place.buildingId);
+  if (!building) return undefined;
+  const level = place.levelId ? building.levels.find((candidate) => candidate.id === place.levelId) : undefined;
+  if (place.levelId && !level) return undefined;
+  return { buildingId: building.id, buildingName: building.name, levelId: level?.id ?? null, levelName: level?.label ?? null, shortName: level?.shortName ?? null };
+}
+
+/** "Outside current areas": floors off the job's Covers that still have photos, sheets or gear on them. */
+function OutsideAreas({ jobId, places, canMove }: { jobId: string; places: { buildingId: string; levelId: string | null; name: string; things: string[] }[]; canMove: boolean }) {
+  const placePath = (place: { buildingId: string; levelId: string | null }) => `${place.buildingId}${place.levelId ? `/${place.levelId}` : ""}`;
+  return (
+    <section className="overflow-hidden rounded-xl bg-card" aria-label="Outside current areas">
+      <h2 className="px-4 pt-4 pb-1 text-lg font-semibold sm:px-5">Outside current areas</h2>
+      <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-5">These floors aren&apos;t on the job any more, but still have things on them.</p>
+      <List>
+        {places.map((place) => (
+          <div key={placePath(place)} className="flex min-h-touch items-center gap-3 px-4 py-2 sm:px-5">
+            <a href={`/jobs/${jobId}/area/${placePath(place)}`} className="flex min-w-0 flex-1 flex-col hover:underline">
+              <span className="font-semibold">{place.name}</span>
+              <span className="truncate text-sm text-muted-foreground">{place.things.join(", ")}</span>
+            </a>
+            {canMove && (
+              <a href={`/jobs/${jobId}/move/${placePath(place)}`} className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}>
+                Move to…
+              </a>
+            )}
+          </div>
+        ))}
+      </List>
+    </section>
   );
 }
 
@@ -610,12 +663,14 @@ export const pages: BlockPages = {
       const seesStorage = can(ctx, "projects.complete");
       if (!canEdit && !seesStorage) return <Alert variant="error">You don't have permission to change this job.</Alert>;
       const seesClients = can(ctx, "clients.view");
-      const [client, sources, storage, settingsPanels] = await Promise.all([
+      const [client, sources, storage, settingsPanels, places] = await Promise.all([
         canEdit && job.clientId && seesClients ? getClient(ctx, job.clientId) : null,
         canEdit && seesClients ? listLeadSources(ctx, true) : null,
         seesStorage ? jobStorage(ctx, job.id) : null,
         // Other Blocks' cards for the job (Quotes: the job's materials markup).
         canEdit ? panels("job.settings", { job: { id: job.id, name: job.name, status: job.status, archived: !!job.archivedAt } }) : null,
+        // What's on each floor, so taking one off Covers can offer to move it first.
+        canEdit ? jobPlaces(ctx, job.id) : null,
       ]);
       return (
         <>
@@ -637,7 +692,9 @@ export const pages: BlockPages = {
                   leadSourceId: job.leadSourceId,
                   jobNumber: job.jobNumber,
                   covers: job.covers,
+                  archived: !!job.archivedAt,
                 }}
+                places={places?.places ?? []}
                 site={job.site}
                 clients={clientAccess(ctx)}
                 leadSources={
@@ -653,6 +710,25 @@ export const pages: BlockPages = {
             {/* Owners only, and only an empty job set up by mistake (docs/stage-2-projects.md "Deleting a job"); draft and voided quotes go with it. Old Quoting jobs go with their quote. */}
             {job.isHost && can(ctx, "projects.delete") && job.status !== "QUOTING" && <DeleteJob jobId={job.id} jobName={job.name} jobNumber={job.jobNumber} />}
           </Stack>
+        </>
+      );
+    }
+    if (sub === "move") {
+      const job = await getProject(ctx, jobId);
+      if (!job.isHost || !can(ctx, "projects.edit")) return <Alert variant="error">You don't have permission to move this job.</Alert>;
+      if (job.archivedAt) return <Alert variant="error">Restore this job before moving it.</Alert>;
+      const { places } = await jobPlaces(ctx, job.id);
+      return (
+        <>
+          <PageHeader
+            title="Move to another floor"
+            meta={
+              <a href={`/jobs/${job.id}/settings`} className="inline-flex items-center gap-1 hover:underline">
+                <ArrowLeft className="size-3.5" /> {job.name}
+              </a>
+            }
+          />
+          <MoveArea job={{ id: job.id, name: job.name }} places={places} buildings={job.site.buildings} startFrom={buildingId ? { buildingId, levelId: levelId ?? null } : null} />
         </>
       );
     }

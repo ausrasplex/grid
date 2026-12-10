@@ -2,7 +2,7 @@
 import type { Routes } from "@grid/core";
 import * as svc from "./service";
 import * as storage from "./storage";
-import { createProjectSchema, deleteSchema, statusSchema, updateProjectSchema } from "./validation";
+import { createProjectSchema, deleteSchema, moveAreaSchema, statusSchema, updateProjectSchema } from "./validation";
 
 export const routes: Routes = {
   "GET /search": { permission: "projects.view", handler: (ctx, request) => svc.search(ctx, request.query.get("q") ?? "") },
@@ -23,6 +23,12 @@ export const routes: Routes = {
   "PATCH /:projectId": {
     permission: "projects.edit",
     handler: (ctx, request) => svc.updateProject(ctx, request.params.projectId!, updateProjectSchema.parse(request.body)),
+  },
+  // Moving a job to another floor (move.ts): its places with what's on each, then the move itself.
+  "GET /:projectId/places": { permission: "projects.view", handler: async (ctx, request) => (await import("./move")).jobPlaces(ctx, request.params.projectId!) },
+  "POST /:projectId/move-area": {
+    permission: "projects.edit",
+    handler: async (ctx, request) => (await import("./move")).moveJobArea(ctx, request.params.projectId!, moveAreaSchema.parse(request.body)),
   },
   "POST /:projectId/status": {
     permission: "projects.complete",

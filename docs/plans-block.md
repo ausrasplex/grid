@@ -32,6 +32,7 @@ The discipline comes from the number's letters (E Electrical, M Mechanical, H Hy
 - `PlanVersion`: revision label, the uploaded file and page, render status (PENDING, READY, FAILED with the reason and **Try again**), pixel size, dpi and the PDF page size in points (for measuring in 4b).
 - Revisions: newest upload is current; **Make current** picks another; **Remove** deletes a revision uploaded by mistake (not the last one). The original file downloads from each revision.
 - The job page's `job.area` panel shows "Plans · N sheets", the sheets for the level you're on, else the latest.
+- **Moving a job to another floor:** each sheet on that floor is ticked to go too (with its markups, icons, checklists and pins) or left on its floor (`blocks/plans/move.ts`, see "Moving a job to another floor" in `docs/stage-2-projects.md`).
 
 ## Permissions
 

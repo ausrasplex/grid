@@ -58,6 +58,8 @@ export default defineBlock({
   inUse: async () => (await import("./deleting")).inUse,
   recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
   levelUsage: async () => (await import("./purge")).levelUsage,
+  // Moving a job to another floor: what it has there goes too.
+  jobAreaMove: async () => (await import("./move")).jobAreaMove,
   jobs: async () => ({
     // Every morning: gear whose test & tag (or another must-pass routine) went past due becomes Overdue, and Owners and Foremen
     // get one email; then reminders 14 days before a test is due, gear just gone "not seen", and "still got it?" (part 5).
