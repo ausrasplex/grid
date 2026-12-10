@@ -26,6 +26,8 @@ export default defineBlock({
     return { purgeDeleted: (await import("./service")).purgeDeleted, companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
   },
   levelUsage: async () => (await import("./service")).levelUsage,
+  // Moving a job to another floor: what it has there goes too.
+  jobAreaMove: async () => (await import("./move")).jobAreaMove,
   jobStorage: async () => (await import("./storage")).jobStorage,
   // Photos that can go with an invoice (docs/invoices-block.md §3d).
   jobAttachables: async () => (await import("./attachables")).jobAttachables,

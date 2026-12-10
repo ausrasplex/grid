@@ -43,6 +43,8 @@ export default defineBlock({
   // A shared site isn't deleted from under another business; Settings › Recently deleted (docs/recently-deleted.md).
   inUse: async () => (await import("./deleting")).inUse,
   recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
+  // Moving a job to another floor: where people last were on the site follows it.
+  jobAreaMove: async () => (await import("./move")).jobAreaMove,
   routeTargets: {
     Site: (id) => `/sites/${id}`,
   },

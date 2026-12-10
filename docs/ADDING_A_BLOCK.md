@@ -197,6 +197,12 @@ If your Block stores a `levelId` (a photo, a sheet, an inspection), say how many
 levelUsage: async () => (await import("./service")).levelUsage, // (levelId) => Promise<{ count, one, many }[]>
 ```
 
+And say how to move them when a job moves to another floor (`docs/stage-2-projects.md` "Moving a job to another floor"): the places you have things on a job, what's at one, and moving them inside the projects block's transaction. Move every business's rows on the job, Recently deleted included:
+
+```ts
+jobAreaMove: async () => (await import("./move")).jobAreaMove, // { places, count, sheets?, move(tx, input) }
+```
+
 ## Errors
 
 Throw `badRequest`, `forbidden`, `notFound` or `conflict` from `@grid/core`. The app checks them with `isHttpError()`, not `instanceof`, because the bundler can load a second copy of the core module for a Block.

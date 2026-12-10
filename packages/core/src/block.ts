@@ -234,6 +234,15 @@ export interface BlockDefinition {
    */
   levelUsage?: () => Promise<(levelId: string) => Promise<LevelUsage[]>>;
   /**
+   * Moving a job's things from one floor to another (Job settings › Move to
+   * another floor, docs/stage-2-projects.md "Moving a job to another
+   * floor"): the places this block has things on a job, what's at one, and
+   * moving them. Every business's things on the job move, not just the
+   * host's. Asked even when the business has the block off: its rows are
+   * still there. Lazy.
+   */
+  jobAreaMove?: () => Promise<JobAreaMoveHook>;
+  /**
    * What this block has that belongs to, or points at, something an Owner
    * wants to delete (docs/recently-deleted.md "Only when nothing uses it"):
    * a job's photos, plans, quotes, visits and ticked checklist items; a
@@ -500,6 +509,41 @@ export interface LevelUsage {
   count: number;
   one: string;
   many: string;
+}
+
+/** A place on a job: a building, and one of its floors (levelId null = the building itself). */
+export interface JobPlace {
+  buildingId: string;
+  levelId: string | null;
+}
+
+/** A drawing sheet at a place, ticked to move with the job or left on its floor. */
+export interface JobPlaceSheet {
+  id: string;
+  /** "E-101 Lighting Layout". */
+  name: string;
+}
+
+/** Moving a job's things from one place to another (jobAreaMove hook). */
+export interface JobAreaMoveInput {
+  projectId: string;
+  from: JobPlace;
+  to: JobPlace;
+  /** The drawing sheets at `from` that move; any others stay where they are, with what's pinned to them. */
+  sheetIds: string[];
+  /** The job's name and the new place's ("Tower B Level 5"), for blocks that keep a place's name as written. */
+  names: { job: string; to: string };
+}
+
+export interface JobAreaMoveHook {
+  /** Every place this block has something on the job (deleted things too), so places outside the job's Covers can be found. */
+  places(projectId: string): Promise<JobPlace[]>;
+  /** What's at one place on the job right now, for the summary ("14 photos"). Recently deleted isn't counted, but moves too. */
+  count(projectId: string, place: JobPlace): Promise<LevelUsage[]>;
+  /** Drawing sheets at the place, each ticked to move or stay (Plans). */
+  sheets?(projectId: string, place: JobPlace): Promise<JobPlaceSheet[]>;
+  /** Moves this block's rows inside the projects block's transaction (a `Tx` from @grid/db). Returns what moved. */
+  move(tx: unknown, input: JobAreaMoveInput): Promise<LevelUsage[]>;
 }
 
 /** The kinds of thing an Owner can delete that other things point at (inUse hook). */

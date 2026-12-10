@@ -59,3 +59,14 @@ export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 
 /** Deleting a job: what the person typed to confirm (its job number, or name). */
 export const deleteSchema = z.object({ confirm: z.string().max(300) }).strict();
+
+/** Moving a job to another floor: from one place to another, and the plan sheets that go too. */
+export const moveAreaSchema = z
+  .object({
+    from: cover,
+    to: cover,
+    sheetIds: z.array(z.string().uuid()).max(2000).default([]),
+  })
+  .strict();
+
+export type MoveAreaInput = z.infer<typeof moveAreaSchema>;

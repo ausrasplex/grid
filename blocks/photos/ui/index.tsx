@@ -65,7 +65,8 @@ export const pages: BlockPages = {
     if (!jobId) throw notFound();
     if (!can(ctx, "photos.view")) throw forbidden("You don't have permission to see photos.");
     const job = await getProject(ctx, jobId);
-    const area = buildingId ? (job.areas.find((entry) => entry.buildingId === buildingId && (entry.levelId ?? null) === (levelId ?? null)) ?? null) : null;
+    // A work area, or a floor the job no longer covers that still has photos on it ("Outside current areas").
+    const area = buildingId ? (job.areas.find((entry) => entry.buildingId === buildingId && (entry.levelId ?? null) === (levelId ?? null)) ?? offJobArea(job.site, buildingId, levelId ?? null)) : null;
     const initial = await feed(ctx, job.id, area ? { buildingId: area.buildingId, levelId: area.levelId } : {});
     const backHref = area ? `/jobs/${job.id}/area/${area.buildingId}${area.levelId ? `/${area.levelId}` : ""}` : `/jobs/${job.id}`;
     return (
@@ -185,3 +186,12 @@ export const panels: BlockPanels = {
     );
   },
 };
+
+/** A floor of the job's site that isn't one of its work areas (taken off Covers with photos still on it). */
+function offJobArea(site: { buildings: { id: string; name: string; levels: { id: string; label: string; shortName: string }[] }[] }, buildingId: string, levelId: string | null) {
+  const building = site.buildings.find((candidate) => candidate.id === buildingId);
+  if (!building) return null;
+  const level = levelId ? building.levels.find((candidate) => candidate.id === levelId) : undefined;
+  if (levelId && !level) return null;
+  return { buildingId: building.id, buildingName: building.name, levelId: level?.id ?? null, levelName: level?.label ?? null, shortName: level?.shortName ?? null };
+}

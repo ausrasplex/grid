@@ -39,6 +39,8 @@ export default defineBlock({
     };
   },
   levelUsage: async () => (await import("./service")).levelUsage,
+  // Moving a job to another floor: what it has there goes too.
+  jobAreaMove: async () => (await import("./move")).jobAreaMove,
   jobStorage: async () => (await import("./storage")).jobStorage,
   jobs: async () => ({
     "plans.render": {

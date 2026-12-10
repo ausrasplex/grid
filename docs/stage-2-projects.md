@@ -42,7 +42,7 @@ Navigation, breadcrumbs, search and quick routes are specified in `navigation.md
   - which projects appear on a level, and on the level picker's project counts;
   - the project's **Other work areas** shortcut;
   - which area inductions apply (see `inductions-credentials.md` §1).
-- Shrinking Covers never deletes work: items on a removed level stay in the project and show under "Outside current areas" until moved or archived.
+- Shrinking Covers never deletes work: items on a removed level stay in the project and show under **Outside current areas** on the job page until moved (built Dec 2026, see "Moving a job to another floor").
 
 ### 1c. Who owns a site
 
@@ -383,3 +383,20 @@ Every address in Grid is kept in parts, so a later Analytics Block can count wor
 - **Fixing a site's address:** the site page has **Name & address** (the company that looks after the site, with "Edit buildings and levels"). The row says what's missing ("Needs suburb, postcode") so a badly split old address gets noticed. A house named after its address ("12 Smith St") is renamed with it unless a name is typed. Moving a site onto an address another of your sites already has is refused, naming that site, so one address never splits its jobs across two sites. Changes go in the audit log (from and to).
 - **Capital first letters (decided Nov 2026, UI Tweaks):** the street, suburb and country are saved with a capital at the start of each word ("12 george st" → "12 George St") by `toAddress` (`capitalWords` in `packages/core/src/capitals.ts`), and the address box shows it as you leave it. Capitals already typed are kept ("McDonald", "NSW"). Client names, client business names, the contact person and the business's own name get the same (`docs/quotations-block.md` §1). Addresses and names already saved stay as they are until next edited.
 - **Older addresses:** saved as one line before this, they're split when the server starts (`apps/web/src/lib/split-addresses.ts`, only rows with no parts yet, so it does nothing after the first start). Client imports (spreadsheets and vCards) split the one-line address the same way. vCards are written with the parts in their proper places.
+
+### Moving a job to another floor (decided and built Dec 2026)
+
+A job started on the wrong floor (or moved upstairs) used to lose its photos: changing Covers only changed which floors the job is on, and its photos, notes and sheets kept their old floor, so they dropped out of view unless that floor was ticked back on.
+
+- **Job settings › Move to another floor…** (under Covers; the job's host with `projects.edit`, not while archived) opens `/jobs/<job>/move[/<building>[/<level>]]`:
+  1. **Move from:** the job's floors, plus any floor it no longer covers that still has things on it, each saying what's there ("1 plan sheet, 2 photos, 1 note"). Skipped when there's only one.
+  2. **Move to:** any floor on the same site, other buildings included (a building with no floors is picked as itself). Floors already on the job have a dot: moving onto one joins the two. Moving a job to a different site isn't part of this.
+  3. **Drawing sheets:** one tick per sheet on that floor, all ticked to start with. Ticked sheets go with their pins, icons, checklists and markups (they live on the sheet). Unticked ones stay on the old floor (a Level 3 drawing is still a Level 3 drawing), with any photos pinned to them.
+  4. **Move to Level 4** does it in one transaction and opens the job on the new floor.
+- **One floor at a time.** The job's other floors aren't touched. The old floor comes off Covers, unless the job covers the whole building (then it stays). The new floor goes on, unless it's already covered.
+- **Unticking a floor in Covers** that still has things on it asks before saving: **Move them to…** (the move screen, from that floor; other changes on the settings page aren't saved), **Leave them there**, or **Cancel**. Adding floors, or taking off empty ones, never asks.
+- **Outside current areas:** a card on the job page, only while a floor the job no longer covers still has things on it, with **Move to…** for each. Opening that floor shows its photos, plans… as if it were a work area, with a note that it's off the job (the Photos & notes page too).
+- **What moves:** photos and notes (every business's on the job), ticked plan sheets, gear still left there (the current custody row, with its place name; earlier moves and fault reports keep theirs), where people last were on the job and the site. Recently deleted things on that floor move too, so they come back in the right place. **What doesn't:** the Activity log, past custody and fault records, and a quote's floor (only used to start its job).
+- **Activity:** "Moved to another floor: Level 3 to Level 4: 2 photos and 1 note", for every business on the job.
+- **How it's built:** core Block hook **`jobAreaMove`** (`packages/core/src/block.ts`): `places(projectId)`, `count(projectId, place)`, optional `sheets(projectId, place)`, and `move(tx, { projectId, from, to, sheetIds, names })`. Photos, Plans, Assets and Sites answer it; `blocks/projects/move.ts` asks every Block (on or off: its rows are still there) and swaps the Covers (`coverChanges` in `blocks/projects/places.ts`, tested). Routes: `GET /api/projects/<job>/places`, `POST /api/projects/<job>/move-area`. No new permission and no database change.
+
