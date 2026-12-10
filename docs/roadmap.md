@@ -122,10 +122,10 @@ Built after 5b (Documents) and before 5c (Assets). Trade symbols placed on plans
 - A number can't be removed while icons on the plans use it.
 
 **Take-offs into quotes** (`docs/quotations-block.md` §3, "Take-off from plans")
-- On a quote, **Take-off** opens the job's plans. A quote that isn't for a job yet gets a **Quoting job** (`docs/stage-2-projects.md`, "Quoting jobs"), so plans can be uploaded before the work is won.
+- On a quote, **Take-off** opens the job's plans. Every quote is on a job since Dec 2026 (`docs/stage-2-projects.md`, "Job first, then quote"), so plans can be uploaded before the work is won. (Before that a quote with no job got a hidden **Quoting job**.)
 - Back on the quote, the **Take-off** section lists the counts by icon and number. Each number links to a price list item (later an assembly) for this job. A number with no item yet shows **Pick an item** before it can be added. **Add to quote** turns the counts into lines; measured lengths come in as metres the same way.
 - When a new plan revision changes the counts, the quote shows "Take-off changed" with the differences, and you choose to update or keep.
-- When the quote is won, the Quoting job becomes the real job, so the plans and every placed icon are already there for the install.
+- When the quote is won, its job turns Active, so the plans and every placed icon are already there for the install.
 
 **Split into three parts (Nov 2026):**
 1. **The icon library, placing, numbers and counts.** **Done**, see below.
@@ -174,7 +174,7 @@ Built after 5b (Documents) and before 5c (Assets). Trade symbols placed on plans
   - **Add N to the quote** adds a line per counted icon with an item, priced from the price list, in a "Take-off" section. Each line remembers `QuoteLine.takeoffKey` ("electrical.gpo-double#2"). Duplicating a line drops the key.
   - **Take-off changed:** when the plans' count differs from the quote's (checked again when you come back to the tab), it lists the differences. **Update the quote** sets the quantities: a count gone from the plans goes to 0 for you to delete. **Keep the quote as it is** hides it.
   - Icons without an item can't be added.
-- **Quoting jobs** (`ProjectStatus` `QUOTING` and `NOT_WON`, see `stage-2-projects.md` "Quoting jobs"):
+- **Quoting jobs** (`ProjectStatus` `QUOTING` and `NOT_WON`, see `stage-2-projects.md` "Quoting jobs"). Replaced in Dec 2026 by "Job first, then quote": no longer made, old ones opened as ordinary jobs at start-up, and `quotingOutcome` became `quoteChanged` (New → Quoted → Active; Not won by hand). As built in Nov 2026:
   - Made only by a quote's take-off (`createQuotingJob`), with no job number and a "Quote: Q-1042" reference.
   - Left out of the site's counts, so a site with only those stays archived. Also left out of the site's jobs, Home and the Jobs table's tabs: they show under **All** with a Quoting / Not won badge, and in Jump to.
   - The job page says "Quoting for Q-1042: it becomes a job when the quote is accepted", with no Finish or Archive.

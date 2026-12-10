@@ -27,7 +27,7 @@ import {
   type RequestContext,
 } from "@grid/core";
 import { attachFile, audit, cacheRoot, db, getRenderingSettings, numberFloor, pageDpi, pdfLongestSideInches, readStoredFile, renderPdfPages, saveGeneratedFile, type Prisma, type Tx } from "@grid/db";
-import { createProject, createQuotingJob, getProject } from "@grid/block-projects";
+import { createProject, getProject } from "@grid/block-projects";
 import { getSite } from "@grid/block-sites";
 import { emailTrail } from "@grid/block-sending";
 import { clientIdsNamed, clientsById, quoteDetails, requireClient, setPreferredTemplate, type ClientRow } from "@grid/block-clients";
@@ -451,24 +451,68 @@ export async function listQuotes(ctx: RequestContext, options: { tab?: "open" | 
   });
 }
 
+/** Quotes that hold a job's one main quote: a new main quote waits until it's declined, expired, withdrawn or voided. */
+const LIVE_MAIN = ["DRAFT", "SENT", "ACCEPTED"] as const;
+
+/**
+ * One main quote per job (docs/stage-2-projects.md "Job first, then quote").
+ * Its changes come as Variations (when they're built), not a second quote.
+ */
+async function assertRoomForMainQuote(tx: Tx, companyId: string, projectId: string) {
+  const live = await tx.quote.findFirst({
+    where: { companyId, projectId, deletedAt: null, status: { in: [...LIVE_MAIN] } },
+    select: { number: true, status: true },
+    orderBy: { createdAt: "desc" },
+  });
+  if (!live) return;
+  const how = live.status === "ACCEPTED" ? "was accepted" : live.status === "SENT" ? "is with the client" : "is a draft";
+  throw conflict(`This job already has quote ${live.number}, which ${how}. A job has one main quote: change that one, or decline, withdraw or void it first.`);
+}
+
+/**
+ * Starts a quote. Every quote is on a job (decided Dec 2026): from a job's
+ * Quote card it's for that job, with the job's client and address; from the
+ * Quotes list a job is made for it first (New, like any job), at the site
+ * picked or the address typed.
+ */
 export async function createQuote(ctx: RequestContext, input: CreateQuoteInput) {
   const companyId = requireCompany(ctx);
+  const job = input.projectId ? await getProject(ctx, input.projectId) : null;
+  if (job) await assertRoomForMainQuote(db, companyId, job.id);
+  // Started from a floor: check the place, and use the site's address unless one was typed.
+  const place = !job && input.siteId ? await placeFor(ctx, input.siteId, input.buildingId ?? null, input.levelId ?? null) : null;
+  const clientId = input.clientId ?? job?.clientId ?? null;
+  const client = clientId ? await requireClient(db, companyId, clientId) : null;
+  const address = input.siteAddress ?? (job ? job.site.addressParts : null) ?? place?.addressParts ?? client?.addressParts ?? null;
+
+  // No job yet: make it now, so the quote has somewhere to live from the start.
+  let projectId = job?.id ?? null;
+  if (!projectId) {
+    if (!place && !address) throw badRequest("Add the site address, so the job for this quote knows where it is");
+    projectId = await makeJobFromQuote(ctx, {
+      title: input.title,
+      clientId,
+      ...siteAddressColumns(address),
+      siteId: place?.siteId ?? null,
+      buildingId: place?.buildingId ?? null,
+      levelId: place?.levelId ?? null,
+    });
+  }
+
   const quote = await db.$transaction(async (tx) => {
+    await assertRoomForMainQuote(tx, companyId, projectId);
     const settings = await taxSettings(companyId, tx);
-    const client = input.clientId ? await requireClient(tx, companyId, input.clientId) : null;
-    // Started from a floor: check the place, and use the site's address unless one was typed.
-    const place = input.siteId ? await placeFor(ctx, input.siteId, input.buildingId ?? null, input.levelId ?? null) : null;
     const quote = await tx.quote.create({
       data: {
         companyId,
         number: await nextNumber(tx, companyId, settings.quotePrefix),
         title: input.title,
-        clientId: input.clientId ?? null,
-        ...siteAddressColumns(input.siteAddress ?? place?.addressParts ?? client?.addressParts ?? null),
+        clientId: client?.id ?? null,
+        ...siteAddressColumns(address),
         siteId: place?.siteId ?? null,
         buildingId: place?.buildingId ?? null,
         levelId: place?.levelId ?? null,
-        projectId: input.projectId ?? null,
+        projectId,
         pricesIncludeTax: settings.pricesIncludeTax,
         validUntil: new Date(Date.now() + settings.validityDays * 86_400_000),
         terms: settings.defaultTerms,
@@ -476,12 +520,13 @@ export async function createQuote(ctx: RequestContext, input: CreateQuoteInput) 
       },
     });
     await event(tx, quote.id, "CREATED", ctx.userId);
-    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Quote", entityId: quote.id, action: "created", diff: { number: quote.number, title: input.title } });
+    if (!job) await event(tx, quote.id, "JOB_CREATED", ctx.userId, "Every quote is on a job: one was made for it");
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId, entityType: "Quote", entityId: quote.id, action: "created", diff: { number: quote.number, title: input.title } });
     await keepMarkupContext(tx, companyId, quote.id);
     return quote;
   });
-  await emit("quotes.created", { quoteId: quote.id }, ctx);
-  return { id: quote.id, number: quote.number };
+  await emit("quotes.created", { quoteId: quote.id, projectId }, ctx);
+  return { id: quote.id, number: quote.number, projectId };
 }
 
 /** "Job 15%", "Client: Hammond Builders 18%", "Cable 15%": where a line's markup came from. */
@@ -1089,7 +1134,7 @@ export async function sendQuote(ctx: RequestContext, id: string, input: SendInpu
       ],
     }, { companyId });
   }
-  await emit("quotes.sent", { quoteId: id, revisionId: revision.id }, ctx);
+  await emit("quotes.sent", { quoteId: id, revisionId: revision.id, projectId: quote.projectId }, ctx);
   return { id, revision: label, link };
 }
 
@@ -1118,16 +1163,17 @@ async function placeFor(ctx: RequestContext, siteId: string, buildingId: string 
 }
 
 /**
- * Makes the job an accepted quote turns into: on the site, building and
- * floor it was started from, or else at its site address.
+ * Makes the job for a quote: on the site, building and floor it was started
+ * from, or else at its site address. Every quote gets one when it's started
+ * (and old quotes from before Dec 2026 when the server starts).
  */
 export async function makeJobFromQuote(
   ctx: RequestContext,
-  /** The quote row: its site address is read from the siteStreet, siteSuburb… columns (or split from siteAddress). */
-  quote: { title: string; number: string; siteAddress: string | null; clientId: string | null; siteId?: string | null; buildingId?: string | null; levelId?: string | null } & Record<string, unknown>,
-  options: { quoting?: boolean } = {},
+  /** The quote row (or a quote being started): its site address is read from the siteStreet, siteSuburb… columns (or split from siteAddress). */
+  quote: { title: string; number?: string; siteAddress: string | null; clientId: string | null; siteId?: string | null; buildingId?: string | null; levelId?: string | null } & Record<string, unknown>,
 ) {
-  const make = options.quoting ? createQuotingJob : createProject;
+  const make = createProject;
+  const references = quote.number ? [{ label: "Quote", value: quote.number }] : [];
   if (quote.siteId) {
     const place = await placeFor(ctx, quote.siteId, quote.buildingId ?? null, quote.levelId ?? null).catch(() => null);
     // The floor gone: the job covers the building. The building or site gone: use the address.
@@ -1139,7 +1185,7 @@ export async function makeJobFromQuote(
         clientId,
         siteId: place.siteId,
         covers: [{ buildingId: place.buildingId, levelId: place.levelId }],
-        references: [{ label: "Quote", value: quote.number }],
+        references,
       });
       return job.id;
     }
@@ -1152,16 +1198,15 @@ export async function makeJobFromQuote(
     name: quote.title,
     clientId,
     address: addressFromPrefixedColumns(quote, "site"),
-    references: [{ label: "Quote", value: quote.number }],
+    references,
   });
   return job.id;
 }
 
 /**
  * Take-off from plans (phase 4c): the job whose plans this quote counts.
- * A quote for an existing job uses that job; otherwise a Quoting job is
- * made at the quote's site (docs/stage-2-projects.md "Quoting jobs"),
- * which becomes the real job when the quote is accepted.
+ * Every quote has a job now; an old quote without one (from before Dec
+ * 2026, if the start-up move couldn't make it) gets one here.
  */
 export async function startTakeoff(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);
@@ -1170,20 +1215,20 @@ export async function startTakeoff(ctx: RequestContext, id: string) {
   if (quote.uploadedFileId) throw conflict("This quote was made outside Grid, so it has no lines to take off into");
   if (quote.status === "ACCEPTED" || quote.status === "WITHDRAWN" || quote.status === "VOID") throw conflict("This quote has been answered");
   if (!quote.siteId && !quote.siteAddress) throw badRequest("Add the site address to the quote first, so the plans know where they're for");
-  const projectId = await makeJobFromQuote(ctx, quote, { quoting: true });
+  const projectId = await makeJobFromQuote(ctx, quote);
   await db.$transaction(async (tx) => {
     await tx.quote.update({ where: { id }, data: { projectId } });
     await keepMarkupContext(tx, companyId, id);
-    await event(tx, id, "JOB_CREATED", ctx.userId, "Quoting job made for the take-off");
+    await event(tx, id, "JOB_CREATED", ctx.userId, "Job made for the take-off");
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Quote", entityId: id, action: "takeoff_started", diff: { projectId } });
   });
   return { projectId, made: true };
 }
 
 /**
- * The customer said yes by phone, email or in person, and you're recording
- * it (online signing is in public.ts). Makes the job from it, unless it was
- * quoted for an existing job.
+ * The client said yes by phone, email or in person, and you're recording
+ * it (online signing is in public.ts). Its job shows Active from now on. An
+ * old quote with no job (before Dec 2026) gets one made, unless asked not to.
  */
 export async function acceptQuote(ctx: RequestContext, id: string, input: { note?: string; createJob: boolean }) {
   const companyId = requireCompany(ctx);
@@ -1311,10 +1356,27 @@ export async function uploadQuote(ctx: RequestContext, input: UploadQuoteInput) 
   const companyId = requireCompany(ctx);
   // Attached to a job: it must be one you can see; it fills in the address.
   const job = input.projectId ? await getProject(ctx, input.projectId) : null;
+  if (job) await assertRoomForMainQuote(db, companyId, job.id);
   // At a site you picked (not for a job, which already says where).
   const place = !job && input.siteId ? await placeFor(ctx, input.siteId, input.buildingId ?? null, input.levelId ?? null) : null;
+  // Every quote is on a job: uploaded from the Quotes list, one is made for it first.
+  let projectId = job?.id ?? null;
+  if (!projectId) {
+    const client = input.clientId ? await requireClient(db, companyId, input.clientId) : null;
+    const address = input.siteAddress ?? place?.addressParts ?? client?.addressParts ?? null;
+    if (!place && !address) throw badRequest("Add the site address, so the job for this quote knows where it is");
+    projectId = await makeJobFromQuote(ctx, {
+      title: input.title,
+      clientId: client?.id ?? null,
+      ...siteAddressColumns(address),
+      siteId: place?.siteId ?? null,
+      buildingId: place?.buildingId ?? null,
+      levelId: place?.levelId ?? null,
+    });
+  }
   const sentAt = input.sentOn ? new Date(`${input.sentOn}T12:00:00`) : new Date();
   const quote = await db.$transaction(async (tx) => {
+    await assertRoomForMainQuote(tx, companyId, projectId);
     const settings = await taxSettings(companyId, tx);
     const client = input.clientId ? await requireClient(tx, companyId, input.clientId) : null;
     const number = input.number || (await nextNumber(tx, companyId, settings.quotePrefix));
@@ -1328,7 +1390,7 @@ export async function uploadQuote(ctx: RequestContext, input: UploadQuoteInput) 
         title: input.title,
         clientId: client?.id ?? null,
         ...siteAddressColumns(input.siteAddress ?? job?.site.addressParts ?? place?.addressParts ?? client?.addressParts ?? null),
-        projectId: job?.id ?? null,
+        projectId,
         siteId: place?.siteId ?? null,
         buildingId: place?.buildingId ?? null,
         levelId: place?.levelId ?? null,
@@ -1348,7 +1410,7 @@ export async function uploadQuote(ctx: RequestContext, input: UploadQuoteInput) 
       blockId: MOD,
       actorId: ctx.userId,
       companyId,
-      projectId: job?.id ?? null,
+      projectId,
       entityType: "Quote",
       entityId: quote.id,
       action: "uploaded",
@@ -1356,8 +1418,10 @@ export async function uploadQuote(ctx: RequestContext, input: UploadQuoteInput) 
     });
     return quote;
   });
-  await emit("quotes.created", { quoteId: quote.id }, ctx);
-  return { id: quote.id, number: quote.number };
+  await emit("quotes.created", { quoteId: quote.id, projectId }, ctx);
+  // It's already with the client (or accepted): the job moves along like a quote sent from Grid.
+  await emit(quote.status === "ACCEPTED" ? "quotes.accepted" : "quotes.sent", { quoteId: quote.id, projectId }, ctx);
+  return { id: quote.id, number: quote.number, projectId };
 }
 
 /** The quote a job came from (job page panel). */
@@ -1370,6 +1434,33 @@ export async function quoteForJob(ctx: RequestContext, projectId: string) {
   const agreed = (await acceptedTotals([quote])).get(quote.currentRevisionId ?? "");
   const total = quote.uploadedTotal != null ? cents(quote.uploadedTotal)! : (agreed ?? totals.totalCents);
   return { id: quote.id, number: quote.number, status: quote.status, total: formatMoney(total, settings.currency, settings.locale) };
+}
+
+/**
+ * The job's Quote card (docs/stage-2-projects.md "Job first, then quote"):
+ * every quote on the job, newest first, and whether a new main quote can be
+ * started (only when none is a draft, with the client, or accepted).
+ */
+export async function quotesForJob(ctx: RequestContext, projectId: string) {
+  const companyId = requireCompany(ctx);
+  const rows = await db.quote.findMany({ where: { companyId, projectId, deletedAt: null }, include: { lines: true }, orderBy: { createdAt: "desc" } });
+  const settings = await taxSettings(companyId);
+  const agreed = await acceptedTotals(rows);
+  const quotes = rows.map((quote) => {
+    const totals = calculate(linesForMaths(quote.lines), mathSettings(quote, settings));
+    const total = quote.uploadedTotal != null ? cents(quote.uploadedTotal)! : (agreed.get(quote.currentRevisionId ?? "") ?? totals.totalCents);
+    return {
+      id: quote.id,
+      number: quote.number,
+      title: quote.title,
+      status: quote.status,
+      viewed: !!quote.viewedAt,
+      uploaded: !!quote.uploadedFileId,
+      total: formatMoney(total, settings.currency, settings.locale),
+    };
+  });
+  const live = rows.find((quote) => (LIVE_MAIN as readonly string[]).includes(quote.status));
+  return { quotes, canStartMain: !live };
 }
 
 /** Price list items by id, removed ones too (marked), for the kits Block's prices and warnings. */

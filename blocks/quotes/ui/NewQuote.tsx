@@ -1,8 +1,9 @@
 "use client";
 
 // Start a quote: what it's for, who for, where. Lines come next.
-// "Where" is an existing site (then its building and floor), or just an
-// address. With a site, the job it becomes when accepted goes there.
+// Every quote is on a job (docs/stage-2-projects.md "Job first, then quote"):
+// from a job's Quote card it's for that job; from the Quotes list a job is
+// made for it at the site picked (then its building and floor) or the address.
 import { addressOf, isEmptyAddress } from "@grid/core";
 import { useState } from "react";
 import { AddressField, Alert, Button, Field, FormActions, PageHeader, Section, api, useAction } from "@grid/ui";
@@ -38,7 +39,13 @@ export function NewQuote({
     <>
       <PageHeader
         title="New quote"
-        subtitle={job ? `For the job ${job.name}.` : where ? `At ${where}. If it's accepted, the job goes here.` : "What it's for, who it's for and where. You'll add the prices next."}
+        subtitle={
+          job
+            ? `For the job ${job.name}.`
+            : where
+              ? `At ${where}. A job is made here for the quote, so you can add photos and notes to it too.`
+              : "What it's for, who it's for and where. A job is made for it too. You'll add the prices next."
+        }
       />
       <Section>
         <form
@@ -87,7 +94,13 @@ export function NewQuote({
               if (site) setPlace({ site, buildingId: site.buildings.length === 1 ? site.buildings[0]!.id : null, levelId: null });
             }}
             label="Site address"
-            hint={place ? "On the quote. Filled in from the site; change it if the quote needs to say something different." : "Where the work is. Needed to make the job when it's accepted."}
+            hint={
+              place
+                ? "On the quote. Filled in from the site; change it if the quote needs to say something different."
+                : job
+                  ? "On the quote. Filled in from the job; change it if the quote needs to say something different."
+                  : "Where the work is. The quote's job is made at this address."
+            }
             value={address}
             onChange={(next) => (setAddress(next), setTouched(true))}
           />

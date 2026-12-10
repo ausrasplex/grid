@@ -24,7 +24,7 @@ Status: **part 1 built (Nov 2026); part 2: the week view built (Dec 2026), the p
 
 ## Second status: "Active • Scheduled"
 
-Active jobs (won, not finished, not archived) get a **second status** from their visits, shown after Active. The job's own status (Active, Finished, Quoting, Not won) never changes. Worked out each time, in this order (cancelled visits don't count):
+Active jobs (won, not finished, not archived) get a **second status** from their visits, shown after Active. The job's own status (Active, Finished, Not won) never changes. An active job that hasn't started shows New or Quoted in place of Active ("New • To be booked", `stage-2-projects.md` "Job first, then quote"), and marking a visit done turns it Active. Worked out each time, in this order (cancelled visits don't count):
 
 | Second status | When | Hint |
 |---|---|---|

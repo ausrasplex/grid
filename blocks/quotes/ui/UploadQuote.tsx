@@ -140,7 +140,7 @@ export function UploadQuote({
               if (site) setPlace({ site, buildingId: site.buildings.length === 1 ? site.buildings[0]!.id : null, levelId: null });
             }}
             label="Site address"
-            hint={job ? undefined : "Where the work is. Needed to make the job when it's accepted."}
+            hint={job ? undefined : "Where the work is. The quote's job is made at this address."}
             value={address}
             onChange={setAddress}
           />

@@ -7,7 +7,7 @@ import "server-only";
 import { badRequest, can, conflict, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type JobSecondStatus, type RequestContext, type WhereNow } from "@grid/core";
 import { audit, db, type Tx } from "@grid/db";
 import { LEAVE_TYPE_WORDS, approvedLeave, type LeaveRow } from "@grid/block-companies";
-import { scheduleJobs, type ScheduleJob } from "@grid/block-projects";
+import { jobWorkStarted, scheduleJobs, type ScheduleJob } from "@grid/block-projects";
 import { addDays, daysCovered, localDay, localTime, minutesOf, overlaps, serverTimeZone, timeOf, timeOffClashes, zonedMoment } from "./times";
 import { dayWords, timeWords, whenWords } from "./words";
 import type { SettingsInput, UserSettingsInput, VisitInput } from "./validation";
@@ -272,6 +272,8 @@ export async function setVisitStatus(ctx: RequestContext, visitId: string, statu
     );
     const action = status === "DONE" ? "done" : status === "CANCELLED" ? "cancelled" : record.status === "CANCELLED" ? "rebooked" : "reopened";
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Visit", entityId: visitId, action, diff: { job: job.name, when: visit.when } });
+    // A visit done means the work has started: a New or Quoted job shows Active from now on.
+    if (status === "DONE") await jobWorkStarted(tx, { companyId, projectId: record.projectId, actorId: ctx.userId, why: "A visit was marked done" });
     const stillBooked = await tx.visit.count({ where: { deletedAt: null, projectId: record.projectId, status: "BOOKED" } });
     return { visit, askToComplete: status === "DONE" && stillBooked === 0 && job.status === "ACTIVE" };
   });

@@ -21,6 +21,7 @@ import {
 import { requireClient, requireLeadSource, type ClientRenamedEvent } from "@grid/block-clients";
 import type { LevelDeletedEvent } from "@grid/block-sites";
 import type { CoverInput, CreateProjectInput, UpdateProjectInput } from "./validation";
+import { asStage, nextStage, stageWord, type JobStage } from "./stage";
 
 const MOD = "projects";
 const JOB_LABEL = "Job no.";
@@ -134,9 +135,8 @@ async function assertJobNumberFree(tx: Tx, companyId: string, value: string, exc
  * was archived). The host's ProjectCompany row means the contract chain
  * exists from day one.
  */
-export async function createProject(ctx: RequestContext, input: CreateProjectInput, options: { quoting?: boolean } = {}) {
+export async function createProject(ctx: RequestContext, input: CreateProjectInput) {
   const companyId = requireCompany(ctx);
-  const quoting = !!options.quoting;
   const result = await db.$transaction(async (tx) => {
     let siteId: string;
     let covers: CoverInput[];
@@ -163,8 +163,7 @@ export async function createProject(ctx: RequestContext, input: CreateProjectInp
 
     const site = await tx.site.findUniqueOrThrow({ where: { id: siteId }, select: { kind: true } });
     const client = input.clientId ? await requireClient(tx, companyId, input.clientId) : null;
-    // A Quoting job gets its job number when it's won.
-    const jobNumber = quoting ? null : input.jobNumber?.trim() || (await nextJobNumber(tx, companyId));
+    const jobNumber = input.jobNumber?.trim() || (await nextJobNumber(tx, companyId));
     if (jobNumber) await assertJobNumberFree(tx, companyId, jobNumber);
 
     const project = await tx.project.create({
@@ -176,13 +175,15 @@ export async function createProject(ctx: RequestContext, input: CreateProjectInp
         clientId: client?.id ?? null,
         clientName: client?.label ?? null,
         description: input.description || null,
-        status: quoting ? "QUOTING" : "ACTIVE",
+        status: "ACTIVE",
+        // Job first, then quote: New until it's quoted or the work starts (docs/stage-2-projects.md "Job first, then quote").
+        stage: "NEW",
         listing: site.kind === "MANAGED" ? "LISTED" : "UNLISTED",
         createdById: ctx.userId,
         covers: { create: covers.map((cover) => ({ buildingId: cover.buildingId, levelId: cover.levelId ?? null })) },
         companies: { create: { companyId, status: "ACTIVE" } },
         references: {
-          create: [...(jobNumber ? [{ companyId, label: JOB_LABEL, value: jobNumber }] : []), ...(input.references ?? []).map((reference) => ({ companyId, ...reference }))],
+          create: [{ companyId, label: JOB_LABEL, value: jobNumber }, ...(input.references ?? []).map((reference) => ({ companyId, ...reference }))],
         },
       },
     });
@@ -196,57 +197,143 @@ export async function createProject(ctx: RequestContext, input: CreateProjectInp
       entityType: "Project",
       entityId: project.id,
       action: "created",
-      diff: { name: input.name, siteId, jobNumber, covers, reactivatedSite: reactivated, quoting: quoting || undefined } as Prisma.InputJsonValue,
+      diff: { name: input.name, siteId, jobNumber, covers, reactivatedSite: reactivated } as Prisma.InputJsonValue,
     });
     return { id: project.id, siteId, jobNumber, reactivatedSite: reactivated };
   });
-  if (!quoting) await emit("projects.created", { projectId: result.id, siteId: result.siteId }, ctx);
+  await emit("projects.created", { projectId: result.id, siteId: result.siteId }, ctx);
   return result;
 }
 
-/** A quote's job before it's won, to hold plans for the take-off (docs/stage-2-projects.md "Quoting jobs"). Only the Quotes Block makes these. */
-export async function createQuotingJob(ctx: RequestContext, input: CreateProjectInput) {
-  return createProject(ctx, input, { quoting: true });
+// ---------------------------------------------------------------------
+// Job first, then quote (docs/stage-2-projects.md "Job first, then quote")
+// ---------------------------------------------------------------------
+
+export { stageWord, type JobStage } from "./stage";
+
+/**
+ * Moves an active job's stage along. It only goes NEW → QUOTED → Active
+ * (null), or back from QUOTED to NEW when the quote with the client is
+ * declined, withdrawn or voided. Once Active it stays Active. Other Blocks
+ * call it inside their own change, so the activity log has both.
+ */
+export async function moveJobStage(
+  tx: Tx,
+  input: { companyId: string; projectId: string; to: JobStage | null; actorId: string | null; why: string },
+): Promise<void> {
+  const project = await tx.project.findFirst({ where: { id: input.projectId, hostCompanyId: input.companyId, deletedAt: null }, select: { id: true, stage: true } });
+  if (!project) return;
+  // Only forwards, except a quote that's no longer with the client (QUOTED → NEW).
+  const next = nextStage(project.stage, input.to);
+  if (next === undefined) return;
+  await tx.project.update({ where: { id: project.id }, data: { stage: next } });
+  await audit(tx, {
+    blockId: MOD,
+    actorId: input.actorId,
+    companyId: input.companyId,
+    projectId: project.id,
+    entityType: "Project",
+    entityId: project.id,
+    action: "stage_changed",
+    diff: { from: stageWord(project.stage), to: stageWord(input.to), why: input.why },
+  });
+}
+
+/** The work has started (a visit marked done, an invoice made): the job shows Active from now on. */
+export async function jobWorkStarted(tx: Tx, input: { companyId: string; projectId: string; actorId: string | null; why: string }) {
+  await moveJobStage(tx, { ...input, to: null });
+}
+
+/** An invoice was made for the job (Invoices Block, by event): its work has started. */
+export async function invoiceMadeForJob(event: { projectId?: string | null }, meta: { companyId: string | null; actorId: string | null }) {
+  if (!event.projectId || !meta.companyId) return;
+  await db.$transaction((tx) => jobWorkStarted(tx, { companyId: meta.companyId!, projectId: event.projectId!, actorId: meta.actorId, why: "An invoice was made" }));
 }
 
 /**
- * A quote's answer moves its Quoting job along (events from the Quotes
- * Block, so Jobs doesn't depend on it): accepted → an ordinary active job
- * with a job number; declined or withdrawn → Not won (kept with its plans);
- * revised again → back to Quoting. Jobs that aren't Quoting or Not won
- * (a quote for extra work on a real job) are left alone.
+ * A quote on the job changed (events from the Quotes Block, so Jobs doesn't
+ * depend on it):
+ *   sent      → Quoted (from New)
+ *   accepted  → Active; a job closed as Not won opens again, and an old
+ *               Quoting job (from before Dec 2026) gets its job number
+ *   declined, withdrawn, voided → back to New (from Quoted). The job stays
+ *               open: closing it as Not won is done by hand.
  */
-export async function quotingOutcome(event: { projectId: string | null }, meta: { companyId: string | null; actorId: string | null }, outcome: "WON" | "NOT_WON" | "QUOTING") {
+export async function quoteChanged(
+  event: { projectId?: string | null },
+  meta: { companyId: string | null; actorId: string | null },
+  what: "SENT" | "ACCEPTED" | "ANSWERED",
+) {
   if (!event.projectId || !meta.companyId) return;
   const companyId = meta.companyId;
+  const projectId = event.projectId;
   const result = await db.$transaction(async (tx) => {
-    const project = await tx.project.findFirst({ where: { id: event.projectId!, hostCompanyId: companyId, deletedAt: null } });
-    if (!project || (project.status !== "QUOTING" && project.status !== "NOT_WON")) return null;
-    const to = outcome === "WON" ? "ACTIVE" : outcome;
-    if (project.status === to) return null;
-    let jobNumber: string | null = null;
-    if (to === "ACTIVE") {
-      const has = await tx.projectReference.findFirst({ where: { projectId: project.id, companyId, label: JOB_LABEL } });
-      if (!has) {
-        jobNumber = await nextJobNumber(tx, companyId);
-        await tx.projectReference.create({ data: { projectId: project.id, companyId, label: JOB_LABEL, value: jobNumber } });
-      }
+    const project = await tx.project.findFirst({ where: { id: projectId, hostCompanyId: companyId, deletedAt: null } });
+    if (!project) return null;
+    if (what === "SENT") {
+      await moveJobStage(tx, { companyId, projectId, to: "QUOTED", actorId: meta.actorId, why: "A quote was sent" });
+      return null;
     }
-    await tx.project.update({ where: { id: project.id }, data: { status: to, ...(to === "ACTIVE" ? { startedAt: new Date() } : {}) } });
+    if (what === "ANSWERED") {
+      await moveJobStage(tx, { companyId, projectId, to: "NEW", actorId: meta.actorId, why: "The quote is no longer with the client" });
+      return null;
+    }
+    // Accepted.
+    await moveJobStage(tx, { companyId, projectId, to: null, actorId: meta.actorId, why: "A quote was accepted" });
+    if (project.status !== "QUOTING" && project.status !== "NOT_WON") return null;
+    let jobNumber: string | null = null;
+    const has = await tx.projectReference.findFirst({ where: { projectId, companyId, label: JOB_LABEL } });
+    if (!has) {
+      jobNumber = await nextJobNumber(tx, companyId);
+      await tx.projectReference.create({ data: { projectId, companyId, label: JOB_LABEL, value: jobNumber } });
+    }
+    await tx.project.update({ where: { id: projectId }, data: { status: "ACTIVE", stage: null, ...(project.status === "QUOTING" ? { startedAt: new Date() } : {}) } });
+    await tx.projectCompany.updateMany({ where: { projectId, companyId }, data: { status: "ACTIVE" } });
     await syncSite(tx, project.siteId, companyId, meta.actorId);
     await audit(tx, {
       blockId: MOD,
       actorId: meta.actorId,
       companyId,
+      projectId,
+      entityType: "Project",
+      entityId: projectId,
+      action: "won",
+      diff: { from: project.status, to: "ACTIVE", jobNumber: jobNumber ?? undefined },
+    });
+    return { siteId: project.siteId, firstTime: project.status === "QUOTING" };
+  });
+  if (result?.firstTime) await emit("projects.created", { projectId, siteId: result.siteId }, { companyId, userId: meta.actorId });
+}
+
+/**
+ * An old Quoting job (from before Dec 2026, when a quote's job was kept out
+ * of sight until it was won) becomes an ordinary job: Active, with a job
+ * number, New or Quoted from its quote. Run once by the Quotes Block's
+ * start-up move (blocks/quotes/onto-jobs.ts).
+ */
+export async function openOldQuotingJob(input: { companyId: string; projectId: string; stage: JobStage; actorId: string | null }) {
+  const opened = await db.$transaction(async (tx) => {
+    const project = await tx.project.findFirst({ where: { id: input.projectId, hostCompanyId: input.companyId, status: "QUOTING" } });
+    if (!project) return null;
+    const has = await tx.projectReference.findFirst({ where: { projectId: project.id, companyId: input.companyId, label: JOB_LABEL } });
+    const jobNumber = has ? null : await nextJobNumber(tx, input.companyId);
+    if (jobNumber) await tx.projectReference.create({ data: { projectId: project.id, companyId: input.companyId, label: JOB_LABEL, value: jobNumber } });
+    await tx.project.update({ where: { id: project.id }, data: { status: "ACTIVE", stage: input.stage } });
+    if (!project.deletedAt) await syncSite(tx, project.siteId, input.companyId, input.actorId);
+    await audit(tx, {
+      blockId: MOD,
+      actorId: input.actorId,
+      companyId: input.companyId,
       projectId: project.id,
       entityType: "Project",
       entityId: project.id,
-      action: to === "ACTIVE" ? "won" : to === "NOT_WON" ? "not_won" : "quoting_again",
-      diff: { from: project.status, to, jobNumber: jobNumber ?? undefined },
+      action: "quoting_job_opened",
+      diff: { jobNumber: jobNumber ?? undefined, stage: stageWord(input.stage) },
     });
-    return { siteId: project.siteId, won: to === "ACTIVE" };
+    return project.deletedAt ? null : { siteId: project.siteId };
   });
-  if (result?.won) await emit("projects.created", { projectId: event.projectId, siteId: result.siteId }, { companyId, userId: meta.actorId });
+  if (opened) await emit("projects.created", { projectId: input.projectId, siteId: opened.siteId }, { companyId: input.companyId, userId: input.actorId });
+  return !!opened;
 }
 
 // ---------------------------------------------------------------------
@@ -313,8 +400,10 @@ export interface JobSummary {
   name: string;
   clientId: string | null;
   clientName: string | null;
-  /** QUOTING and NOT_WON are a quote's job before (or instead of) being won. */
+  /** NOT_WON: closed by hand when the work wasn't won. QUOTING: only old jobs from before Dec 2026, waiting on their quote. */
   status: "ACTIVE" | "COMPLETED" | "QUOTING" | "NOT_WON";
+  /** An active job before the work starts: "NEW" or "QUOTED"; null is Active (stageWord). */
+  stage: JobStage | null;
   jobNumber: string | null;
   startedAt: Date;
   completedAt: Date | null;
@@ -359,6 +448,7 @@ const summarySelect = (companyId: string) =>
     clientId: true,
     clientName: true,
     status: true,
+    stage: true,
     startedAt: true,
     completedAt: true,
     archivedAt: true,
@@ -376,6 +466,7 @@ function toSummary(row: SummaryRow, siteName: string): JobSummary {
     clientId: row.clientId,
     clientName: row.clientName,
     status: row.status,
+    stage: asStage(row.stage),
     jobNumber: row.references[0]?.value ?? null,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
@@ -414,6 +505,7 @@ export async function getProject(ctx: RequestContext, projectId: string): Promis
     leadSourceId: project.leadSourceId,
     description: project.description,
     status: project.status,
+    stage: asStage(project.stage),
     listing: project.listing,
     startedAt: project.startedAt,
     completedAt: project.completedAt,
@@ -760,28 +852,44 @@ async function tidyLeftovers(ctx: RequestContext, projectId: string, how: "done"
   for (const { hook } of await leftoverHooks(ctx)) await hook.tidy(ctx, projectId, how);
 }
 
-export async function setProjectStatus(ctx: RequestContext, projectId: string, status: "ACTIVE" | "COMPLETED", tidy?: "done" | "leave") {
+/**
+ * Finish, reopen, or close as Not won (decided Dec 2026: a lost quote no
+ * longer closes the job by itself; the Owner closes it by hand). Not won is
+ * only for a job that hasn't started: it keeps everything in it and can be
+ * opened again, and it doesn't make an invoice like finishing does.
+ */
+export async function setProjectStatus(ctx: RequestContext, projectId: string, status: "ACTIVE" | "COMPLETED" | "NOT_WON", tidy?: "done" | "leave") {
   const companyId = requireCompany(ctx);
   // Finishing with things left: each Block tidies its own first (ticks, visits done or cancelled), with its own audit entries.
   if (status === "COMPLETED" && tidy) {
     const current = await db.$transaction(async (tx) => accessibleProject(tx, companyId, projectId));
     assertHost(companyId, current);
-    // Only an active job being finished: a quote's job or one already finished is left alone (the status change below says why).
+    // Only an active job being finished (the status change below says why otherwise).
     if (current.status === "ACTIVE") await tidyLeftovers(ctx, projectId, tidy);
   }
   const result = await db.$transaction(async (tx) => {
     const project = await accessibleProject(tx, companyId, projectId);
     assertHost(companyId, project);
-    if (project.status === "QUOTING" || project.status === "NOT_WON") throw conflict("This is a quote's job: it becomes a job when the quote is accepted");
-    if (project.status === status) return { id: projectId, status, siteId: project.siteId, restored: false };
+    if (project.status === "QUOTING") throw conflict("This job is waiting on its quote. Send the quote, or close the job as Not won.");
+    if (project.status === status) return { id: projectId, status, from: project.status, siteId: project.siteId, restored: false };
+    if (status === "NOT_WON" && project.status !== "ACTIVE") throw conflict("Only an open job can be closed as Not won");
+    if (status === "NOT_WON" && project.stage === null) throw conflict("The work on this job has started. Finish it instead.");
+    if (status === "COMPLETED" && project.status === "NOT_WON") throw conflict("Open the job again before finishing it");
     // Reopening an archived job restores it first (its copies are drawn again).
     const restored = status === "ACTIVE" && !!project.archivedAt;
     await tx.project.update({
       where: { id: projectId },
-      data: { status, completedAt: status === "COMPLETED" ? new Date() : null, ...(restored ? { archivedAt: null, archivedById: null } : {}) },
+      data: {
+        status,
+        completedAt: status === "COMPLETED" ? new Date() : null,
+        // A finished job's work happened: it's Active if it's ever reopened.
+        ...(status === "COMPLETED" ? { stage: null } : {}),
+        ...(restored ? { archivedAt: null, archivedById: null } : {}),
+      },
     });
     if (restored) await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId, entityType: "Project", entityId: projectId, action: "restored" });
-    await tx.projectCompany.updateMany({ where: { projectId, companyId }, data: { status } });
+    // Not won stays visible to the business (Jobs › All, Jump to): its link stays ACTIVE.
+    await tx.projectCompany.updateMany({ where: { projectId, companyId }, data: { status: status === "NOT_WON" ? "ACTIVE" : status } });
     await syncSite(tx, project.siteId, companyId, ctx.userId);
     await audit(tx, {
       blockId: MOD,
@@ -790,12 +898,12 @@ export async function setProjectStatus(ctx: RequestContext, projectId: string, s
       projectId,
       entityType: "Project",
       entityId: projectId,
-      action: status === "COMPLETED" ? "completed" : "reopened",
+      action: status === "COMPLETED" ? "completed" : status === "NOT_WON" ? "not_won" : "reopened",
     });
-    return { id: projectId, status, siteId: project.siteId, restored };
+    return { id: projectId, status, from: project.status, siteId: project.siteId, restored };
   });
   if (result.restored) await emit("projects.restored", { projectId, siteId: result.siteId, companyId }, ctx);
-  await emit(status === "COMPLETED" ? "projects.completed" : "projects.reopened", { projectId, siteId: result.siteId }, ctx);
+  if (result.status !== result.from && status !== "NOT_WON") await emit(status === "COMPLETED" ? "projects.completed" : "projects.reopened", { projectId, siteId: result.siteId }, ctx);
   return result;
 }
 
@@ -886,6 +994,8 @@ export interface SearchResult {
 }
 
 const STATUS_WORD: Record<JobSummary["status"], string | null> = { ACTIVE: null, COMPLETED: "Finished", QUOTING: "Quoting", NOT_WON: "Not won" };
+/** Search's word for a job: Finished, Not won…, or New and Quoted for an active job not started yet. */
+const searchWord = (summary: JobSummary) => (summary.status === "ACTIVE" && summary.stage ? stageWord(summary.stage) : STATUS_WORD[summary.status]);
 
 function jobHref(id: string) {
   return `/jobs/${id}`;
@@ -949,7 +1059,7 @@ export async function search(ctx: RequestContext, typed: string): Promise<{ exac
       type: "job",
       id: summary.id,
       title: summary.name,
-      meta: [summary.jobNumber, summary.clientName, STATUS_WORD[summary.status]].filter(Boolean).join(" · "),
+      meta: [summary.jobNumber, summary.clientName, searchWord(summary)].filter(Boolean).join(" · "),
       trail: summary.siteName,
       href: jobHref(summary.id),
       status: summary.status,

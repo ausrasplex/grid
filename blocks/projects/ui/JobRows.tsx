@@ -3,8 +3,8 @@
 // "Active • Scheduled", in one go).
 import type { RequestContext } from "@grid/core";
 import { EmptyState, Icon, List, RowIcon, Section } from "@grid/ui";
-import { withSecondStatus, type JobSummary } from "../service";
-import { SecondStatus } from "./SecondStatus";
+import { stageWord, withSecondStatus, type JobSummary } from "../service";
+import { SecondStatus, StageChip } from "./SecondStatus";
 
 const date = (value: Date | string) => new Date(value).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 
@@ -26,6 +26,7 @@ export async function JobRows({ ctx, title, jobs: plainJobs, empty, showSite }: 
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate font-semibold">{job.name}</span>
+                    {job.status === "ACTIVE" && job.stage && <StageChip word={stageWord(job.stage)} />}
                     {job.secondStatus && <SecondStatus status={job.secondStatus} />}
                   </span>
                   <span className="block truncate text-sm text-muted-foreground">

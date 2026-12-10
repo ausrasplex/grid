@@ -78,7 +78,7 @@ export default defineBlock({
   routeTargets: {
     Project: (id) => `/jobs/${id}`,
   },
-  emits: ["projects.created", "projects.completed", "projects.reopened", "projects.archived", "projects.restored"],
+  emits: ["projects.created", "projects.completed", "projects.reopened", "projects.archived", "projects.restored", "projects.deleted", "projects.putBack"],
   levelUsage: async () => (await import("./service")).levelUsage,
   // What still uses a client or site (its jobs), so neither is deleted from under a job.
   inUse: async () => (await import("./purge")).inUse,
@@ -87,11 +87,14 @@ export default defineBlock({
   on: {
     // Jobs keep a copy of the client's name (lists, search, the Sites list).
     "clients.renamed": async (payload) => (await import("./service")).clientRenamed(payload),
-    // A quote's answer moves its Quoting job along (phase 4c). Events, so Jobs doesn't depend on Quotes.
-    "quotes.accepted": async (payload, meta) => (await import("./service")).quotingOutcome(payload, meta, "WON"),
-    "quotes.declined": async (payload, meta) => (await import("./service")).quotingOutcome(payload, meta, "NOT_WON"),
-    "quotes.withdrawn": async (payload, meta) => (await import("./service")).quotingOutcome(payload, meta, "NOT_WON"),
-    "quotes.reopened": async (payload, meta) => (await import("./service")).quotingOutcome(payload, meta, "QUOTING"),
+    // A job's quote moves it New → Quoted → Active (docs/stage-2-projects.md "Job first, then quote"). Events, so Jobs doesn't depend on Quotes.
+    "quotes.sent": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null }, meta, "SENT"),
+    "quotes.accepted": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null }, meta, "ACCEPTED"),
+    "quotes.declined": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null }, meta, "ANSWERED"),
+    "quotes.withdrawn": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null }, meta, "ANSWERED"),
+    "quotes.voided": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null }, meta, "ANSWERED"),
+    // An invoice means the work has started: the job shows Active.
+    "invoices.created": async (payload, meta) => (await import("./service")).invoiceMadeForJob(payload as { projectId?: string | null }, meta),
     // Forget a deleted floor as anyone's "last area" on a job.
     "sites.level.deleted": async (payload) => (await import("./service")).levelDeleted(payload),
   },

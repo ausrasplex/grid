@@ -7,7 +7,7 @@
 import { addressOf, isEmptyAddress, type Address } from "@grid/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Boxes, Copy, FileText, FolderInput, ListPlus, Package, Plus, Send, Star, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
-import { AddressField, Alert, Badge, Button, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, type TakeoffLink, rowLines, pickerLines } from "@grid/ui";
+import { AddressField, Alert, Badge, Button, Icon, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, type TakeoffLink, rowLines, pickerLines } from "@grid/ui";
 import { calculate, formatMoney, groupBySection, markedUpUnitCents, markupChoiceFor, markupFor, withKits } from "../money";
 import { markupLabel, type MarkupContext } from "@grid/block-materials/markups";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
@@ -569,6 +569,16 @@ export function QuoteEditor({
         title={form.title || "Quote"}
         meta={status}
         actions={
+          <>
+          {/* Every quote is on a job: back to it (its photos and notes). */}
+          {quote.projectId && (
+            <Button variant="outline" asChild>
+              <a href={`/jobs/${quote.projectId}`} aria-label="Open the job" title="Open the job">
+                <Icon name="job" />
+                <span className="hidden sm:inline">Job</span>
+              </a>
+            </Button>
+          )}
           <Button variant="outline" asChild>
             <a
               href={`/quotes/${quote.id}/pdf`}
@@ -589,6 +599,7 @@ export function QuoteEditor({
               <span className="hidden sm:inline">{draft ? "Preview PDF" : "PDF"}</span>
             </a>
           </Button>
+          </>
         }
       />
       <Stack>

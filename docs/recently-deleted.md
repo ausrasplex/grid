@@ -40,7 +40,7 @@ Each Block has its own Delete permission, Owners and Admins by default (no grant
 
 ## Only when nothing uses it
 
-A thing can't be deleted while something that isn't deleted still points at it: Grid says what, e.g. "Jo Client still has 2 jobs and 1 quote. Delete those first, then try again." Nothing disappears by surprise and nothing is taken with it, with one exception: a quote's **Quoting job** (the take-off) goes with the quote, as long as it holds nothing else (plans, photos…). If it does, the quote can't be deleted: mark it Declined instead to keep them.
+A thing can't be deleted while something that isn't deleted still points at it: Grid says what, e.g. "Jo Client still has 2 jobs and 1 quote. Delete those first, then try again." Nothing disappears by surprise and nothing is taken with it, with one exception: an empty job's **draft and voided quotes** go to Recently deleted with it, at the same time, and come back when the job is put back (decided Dec 2026, when every quote got a job). Deleting a quote never takes its job. (Before Dec 2026 a quote's hidden **Quoting job** went with the quote; one already in Recently deleted still comes back with it.)
 
 Every Block answers through its **`inUse` hook** (`packages/core/src/block.ts`), asked through `whatUses()` / `refuseWhileUsed()` / `freeToRemove()` (`packages/core/src/in-use.ts`). A new Block that keeps something pointing at a job, client, quote, site or asset adds to it.
 
@@ -49,7 +49,8 @@ Every Block answers through its **`inUse` hook** (`packages/core/src/block.ts`),
 Only a job set up by mistake can be deleted. A job with work in it is finished and archived instead (that frees space too). These stop a job being deleted:
 
 - photos and notes, plan sheets, documents, handover lines
-- quotes or invoices, even drafts
+- quotes, except drafts and voided ones (they go with the job)
+- invoices, even drafts
 - booked or done visits (a cancelled visit doesn't count)
 - ticked checklist items (unticked ones are just a to-do list)
 

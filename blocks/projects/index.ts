@@ -1,9 +1,13 @@
 // Public API for blocks that depend on "projects" (photos, plans, quotes…).
-export { jobsToPurge, deleteQuotingJob, restoreQuotingJob } from "./delete";
+export { jobsToPurge, restoreQuotingJob } from "./delete";
 export {
   getProject,
   createProject,
-  createQuotingJob,
+  stageWord,
+  jobWorkStarted,
+  openOldQuotingJob,
+  setProjectStatus,
+  type JobStage,
   canSeeJob,
   jobLabelsForSystem,
   jobsAt,
@@ -87,6 +91,17 @@ export interface PlaceStartPanelProps {
 export interface ProjectEvent {
   projectId: string;
   siteId: string;
+}
+
+/**
+ * "projects.deleted" (an empty job went to Recently deleted) and
+ * "projects.putBack" (it came back out): `deletedAt` is when it was deleted,
+ * so a Block can send its own things along with it and bring back the same ones.
+ */
+export interface ProjectDeletedEvent {
+  projectId: string;
+  /** ISO time. */
+  deletedAt: string;
 }
 
 /** "projects.archived" and "projects.restored" (phase 2e): drop or redraw your viewing copies for the job. */

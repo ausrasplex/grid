@@ -68,4 +68,9 @@ export default defineBlock({
   // Price list items no longer stand for materials (§8, step 4), so there's no priceItemMaterials.
   jobMaterials: async () => (await import("./job-materials")).jobMaterials,
   emits: ["quotes.created", "quotes.sent", "quotes.accepted", "quotes.declined", "quotes.withdrawn", "quotes.voided", "quotes.reopened"],
+  on: {
+    // An empty job deleted or put back: its draft and voided quotes go and come back with it (docs/recently-deleted.md).
+    "projects.deleted": async (payload, meta) => (await import("./deleting")).jobDeleted(payload as import("@grid/block-projects").ProjectDeletedEvent, meta),
+    "projects.putBack": async (payload, meta) => (await import("./deleting")).jobPutBack(payload as import("@grid/block-projects").ProjectDeletedEvent, meta),
+  },
 });

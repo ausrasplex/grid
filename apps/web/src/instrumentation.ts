@@ -36,6 +36,15 @@ export async function register() {
   } catch (error) {
     console.error("[startup] couldn't put capitals on saved names", error);
   }
+  // Every quote on a job (Dec 2026): quotes from before then get one, and old hidden Quoting jobs become ordinary jobs.
+  try {
+    const { quotesOntoJobs } = await import("@grid/block-quotes");
+    const moved = await quotesOntoJobs();
+    if (moved.made || moved.opened) console.log(`[startup] put ${moved.made} quote(s) onto new jobs and opened ${moved.opened} Quoting job(s)`);
+    if (moved.failed) console.error(`[startup] ${moved.failed} quote(s) couldn't be put onto a job (see above)`);
+  } catch (error) {
+    console.error("[startup] couldn't put quotes onto jobs", error);
+  }
   // Scheduled jobs (storage clean-up). Failing to start them mustn't stop the app.
   try {
     const { startJobs } = await import("./lib/jobs");

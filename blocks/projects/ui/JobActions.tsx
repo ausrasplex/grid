@@ -163,6 +163,59 @@ export function FinishJob({
   );
 }
 
+/**
+ * Close as not won, for a job whose work hasn't started (New or Quoted), and
+ * Open again once it's closed (docs/stage-2-projects.md "Job first, then
+ * quote"). A lost quote doesn't close its job by itself.
+ */
+export function NotWonButton({ jobId, closed }: { jobId: string; closed: boolean }) {
+  const [open, setOpen] = useState(false);
+  const action = useAction();
+  const set = (next: "ACTIVE" | "NOT_WON") =>
+    action.run(async () => {
+      await api(`/projects/${jobId}/status`, { body: { status: next } });
+      window.location.reload();
+      return true;
+    });
+
+  if (closed) {
+    return (
+      <div className="flex flex-col gap-2">
+        <Button variant="outline" size="lg" block disabled={action.busy} onClick={() => set("ACTIVE")}>
+          <Icon name="reopen" /> {action.busy ? "Opening…" : "Open job again"}
+        </Button>
+        <Alert variant="error">{action.error}</Alert>
+      </div>
+    );
+  }
+  return (
+    <>
+      <Button variant="ghost" size="lg" block onClick={() => setOpen(true)}>
+        <Icon name="close" /> Close as not won
+      </Button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent
+          desktop="dialog"
+          title="Close this job as not won?"
+          description="For work you didn't get. Photos, notes, plans and quotes are all kept, and you can open the job again any time, or accept a quote for it."
+        >
+          <div className="flex flex-col gap-3 px-2 pt-2">
+            <Alert variant="error">{action.error}</Alert>
+            <FormActions>
+              <Button variant="outline" size="lg" onClick={() => setOpen(false)}>
+                Not now
+              </Button>
+              <Button size="lg" disabled={action.busy} onClick={() => set("NOT_WON")}>
+                {action.busy ? "Closing…" : "Close as not won"}
+              </Button>
+            </FormActions>
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+
 /** ["ticks the 2 items", "cancels the visit on Fri 4 Dec"] → "Ticks the 2 items and cancels the visit on Fri 4 Dec." */
 function sentence(parts: string[]): string {
   const text = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? "");

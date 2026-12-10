@@ -10,19 +10,19 @@
 //   /quotes/terms           Settings › Terms & conditions (T&C PDFs)
 //   /q/<token>                the customer's page (public; rewrites to /p/quotes/q/<token>)
 //   slots this page offers: "quote.takeoff" (Markups' Take-off), "quote.add" (Kits' Add a Kit)
-//   panel "job.money"         "Quote Q-1001 · $4,180" link on the job it became
-//   panel "job.actions"       Attach a quote PDF, above Finish job, when the job has no quote
+//   panel "job.money"         the job's Quote card: its quotes, and + (New quote, Attach a quote PDF)
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { app, can, type RequestContext } from "@grid/core";
 import { AttentionRow, Badge, HomeTile, Icon, List, Section, buttonVariants, cn, NumberWidget, type BlockHomeWidgets, type BlockPages, type BlockPanels, type PublicPages, type QuoteTakeoffPanelProps } from "@grid/ui";
-import { getProject, type JobActionsPanelProps, type JobMoneyPanelProps, type JobSettingsPanelProps, type PlaceStartPanelProps } from "@grid/block-projects";
+import { getProject, type JobMoneyPanelProps, type JobSettingsPanelProps, type PlaceStartPanelProps } from "@grid/block-projects";
 import { getSite } from "@grid/block-sites";
 import type { PlaceSite } from "@grid/block-sites/components";
 import { getClient, type ClientPagePanelProps } from "@grid/block-clients";
 import { formatMoney } from "../money";
-import { getQuote, getTaxSettings, listPriceItems, listQuotes, quoteForJob, userSettings } from "../service";
+import { getQuote, getTaxSettings, listPriceItems, listQuotes, quotesForJob, userSettings } from "../service";
+import { JobQuotes, type JobQuoteJson } from "./JobQuotes";
 import { CustomerQuote, type CustomerViewJson } from "./CustomerQuote";
 import { NewQuote } from "./NewQuote";
 import { PriceBook, type PriceItemRow } from "./PriceBook";
@@ -207,20 +207,6 @@ export const panels: BlockPanels = {
       </a>
     );
   },
-  // On the job page: the quote it came from (shown once, not per area).
-  // No quote yet: attach one made outside Grid. A full-width button just above
-  // Finish job, the same style and height (docs/stage-2-projects.md "Job page layout").
-  "job.actions": async (props) => {
-    const { ctx, job } = props as typeof props & JobActionsPanelProps;
-    if (!can(ctx, "quotes.view") || !can(ctx, "quotes.create")) return null;
-    if (await quoteForJob(ctx, job.id)) return null;
-    return (
-      <a href={`/quotes/upload/${job.id}`} title="For a quote you made outside Grid" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full")}>
-        <Icon name="file" /> Attach a quote PDF
-      </a>
-    );
-  },
-
   // On Job settings: this business's materials markup for the job (docs/materials-block.md §8).
   "job.settings": async (props) => {
     const { ctx, job } = props as typeof props & JobSettingsPanelProps;
@@ -237,23 +223,15 @@ export const panels: BlockPanels = {
       />
     );
   },
+  // The job's Quote card, after the link cards: its quotes and + (New quote, Attach a quote PDF).
   "job.money": async (props) => {
     const { ctx, job } = props as typeof props & JobMoneyPanelProps;
     if (!can(ctx, "quotes.view")) return null;
-    const quote = await quoteForJob(ctx, job.id);
-    // No quote yet: Attach a quote PDF is down by Finish job ("job.actions").
-    if (!quote) return null;
-    return (
-      <a href={`/quotes/${quote.id}`} className="flex min-h-touch items-center gap-3 rounded-xl bg-card px-4 py-3 hover:bg-hover">
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm text-muted-foreground">Quote</span>
-          <span className="flex items-center gap-2 font-semibold">
-            {quote.number} <StatusBadge status={quote.status} />
-          </span>
-        </span>
-        <span className="font-semibold tabular-nums">{quote.total}</span>
-      </a>
-    );
+    const { quotes, canStartMain } = await quotesForJob(ctx, job.id);
+    const canCreate = can(ctx, "quotes.create") && !job.archived;
+    // Nothing yet and nobody here can add one: say nothing.
+    if (!quotes.length && !canCreate) return null;
+    return <JobQuotes jobId={job.id} quotes={json<JobQuoteJson[]>(quotes)} canStartMain={canStartMain} canCreate={canCreate} />;
   },
 };
 

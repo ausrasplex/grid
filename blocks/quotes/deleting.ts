@@ -8,23 +8,26 @@
 //             2026, like invoices). Not while an invoice (not deleted or
 //             voided) was made from it. It goes to Recently deleted: hidden
 //             from every list, its client's link (/q/…) stops working.
-//   Quoting job  a quote's Quoting job (the take-off) goes with it, if it
-//             has nothing else in it (plans, photos…). Otherwise the quote
-//             can't be deleted: Decline it instead to keep the plans.
+//   Its job   stays (every quote is on a job since Dec 2026, and the job
+//             holds the photos and notes). An empty job can be deleted on its
+//             own, and its draft and voided quotes go with it.
+//   With a job  deleting an empty job sends its draft and voided quotes to
+//             Recently deleted at the same time ("projects.deleted"), and
+//             putting the job back brings them back ("projects.putBack").
 //   Put back  an Owner, from Settings › Recently deleted, while its client
-//             and job are still there. Its Quoting job comes back with it.
+//             and job are still there. An old Quoting job (before Dec 2026)
+//             that went with it comes back with it.
 //   For good  the nightly clean-up, once Recently deleted runs out and no
 //             invoice (even a deleted one) points at it. Its number is
 //             never given out again.
 
 import "server-only";
 import { rm } from "node:fs/promises";
-import { conflict, forbidden, freeToRemove, notFound, refuseWhileUsed, requireCompany, requirePutBack, usageWords, whatUses, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
+import { conflict, forbidden, freeToRemove, notFound, refuseWhileUsed, requireCompany, requirePutBack, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
 import { audit, cacheRoot, db, namesById, purgeStoredFile, raiseNumberFloor, storedBytes, trailingNumber } from "@grid/db";
-import { deleteQuotingJob, restoreQuotingJob } from "@grid/block-projects";
+import { restoreQuotingJob, type ProjectDeletedEvent } from "@grid/block-projects";
 
 const MOD = "quotes";
-const QUOTING = ["QUOTING", "NOT_WON"];
 /** Quotes that are finished with, so they can be deleted. Sent ones are withdrawn first, accepted ones voided. */
 export const DELETABLE = ["DRAFT", "WITHDRAWN", "DECLINED", "EXPIRED", "VOID"];
 
@@ -42,22 +45,16 @@ export async function deleteQuote(ctx: RequestContext, id: string) {
   }
   await refuseWhileUsed({ companyId, entityType: "Quote", entityId: id }, quote.number, { after: "Delete or void those first." });
 
-  // Its Quoting job goes too, but only if the take-off is all it holds.
-  const job = quote.projectId ? await db.project.findFirst({ where: { id: quote.projectId, deletedAt: null }, select: { id: true, status: true } }) : null;
-  const quotingJob = job && QUOTING.includes(job.status) ? job : null;
-  if (quotingJob) {
-    const inside = (await whatUses({ companyId, entityType: "Project", entityId: quotingJob.id, includeDeleted: false })).filter((line) => line.blockId !== MOD);
-    if (inside.length) throw conflict(`${quote.number}'s Quoting job has ${usageWords(inside)}. Mark the quote Declined instead to keep them.`);
-  }
+  // The job stays: it holds the photos and notes. (An empty job can be deleted on its own.)
+  const job = quote.projectId ? await db.project.findFirst({ where: { id: quote.projectId, deletedAt: null }, select: { id: true } }) : null;
 
   const removedAt = new Date();
   await db.$transaction(async (tx) => {
     await tx.quote.update({ where: { id }, data: { deletedAt: removedAt, deletedById: ctx.userId } });
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: quote.projectId, entityType: "Quote", entityId: id, action: "deleted", diff: { number: quote.number, title: quote.title, status: quote.status } });
-    if (quotingJob) await deleteQuotingJob(tx, ctx, quotingJob.id, removedAt);
   });
-  // Where to go next: back to its job, unless the job went with it (a Quoting job).
-  return { id, deleted: true, jobId: job && !quotingJob ? job.id : null };
+  // Where to go next: back to its job.
+  return { id, deleted: true, jobId: job?.id ?? null };
 }
 
 export async function restoreQuote(ctx: RequestContext, id: string) {
@@ -70,9 +67,10 @@ export async function restoreQuote(ctx: RequestContext, id: string) {
       throw conflict(`${quote.number}'s client is deleted too. Put the client back first.`);
     }
     if (quote.projectId) {
-      const job = await tx.project.findFirst({ where: { id: quote.projectId }, select: { deletedAt: true } });
-      // Its Quoting job went with it: they come back together. Any other deleted job must come back first.
-      if (job?.deletedAt && job.deletedAt.getTime() !== quote.deletedAt!.getTime()) throw conflict(`${quote.number}'s job is deleted too. Put the job back first.`);
+      const job = await tx.project.findFirst({ where: { id: quote.projectId }, select: { deletedAt: true, status: true } });
+      // An old Quoting job (before Dec 2026) went with it: they come back together. Any other deleted job must come back first (its quotes come with it).
+      const oldQuotingJob = job?.deletedAt && job.deletedAt.getTime() === quote.deletedAt!.getTime() && (job.status === "QUOTING" || job.status === "NOT_WON");
+      if (job?.deletedAt && !oldQuotingJob) throw conflict(`${quote.number}'s job is deleted too. Put the job back first.`);
       if (job?.deletedAt) await restoreQuotingJob(tx, ctx, quote.projectId, job.deletedAt);
     }
     await tx.quote.update({ where: { id }, data: { deletedAt: null, deletedById: null } });
@@ -107,16 +105,48 @@ export async function recentlyDeleted(ctx: RequestContext): Promise<DeletedItem[
   }));
 }
 
+/** Quotes that don't stop an empty job being deleted: they go to Recently deleted with it (decided Dec 2026). */
+const GO_WITH_JOB = ["DRAFT", "VOID"] as const;
+
 /**
  * Quotes for a job, client or site (docs/recently-deleted.md): a job with a
- * quote isn't empty, and a client or site with quotes isn't deleted.
- * Variations (when they come) will answer for "Quote" here too.
+ * quote isn't empty, and a client or site with quotes isn't deleted. A job
+ * whose only quotes are drafts or voided still counts as empty: they go with
+ * it (jobDeleted below). Variations (when they come) will answer for "Quote" here too.
  */
 export async function inUse(query: InUseQuery): Promise<LevelUsage[]> {
   const field = query.entityType === "Project" ? "projectId" : query.entityType === "Client" ? "clientId" : query.entityType === "Site" ? "siteId" : null;
   if (!field) return [];
-  const count = await db.quote.count({ where: { companyId: query.companyId, [field]: query.entityId, ...(query.includeDeleted ? {} : { deletedAt: null }) } });
+  const goesWithJob = query.entityType === "Project" && !query.includeDeleted ? { status: { notIn: [...GO_WITH_JOB] } } : {};
+  const count = await db.quote.count({ where: { companyId: query.companyId, [field]: query.entityId, ...goesWithJob, ...(query.includeDeleted ? {} : { deletedAt: null }) } });
   return [{ count, one: "quote", many: "quotes" }];
+}
+
+/** An empty job went to Recently deleted: its draft and voided quotes go with it, at the same time. */
+export async function jobDeleted(event: ProjectDeletedEvent, meta: { companyId: string | null; actorId: string | null }) {
+  if (!meta.companyId) return;
+  const companyId = meta.companyId;
+  const removedAt = new Date(event.deletedAt);
+  await db.$transaction(async (tx) => {
+    const quotes = await tx.quote.findMany({ where: { companyId, projectId: event.projectId, deletedAt: null, status: { in: [...GO_WITH_JOB] } }, select: { id: true, number: true, title: true, status: true } });
+    for (const quote of quotes) {
+      await tx.quote.update({ where: { id: quote.id }, data: { deletedAt: removedAt, deletedById: meta.actorId } });
+      await audit(tx, { blockId: MOD, actorId: meta.actorId, companyId, projectId: event.projectId, entityType: "Quote", entityId: quote.id, action: "deleted", diff: { number: quote.number, title: quote.title, status: quote.status, withJob: true } });
+    }
+  });
+}
+
+/** The job was put back: the quotes that went with it come back too. */
+export async function jobPutBack(event: ProjectDeletedEvent, meta: { companyId: string | null; actorId: string | null }) {
+  if (!meta.companyId) return;
+  const companyId = meta.companyId;
+  await db.$transaction(async (tx) => {
+    const quotes = await tx.quote.findMany({ where: { companyId, projectId: event.projectId, deletedAt: new Date(event.deletedAt) }, select: { id: true, number: true, title: true } });
+    for (const quote of quotes) {
+      await tx.quote.update({ where: { id: quote.id }, data: { deletedAt: null, deletedById: null } });
+      await audit(tx, { blockId: MOD, actorId: meta.actorId, companyId, projectId: event.projectId, entityType: "Quote", entityId: quote.id, action: "restored_from_deleted", diff: { number: quote.number, title: quote.title, withJob: true } });
+    }
+  });
 }
 
 /** The nightly clean-up: deleted quotes, once Recently deleted has run out and nothing points at them. */

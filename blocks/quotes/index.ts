@@ -18,3 +18,5 @@ export { acceptedQuotesForJob, type AgreedLine, type AgreedQuote } from "./invoi
 export { totalsFor } from "./snapshot";
 // Materials on Kits (Materials part 5).
 export { materialPricesByIds, materialKey, priceMaterialsFor } from "./markups";
+// When the server starts: every quote onto a job (docs/stage-2-projects.md "Job first, then quote").
+export { quotesOntoJobs } from "./onto-jobs";
