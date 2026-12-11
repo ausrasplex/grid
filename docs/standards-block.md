@@ -4,7 +4,7 @@ The Standards books you and your business own (AS/NZS 3000:2018 Wiring Rules…)
 
 ## Why it's an index, not the books
 
-Bought Australian Standards (Intertek Inform, was SAI Global) are DRM-locked PDFs: one user on one device, two prints, no copy and paste, and they won't open in a browser. So Grid **never holds or shows a bought Standard's words**. A book in Grid is its details plus the clause numbers and headings you type in, with the page in your own copy so you can find it quickly. Unlocked PDFs (Service & Installation Rules, regulations, NZ standards) will be uploadable and fully searchable in Part 2.
+Bought Australian Standards (Intertek Inform, was SAI Global) are DRM-locked PDFs: one user on one device, two prints, no copy and paste, and they won't open in a browser. So Grid **never holds or shows a bought Standard's words**. A book in Grid is its details plus the clause numbers and headings you type in, with the page in your own copy so you can find it quickly. Unlocked PDFs (Service & Installation Rules, regulations, NZ standards) can be uploaded and read in Grid (Part 2); searching their words comes in Part 3.
 
 ## Decisions (11 Dec 2026)
 
@@ -43,10 +43,21 @@ Bought Australian Standards (Intertek Inform, was SAI Global) are DRM-locked PDF
 
 **Permissions:** `standards.view` (everyone; your own books and Notes need only this), `standards.books.manage` (Owners, Admins, Foremen), `standards.notes.share` (and Employees). A job's editions need `projects.edit`. Every change is audited; your own books' and Notes' changes carry no business.
 
+## What Part 2 built (12 Dec 2026): unlocked PDFs
+
+- A book's page has a **PDF** card (whoever can change the book): **Add an unlocked PDF** (my own book's is my own upload, `/api/files?for=me`; a business book's is the business's), then Open PDF, **Check N clauses found**, Replace and Remove PDF. One PDF per book; replacing it reads the new one, and the clauses stay.
+- Grid reads it once in the background (`standards.readPdf`, `blocks/standards/pdfs.ts`): each page's text into `StandardsPdfPage` (with a `tsvector` ready for Part 3's search), the word boxes for find on page and the page pictures (at Settings › Plans & PDFs' documents sharpness) into the cache (`<files>/.cache/standards/<book>`, read again if it's cleared). While it reads, the card says so and looks again every few seconds.
+- **Locked PDFs**: a PDF pdftotext can't open (DRM, a password: "Incorrect password", "security handler"…), or one that opens with no words and pdfinfo says is encrypted, is marked **LOCKED**: "This PDF is locked (DRM or a password), so Grid can't read it. Bought Standards are locked to your own computer…". A PDF with no words that isn't locked is a scan (**NO_TEXT**: OCR comes later). Anything else is **FAILED** with Read again.
+- **Clauses found** (`blocks/standards/guess.ts`, pure and tested): the words become lines; a line starting with a number (`3.7.2 Protection against overload`), `Table 3.1`, `Figure 2.4` or `Appendix B` and then a heading is a clause. A contents line (dot leaders and a page number) gives the **printed page**; the same number found later as a heading gives the **PDF page**. Body text isn't taken: headings start with a capital, are mostly letters, aren't a sentence carrying on, and a top number over 60 ("1000 V", "2018 Edition") isn't a clause.
+- `/standards/book/<id>/pdf/check`: the clauses found, new ones ticked, with a filter, Tick all shown and Untick all shown, and the ones already in the index behind "Show N already in the index". **Add N clauses** adds the new ones with both pages; ticked ones already in the index get their PDF page (and printed page if empty).
+- `/standards/book/<id>/pdf[/<page>]`: the PDF in Grid's page viewer, opening at a page, with find on page. A clause has `pdfPage`: its row says "PDF page 5", its sheet has **Open in the PDF** and "Page in the PDF in Grid", and the clause's page has **Open in the PDF**.
+- The PDF can be downloaded by anyone who can see the book (`fileAccess`). Removing a book or its PDF marks the file for the clean-up and drops the cached pages.
+- The shared page viewer now leaves room for the top bar and its own toolbar when it jumps to a page (`scroll-mt-36`), so the top of the page shows on phones (Documents too).
+
 ## Build order
 
 1. ✅ Books (mine, shared, the business's), editions, amendments, Current and Superseded; typing clauses; Standards Notes with copied links; a job's edition per Standard; `/standards`; `standardsLookup`; Settings › Reports' books moved in (11 Dec 2026).
-2. Unlocked PDFs: upload, guessed clause numbers and headings to check (like Plans' sheet review), the viewer at the clause's page. Standards only.
+2. ✅ Unlocked PDFs: upload, guessed clause numbers and headings to check, the viewer at the clause's page, locked PDFs told apart (12 Dec 2026).
 3. Search: full text including the PDFs, the job's editions first, a Jump to search provider.
 4. Offline on the phone.
 5. Quote lines and Variations ("as per AS/NZS 3000:2018 Cl 3.7.2"), Checklist items linked to a clause.

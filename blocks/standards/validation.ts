@@ -37,6 +37,8 @@ export const clauseSchema = z
     heading: z.string().trim().max(300).optional(),
     page: optionalText(20),
     changedIn: optionalText(40),
+    /** Its page in the book's unlocked PDF (1 = the first). */
+    pdfPage: z.number().int().min(1).max(100000).nullable().optional(),
   })
   .strict()
   .refine((value) => value.typed || value.number, "Type the clause number, e.g. 3.7.2");
@@ -54,3 +56,22 @@ export type NoteInput = z.infer<typeof noteSchema>;
 export const linkSchema = z.object({ clauseId: z.string().uuid() }).strict();
 
 export const jobEditionSchema = z.object({ code: z.string().trim().min(1).max(80), bookId: z.string().uuid().nullable() }).strict();
+
+export const pdfSchema = z.object({ fileId: z.string().uuid() }).strict();
+
+/** The guessed clauses ticked to add. */
+export const guessesSchema = z
+  .object({
+    clauses: z
+      .array(
+        z.object({
+          kind,
+          number: z.string().trim().min(1).max(30),
+          heading: z.string().trim().max(300),
+          pdfPage: z.number().int().min(1).nullable(),
+          page: z.string().trim().max(20).nullable(),
+        }),
+      )
+      .min(1, "Tick at least one clause"),
+  })
+  .strict();

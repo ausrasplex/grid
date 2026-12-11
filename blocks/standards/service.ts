@@ -45,6 +45,9 @@ export interface BookJson {
   supersededBy: { id: string; name: string } | null;
   clauseCount: number;
   canEdit: boolean;
+  /** An unlocked PDF on the book (Part 2): READING, READY, LOCKED, NO_TEXT or FAILED; null without one. */
+  pdfStatus: string | null;
+  pdfPageCount: number | null;
   updatedAt: string;
 }
 
@@ -55,6 +58,8 @@ export interface ClauseJson {
   heading: string;
   label: string;
   page: string | null;
+  /** Its page in the book's unlocked PDF in Grid. */
+  pdfPage: number | null;
   changedIn: string | null;
   noteCount: number;
 }
@@ -115,14 +120,14 @@ function canEditBook(ctx: RequestContext, book: Pick<BookRow, "ownerId" | "compa
   return !!ctx.companyId && book.companyId === ctx.companyId && can(ctx, "standards.books.manage");
 }
 
-async function visibleBook(ctx: RequestContext, bookId: string) {
+export async function visibleBookFor(ctx: RequestContext, bookId: string) {
   const book = await db.standardsBook.findFirst({ where: { AND: [{ id: bookId }, await visibleWhere(ctx)] } });
   if (!book) throw notFound("That Standards book isn't one you can see");
   return book;
 }
 
-async function editableBook(ctx: RequestContext, bookId: string) {
-  const book = await visibleBook(ctx, bookId);
+export async function editableBookFor(ctx: RequestContext, bookId: string) {
+  const book = await visibleBookFor(ctx, bookId);
   if (!canEditBook(ctx, book)) throw forbidden(book.ownerId ? "Only its owner can change their own book" : "You can't change the business's Standards books");
   return book;
 }
@@ -155,12 +160,14 @@ export async function listBooks(ctx: RequestContext): Promise<BookJson[]> {
     supersededBy: book.supersededBy ? { id: book.supersededBy.id, name: standardName(book.supersededBy.code, book.supersededBy.version) } : null,
     clauseCount: book._count.clauses,
     canEdit: canEditBook(ctx, book),
+    pdfStatus: book.pdfFileId ? (book.pdfStatus ?? "READING") : null,
+    pdfPageCount: book.pdfPageCount,
     updatedAt: book.updatedAt.toISOString(),
   }));
 }
 
 export async function getBook(ctx: RequestContext, bookId: string) {
-  await visibleBook(ctx, bookId);
+  await visibleBookFor(ctx, bookId);
   const books = await listBooks(ctx);
   const book = books.find((entry) => entry.id === bookId)!;
   const clauses = await db.standardsClause.findMany({ where: { bookId }, orderBy: { sortKey: "asc" }, include: { _count: { select: { noteLinks: true } } } });
@@ -174,13 +181,14 @@ export async function getBook(ctx: RequestContext, bookId: string) {
   };
 }
 
-const clauseJson = (clause: { id: string; kind: ClauseKind; number: string; heading: string; page: string | null; changedIn: string | null; _count?: { noteLinks: number } }): ClauseJson => ({
+const clauseJson = (clause: { id: string; kind: ClauseKind; number: string; heading: string; page: string | null; pdfPage: number | null; changedIn: string | null; _count?: { noteLinks: number } }): ClauseJson => ({
   id: clause.id,
   kind: clause.kind,
   number: clause.number,
   heading: clause.heading,
   label: clauseLabel(clause.kind, clause.number),
   page: clause.page,
+  pdfPage: clause.pdfPage,
   changedIn: clause.changedIn,
   noteCount: clause._count?.noteLinks ?? 0,
 });
@@ -191,7 +199,7 @@ export async function saveBook(ctx: RequestContext, bookId: string | null, input
   const amendments = input.amendments.map((amendment) => ({ number: amendment.number, year: amendment.year, note: amendment.note }));
   let ownership: { companyId: string | null; ownerId: string | null };
   if (bookId) {
-    const before = await editableBook(ctx, bookId);
+    const before = await editableBookFor(ctx, bookId);
     ownership = { companyId: before.companyId, ownerId: before.ownerId };
   } else if (input.owner === "business") {
     const companyId = requireCompany(ctx);
@@ -206,7 +214,7 @@ export async function saveBook(ctx: RequestContext, bookId: string | null, input
     select: { id: true },
   });
   if (twin) throw conflict(`${standardName(code, version)} is already there`);
-  const replaces = input.supersedesId ? await editableBook(ctx, input.supersedesId) : null;
+  const replaces = input.supersedesId ? await editableBookFor(ctx, input.supersedesId) : null;
   if (replaces && codeKey(replaces.code) !== codeKey(code)) throw badRequest("A book can only replace an older edition of the same Standard");
 
   return db.$transaction(async (tx) => {
@@ -228,11 +236,11 @@ export async function saveBook(ctx: RequestContext, bookId: string | null, input
 
 /** Marks a book Superseded by a newer edition of the same Standard, or Current again (null). */
 export async function setSuperseded(ctx: RequestContext, bookId: string, supersededById: string | null) {
-  const book = await editableBook(ctx, bookId);
+  const book = await editableBookFor(ctx, bookId);
   let newer: BookRow | null = null;
   if (supersededById) {
     if (supersededById === bookId) throw badRequest("A book can't replace itself");
-    newer = await visibleBook(ctx, supersededById);
+    newer = await visibleBookFor(ctx, supersededById);
     if (codeKey(newer.code) !== codeKey(book.code)) throw badRequest("Pick a newer edition of the same Standard");
     if (newer.supersededById === bookId) throw badRequest(`${standardName(newer.code, newer.version)} is already marked as replaced by this one`);
   }
@@ -254,7 +262,7 @@ export async function setSuperseded(ctx: RequestContext, bookId: string, superse
 /** My own book: shared with the business I'm in now, or not. */
 export async function setShared(ctx: RequestContext, bookId: string, shared: boolean) {
   const companyId = requireCompany(ctx);
-  const book = await visibleBook(ctx, bookId);
+  const book = await visibleBookFor(ctx, bookId);
   if (book.ownerId !== ctx.userId) throw forbidden("Only your own books can be shared");
   await db.$transaction(async (tx) => {
     if (shared) await tx.standardsBookShare.upsert({ where: { bookId_companyId: { bookId, companyId } }, create: { bookId, companyId, sharedById: ctx.userId }, update: {} });
@@ -266,13 +274,15 @@ export async function setShared(ctx: RequestContext, bookId: string, shared: boo
 
 /** Removes a book and its clause index. Notes keep their copied details; job editions keep theirs. */
 export async function deleteBook(ctx: RequestContext, bookId: string) {
-  const book = await editableBook(ctx, bookId);
+  const book = await editableBookFor(ctx, bookId);
   await db.$transaction(async (tx) => {
     await tx.standardsNoteLink.updateMany({ where: { bookId }, data: { bookId: null } });
     await tx.standardsJobEdition.updateMany({ where: { bookId }, data: { bookId: null } });
+    if (book.pdfFileId) await tx.storedFile.update({ where: { id: book.pdfFileId }, data: { deletedAt: new Date() } });
     await tx.standardsBook.delete({ where: { id: bookId } });
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId: auditCompany(ctx, book), entityType: "StandardsBook", entityId: bookId, action: "deleted", diff: { name: standardName(book.code, book.version) } });
   });
+  await (await import("./pdfs")).dropCache(bookId);
   return { id: bookId };
 }
 
@@ -289,7 +299,7 @@ function clauseParts(input: ClauseInput): { kind: ClauseKind; number: string; he
 }
 
 export async function addClause(ctx: RequestContext, bookId: string, input: ClauseInput): Promise<ClauseJson> {
-  const book = await editableBook(ctx, bookId);
+  const book = await editableBookFor(ctx, bookId);
   const parts = clauseParts(input);
   const name = standardName(book.code, book.version);
   const twin = await db.standardsClause.findFirst({ where: { bookId, kind: parts.kind, number: parts.number } });
@@ -307,14 +317,14 @@ export async function addClause(ctx: RequestContext, bookId: string, input: Clau
 export async function updateClause(ctx: RequestContext, clauseId: string, input: ClauseInput): Promise<ClauseJson> {
   const clause = await db.standardsClause.findUnique({ where: { id: clauseId } });
   if (!clause) throw notFound("That clause isn't there any more");
-  const book = await editableBook(ctx, clause.bookId);
+  const book = await editableBookFor(ctx, clause.bookId);
   const parts = clauseParts(input);
   const twin = await db.standardsClause.findFirst({ where: { bookId: book.id, kind: parts.kind, number: parts.number, id: { not: clauseId } } });
   if (twin) throw conflict(`${clauseLabel(parts.kind, parts.number)} is already in ${standardName(book.code, book.version)}`);
   return db.$transaction(async (tx) => {
     const saved = await tx.standardsClause.update({
       where: { id: clauseId },
-      data: { ...parts, page: input.page, changedIn: input.changedIn, sortKey: clauseSortKey(parts.kind, parts.number) },
+      data: { ...parts, page: input.page, changedIn: input.changedIn, ...(input.pdfPage !== undefined ? { pdfPage: input.pdfPage } : {}), sortKey: clauseSortKey(parts.kind, parts.number) },
       include: { _count: { select: { noteLinks: true } } },
     });
     // Notes linked to it keep a copy: bring the copy up to date while the book is still here.
@@ -335,7 +345,7 @@ export async function updateClause(ctx: RequestContext, clauseId: string, input:
 export async function deleteClause(ctx: RequestContext, clauseId: string) {
   const clause = await db.standardsClause.findUnique({ where: { id: clauseId } });
   if (!clause) throw notFound("That clause isn't there any more");
-  const book = await editableBook(ctx, clause.bookId);
+  const book = await editableBookFor(ctx, clause.bookId);
   await db.$transaction(async (tx) => {
     // Links to it stay on their Notes with the copied details.
     await tx.standardsNoteLink.updateMany({ where: { clauseId }, data: { bookId: null } });
@@ -349,7 +359,7 @@ export async function deleteClause(ctx: RequestContext, clauseId: string) {
 export async function getClause(ctx: RequestContext, clauseId: string) {
   const clause = await db.standardsClause.findUnique({ where: { id: clauseId }, include: { _count: { select: { noteLinks: true } } } });
   if (!clause) throw notFound("That clause isn't there any more");
-  await visibleBook(ctx, clause.bookId);
+  await visibleBookFor(ctx, clause.bookId);
   const books = await listBooks(ctx);
   const book = books.find((entry) => entry.id === clause.bookId)!;
   const notes = await db.standardsNote.findMany({ where: { AND: [noteVisibleWhere(ctx), { links: { some: { clauseId } } }] }, orderBy: { updatedAt: "desc" }, select: { id: true, title: true, companyId: true } });
@@ -476,7 +486,7 @@ export async function linkClause(ctx: RequestContext, noteId: string, clauseId: 
   const note = await editableNote(ctx, noteId);
   const clause = await db.standardsClause.findUnique({ where: { id: clauseId } });
   if (!clause) throw notFound("That clause isn't there any more");
-  const book = await visibleBook(ctx, clause.bookId);
+  const book = await visibleBookFor(ctx, clause.bookId);
   // My own Note can link to any book I see; a business Note only to books the business sees (not my unshared ones).
   if (note.companyId && book.ownerId && !(await db.standardsBookShare.findFirst({ where: { bookId: book.id, companyId: note.companyId } }))) {
     throw badRequest("Share the book with the business first, so the team can use this link");
@@ -550,7 +560,7 @@ export async function setJobEdition(ctx: RequestContext, projectId: string, code
   if (job.archivedAt) throw badRequest("This job is archived: restore it to change it");
   const key = codeKey(code);
   const existing = (await db.standardsJobEdition.findMany({ where: { companyId, projectId } })).find((row) => codeKey(row.code) === key);
-  const book = bookId ? await visibleBook(ctx, bookId) : null;
+  const book = bookId ? await visibleBookFor(ctx, bookId) : null;
   if (book && codeKey(book.code) !== key) throw badRequest("That book is a different Standard");
   await db.$transaction(async (tx) => {
     if (!book) {

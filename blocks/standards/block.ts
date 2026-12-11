@@ -36,6 +36,12 @@ export default defineBlock({
     },
   ],
   routes: async () => (await import("./routes")).routes,
+  // An unlocked PDF on a book: anyone who can see the book can open it.
+  fileAccess: async () => (await import("./pdfs")).canReadBookFile,
+  jobs: async () => ({
+    // Reads an unlocked PDF once: text for search, word boxes, page pictures (docs/standards-block.md "Unlocked PDFs").
+    "standards.readPdf": { handler: async (data) => (await import("./pdfs")).readPdf(String(data.bookId)), expireInSeconds: 30 * 60, retryLimit: 1 },
+  }),
   standardsLookup: async () => (await import("./service")).standardsLookup,
   on: {
     // Their own books stop being shared with a business they've left.

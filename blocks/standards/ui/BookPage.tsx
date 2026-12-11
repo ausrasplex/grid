@@ -8,8 +8,10 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { ActionButton, Alert, Badge, Button, EmptyState, Field, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, Switch, SwitchText, api, cn, rowLines, useAction } from "@grid/ui";
 import { amendmentText, parentNumber, type ClauseKind } from "../clause-text";
+import type { PdfStateJson } from "../pdfs";
 import type { BookJson, ClauseJson } from "../service";
 import { BookForm } from "./BookForm";
+import { PdfCard } from "./BookPdf";
 
 const KINDS: { value: ClauseKind; label: string }[] = [
   { value: "CLAUSE", label: "Clause" },
@@ -24,10 +26,13 @@ export function BookPage({
   editions,
   supersedes,
   books,
+  pdf,
   canAddForBusiness,
   solo,
 }: {
   book: BookJson;
+  /** Its unlocked PDF, if any (Part 2). */
+  pdf: PdfStateJson;
   initialClauses: ClauseJson[];
   /** Other editions of the same Standard you can see. */
   editions: BookJson[];
@@ -163,7 +168,9 @@ export function BookPage({
           </Section>
         )}
 
-        <Section title={`Clauses · ${clauses.length}`} description="The numbers and headings, never the words. Add them as you use them." flush>
+        <PdfCard book={book} initial={pdf} />
+
+        <Section title={`Clauses · ${clauses.length}`} description={pdf.status === "READY" ? "Found in the PDF or typed in. Tap one to open it in the PDF." : "The numbers and headings, never the words. Add them as you use them."} flush>
           {book.canEdit && (
             <form
               className="flex flex-col gap-3 px-4 pb-4 sm:flex-row sm:items-end sm:px-5"
@@ -201,9 +208,9 @@ export function BookPage({
                       <span className="break-words">
                         <span className="font-semibold">{clause.label}</span> {clause.heading}
                       </span>
-                      {(clause.page || clause.changedIn || clause.noteCount > 0) && (
+                      {(clause.page || clause.pdfPage || clause.changedIn || clause.noteCount > 0) && (
                         <span className="text-sm text-muted-foreground">
-                          {[clause.page ? `Page ${clause.page}` : null, clause.changedIn ? `Changed in ${clause.changedIn}` : null, clause.noteCount ? `${clause.noteCount} Note${clause.noteCount === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}
+                          {[clause.page ? `Page ${clause.page}` : null, clause.pdfPage ? `PDF page ${clause.pdfPage}` : null, clause.changedIn ? `Changed in ${clause.changedIn}` : null, clause.noteCount ? `${clause.noteCount} Note${clause.noteCount === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}
                         </span>
                       )}
                     </span>
@@ -221,6 +228,8 @@ export function BookPage({
       {clauseSheet && (
         <ClauseSheet
           clause={clauseSheet}
+          bookId={book.id}
+          hasPdf={pdf.status === "READY"}
           canEdit={book.canEdit}
           onClose={() => setClauseSheet(null)}
           onSaved={(saved) => {
@@ -244,12 +253,25 @@ const sortValue = (clause: ClauseJson) =>
     .map((part) => (/^\d+/.test(part) ? part.padStart(6, "0") : `~${part}`))
     .join(".")}`;
 
-function ClauseSheet({ clause, canEdit, onClose, onSaved, onDeleted }: { clause: ClauseJson; canEdit: boolean; onClose: () => void; onSaved: (clause: ClauseJson) => void; onDeleted: (id: string) => void }) {
+function ClauseSheet({
+  clause,
+  bookId,
+  hasPdf,
+  canEdit,
+  onClose,
+  onSaved,
+  onDeleted,
+}: {
+  clause: ClauseJson;
+  bookId: string;
+  hasPdf: boolean;
+  canEdit: boolean; onClose: () => void; onSaved: (clause: ClauseJson) => void; onDeleted: (id: string) => void }) {
   const [kind, setKind] = useState<ClauseKind>(clause.kind);
   const [number, setNumber] = useState(clause.number);
   const [heading, setHeading] = useState(clause.heading);
   const [page, setPage] = useState(clause.page ?? "");
   const [changedIn, setChangedIn] = useState(clause.changedIn ?? "");
+  const [pdfPage, setPdfPage] = useState(clause.pdfPage ? String(clause.pdfPage) : "");
   const action = useAction();
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -261,7 +283,7 @@ function ClauseSheet({ clause, canEdit, onClose, onSaved, onDeleted }: { clause:
               size="lg"
               className="w-full"
               disabled={!number.trim() || action.busy}
-              onClick={() => void action.run(async () => onSaved(await api<ClauseJson>(`/standards/clauses/${clause.id}`, { method: "PUT", body: { kind, number, heading, page: page || null, changedIn: changedIn || null } })))}
+              onClick={() => void action.run(async () => onSaved(await api<ClauseJson>(`/standards/clauses/${clause.id}`, { method: "PUT", body: { kind, number, heading, page: page || null, changedIn: changedIn || null, ...(hasPdf ? { pdfPage: Number(pdfPage) > 0 ? Math.round(Number(pdfPage)) : null } : {}) } })))}
             >
               Save
             </Button>
@@ -269,9 +291,16 @@ function ClauseSheet({ clause, canEdit, onClose, onSaved, onDeleted }: { clause:
         }
       >
         <div className="flex flex-col gap-4 px-2">
-          <a href={`/standards/clause/${clause.id}`} className="text-sm font-medium text-primary hover:underline">
-            Open the clause: its Notes and other editions
-          </a>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            <a href={`/standards/clause/${clause.id}`} className="text-sm font-medium text-primary hover:underline">
+              Open the clause: its Notes and other editions
+            </a>
+            {hasPdf && clause.pdfPage && (
+              <a href={`/standards/book/${bookId}/pdf/${clause.pdfPage}`} className="text-sm font-medium text-primary hover:underline">
+                Open in the PDF
+              </a>
+            )}
+          </div>
           {canEdit ? (
             <>
               <div className="grid grid-cols-[8rem_1fr] gap-3">
@@ -283,6 +312,7 @@ function ClauseSheet({ clause, canEdit, onClose, onSaved, onDeleted }: { clause:
                 <Field label="Page in the copy" placeholder="Optional" value={page} onChange={(event) => setPage(event.target.value)} />
                 <Field label="Changed in" placeholder="e.g. Amdt 2" value={changedIn} onChange={(event) => setChangedIn(event.target.value)} />
               </div>
+              {hasPdf && <Field label="Page in the PDF in Grid" placeholder="Optional" inputMode="numeric" value={pdfPage} onChange={(event) => setPdfPage(event.target.value)} hint="Where it opens. Grid fills this in for clauses it found in the PDF." />}
               <div>
                 <Button
                   type="button"
@@ -302,7 +332,7 @@ function ClauseSheet({ clause, canEdit, onClose, onSaved, onDeleted }: { clause:
               </div>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">{[clause.page ? `Page ${clause.page}` : null, clause.changedIn ? `Changed in ${clause.changedIn}` : null].filter(Boolean).join(" · ") || "Only the book's owner can change it."}</p>
+            <p className="text-sm text-muted-foreground">{[clause.page ? `Page ${clause.page}` : null, clause.pdfPage ? `PDF page ${clause.pdfPage}` : null, clause.changedIn ? `Changed in ${clause.changedIn}` : null].filter(Boolean).join(" · ") || "Only the book's owner can change it."}</p>
           )}
           <Alert variant="error">{action.error}</Alert>
         </div>

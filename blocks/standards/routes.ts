@@ -1,6 +1,7 @@
 import type { Routes } from "@grid/core";
+import * as pdfs from "./pdfs";
 import * as service from "./service";
-import { bookSchema, clauseSchema, jobEditionSchema, linkSchema, noteSchema, shareSchema, supersededSchema } from "./validation";
+import { bookSchema, guessesSchema, pdfSchema, clauseSchema, jobEditionSchema, linkSchema, noteSchema, shareSchema, supersededSchema } from "./validation";
 
 // /api/standards/… (docs/standards-block.md). Everything needs standards.view;
 // the service checks whose book or Note it is.
@@ -14,6 +15,16 @@ export const routes: Routes = {
   "DELETE /books/:id": { permission: view, handler: (ctx, request) => service.deleteBook(ctx, request.params.id!) },
   "PUT /books/:id/superseded": { permission: view, handler: (ctx, request) => service.setSuperseded(ctx, request.params.id!, supersededSchema.parse(request.body).supersededById) },
   "PUT /books/:id/share": { permission: view, handler: (ctx, request) => service.setShared(ctx, request.params.id!, shareSchema.parse(request.body).shared) },
+  // Unlocked PDFs (Part 2).
+  "GET /books/:id/pdf": { permission: view, handler: (ctx, request) => pdfs.pdfState(ctx, request.params.id!) },
+  "PUT /books/:id/pdf": { permission: view, handler: (ctx, request) => pdfs.attachPdf(ctx, request.params.id!, pdfSchema.parse(request.body).fileId) },
+  "DELETE /books/:id/pdf": { permission: view, handler: (ctx, request) => pdfs.removePdf(ctx, request.params.id!) },
+  "POST /books/:id/pdf/read-again": { permission: view, handler: (ctx, request) => pdfs.readAgain(ctx, request.params.id!) },
+  "GET /books/:id/pdf/guesses": { permission: view, handler: (ctx, request) => pdfs.guesses(ctx, request.params.id!) },
+  "POST /books/:id/pdf/guesses": { permission: view, handler: (ctx, request) => pdfs.addGuesses(ctx, request.params.id!, guessesSchema.parse(request.body).clauses) },
+  "GET /books/:id/pdf/pages": { permission: view, handler: (ctx, request) => pdfs.viewerPages(ctx, request.params.id!) },
+  "GET /books/:id/pdf/pages/:name": { permission: view, handler: (ctx, request) => pdfs.pageResponse(ctx, request.params.id!, request.params.name!) },
+  "GET /books/:id/pdf/find": { permission: view, handler: (ctx, request) => pdfs.findInPdf(ctx, request.params.id!, request.query.get("text") ?? "") },
   "POST /books/:id/clauses": { permission: view, handler: (ctx, request) => service.addClause(ctx, request.params.id!, clauseSchema.parse(request.body)) },
 
   "GET /clauses/:id": { permission: view, handler: (ctx, request) => service.getClause(ctx, request.params.id!) },
