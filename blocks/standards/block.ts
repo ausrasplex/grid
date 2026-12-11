@@ -43,6 +43,8 @@ export default defineBlock({
     "standards.readPdf": { handler: async (data) => (await import("./pdfs")).readPdf(String(data.bookId)), expireInSeconds: 30 * 60, retryLimit: 1 },
   }),
   standardsLookup: async () => (await import("./service")).standardsLookup,
+  // Clauses, Notes and PDF pages in Jump to search, for a quick look-up on site.
+  jumpSearch: async () => (await import("./search")).jumpSearch,
   on: {
     // Their own books stop being shared with a business they've left.
     "companies.member.removed": async (payload) => (await import("./service")).memberLeft(payload),

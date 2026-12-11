@@ -4,7 +4,7 @@
 // ACTIVE or COMPLETED. In 2a that's always the host; 2b adds invited
 // companies down the contract chain.
 
-import { app, badRequest, conflict, forbidden, notFound, requireCompany, titleCase, type JobLeftover, type JobLeftoversHook, type JobSecondStatus, type LevelUsage, type RequestContext, type WhereNow } from "@grid/core";
+import { app, badRequest, conflict, forbidden, notFound, requireCompany, titleCase, type JobLeftover, type JumpResult, type JobLeftoversHook, type JobSecondStatus, type LevelUsage, type RequestContext, type WhereNow } from "@grid/core";
 import { audit, db, ensureRouteCode, numberFloor, type Prisma, type Tx } from "@grid/db";
 import {
   addressKey,
@@ -983,6 +983,34 @@ export async function checkAddress(ctx: RequestContext, address: string) {
 // ---------------------------------------------------------------------
 // Jump to search (docs/navigation.md §6)
 // ---------------------------------------------------------------------
+
+/** Another Block's results in Jump to search (the core jumpSearch hook), under its own heading. */
+export interface MoreResults {
+  blockId: string;
+  title: string;
+  results: JumpResult[];
+}
+
+/** Asks every Block the business has on that answers jumpSearch. One failing doesn't stop the rest. */
+export async function moreResults(ctx: RequestContext, typed: string): Promise<MoreResults[]> {
+  const query = typed.trim().slice(0, 100);
+  if (!query) return [];
+  const found = await Promise.all(
+    app()
+      .registry.blocks.filter((block) => block.jumpSearch && ctx.enabledBlocks.has(block.id))
+      .map(async (block) => {
+        try {
+          const hook = await block.jumpSearch!();
+          const results = await hook.search(ctx, query);
+          return results.length ? { blockId: block.id, title: hook.title, results } : null;
+        } catch (error) {
+          console.error(`[jump] ${block.id} search failed`, error);
+          return null;
+        }
+      }),
+  );
+  return found.filter((entry): entry is MoreResults => !!entry);
+}
 
 export interface SearchResult {
   type: "job" | "site";

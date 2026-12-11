@@ -8,7 +8,7 @@ import { Plus } from "lucide-react";
 import { ActionButton, Alert, Badge, Button, EmptyState, Field, PageHeader, Section, Segmented, Sheet, SheetContent, Stack, api, rowLines, useAction } from "@grid/ui";
 import type { BookJson } from "../service";
 import { BookForm } from "./BookForm";
-import { ClauseSearch } from "./ClauseSearch";
+import { StandardsSearch } from "./StandardsSearch";
 
 export interface NoteListJson {
   id: string;
@@ -38,6 +38,8 @@ export function StandardsHome({
   const [adding, setAdding] = useState(false);
   const [newNote, setNewNote] = useState(false);
   const [showSuperseded, setShowSuperseded] = useState(false);
+  // While searching, the results take the page: the lists come back when the box is cleared.
+  const [searching, setSearching] = useState(false);
 
   const supersededCount = books.filter((book) => !book.current).length;
   const shown = books.filter((book) => showSuperseded || book.current);
@@ -57,21 +59,32 @@ export function StandardsHome({
         }
       />
       <Stack>
-        <ClauseSearch />
-        <Segmented
-          label="Show"
-          value={tab}
-          onChange={setTab}
-          items={[
-            { value: "books", label: "Books", count: books.length },
-            { value: "notes", label: "Notes", count: notes.length },
-          ]}
-        />
+        <StandardsSearch solo={solo} onSearching={setSearching} />
+        {!searching && (
+          <Segmented
+            label="Show"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: "books", label: "Books", count: books.length },
+              { value: "notes", label: "Notes", count: notes.length },
+            ]}
+          />
+        )}
 
-        {tab === "books" &&
+        {!searching &&
+          tab === "books" &&
           (books.length === 0 ? (
-            <EmptyState title="No Standards books yet" action={<Button onClick={() => setAdding(true)}><Plus className="size-4" /> Add book</Button>}>
-              Add each edition you own, like AS/NZS 3000:2018 Wiring Rules, then add clauses as you use them. Bought Standards are locked PDFs, so Grid keeps the numbers and headings and you read the words in your own copy.
+            <EmptyState
+              title="No Standards books yet"
+              action={
+                <Button onClick={() => setAdding(true)}>
+                  <Plus className="size-4" /> Add book
+                </Button>
+              }
+            >
+              Add each edition you own, like AS/NZS 3000:2018 Wiring Rules, then add clauses as you use them. Bought Standards are locked PDFs, so Grid keeps the numbers and headings and you read the
+              words in your own copy.
             </EmptyState>
           ) : (
             <>
@@ -89,7 +102,13 @@ export function StandardsHome({
                                 {book.title && <span className="font-normal"> {book.title}</span>}
                               </span>
                               <span className="text-sm text-muted-foreground">
-                                {[`${book.clauseCount} clause${book.clauseCount === 1 ? "" : "s"}`, book.amendments.length ? `Amdt ${book.amendments.map((amendment) => amendment.number).join(", ")}` : null, book.ownerName].filter(Boolean).join(" · ")}
+                                {[
+                                  `${book.clauseCount} clause${book.clauseCount === 1 ? "" : "s"}`,
+                                  book.amendments.length ? `Amdt ${book.amendments.map((amendment) => amendment.number).join(", ")}` : null,
+                                  book.ownerName,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
                               </span>
                             </span>
                             {book.owner === "mine" && book.sharedHere && !solo && <Badge variant="outline">Shared</Badge>}
@@ -110,9 +129,17 @@ export function StandardsHome({
             </>
           ))}
 
-        {tab === "notes" &&
+        {!searching &&
+          tab === "notes" &&
           (notes.length === 0 ? (
-            <EmptyState title="No Notes yet" action={<Button onClick={() => setNewNote(true)}><Plus className="size-4" /> New Note</Button>}>
+            <EmptyState
+              title="No Notes yet"
+              action={
+                <Button onClick={() => setNewNote(true)}>
+                  <Plus className="size-4" /> New Note
+                </Button>
+              }
+            >
               A Note is your own words about something, like "RCD protection on final subcircuits", linked to the clauses it's about. When a new edition comes out, link the same Note to it too.
             </EmptyState>
           ) : (
@@ -189,7 +216,14 @@ export function NewNoteSheet({ canWriteForBusiness, onClose, linkClauseId }: { c
             <label htmlFor="note-body" className="text-sm font-medium">
               Note
             </label>
-            <textarea id="note-body" rows={6} value={body} placeholder="Your own words: what to check, what inspectors look for…" onChange={(event) => setBody(event.target.value)} className="rounded-lg border border-input bg-card px-3 py-2 text-base" />
+            <textarea
+              id="note-body"
+              rows={6}
+              value={body}
+              placeholder="Your own words: what to check, what inspectors look for…"
+              onChange={(event) => setBody(event.target.value)}
+              className="rounded-lg border border-input bg-card px-3 py-2 text-base"
+            />
           </div>
           <Alert variant="error">{action.error}</Alert>
         </form>

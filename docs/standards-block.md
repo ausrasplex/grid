@@ -35,7 +35,7 @@ Bought Australian Standards (Intertek Inform, was SAI Global) are DRM-locked PDF
 - `/standards/note/<id>`: the words (Change), its clauses with the copied details, Link the new edition, **Link a clause** by search, Delete Note.
 - Job settings › **Standards editions** (`job.settings` panel).
 
-**Search (Part 1):** a clause number matches from its start ("3.7" finds 3.7 and 3.7.2), an exact number first; words match headings; a code or title word narrows the books ("3000 3.7.2"). Then the job's editions, then Current, then superseded. Full-text search, the PDFs and Jump to search are Part 3.
+**Search (Part 1, widened in Part 3):** a clause number matches from its start ("3.7" finds 3.7 and 3.7.2), an exact number first; words match headings; a code or title word narrows the books ("3000 3.7.2"). Then the job's editions, then Current, then superseded. Full-text search, the PDFs and Jump to search are Part 3.
 
 **Reports:** the Block answers the core **`standardsLookup`** hook (`search(ctx, text, { projectId })`, `open(reference)` → `/standards/clause/<id>`). A report's and an item's Standards now have **Search Standards** (the job's editions first, "This job" and "Superseded" tags) and **Type one in**; a picked clause is copied onto the report (`ReportStandardRef` with `sourceBlockId` "standards" and `sourceReference` the clause id) and shows **Open in Standards**. Settings › Reports' Standards books **moved in at start-up** as each business's books (`booksToMove`/`markBooksMoved` in Reports, `moveInBusinessBooks` here, `apps/web/src/instrumentation.ts`); Settings › Reports now points to Standards.
 
@@ -54,10 +54,19 @@ Bought Australian Standards (Intertek Inform, was SAI Global) are DRM-locked PDF
 - The PDF can be downloaded by anyone who can see the book (`fileAccess`). Removing a book or its PDF marks the file for the clean-up and drops the cached pages.
 - The shared page viewer now leaves room for the top bar and its own toolbar when it jumps to a page (`scroll-mt-36`), so the top of the page shows on phones (Documents too).
 
+## What Part 3 built (12 Dec 2026): search
+
+- **`/standards`'s search box** finds three things at once (`GET /api/standards/search/all`, `blocks/standards/search.ts`), and the Books/Notes lists step aside while you search:
+  - **Clauses**: a number matches from its start (3.7 finds 3.7 and 3.7.2; an exact number first), words match headings, a code or title word narrows the books ("3000 3.7.2"). The job's editions first when asked from a job, then Current, then superseded (tagged).
+  - **Notes**: every word in the title, the words, or a linked clause's number, heading or code; with a bit of the words around the match.
+  - **Inside PDFs**: the words in unlocked PDFs by PostgreSQL full-text (stems, so "meters" finds "meter"; "phrases in quotes"; -word leaves out), best pages first, with the words around the match marked. Each page is labelled with **the clause the match sits under**: the heading above the first match on that page (from the word boxes, `headingAtMatch`), or the clause carried over from the page before; appendices count, tables and figures sit inside. A **contents page** (three or more dot-leader lines) is labelled Contents and goes last. Tapping one opens the PDF at that page with the words marked (`/standards/book/<id>/pdf/<page>/<words>`).
+- **Jump to search** shows a Standards group: the best few clauses, Notes and PDF pages (not contents pages). This is the new core **`jumpSearch`** hook (`{ title, search(ctx, text) }` returning `JumpResult`s with an icon, title, meta and link): the job search (`GET /api/projects/search`) asks every Block the business has on and returns them as `more`, each under its own heading after jobs and sites. One Block failing doesn't stop the rest.
+- Reports' Search Standards still lists clauses only (a reference is a clause).
+
 ## Build order
 
 1. ✅ Books (mine, shared, the business's), editions, amendments, Current and Superseded; typing clauses; Standards Notes with copied links; a job's edition per Standard; `/standards`; `standardsLookup`; Settings › Reports' books moved in (11 Dec 2026).
 2. ✅ Unlocked PDFs: upload, guessed clause numbers and headings to check, the viewer at the clause's page, locked PDFs told apart (12 Dec 2026).
-3. Search: full text including the PDFs, the job's editions first, a Jump to search provider.
+3. ✅ Search: clauses, Notes and the words inside PDFs from one box, with the clause each PDF match sits under; Standards in Jump to search through the new `jumpSearch` hook (12 Dec 2026).
 4. Offline on the phone.
 5. Quote lines and Variations ("as per AS/NZS 3000:2018 Cl 3.7.2"), Checklist items linked to a clause.

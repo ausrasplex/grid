@@ -113,6 +113,11 @@ async function visibleWhere(ctx: RequestContext) {
   return { OR: anyOf };
 }
 
+/** The ids of every book this person can see here (search). */
+export async function visibleBookIds(ctx: RequestContext): Promise<string[]> {
+  return (await db.standardsBook.findMany({ where: await visibleWhere(ctx), select: { id: true } })).map((book) => book.id);
+}
+
 type BookRow = NonNullable<Awaited<ReturnType<typeof db.standardsBook.findFirst>>>;
 
 function canEditBook(ctx: RequestContext, book: Pick<BookRow, "ownerId" | "companyId">): boolean {

@@ -118,6 +118,8 @@ The raised yellow button (phone bar centre, tablet rail, desktop top bar) is a s
 
 One search that understands numbers. It is part of navigation, not a separate search page.
 
+**Other Blocks' results (decided and built Dec 2026):** a Block can add its own group to Jump to with the core `jumpSearch` hook (`{ title, search(ctx, text) }`, a handful of `JumpResult`s: icon, title, meta, link). They show under the Block's heading after jobs and sites, only once something's typed and only for Blocks the business has on. Standards is the first: clauses, Standards Notes and pages of unlocked PDFs (`docs/standards-block.md` "Search").
+
 **Where it lives**
 - **Phone:** a search icon in the header on every screen, and a search bar at the top of Home and Sites.
 - **Tablet and desktop:** a search box in the top bar, opened from anywhere with **Ctrl/⌘ + K**.

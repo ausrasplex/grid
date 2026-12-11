@@ -2,7 +2,7 @@
 //   /standards               search, Books and Notes
 //   /standards/notes         the same, on Notes
 //   /standards/book/<id>     one book: details, sharing, editions, its PDF, clauses
-//   /standards/book/<id>/pdf[/<page>]   the unlocked PDF, open at a page
+//   /standards/book/<id>/pdf[/<page>[/<words>]]   the unlocked PDF, open at a page, the words found marked
 //   /standards/book/<id>/pdf/check      the clauses found in it, to tick and add
 //   /standards/clause/<id>   one clause: page in the copy, Notes, other editions
 //   /standards/note/<id>     one Standards Note and its clauses
@@ -44,7 +44,7 @@ export const pages: BlockPages = {
   },
 
   // /standards/book/<id>, …/pdf[/<page>] (the viewer), …/pdf/check (clauses found in the PDF)
-  book: async ({ ctx, params: [bookId, sub, arg] }) => {
+  book: async ({ ctx, params: [bookId, sub, arg, words] }) => {
     mustView(ctx);
     if (!bookId) throw notFound();
     if (sub === "pdf") {
@@ -54,7 +54,14 @@ export const pages: BlockPages = {
         return <CheckGuesses book={book} guesses={await guesses(ctx, bookId)} />;
       }
       const startPage = arg && /^\d+$/.test(arg) ? Number(arg) : null;
-      return <PdfViewer book={book} pages={await viewerPages(ctx, bookId)} startPage={startPage} />;
+      // …/pdf/<page>/<words>: from a search, the words found are marked on the page.
+      let findWords: string | null = null;
+      try {
+        findWords = words ? decodeURIComponent(words) : null;
+      } catch {
+        findWords = null;
+      }
+      return <PdfViewer book={book} pages={await viewerPages(ctx, bookId)} startPage={startPage} startQuery={findWords} />;
     }
     if (sub) throw notFound();
     const [{ book, clauses, editions, supersedes }, books, pdf] = await Promise.all([getBook(ctx, bookId), listBooks(ctx), pdfState(ctx, bookId)]);

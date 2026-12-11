@@ -157,7 +157,7 @@ export async function pdfState(ctx: RequestContext, bookId: string): Promise<Pdf
   return { status: (book.pdfStatus as PdfStatus | null) ?? "READING", pageCount: book.pdfPageCount, fileName: file?.originalName ?? null, newGuesses };
 }
 
-async function readWords(bookId: string): Promise<PdfWord[][] | null> {
+export async function readWords(bookId: string): Promise<PdfWord[][] | null> {
   try {
     return JSON.parse(await readFile(/*turbopackIgnore: true*/ wordsFile(bookId), "utf8")) as PdfWord[][];
   } catch {

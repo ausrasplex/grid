@@ -116,3 +116,53 @@ export function guessClauses(pages: Word[][]): GuessedClause[] {
   });
   return [...found.values()].sort((first, second) => clauseSortKey(first.kind, first.number).localeCompare(clauseSortKey(second.kind, second.number)));
 }
+
+/** The words of a search, loosely: no quotes, no "-left out" words, each cut to its stem-ish start. */
+function searchTerms(query: string): string[] {
+  return query
+    .toLowerCase()
+    .replace(/["“”]/g, " ")
+    .split(/\s+/)
+    .filter((word) => word.length > 1 && !word.startsWith("-") && !["or", "and", "the"].includes(word))
+    .map((word) => word.replace(/[^a-z0-9.]/g, ""))
+    .filter(Boolean)
+    .map((word) => (word.length > 5 ? word.slice(0, word.length - 2) : word));
+}
+
+/**
+ * Which heading on a page a search match sits under (Inside PDFs, docs/standards-block.md
+ * "Search"): the first line with a searched word, then the last clause heading at
+ * or above it on that page. "above" when the match comes before any heading on the
+ * page (it's in the clause carried over from the page before); null when no line matches.
+ */
+export function headingAtMatch(words: Word[], query: string): { kind: ClauseKind; number: string } | "above" | null {
+  const terms = searchTerms(query);
+  if (!terms.length) return null;
+  const sorted = [...words].sort((first, second) => first[1] - second[1] || first[0] - second[0]);
+  const lines: { top: number; words: Word[] }[] = [];
+  for (const word of sorted) {
+    const height = Math.max(word[3] - word[1], 0.004);
+    const line = lines.find((candidate) => Math.abs(candidate.top - word[1]) < height * 0.5);
+    if (line) line.words.push(word);
+    else lines.push({ top: word[1], words: [word] });
+  }
+  lines.sort((first, second) => first.top - second.top);
+  const texts = lines.map((line) =>
+    line.words
+      .sort((first, second) => first[0] - second[0])
+      .map((word) => word[4])
+      .join(" "),
+  );
+  const matchIndex = texts.findIndex((text) => terms.some((term) => text.toLowerCase().includes(term)));
+  if (matchIndex < 0) return null;
+  for (let index = matchIndex; index >= 0; index--) {
+    const clause = clauseFromLine(texts[index]!);
+    if (clause && !clause.contentsPage && (clause.kind === "CLAUSE" || clause.kind === "APPENDIX")) return { kind: clause.kind, number: clause.number };
+  }
+  return "above";
+}
+
+/** A contents page: three or more lines ending in dot leaders and a page number. */
+export function isContentsPage(words: Word[]): boolean {
+  return linesOf(words).filter((line) => CONTENTS_END.test(line)).length >= 3;
+}

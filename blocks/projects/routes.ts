@@ -5,7 +5,14 @@ import * as storage from "./storage";
 import { createProjectSchema, deleteSchema, moveAreaSchema, statusSchema, updateProjectSchema } from "./validation";
 
 export const routes: Routes = {
-  "GET /search": { permission: "projects.view", handler: (ctx, request) => svc.search(ctx, request.query.get("q") ?? "") },
+  "GET /search": {
+    permission: "projects.view",
+    handler: async (ctx, request) => {
+      const typed = request.query.get("q") ?? "";
+      const [own, more] = await Promise.all([svc.search(ctx, typed), svc.moreResults(ctx, typed)]);
+      return { ...own, more };
+    },
+  },
   // The Jobs table (/jobs) and a job's Storage section (docs/stage-2-projects.md "Job storage").
   "GET /table": { permission: "projects.view", handler: (ctx) => storage.jobsTable(ctx) },
   "GET /mine": { permission: "projects.view", handler: (ctx) => svc.myActiveJobs(ctx) },
