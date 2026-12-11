@@ -20,6 +20,7 @@
     "@grid/block-documents": "workspace:*",
     "@grid/block-handover": "workspace:*",
     "@grid/block-reports": "workspace:*",
+    "@grid/block-standards": "workspace:*",
     "@grid/block-analytics": "workspace:*",
     "@grid/block-invoices": "workspace:*",
     "@grid/block-xero": "workspace:*",

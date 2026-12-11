@@ -10,12 +10,14 @@ import { ArrowUp, Camera, Check, FileText, ImagePlus, Mail, Plus, Send, Trash2, 
 import {
   ActionButton,
   Alert,
+  Badge,
   Button,
   EmptyState,
   Field,
   FormActions,
   Icon,
   PageHeader,
+  SearchInput,
   Segmented,
   SelectField,
   Section,
@@ -74,6 +76,8 @@ interface Props {
   hasLibrary: boolean;
   /** What {placeholders} in the report's words are made from (docs/reports-block.md "Placeholders"). */
   textFacts: ReportTextFacts;
+  /** Where each Standards Block reference opens (docs/standards-block.md). */
+  libraryLinks: Record<string, string>;
   /** Titles to offer for a new Section: the business's used ones, then Attendance, Scope, Findings… */
   sectionTitles: string[];
   /** Send it (reports.issue). */
@@ -236,7 +240,8 @@ export function ReportEditor(props: Props) {
           <StandardsEditor
             key={`report-${report.updatedAt}`}
             value={report.standards}
-            books={props.standards}
+            jobId={job.id}
+            links={props.libraryLinks}
             canEdit={canEdit}
             path={`/reports/${report.id}/standards`}
             onSaved={(standards) => setReport((current) => ({ ...current, standards }))}
@@ -367,6 +372,7 @@ export function ReportEditor(props: Props) {
           severities={props.severities}
           books={props.standards}
           standardsOn={props.hasLibrary}
+          libraryLinks={props.libraryLinks}
           rooms={props.rooms}
           photos={props.photos}
           canEdit={canEdit}
@@ -725,45 +731,77 @@ interface RefDraft {
   standardId: string | null;
   code: string;
   version: string;
+  bookTitle: string;
   name: string;
   clause: string;
   clauseHeading: string;
   note: string;
+  /** Picked from the Standards Block: its details are copied and shown as they were picked. */
+  sourceBlockId: string | null;
+  sourceReference: string | null;
+  /** Typed in by hand: the Standard box shows. */
+  typed: boolean;
+}
+
+/** A clause found in the Standards Block (GET /api/reports/standards/search). */
+interface FoundClause {
+  reference: string;
+  bookTitle: string;
+  code: string;
+  version: string;
+  clause: string;
+  clauseHeading: string | null;
+  sourceBlockId: string;
+  openUrl: string;
+  jobEdition?: boolean;
+  superseded?: boolean;
 }
 
 const draftOf = (reference: StandardRefJson): RefDraft => ({
   standardId: reference.standardId,
   code: reference.code,
   version: reference.version ?? "",
+  bookTitle: reference.bookTitle ?? "",
   name: reference.name,
   clause: reference.clause ?? "",
   clauseHeading: reference.clauseHeading ?? "",
   note: reference.note ?? "",
+  sourceBlockId: reference.sourceBlockId,
+  sourceReference: reference.sourceReference,
+  typed: false,
 });
 
-const bodyOf = (draft: RefDraft) => ({
-  standardId: draft.standardId,
-  ...(draft.standardId ? {} : { code: draft.code, version: draft.version || null }),
-  clause: draft.clause || null,
-  clauseHeading: draft.clauseHeading || null,
-  note: draft.note || null,
-});
+const bodyOf = (draft: RefDraft) => {
+  const shared = { clause: draft.clause || null, clauseHeading: draft.clauseHeading || null, note: draft.note || null };
+  if (draft.sourceBlockId && draft.sourceReference) {
+    return { ...shared, standardId: null, code: draft.code, version: draft.version || null, bookTitle: draft.bookTitle || null, sourceBlockId: draft.sourceBlockId, sourceReference: draft.sourceReference };
+  }
+  if (draft.standardId) return { ...shared, standardId: draft.standardId };
+  return { ...shared, standardId: null, code: draft.code, version: draft.version || null };
+};
+
+/** "Cl 3.7.2" for a bare number; tables and figures keep their word. */
+const clauseText = (clause: string) => (/^\d/.test(clause) ? `Cl ${clause}` : clause);
 
 /**
- * The Standards on a report or an item: one row each with its clause. Pick a
- * book's chip to add it. With `path` it saves itself; without, the parent
- * saves (an item's sheet) through `onChange`.
+ * The Standards on a report or an item (docs/reports-block.md "Standards"):
+ * search the Standards Block's clauses (the job's editions first) and tap one
+ * to add it, with its details copied in; or type one in by hand. With `path`
+ * it saves itself; without, the parent saves (an item's sheet) through `onChange`.
  */
 function StandardsEditor({
   value,
-  books,
+  jobId,
+  links,
   canEdit,
   path,
   onSaved,
   onChange,
 }: {
   value: StandardRefJson[];
-  books: StandardJson[];
+  jobId: string;
+  /** Where each library reference opens, by its reference. */
+  links: Record<string, string>;
   canEdit: boolean;
   path?: string;
   onSaved?: (standards: StandardRefJson[]) => void;
@@ -771,23 +809,66 @@ function StandardsEditor({
 }) {
   const [drafts, setDrafts] = useState<RefDraft[]>(value.map(draftOf));
   const [dirty, setDirty] = useState(false);
+  const [search, setSearch] = useState("");
+  const [found, setFound] = useState<FoundClause[] | null>(null);
+  const [opened, setOpened] = useState<Record<string, string>>({});
   const action = useAction();
   const update = (next: RefDraft[]) => {
     setDrafts(next);
     setDirty(true);
     onChange?.(next);
   };
-  const shownBooks = books.filter((book) => !book.hidden);
+  const openUrl = (draft: RefDraft) => (draft.sourceReference ? (opened[draft.sourceReference] ?? links[draft.sourceReference]) : undefined);
+
+  const runSearch = (text: string) => {
+    setSearch(text);
+    if (!text.trim()) return setFound(null);
+    const query = new URLSearchParams({ text: text.trim(), job: jobId });
+    void api<FoundClause[]>(`/reports/standards/search?${query}`)
+      .then(setFound)
+      .catch(() => setFound([]));
+  };
+  const pick = (clause: FoundClause) => {
+    setOpened((current) => ({ ...current, [clause.reference]: clause.openUrl }));
+    update([
+      ...drafts,
+      {
+        standardId: null,
+        code: clause.code,
+        version: clause.version,
+        bookTitle: clause.bookTitle,
+        name: clause.version ? `${clause.code}:${clause.version}` : clause.code,
+        clause: clause.clause,
+        clauseHeading: clause.clauseHeading ?? "",
+        note: "",
+        sourceBlockId: clause.sourceBlockId,
+        sourceReference: clause.reference,
+        typed: false,
+      },
+    ]);
+    setSearch("");
+    setFound(null);
+  };
+  const taken = new Set(drafts.map((draft) => draft.sourceReference).filter(Boolean));
 
   if (!canEdit) {
     return value.length ? (
       <ul className="flex flex-col gap-1">
-        {value.map((reference) => (
-          <li key={reference.id}>
-            <span className="font-medium">{referenceText(reference)}</span>
-            {reference.note && <span className="block text-sm text-muted-foreground">{reference.note}</span>}
-          </li>
-        ))}
+        {value.map((reference) => {
+          const href = reference.sourceReference ? links[reference.sourceReference] : undefined;
+          return (
+            <li key={reference.id}>
+              {href ? (
+                <a href={href} className="font-medium hover:underline">
+                  {referenceText(reference)}
+                </a>
+              ) : (
+                <span className="font-medium">{referenceText(reference)}</span>
+              )}
+              {reference.note && <span className="block text-sm text-muted-foreground">{reference.note}</span>}
+            </li>
+          );
+        })}
       </ul>
     ) : (
       <p className="text-sm text-muted-foreground">None.</p>
@@ -796,36 +877,90 @@ function StandardsEditor({
 
   return (
     <div className="flex flex-col gap-4">
-      {drafts.map((draft, index) => (
-        <div key={index} className="flex flex-col gap-3 rounded-lg bg-muted/50 p-3">
-          <div className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 font-semibold break-words">{draft.name}</span>
-            <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${draft.name}`} onClick={() => update(drafts.filter((_, position) => position !== index))}>
-              <X className="size-4" />
-            </Button>
+      {drafts.map((draft, index) => {
+        const fromLibrary = !!(draft.sourceBlockId && draft.sourceReference);
+        const href = openUrl(draft);
+        const set = (change: Partial<RefDraft>) => update(drafts.map((entry, position) => (position === index ? { ...entry, ...change } : entry)));
+        return (
+          <div key={index} className="flex flex-col gap-3 rounded-lg bg-muted/50 p-3">
+            <div className="flex items-start gap-2">
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="font-semibold break-words">
+                  {draft.typed ? "Typed in" : draft.name}
+                  {fromLibrary && draft.clause && ` ${clauseText(draft.clause)}`}
+                </span>
+                {fromLibrary && (draft.clauseHeading || draft.bookTitle) && <span className="text-sm text-muted-foreground">{draft.clauseHeading || draft.bookTitle}</span>}
+                {href && (
+                  <a href={href} className="text-sm font-medium text-primary hover:underline">
+                    Open in Standards
+                  </a>
+                )}
+              </span>
+              <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${draft.name || "this Standard"}`} onClick={() => update(drafts.filter((_, position) => position !== index))}>
+                <X className="size-4" />
+              </Button>
+            </div>
+            {draft.typed && <Field label="Standard" placeholder="e.g. AS/NZS 3017:2022" value={draft.code} onChange={(event) => set({ code: event.target.value })} />}
+            {!fromLibrary && (
+              <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+                <Field label="Clause" placeholder="e.g. 3.7.2" value={draft.clause} onChange={(event) => set({ clause: event.target.value })} />
+                <Field label="Clause heading" placeholder="Optional" value={draft.clauseHeading} onChange={(event) => set({ clauseHeading: event.target.value })} />
+              </div>
+            )}
+            <Field label="Note" placeholder="Optional" value={draft.note} onChange={(event) => set({ note: event.target.value })} />
           </div>
-          <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
-            <Field label="Clause" placeholder="e.g. 3.7.2" value={draft.clause} onChange={(event) => update(drafts.map((entry, position) => (position === index ? { ...entry, clause: event.target.value } : entry)))} />
-            <Field label="Clause heading" placeholder="Optional" value={draft.clauseHeading} onChange={(event) => update(drafts.map((entry, position) => (position === index ? { ...entry, clauseHeading: event.target.value } : entry)))} />
-          </div>
-          <Field label="Note" placeholder="Optional" value={draft.note} onChange={(event) => update(drafts.map((entry, position) => (position === index ? { ...entry, note: event.target.value } : entry)))} />
-        </div>
-      ))}
+        );
+      })}
       <div className="flex flex-col gap-2">
         <span className="text-sm font-medium">Add a Standard</span>
-        <div className="flex flex-wrap gap-2">
-          {shownBooks.map((book) => (
-            <button
-              key={book.id}
-              type="button"
-              title={book.title || undefined}
-              className="inline-flex h-touch items-center gap-1.5 rounded-full border border-input px-3 text-sm font-medium hover:bg-hover"
-              onClick={() => update([...drafts, { standardId: book.id, code: book.code, version: book.version, name: book.name, clause: "", clauseHeading: "", note: "" }])}
-            >
-              <Plus className="size-4" /> {book.name}
-            </button>
-          ))}
-          {shownBooks.length === 0 && <span className="text-sm text-muted-foreground">Add Standards books in Settings › Reports.</span>}
+        <SearchInput label="Search Standards" placeholder="Search clauses, e.g. 3.7.2 or RCD" value={search} onChange={(event) => runSearch(event.target.value)} />
+        {found && (
+          <div className="overflow-hidden rounded-lg bg-muted/40">
+            {found.length === 0 ? (
+              <p className="px-3 py-3 text-sm text-muted-foreground">
+                Nothing matches. Add clauses to your books in{" "}
+                <a href="/standards" className="font-medium text-primary hover:underline">
+                  Standards
+                </a>
+                , or type one in below.
+              </p>
+            ) : (
+              <ul className={rowLines}>
+                {found.map((clause) => (
+                  <li key={`${clause.sourceBlockId}:${clause.reference}`}>
+                    <button
+                      type="button"
+                      disabled={taken.has(clause.reference)}
+                      className={cn("flex min-h-touch w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover", taken.has(clause.reference) && "opacity-50")}
+                      onClick={() => pick(clause)}
+                    >
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="break-words">
+                          <span className="font-semibold">{clauseText(clause.clause)}</span> {clause.clauseHeading}
+                        </span>
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                          {clause.version ? `${clause.code}:${clause.version}` : clause.code}
+                          {clause.bookTitle ? ` ${clause.bookTitle}` : ""}
+                          {clause.jobEdition && <Badge variant="outline">This job</Badge>}
+                          {clause.superseded && <Badge variant="outline">Superseded</Badge>}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        <div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => update([...drafts, { standardId: null, code: "", version: "", bookTitle: "", name: "", clause: "", clauseHeading: "", note: "", sourceBlockId: null, sourceReference: null, typed: true }])}
+          >
+            <Plus className="size-4" /> Type one in
+          </Button>
         </div>
       </div>
       {path && dirty && (
@@ -866,6 +1001,7 @@ function ItemSheet(props: {
   severities: SeverityJson[];
   books: StandardJson[];
   standardsOn: boolean;
+  libraryLinks: Record<string, string>;
   rooms: string[];
   photos: JobPhotoJson[];
   canEdit: boolean;
@@ -1079,7 +1215,7 @@ function ItemSheet(props: {
           {props.standardsOn && (
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium">Standards</span>
-              <StandardsEditor value={item?.standards ?? []} books={props.books} canEdit={canEdit} onChange={setStandards} />
+              <StandardsEditor value={item?.standards ?? []} jobId={props.jobId} links={props.libraryLinks} canEdit={canEdit} onChange={setStandards} />
             </div>
           )}
 

@@ -2,6 +2,7 @@
 // map when a block needs a new one. Unknown names fall back to a dot.
 import {
   Archive,
+  BookOpen,
   Percent,
   Truck,
   Copy,
@@ -113,6 +114,7 @@ export const ICONS: Record<string, LucideIcon> = {
   puzzle: Puzzle,
   rfi: MessageCircleQuestion,
   ruler: Ruler,
+  book: BookOpen,
   settings: Settings,
   shield: Shield,
   user: User,

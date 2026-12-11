@@ -540,8 +540,10 @@ export async function setStandards(ctx: RequestContext, reportId: string, itemId
   const books = await db.reportStandard.findMany({ where: { companyId, id: { in: bookIds } } });
   const bookById = new Map(books.map((book) => [book.id, book]));
   const rows = references.map((reference, position) => {
-    const book = reference.standardId ? bookById.get(reference.standardId) : undefined;
-    if (reference.standardId && !book) throw badRequest("Pick a Standard from the list");
+    // From a Standards library (docs/standards-block.md): its details are copied as picked, like a typed one.
+    const fromLibrary = !!(reference.sourceBlockId && reference.sourceReference);
+    const book = reference.standardId && !fromLibrary ? bookById.get(reference.standardId) : undefined;
+    if (reference.standardId && !fromLibrary && !book) throw badRequest("Pick a Standard from the list");
     // Typed: "AS/NZS 3017:2022" in the code box is split into code and version.
     const typed = book ? null : splitStandardName(reference.code ?? "", reference.version);
     const code = book?.code ?? typed?.code;
@@ -558,6 +560,8 @@ export async function setStandards(ctx: RequestContext, reportId: string, itemId
       clause: reference.clause ?? null,
       clauseHeading: reference.clauseHeading ?? null,
       note: reference.note ?? null,
+      sourceBlockId: fromLibrary ? reference.sourceBlockId! : null,
+      sourceReference: fromLibrary ? reference.sourceReference! : null,
     };
   });
   await db.$transaction(async (tx) => {
@@ -612,13 +616,30 @@ export function hasStandardsLibrary(ctx: RequestContext): boolean {
   return app().registry.blocks.some((block) => block.standardsLookup && ctx.enabledBlocks.has(block.id));
 }
 
-/** Searches every Standards library the business has on (none until the library Block). */
-export async function searchStandards(ctx: RequestContext, text: string): Promise<(StandardClause & { sourceBlockId: string })[]> {
-  const found: (StandardClause & { sourceBlockId: string })[] = [];
+export type FoundClause = StandardClause & { sourceBlockId: string; openUrl: string };
+
+/**
+ * Searches every Standards library the business has on (the Standards
+ * Block). From a report, its job's editions come first (`projectId`).
+ */
+export async function searchStandards(ctx: RequestContext, text: string, projectId?: string | null): Promise<FoundClause[]> {
+  const found: FoundClause[] = [];
   for (const block of app().registry.blocks) {
     if (!block.standardsLookup || !ctx.enabledBlocks.has(block.id)) continue;
     const hook = await block.standardsLookup();
-    found.push(...(await hook.search(ctx, text)).map((clause) => ({ ...clause, sourceBlockId: block.id })));
+    found.push(...(await hook.search(ctx, text, { projectId })).map((clause) => ({ ...clause, sourceBlockId: block.id, openUrl: hook.open(clause.reference) })));
   }
   return found;
+}
+
+/** Where a library reference opens (the Standards Block's clause page), or null for a typed one. */
+export async function libraryLinks(ctx: RequestContext, references: { sourceBlockId: string | null; sourceReference: string | null }[]): Promise<Record<string, string>> {
+  const links: Record<string, string> = {};
+  for (const reference of references) {
+    if (!reference.sourceBlockId || !reference.sourceReference || !ctx.enabledBlocks.has(reference.sourceBlockId)) continue;
+    const block = app().registry.blocks.find((candidate) => candidate.id === reference.sourceBlockId);
+    if (!block?.standardsLookup) continue;
+    links[reference.sourceReference] = (await block.standardsLookup()).open(reference.sourceReference);
+  }
+  return links;
 }

@@ -1,0 +1,140 @@
+// Standards Block: the Standards books a business and its people own, their
+// clause index, Standards Notes and the editions each job is built to.
+// Design: docs/standards-block.md. Bought Australian Standards are locked PDFs,
+// so a book here is its details and a clause index you build, never its words.
+
+enum StandardsClauseKind {
+  CLAUSE
+  TABLE
+  FIGURE
+  APPENDIX
+}
+
+/// One edition of a Standard ("AS/NZS 3000:2018 Wiring Rules"). Each edition is its own book.
+model StandardsBook {
+  id             String            @id @default(uuid())
+  /// The business's book (the team sees it). Null for a person's own book.
+  companyId      String?
+  /// A person's own book, tied to them like the Wallet. Null for a business's book.
+  ownerId        String?
+  /// "Wiring Rules"
+  title          String            @default("")
+  /// "AS/NZS 3000"
+  code           String
+  /// "2018". Empty when not known.
+  version        String            @default("")
+  /// [{ number: "3", year: "2023", note: "" }], in order.
+  amendments     Json              @default("[]")
+  /// The newer edition that replaces this one. Null: this edition is Current.
+  /// Set by hand, never worked out from the year (docs/standards-block.md "Editions").
+  supersededById String?
+  supersededBy   StandardsBook?    @relation("StandardsSupersede", fields: [supersededById], references: [id], onDelete: SetNull)
+  supersedes     StandardsBook[]   @relation("StandardsSupersede")
+  /// "Laptop, Adobe" or "Printed copy in the ute".
+  whereMyCopyIs  String?
+  /// Who outside can see it, for later (roadmap rule 6).
+  visibility     String            @default("PRIVATE")
+  createdById    String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  clauses        StandardsClause[]
+  shares         StandardsBookShare[]
+
+  @@index([companyId])
+  @@index([ownerId])
+  @@index([code])
+}
+
+/// A person's own book shared with a business they're in: the team can see and search it, read only.
+model StandardsBookShare {
+  bookId     String
+  book       StandardsBook @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  companyId  String
+  sharedById String
+  createdAt  DateTime      @default(now())
+
+  @@id([bookId, companyId])
+  @@index([companyId])
+}
+
+/// One clause (or table, figure, appendix) in a book's index: its number and heading, never its words.
+model StandardsClause {
+  id        String              @id @default(uuid())
+  bookId    String
+  book      StandardsBook       @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  kind      StandardsClauseKind @default(CLAUSE)
+  /// "3.7.2", "3.1" (Table 3.1), "B" (Appendix B)
+  number    String
+  heading   String              @default("")
+  /// The page in the copy you own, to find it quickly in your own PDF or print.
+  page      String?
+  /// "Amdt 2" when an amendment changed it.
+  changedIn String?
+  /// Sorts by number the way the book does: 3.7.2 before 3.10 (made from number).
+  sortKey   String
+  createdById String
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+  noteLinks StandardsNoteLink[]
+
+  @@unique([bookId, kind, number])
+  @@index([bookId, sortKey])
+}
+
+/// A Standards Note: your words about something, linked to clauses in one book or several
+/// (old and new editions share one Note). Mine (ownerId) or the business's (companyId).
+model StandardsNote {
+  id          String              @id @default(uuid())
+  companyId   String?
+  ownerId     String?
+  title       String
+  body        String              @default("")
+  createdById String
+  createdByName String
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  links       StandardsNoteLink[]
+
+  @@index([companyId])
+  @@index([ownerId])
+}
+
+/// A Note's link to a clause. Keeps a copy of the clause and book details, so
+/// the Note reads the same when the book is no longer shared or is gone.
+model StandardsNoteLink {
+  id        String              @id @default(uuid())
+  noteId    String
+  note      StandardsNote       @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  clauseId  String?
+  clause    StandardsClause?    @relation(fields: [clauseId], references: [id], onDelete: SetNull)
+  bookId    String?
+  bookTitle String              @default("")
+  code      String
+  version   String              @default("")
+  kind      StandardsClauseKind @default(CLAUSE)
+  number    String
+  heading   String              @default("")
+  position  Int                 @default(0)
+  createdAt DateTime            @default(now())
+
+  @@unique([noteId, clauseId])
+  @@index([clauseId])
+}
+
+/// The edition of a Standard a job is built to, one per code (docs/standards-block.md "A job's editions").
+model StandardsJobEdition {
+  id        String   @id @default(uuid())
+  companyId String
+  projectId String
+  code      String
+  bookId    String?
+  /// Copied, so it still reads right if the book goes.
+  bookTitle String   @default("")
+  version   String   @default("")
+  setById   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([projectId, code])
+  @@index([companyId])
+}

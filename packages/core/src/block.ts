@@ -438,12 +438,19 @@ export interface StandardClause {
   clauseHeading: string | null;
   /** A short piece of the clause's words, or null when the licence doesn't allow copying it. */
   extract: string | null;
+  /** The edition the job is built to (searching from a job), so it's offered first. */
+  jobEdition?: boolean;
+  /** Superseded by a newer edition: still offered, after the current ones. */
+  superseded?: boolean;
 }
 
 /** A Standards library a report can search (docs/reports-block.md). */
 export interface StandardsLookupHook {
-  /** Clauses matching the words typed, best first. */
-  search: (ctx: RequestContext, text: string) => Promise<StandardClause[]>;
+  /**
+   * Clauses matching the words typed, best first. From a job (`projectId`),
+   * the editions the job is built to come first (docs/standards-block.md).
+   */
+  search: (ctx: RequestContext, text: string, options?: { projectId?: string | null }) => Promise<StandardClause[]>;
   /** The in-app address that opens the clause in the library's viewer. */
   open: (reference: string) => string;
 }

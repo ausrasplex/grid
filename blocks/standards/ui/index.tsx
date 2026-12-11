@@ -1,0 +1,85 @@
+// Standards pages and the panel on Job settings (docs/standards-block.md).
+//   /standards               search, Books and Notes
+//   /standards/notes         the same, on Notes
+//   /standards/book/<id>     one book: details, sharing, editions, clauses
+//   /standards/clause/<id>   one clause: page in the copy, Notes, other editions
+//   /standards/note/<id>     one Standards Note and its clauses
+//   panel "job.settings"     the job's Standards editions
+
+import { can, forbidden, notFound } from "@grid/core";
+import type { BlockPages, BlockPanels } from "@grid/ui";
+import type { JobSettingsPanelProps } from "@grid/block-projects";
+import { getBook, getClause, getNote, jobEditions, listBooks, listNotes } from "../service";
+import { BookPage } from "./BookPage";
+import { ClausePage } from "./ClausePage";
+import { JobEditions } from "./JobEditions";
+import { NotePage } from "./NotePage";
+import { StandardsHome } from "./StandardsHome";
+
+const json = <T,>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
+
+const mustView = (ctx: Parameters<typeof can>[0]) => {
+  if (!can(ctx, "standards.view")) throw forbidden("You don't have permission to see Standards.");
+};
+
+export const pages: BlockPages = {
+  "": async ({ ctx, params: [sub] }) => {
+    mustView(ctx);
+    if (sub && sub !== "notes") throw notFound();
+    const [books, notes] = await Promise.all([listBooks(ctx), listNotes(ctx)]);
+    return (
+      <StandardsHome
+        books={books}
+        notes={notes}
+        canAddForBusiness={can(ctx, "standards.books.manage") && !!ctx.companyId}
+        canWriteForBusiness={can(ctx, "standards.notes.share") && !!ctx.companyId}
+        solo={ctx.solo}
+        startTab={sub === "notes" ? "notes" : "books"}
+      />
+    );
+  },
+
+  book: async ({ ctx, params: [bookId] }) => {
+    mustView(ctx);
+    if (!bookId) throw notFound();
+    const [{ book, clauses, editions, supersedes }, books] = await Promise.all([getBook(ctx, bookId), listBooks(ctx)]);
+    return <BookPage book={book} initialClauses={clauses} editions={editions} supersedes={supersedes} books={books} canAddForBusiness={can(ctx, "standards.books.manage") && !!ctx.companyId} solo={ctx.solo} />;
+  },
+
+  clause: async ({ ctx, params: [clauseId] }) => {
+    mustView(ctx);
+    if (!clauseId) throw notFound();
+    const [found, notes] = await Promise.all([getClause(ctx, clauseId), listNotes(ctx)]);
+    const writeForBusiness = can(ctx, "standards.notes.share");
+    return (
+      <ClausePage
+        clause={found.clause}
+        book={found.book}
+        notes={found.notes}
+        otherEditions={found.otherEditions}
+        // Notes this person can add to: their own, and the team's if they write for the business.
+        myNotes={notes.filter((note) => note.scope === "mine" || writeForBusiness)}
+        canWriteForBusiness={writeForBusiness && !!ctx.companyId}
+        solo={ctx.solo}
+      />
+    );
+  },
+
+  note: async ({ ctx, params: [noteId] }) => {
+    mustView(ctx);
+    if (!noteId) throw notFound();
+    return <NotePage initial={json(await getNote(ctx, noteId))} solo={ctx.solo} />;
+  },
+};
+
+export const panels: BlockPanels = {
+  // Job settings: which edition of each Standard the job is built to.
+  "job.settings": async (props) => {
+    const { ctx, job } = props as typeof props & JobSettingsPanelProps;
+    if (!can(ctx, "standards.view")) return null;
+    const { editions, choices } = await jobEditions(ctx, job.id);
+    // Nothing to choose and nothing set: no card.
+    if (!editions.length && !choices.some((choice) => choice.books.length > 1)) return null;
+    return <JobEditions jobId={job.id} initial={editions} choices={choices} />;
+  },
+};

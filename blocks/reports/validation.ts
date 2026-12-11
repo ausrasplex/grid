@@ -91,6 +91,9 @@ export const standardRefSchema = z
     clause: optionalText(40).optional(),
     clauseHeading: optionalText(200).optional(),
     note: optionalText(500).optional(),
+    /** Picked from a Standards library Block: which Block and its id for the clause (docs/standards-block.md). */
+    sourceBlockId: optionalText(40).optional(),
+    sourceReference: optionalText(80).optional(),
   })
   .strict()
   .refine((value) => value.standardId || value.code, "Pick a Standard or type its code");
