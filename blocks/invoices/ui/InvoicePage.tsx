@@ -566,8 +566,11 @@ export function InvoicePage({
           <>
             <Alert variant="error">{save.error}</Alert>
             <FormActions>
+              {/* Same size as Save and Approve, outlined in red with a bin, like the client form's Delete (Dec 2026). */}
               <Button
-                variant="ghost"
+                variant="outline"
+                size="lg"
+                className="border-destructive/40 text-destructive hover:text-destructive"
                 disabled={other.busy}
                 onClick={() =>
                   void other.run(async () => {
@@ -577,7 +580,7 @@ export function InvoicePage({
                   })
                 }
               >
-                Delete draft
+                <Trash2 /> Delete draft
               </Button>
               <Button variant="outline" size="lg" disabled={save.busy || !dirty} onClick={() => void save.run(saveDraft)}>
                 {save.busy ? "Saving…" : dirty ? "Save" : "Saved"}
