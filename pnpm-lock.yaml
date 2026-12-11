@@ -796,12 +796,24 @@ importers:
 
   blocks/reports:
     dependencies:
+      '@grid/block-clients':
+        specifier: workspace:*
+        version: link:../clients
+      '@grid/block-credentials':
+        specifier: workspace:*
+        version: link:../credentials
       '@grid/block-photos':
         specifier: workspace:*
         version: link:../photos
       '@grid/block-projects':
         specifier: workspace:*
         version: link:../projects
+      '@grid/block-sending':
+        specifier: workspace:*
+        version: link:../sending
+      '@grid/block-templates':
+        specifier: workspace:*
+        version: link:../templates
       '@grid/core':
         specifier: workspace:*
         version: link:../../packages/core

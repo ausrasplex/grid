@@ -2,8 +2,9 @@ import type { Routes } from "@grid/core";
 import * as deleting from "./deleting";
 import * as lists from "./lists";
 import * as quoting from "./quoting";
+import * as sending from "./sending";
 import * as service from "./service";
-import { itemSchema, makeQuoteSchema, newReportSchema, sectionListSchema, orderSchema, reportSchema, settingsSchema, severitySchema, standardRefListSchema, standardSchema, titleSchema } from "./validation";
+import { emailAgainSchema, itemSchema, licenceSchema, makeQuoteSchema, sendSchema, templateSchema, newReportSchema, sectionListSchema, orderSchema, reportSchema, settingsSchema, severitySchema, standardRefListSchema, standardSchema, titleSchema } from "./validation";
 
 // /api/reports/… (docs/reports-block.md)
 export const routes: Routes = {
@@ -40,6 +41,16 @@ export const routes: Routes = {
   "PUT /:id": { permission: "reports.edit", handler: (ctx, request) => service.updateReport(ctx, request.params.id!, reportSchema.parse(request.body)) },
   "DELETE /:id": { permission: "reports.delete", handler: (ctx, request) => deleting.deleteReport(ctx, request.params.id!) },
   "POST /:id/restore": { permission: "reports.delete", handler: (ctx, request) => deleting.restoreReport(ctx, request.params.id!) },
+  // The PDF: a sent version's kept PDF (?rev=A, else the latest), or the draft's preview. Inside Grid as page pictures.
+  "GET /:id/pdf": { permission: "reports.view", handler: async (ctx, request) => (await import("./pdf")).reportPdf(ctx, request.params.id!, { revision: request.query.get("rev"), download: request.query.get("download") === "1" }) },
+  "GET /:id/pdf/pages": { permission: "reports.view", handler: async (ctx, request) => (await import("./pdf")).reportPdfPages(ctx, request.params.id!, request.query.get("rev")) },
+  "GET /:id/pdf/pages/:key/:name": { permission: "reports.view", handler: async (ctx, request) => (await import("./pdf")).reportPageResponse(ctx, request.params.id!, request.params.key!, request.params.name!) },
+  // Sending (docs/reports-block.md "Sending").
+  "POST /:id/send": { permission: "reports.issue", handler: (ctx, request) => sending.sendReport(ctx, request.params.id!, sendSchema.parse(request.body)) },
+  "POST /:id/reopen": { permission: "reports.edit", handler: (ctx, request) => sending.reopenReport(ctx, request.params.id!) },
+  "POST /:id/email": { permission: "reports.issue", handler: (ctx, request) => sending.emailAgain(ctx, request.params.id!, emailAgainSchema.parse(request.body)) },
+  "PUT /:id/licence": { permission: "reports.edit", handler: (ctx, request) => sending.setLicence(ctx, request.params.id!, licenceSchema.parse(request.body).licenceId) },
+  "PUT /:id/template": { permission: "reports.edit", handler: (ctx, request) => sending.setTemplate(ctx, request.params.id!, templateSchema.parse(request.body).templateId) },
   // Quote from a report: the items as lines to price (needs Quotes on and quotes.create, checked by Quotes).
   "GET /:id/quotes": { permission: "reports.view", handler: (ctx, request) => quoting.quotesFromReport(ctx, request.params.id!) },
   "POST /:id/quotes": { permission: "reports.view", handler: (ctx, request) => quoting.makeQuote(ctx, request.params.id!, makeQuoteSchema.parse(request.body)) },

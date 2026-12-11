@@ -122,3 +122,22 @@ export const sectionListSchema = z
   })
   .strict();
 export type SectionInput = z.infer<typeof sectionListSchema>["sections"][number];
+
+/** Send: email it, or mark it sent for you to send yourself. */
+export const sendSchema = z
+  .object({
+    how: z.enum(["email", "manual"]),
+    to: z.string().trim().email("That email address doesn't look right").optional(),
+    message: z.string().trim().max(5000).optional(),
+  })
+  .strict();
+
+export const emailAgainSchema = z
+  .object({
+    to: z.string().trim().email("That email address doesn't look right"),
+    message: z.string().trim().max(5000).optional(),
+  })
+  .strict();
+
+export const licenceSchema = z.object({ licenceId: z.string().uuid().nullable() }).strict();
+export const templateSchema = z.object({ templateId: z.string().uuid().nullable() }).strict();
