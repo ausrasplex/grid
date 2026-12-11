@@ -84,10 +84,10 @@ export async function sendReport(ctx: RequestContext, reportId: string, input: S
   const letter = revisionLetter(revision)!;
   const data = await buildDocData(ctx, report, job, { sending: true, revision });
   const { pdf, templateVersionId } = await renderReportPdf(companyId, data, report.templateId, report.preparedByName);
-  const filename = `${report.number} Rev ${letter} ${report.title}.pdf`;
+  const filename = `${report.number} Rev ${letter} ${data.title}.pdf`;
   const clientName = data.client?.name ?? null;
   if (input.how === "email") {
-    await emailReport(ctx, { to: input.to!, message: input.message ?? null, pdf, filename, reportId: report.id, projectId: report.projectId, number: report.number, revision: letter, title: report.title, jobName: job.name, itemCount: report.items.length, clientName });
+    await emailReport(ctx, { to: input.to!, message: input.message ?? null, pdf, filename, reportId: report.id, projectId: report.projectId, number: report.number, revision: letter, title: data.title, jobName: job.name, itemCount: report.items.length, clientName });
   }
   await db.$transaction(async (tx) => {
     const file = await saveGeneratedFile(tx, { companyId, userId: ctx.userId, blockId: MOD, data: pdf, mime: "application/pdf", name: filename, ext: "pdf" });
@@ -122,7 +122,7 @@ export async function sendReport(ctx: RequestContext, reportId: string, input: S
   const settings = await reportSettings(companyId);
   await app().events.emit(
     "reports.issued",
-    { reportId: report.id, projectId: report.projectId, addToChecklist: settings.addToChecklist, items: report.items.map((item) => ({ id: item.id, title: item.title })) },
+    { reportId: report.id, projectId: report.projectId, addToChecklist: settings.addToChecklist, items: report.items.map((item, index) => ({ id: item.id, title: data.items[index]?.title ?? item.title })) },
     { emittedBy: MOD, companyId, actorId: ctx.userId },
   );
   return { id: report.id, revision: letter };
@@ -146,9 +146,9 @@ export async function emailAgain(ctx: RequestContext, reportId: string, input: {
   const companyId = requireCompany(ctx);
   const { report, job } = await getReport(ctx, reportId);
   if (report.status !== "ISSUED" || !report.revision) throw conflict("Send the report first");
-  const { pdf, filename } = await reportPdfFile(ctx, report.id, report.revision);
+  const { pdf, filename, title } = await reportPdfFile(ctx, report.id, report.revision);
   const client = await reportClientEmail(ctx, report.projectId, job.clientId);
-  await emailReport(ctx, { to: input.to, message: input.message ?? null, pdf, filename, reportId: report.id, projectId: report.projectId, number: report.number, revision: report.revision, title: report.title, jobName: job.name, itemCount: report.items.length, clientName: client.name });
+  await emailReport(ctx, { to: input.to, message: input.message ?? null, pdf, filename, reportId: report.id, projectId: report.projectId, number: report.number, revision: report.revision, title, jobName: job.name, itemCount: report.items.length, clientName: client.name });
   await db.$transaction(async (tx) => {
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: report.projectId, entityType: "Report", entityId: report.id, action: "emailed", diff: { number: report.number, revision: `Rev ${report.revision}`, to: input.to } });
   });

@@ -14,9 +14,12 @@ import { Readable } from "node:stream";
 import { badRequest, notFound, requireCompany, type RequestContext } from "@grid/core";
 import { cacheRoot, db, getRenderingSettings, openStoredFile, pageDpi, pdfLongestSideInches, readStoredFile, renderPdfPages } from "@grid/db";
 import { getClient } from "@grid/block-clients";
+import { themeFor } from "@grid/block-templates";
+import type { PlaceholderValues } from "@grid/block-templates/types";
 import type { JobView } from "@grid/block-projects";
 import type { ReportDocData, ReportDocItem, ReportStandardLine } from "./doc/values";
 import { getReport, hasStandardsLibrary, revisionLetter, type ReportJson, type StandardRefJson } from "./service";
+import { fillReportText, itemTextValues, reportTextValues, type ReportTextFacts } from "./text-placeholders";
 
 export const REPORT_DOC_TYPE = "reports.report";
 
@@ -44,16 +47,55 @@ const standardLine = (reference: StandardRefJson): ReportStandardLine => ({
   note: reference.note,
 });
 
-/** "Level 2 · Kitchen": the item's area (as the job names it) and room. */
-function locationOf(job: JobView, item: ReportJson["items"][number]): string | null {
+/** The item's building, level and room, and them together ("Level 2 · Kitchen"), as the job names them. */
+function placeOf(job: JobView, item: ReportJson["items"][number]) {
   const multiBuilding = new Set(job.areas.map((area) => area.buildingId)).size > 1;
-  let areaName: string | null = null;
-  if (item.buildingId) {
-    const building = job.site.buildings.find((candidate) => candidate.id === item.buildingId);
-    const level = building?.levels.find((candidate) => candidate.id === item.levelId);
-    areaName = level ? (multiBuilding && building ? `${building.name} · ${level.name}` : level.name) : (building?.name ?? null);
-  }
-  return [areaName, item.room].filter(Boolean).join(" · ") || null;
+  const building = item.buildingId ? job.site.buildings.find((candidate) => candidate.id === item.buildingId) : undefined;
+  const level = building?.levels.find((candidate) => candidate.id === item.levelId);
+  const areaName = level ? (multiBuilding && building ? `${building.name} · ${level.name}` : level.name) : (building?.name ?? null);
+  return { building: building?.name ?? null, level: level?.name ?? null, room: item.room, location: [areaName, item.room].filter(Boolean).join(" · ") || null };
+}
+
+/**
+ * What the report's {placeholders} fill with (docs/reports-block.md
+ * "Placeholders"): the report-wide values, and an item's on top of them.
+ */
+export async function reportTextFacts(ctx: RequestContext, report: ReportJson, job: JobView) {
+  const companyId = requireCompany(ctx);
+  const [client, theme, company] = await Promise.all([
+    job.clientId && ctx.permissions.has("clients.view") ? getClient(ctx, job.clientId).catch(() => null) : Promise.resolve(null),
+    themeFor(companyId),
+    db.company.findUnique({ where: { id: companyId }, select: { abn: true } }),
+  ]);
+  const parts = job.site.addressParts;
+  const facts: ReportTextFacts = {
+    site: { name: job.site.name, street: parts?.street ?? "", suburb: parts?.suburb ?? "", state: parts?.state ?? "", postcode: parts?.postcode ?? "", address: job.site.address },
+    job: { name: job.name, number: job.jobNumber },
+    report: { number: report.number, title: report.title, day: report.reportDate, itemTitles: report.items.map((item) => item.title) },
+    client: client
+      ? { name: client.name, business: client.business?.name ?? null, phone: client.phone ?? client.business?.phone ?? null, email: client.email ?? client.business?.email ?? null, address: client.address ?? client.business?.address ?? null }
+      : null,
+    preparedBy: { name: report.preparedByName, licence: report.licenceLabel },
+    company: { name: theme.companyName, phone: theme.phone, email: theme.email, abn: company?.abn ?? null, licence: theme.licenceNumber ? `${theme.licenceLabel || "Licence no."} ${theme.licenceNumber}` : null },
+  };
+  return { client, facts };
+}
+
+/**
+ * What the report's {placeholders} fill with (docs/reports-block.md
+ * "Placeholders"): the report-wide values, and an item's on top of them.
+ */
+export async function reportFillValues(ctx: RequestContext, report: ReportJson, job: JobView) {
+  const { client, facts } = await reportTextFacts(ctx, report, job);
+  const reportValues = reportTextValues(facts);
+  // Item titles in items_list are filled too ({room} in a title).
+  const itemValues = (item: ReportJson["items"][number], index: number): PlaceholderValues => {
+    const place = placeOf(job, item);
+    return itemTextValues(reportValues, { number: index + 1, title: item.title, severity: item.severity?.name ?? null, ...place, photoCount: item.photos.length });
+  };
+  const filledTitles = report.items.map((item, index) => fillReportText(item.title, itemValues(item, index)));
+  const values = { ...reportValues, items_list: filledTitles.length ? filledTitles.map((title, index) => `${index + 1}. ${title}`).join("\n") : null };
+  return { client, values, itemValues: (item: ReportJson["items"][number], index: number) => ({ ...itemValues(item, index), items_list: values.items_list, item_title: filledTitles[index]! }), place: (item: ReportJson["items"][number]) => placeOf(job, item) };
 }
 
 /**
@@ -63,17 +105,18 @@ function locationOf(job: JobView, item: ReportJson["items"][number]): string | n
 export async function buildDocData(ctx: RequestContext, report: ReportJson, job: JobView, options: { sending: boolean; revision: number }): Promise<ReportDocData> {
   // Standards only print with a Standards Block installed (decided 11 Dec 2026).
   const withStandards = hasStandardsLibrary(ctx);
-  const [client, preparer] = await Promise.all([
-    job.clientId && ctx.permissions.has("clients.view") ? getClient(ctx, job.clientId).catch(() => null) : Promise.resolve(null),
+  const [{ client, values, itemValues, place }, preparer] = await Promise.all([
+    reportFillValues(ctx, report, job),
     db.user.findUnique({ where: { id: report.preparedById }, select: { email: true } }),
   ]);
+  // {placeholders} in the report's own words are filled here, so the PDF and the sent copy show the real words.
   const items: ReportDocItem[] = await Promise.all(
     report.items.map(async (item, index) => ({
       number: index + 1,
-      title: item.title,
+      title: itemValues(item, index).item_title as string,
       severity: item.severity ? { name: item.severity.name, colour: item.severity.colour } : null,
-      location: locationOf(job, item),
-      notes: item.notes,
+      location: place(item).location,
+      notes: item.notes ? fillReportText(item.notes, itemValues(item, index)) : null,
       standards: withStandards ? item.standards.map(standardLine) : [],
       photos: await Promise.all(
         item.photos.map(async (photo) => ({
@@ -89,7 +132,7 @@ export async function buildDocData(ctx: RequestContext, report: ReportJson, job:
   return {
     number: report.number,
     revision: revisionLetter(options.revision),
-    title: report.title,
+    title: fillReportText(report.title, values),
     date: dayText(report.reportDate),
     draft: !options.sending,
     preparedBy: { name: report.preparedByName, email: preparer?.email ?? null, licence: report.licenceLabel },
@@ -103,7 +146,7 @@ export async function buildDocData(ctx: RequestContext, report: ReportJson, job:
           address: client.address ?? client.business?.address ?? null,
         }
       : null,
-    sections: report.sections.map((section) => ({ title: section.title, body: section.body })),
+    sections: report.sections.map((section) => ({ title: fillReportText(section.title, values), body: fillReportText(section.body, values) })),
     standards: withStandards ? report.standards.map(standardLine) : [],
     items,
   };
@@ -152,20 +195,22 @@ export async function reportPdfFile(ctx: RequestContext, reportId: string, revis
   if (revisionLabel && !wanted) throw notFound("That version of the report isn't there");
   if (wanted) {
     const label = `Rev ${revisionLetter(wanted.revision)}`;
-    const filename = `${report.number} ${label} ${report.title}.pdf`;
+    // The title as it went out, {placeholders} filled.
+    const title = (wanted.snapshot as unknown as ReportDocData | null)?.title ?? report.title;
+    const filename = `${report.number} ${label} ${title}.pdf`;
     if (wanted.pdfFileId) {
       const file = await db.storedFile.findFirst({ where: { id: wanted.pdfFileId, companyId } });
-      if (file) return { pdf: await readStoredFile(file), filename, label, report };
+      if (file) return { pdf: await readStoredFile(file), filename, label, report, title };
     }
     // The kept PDF is missing: draw the frozen snapshot again.
     const data = await withPhotosAgain(wanted.snapshot as unknown as ReportDocData);
     const { pdf } = await renderReportPdf(companyId, data, report.templateId, report.preparedByName);
-    return { pdf, filename, label, report };
+    return { pdf, filename, label, report, title };
   }
   if (!report.items.length && !report.sections.length) throw badRequest("Add a Section or an item first: there's nothing to show yet");
   const data = await buildDocData(ctx, report, job, { sending: false, revision: report.revisionNumber + 1 });
   const { pdf } = await renderReportPdf(companyId, data, report.templateId, report.preparedByName);
-  return { pdf, filename: `${report.number} ${report.title} (draft).pdf`, label: "Draft preview", report };
+  return { pdf, filename: `${report.number} ${data.title} (draft).pdf`, label: "Draft preview", report, title: data.title };
 }
 
 // ---------------------------------------------------------------- inside Grid
@@ -190,7 +235,7 @@ export async function reportPdf(ctx: RequestContext, reportId: string, options: 
 
 /** The PDF's pages as pictures, for PageViewer. */
 export async function reportPdfPages(ctx: RequestContext, reportId: string, revision: string | null) {
-  const { pdf, filename, label, report } = await reportPdfFile(ctx, reportId, revision);
+  const { pdf, filename, label, report, title } = await reportPdfFile(ctx, reportId, revision);
   const { quotes: level } = await getRenderingSettings();
   const key = createHash("sha256").update(pdf).update(level).digest("hex").slice(0, 24);
   const folder = folderFor(report.id, key);
@@ -213,7 +258,7 @@ export async function reportPdfPages(ctx: RequestContext, reportId: string, revi
     );
     for (const old of dated.sort((first, second) => second.at - first.at).slice(RENDERS_KEPT - 1)) await rm(folderFor(report.id, old.name), { recursive: true, force: true });
   }
-  return { key, pages: sizes, filename, label, number: report.number, title: report.title };
+  return { key, pages: sizes, filename, label, number: report.number, title };
 }
 
 /** One page picture ("p2.jpg"). A key's pictures never change, so phones keep them. */

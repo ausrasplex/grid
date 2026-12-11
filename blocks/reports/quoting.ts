@@ -7,7 +7,9 @@
 import { app, badRequest, requireCompany, type QuoteFromLinesResult, type RequestContext } from "@grid/core";
 import { audit, db } from "@grid/db";
 import { quoteLinesFor } from "./quote-lines";
+import { reportFillValues } from "./pdf";
 import { getReport } from "./service";
+import { fillReportText } from "./text-placeholders";
 import type { MakeQuoteInput } from "./validation";
 
 const MOD = "reports";
@@ -35,18 +37,20 @@ export async function quotesFromReport(ctx: RequestContext, reportId: string): P
 export async function makeQuote(ctx: RequestContext, reportId: string, input: MakeQuoteInput): Promise<ReportQuoteJson> {
   const companyId = requireCompany(ctx);
   // Works on drafts and issued reports alike: quoting the fixes doesn't change the report.
-  const { report } = await getReport(ctx, reportId);
+  const { report, job } = await getReport(ctx, reportId);
   const provider = app().registry.blocks.find((block) => block.quoteFromLines && ctx.enabledBlocks.has(block.id));
   if (!provider) throw badRequest("Switch on the Quotes Block in the Store to make a quote from a report");
+  const fill = await reportFillValues(ctx, report, job);
   const lines = quoteLinesFor(
-    report.items.map((item) => ({ id: item.id, title: item.title, severityName: item.severity?.name ?? null })),
+    // {placeholders} in titles are filled: a quote line says "Leaking meter in Laundry", not "{room}".
+    report.items.map((item, index) => ({ id: item.id, title: fill.itemValues(item, index).item_title as string, severityName: item.severity?.name ?? null })),
     input,
   );
   if (!lines.length) throw badRequest("Pick at least one item for the quote");
   const from = `From report ${report.number}`;
   const result = await (await provider.quoteFromLines!())(ctx, {
     projectId: report.projectId,
-    title: `Fixes – ${report.title}`,
+    title: `Fixes – ${fillReportText(report.title, fill.values)}`,
     lines: lines.map(({ description, optional }) => ({ description, optional })),
     from,
   });

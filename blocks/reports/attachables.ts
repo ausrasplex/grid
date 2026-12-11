@@ -9,6 +9,9 @@ import { reportNumber, revisionLetter } from "./service";
 const GROUP = "Reports";
 const PREFIX = "report:";
 
+/** The title as it went out ({placeholders} filled), kept in the sent version. */
+const sentTitle = (title: string, snapshot: unknown) => (snapshot as { title?: string } | null)?.title ?? title;
+
 async function sentReportFiles(ctx: RequestContext, projectId: string) {
   if (!ctx.companyId || !ctx.permissions.has("reports.view")) return [];
   const reports = await db.report.findMany({
@@ -29,7 +32,7 @@ async function list(ctx: RequestContext, projectId: string): Promise<JobAttachab
   return (await sentReportFiles(ctx, projectId)).map(({ report, latest, size }) => ({
     itemId: `${PREFIX}${report.id}`,
     group: GROUP,
-    title: `${reportNumber(report.number)} ${report.title} (Rev ${revisionLetter(latest.revision)})`,
+    title: `${reportNumber(report.number)} ${sentTitle(report.title, latest.snapshot)} (Rev ${revisionLetter(latest.revision)})`,
     detail: "Sent",
     kind: "pdf",
     thumbUrl: null,
@@ -41,7 +44,7 @@ async function list(ctx: RequestContext, projectId: string): Promise<JobAttachab
 async function file(ctx: RequestContext, projectId: string, itemId: string) {
   if (!itemId.startsWith(PREFIX)) return null;
   const row = (await sentReportFiles(ctx, projectId)).find((candidate) => candidate.report.id === itemId.slice(PREFIX.length));
-  return row ? { fileId: row.fileId, name: `${reportNumber(row.report.number)} ${row.report.title}` } : null;
+  return row ? { fileId: row.fileId, name: `${reportNumber(row.report.number)} ${sentTitle(row.report.title, row.latest.snapshot)}` } : null;
 }
 
 export const jobAttachables: JobAttachablesHook = { list, file };
