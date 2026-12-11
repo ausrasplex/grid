@@ -343,6 +343,26 @@ export interface BlockDefinition {
    */
   kitSettings?: () => Promise<(companyId: string) => Promise<KitSettingsInfo>>;
   /**
+   * Search a Standards library for clauses to put on a report (a future
+   * Standards library Block; docs/reports-block.md "Room for a Standards
+   * library Block"). Reports shows its Search Standards box only when a
+   * Block the business has on answers this. Lazy.
+   */
+  standardsLookup?: () => Promise<StandardsLookupHook>;
+  /**
+   * Room names this block knows for a job ("Kitchen", "Switchboard"), for
+   * suggestions when another Block asks for a room (a Reports item's
+   * Location). Asked only when the business has the block on. Lazy.
+   */
+  jobRooms?: () => Promise<(companyId: string, projectId: string) => Promise<string[]>>;
+  /**
+   * Make a quote on a job from plain lines (the quotes Block), so another
+   * Block can start one without depending on Quotes: a Reports item becomes
+   * a line for the costs to be filled in. Lazy. docs/reports-block.md
+   * "Quote from a report".
+   */
+  quoteFromLines?: () => Promise<(ctx: RequestContext, input: QuoteFromLinesInput) => Promise<QuoteFromLinesResult>>;
+  /**
    * Background work this block does, keyed by queue name, which must start
    * with the block id ("plans.render"). Lazy. Queue with app().jobs.send().
    */
@@ -383,6 +403,49 @@ export interface DocumentTypeDef {
   kind?: "document" | "email";
   /** Lazy: the document type's parts. */
   load: () => Promise<unknown>;
+}
+
+/** What another Block asks the quotes Block to make (quoteFromLines hook). */
+export interface QuoteFromLinesInput {
+  projectId: string;
+  /** The quote's title when a new one is started. */
+  title: string;
+  /** Lines with no price yet: qty 1, each, $0, for the costs to be filled in. */
+  lines: { description: string; optional: boolean }[];
+  /** Written in the quote's history and the activity log: "From report R-1001". */
+  from: string;
+}
+
+export interface QuoteFromLinesResult {
+  quoteId: string;
+  number: string;
+  /** The job the quote is on (a new one when the job's quote had already gone out). */
+  projectId: string;
+  /** "new": a new quote on the job; "added": added to the job's draft quote; "newJob": the job's quote had gone out, so a new job at the same site. */
+  how: "new" | "added" | "newJob";
+}
+
+/** One clause found in a Standards library (standardsLookup hook). */
+export interface StandardClause {
+  /** The library Block's own id for the clause, kept on the report as sourceReference. */
+  reference: string;
+  /** The book: "Wiring Rules", "AS/NZS 3000", "2018". */
+  bookTitle: string;
+  code: string;
+  version: string;
+  /** "3.7.2" and its heading. */
+  clause: string;
+  clauseHeading: string | null;
+  /** A short piece of the clause's words, or null when the licence doesn't allow copying it. */
+  extract: string | null;
+}
+
+/** A Standards library a report can search (docs/reports-block.md). */
+export interface StandardsLookupHook {
+  /** Clauses matching the words typed, best first. */
+  search: (ctx: RequestContext, text: string) => Promise<StandardClause[]>;
+  /** The in-app address that opens the clause in the library's viewer. */
+  open: (reference: string) => string;
 }
 
 /** Settings › Kits, as Quotes needs them (kitSettings hook). */
@@ -618,7 +681,7 @@ export interface BlockJob {
 /** One thing a clean-up removed (or would, in a dry run). */
 export interface CleanupItem {
   companyId: string | null;
-  kind: "unfiled" | "deleted-photo" | "deleted-note" | "deleted-plan" | "deleted-ticket" | "deleted-tool" | "deleted-document" | "deleted-business" | "deleted-job" | "deleted-quote" | "deleted-invoice" | "deleted-client" | "deleted-site" | "deleted-asset" | "deleted-visit" | "archived-copy" | "stray";
+  kind: "unfiled" | "deleted-photo" | "deleted-note" | "deleted-plan" | "deleted-ticket" | "deleted-tool" | "deleted-document" | "deleted-business" | "deleted-job" | "deleted-quote" | "deleted-invoice" | "deleted-client" | "deleted-site" | "deleted-asset" | "deleted-visit" | "deleted-report" | "archived-copy" | "stray";
   label: string;
   refId?: string | null;
   bytes: number;

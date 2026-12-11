@@ -102,6 +102,7 @@ Two kinds of leftover files build up, and a clean-up handles both every night (2
 ## Later
 
 - **Custom report templates:** the built-in report becomes one of several templates a company can design in the templates Block (`docs/templates-block.md`, "Report templates").
+- **Reports Block** (Dec 2026, `docs/reports-block.md`): saved inspection and defect reports with items, severity, Standards and Sections. With it on, the Report button here opens the job's Reports list; without it, this page's fixed report stays. Photos gives it `jobPhotosByIds()`.
 - ~~Photo pins on plans~~: built in 4b (`docs/plans-block.md`, "Photo pins"). Moving a pin is still to come.
 - **On the site page:** photos on earlier jobs at an address.
 - **Quotes:** attaching photos to quotes (phase 3).

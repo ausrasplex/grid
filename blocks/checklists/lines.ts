@@ -29,3 +29,8 @@ export function showOrder<T extends ItemOrder>(items: T[]): { todo: T[]; done: T
     .sort((first, second) => new Date(second.doneAt!).getTime() - new Date(first.doneAt!).getTime() || first.position - second.position);
   return { todo, done };
 }
+
+/** A report item's line on the job's checklist: "Report: Loose wiring". */
+export function reportLineText(title: string): string {
+  return `Report: ${title.trim()}`;
+}

@@ -35,6 +35,8 @@ export default defineBlock({
     return { companyUsage: purge.companyUsage, purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject };
   },
   jobStorage: async () => (await import("./storage")).jobStorage,
+  // Its rooms, as suggestions for a Reports item's room.
+  jobRooms: async () => (await import("./purge")).jobRooms,
   on: {
     // The cached PDF is made again if anyone asks for it.
     "projects.archived": async (payload) => (await import("./pdf")).dropCache(String((payload as { projectId: string }).projectId)),

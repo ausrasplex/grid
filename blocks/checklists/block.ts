@@ -20,6 +20,12 @@ export default defineBlock({
     VIEWER: ["checklists.items.tick"],
   },
   routes: async () => (await import("./routes")).routes,
+  on: {
+    // An issued report's items go on the job's list as "Report: <Title>" (docs/reports-block.md "The Checklist").
+    "reports.issued": async (payload, meta) => {
+      await (await import("./service")).addFromReport(payload as Parameters<Awaited<typeof import("./service")>["addFromReport"]>[0], meta);
+    },
+  },
   // Finish job's warning: items not ticked yet (docs/stage-2-projects.md "Finishing with things left").
   jobLeftovers: async () => (await import("./service")).leftovers,
   // What it holds for a job, so only an empty job can be deleted.

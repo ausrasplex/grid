@@ -1831,6 +1831,7 @@ const EVENT_LABEL: Record<string, string> = {
   VOIDED: "Voided",
   REDO: "Redo of a voided quote",
   JOB_CREATED: "Job made",
+  LINES_ADDED: "Lines added",
 };
 
 function SentDetails({ quote }: { quote: QuoteJson }) {

@@ -1,2 +1,2 @@
-// Public API for blocks that depend on "photos" (quotes and reports, later).
-export { feed, type FeedItem, type PhotoItem, type NoteItem } from "./service";
+// Public API for blocks that depend on "photos" (reports).
+export { feed, jobPhotosByIds, type FeedItem, type JobPhotoView, type PhotoItem, type NoteItem } from "./service";

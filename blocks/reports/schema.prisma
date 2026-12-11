@@ -1,0 +1,236 @@
+// Reports Block: inspection and defect reports on a job, each item an issue
+// with its photos. Design: docs/reports-block.md.
+
+enum ReportStatus {
+  /// Still being written: anything can change.
+  DRAFT
+  /// Issued (downloaded as final or emailed): this revision is frozen.
+  ISSUED
+}
+
+/// A report on a job (docs/reports-block.md "The report").
+model Report {
+  id             String       @id @default(uuid())
+  /// The business whose report it is.
+  companyId      String
+  projectId      String
+  /// R-1001: one more than the highest this business has used, never reused.
+  number         Int
+  title          String
+  /// The day the report is for (the inspection day), not when it was typed.
+  reportDate     DateTime     @db.Date
+  /// Who made it, and their name then too, in case they leave the team.
+  preparedById   String
+  preparedByName String
+  /// A Wallet ticket of theirs to print the licence number from (Wallet is the person's own).
+  licenceId      String?
+  status         ReportStatus @default(DRAFT)
+  /// 0 until first issued; Rev A = 1, Rev B = 2 (docs/reports-block.md "Revisions").
+  revision       Int          @default(0)
+  issuedAt       DateTime?
+  issuedById     String?
+  /// The Document template it's drawn from (null: the business's default).
+  templateId     String?
+  /// Who outside the business can see it (roadmap rule 6). Stored from day one.
+  visibility     String       @default("PRIVATE")
+  createdById    String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  /// In Recently deleted until removed for good (docs/recently-deleted.md).
+  deletedAt      DateTime?
+  deletedById    String?
+
+  sections       ReportSection[]
+  items          ReportItem[]
+  standards      ReportStandardRef[]
+  quotes         ReportQuote[]
+
+  @@unique([companyId, number])
+  @@index([companyId, projectId])
+  @@index([projectId])
+}
+
+/// A titled piece of writing at the start of a report, in order
+/// (docs/reports-block.md "Sections"): "Attendance", "Recommendations"…
+model ReportSection {
+  id        String   @id @default(uuid())
+  reportId  String
+  report    Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  companyId String
+  position  Int
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([reportId, position])
+  @@index([companyId])
+}
+
+/// One issue on a report, with its photos (docs/reports-block.md "An item").
+model ReportItem {
+  id            String    @id @default(uuid())
+  reportId      String
+  report        Report    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  companyId     String
+  /// Where it sits on the report (1, 2, 3… on the PDF).
+  position      Int
+  /// "Loose wiring": typed or picked from the business's Titles list.
+  title         String
+  /// The Titles list entry it was picked from, when it was.
+  titleId       String?
+  /// The Severity tag, with its name and colour copied in when picked so an
+  /// issued report keeps them even if the tag is renamed or hidden.
+  severityId     String?
+  severityName   String?
+  severityColour String?
+  /// Location: the area (from the first photo, changeable) and a room.
+  buildingId    String?
+  levelId       String?
+  room          String?
+  notes         String?
+  /// Show the plan cut-out for a pinned photo (docs/reports-block.md, build step 5).
+  showPlanSpot  Boolean   @default(true)
+  createdById   String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  photos        ReportItemPhoto[]
+  standards     ReportStandardRef[]
+
+  @@index([reportId, position])
+}
+
+/// A job photo on a report item, in order.
+model ReportItemPhoto {
+  id       String     @id @default(uuid())
+  itemId   String
+  item     ReportItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  /// JobPhoto in the photos Block.
+  photoId  String
+  position Int
+
+  @@unique([itemId, photoId])
+  @@index([photoId])
+}
+
+/// A Standards reference, on the whole report (itemId null) or on one item.
+/// Stored the same way however it was added: typed, picked from Settings ›
+/// Reports, or later from a Standards library Block (standardsLookup hook).
+/// The book's title, code and version are copied in, so the report always
+/// says which book and version it came from (docs/reports-block.md
+/// "Room for a Standards library Block").
+model ReportStandardRef {
+  id              String      @id @default(uuid())
+  companyId       String
+  reportId        String
+  report          Report      @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  itemId          String?
+  item            ReportItem? @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  position        Int
+  /// The Settings › Reports book it came from, when it came from one.
+  standardId      String?
+  /// "Wiring Rules"
+  bookTitle       String?
+  /// "AS/NZS 3000"
+  code            String
+  /// "2018"
+  version         String?
+  /// "3.7.2"
+  clause          String?
+  clauseHeading   String?
+  note            String?
+  /// Filled in when it came from a Standards library Block: which Block and
+  /// its own id for the clause, so "Open in library" can work.
+  sourceBlockId   String?
+  sourceReference String?
+  /// The clause's words copied in at the time, only where the library allows it.
+  extract         String?
+  createdAt       DateTime    @default(now())
+
+  @@index([reportId, itemId, position])
+  @@index([companyId, standardId])
+}
+
+/// The business's list of item titles (Settings › Reports › Titles).
+model ReportTitle {
+  id        String    @id @default(uuid())
+  companyId String
+  name      String
+  sortOrder Int       @default(0)
+  /// Hidden from the chips; reports that used it keep their words.
+  hiddenAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([companyId, name])
+  @@index([companyId, sortOrder])
+}
+
+/// The business's Severity tags (Settings › Reports › Severity tags).
+model ReportSeverity {
+  id        String    @id @default(uuid())
+  companyId String
+  name      String
+  /// RED, AMBER, YELLOW, BLUE, GREEN or GREY (theme colours, never raw ones).
+  colour    String
+  sortOrder Int       @default(0)
+  hiddenAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([companyId, name])
+  @@index([companyId, sortOrder])
+}
+
+/// A Standards book the business refers to (Settings › Reports › Standards
+/// books): "Wiring Rules", AS/NZS 3000, version 2018. A new version is its
+/// own book, so older reports keep the version they used.
+model ReportStandard {
+  id              String    @id @default(uuid())
+  companyId       String
+  title           String
+  code            String
+  /// Usually the year: AS/NZS 3000:2018 → "2018". Empty when not known.
+  version         String    @default("")
+  sortOrder       Int       @default(0)
+  hiddenAt        DateTime?
+  /// Linked to a book in a Standards library Block, later.
+  sourceBlockId   String?
+  sourceReference String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([companyId, code, version])
+  @@index([companyId, sortOrder])
+}
+
+/// Settings › Reports, one row per business (defaults in code until saved).
+model ReportSettings {
+  companyId      String   @id
+  /// Issued items go on the job's Checklist as "Report: <Title>".
+  addToChecklist Boolean  @default(true)
+  updatedAt      DateTime @updatedAt
+}
+
+/// A quote made from a report (docs/reports-block.md "Quote from a report"):
+/// which quote, on which job, and which items went on it. The quote's
+/// number is copied in so the report can show it without asking Quotes.
+model ReportQuote {
+  id          String   @id @default(uuid())
+  reportId    String
+  report      Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  companyId   String
+  quoteId     String
+  quoteNumber String
+  /// The quote's job (a new job when the report's job already had its quote out).
+  projectId   String
+  /// "new", "added" or "newJob" (QuoteFromLinesResult).
+  how         String
+  itemIds     String[]
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([reportId])
+  @@index([quoteId])
+}

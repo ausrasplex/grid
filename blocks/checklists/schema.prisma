@@ -14,7 +14,12 @@ model ChecklistItem {
   createdById String
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+  /// Added by another Block, not typed: which Block and its own id for the
+  /// thing (a Reports item), so the same thing is never added twice.
+  sourceBlockId String?
+  sourceRef     String?
 
   @@index([companyId, projectId, position])
   @@index([projectId])
+  @@index([sourceBlockId, sourceRef])
 }
