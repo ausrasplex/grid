@@ -161,6 +161,10 @@ model InvoiceLine {
   /// JOB | CLIENT | CATEGORY | BUSINESS (or TYPED: its price was typed over), and how it reads ("Client: Hammond Builders 18%").
   markupFrom  String?
   markupLabel String?
+  /// Standards it's done to (docs/standards-block.md), each with a copy of the
+  /// clause's details; from the quote line it came from, or added here.
+  /// "As per AS/NZS 3000:2018 Cl 3.7.2" under the line on the PDF.
+  standards   Json     @default("[]")
 
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 

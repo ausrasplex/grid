@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Copy, FileText, Hammer, Package, Plus, Receipt, Trash2 } from "lucide-react";
-import { Alert, Badge, Button, Checkbox, Field, FormActions, Label, List, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, TapRow, api, useAction, cn, pickerLines } from "@grid/ui";
+import { Alert, Badge, Button, Checkbox, Field, FormActions, Label, LineStandards, List, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, StandardsPicker, TapRow, api, useAction, cn, pickerLines } from "@grid/ui";
+import { lineStandardText, type LineStandard } from "@grid/core";
 import { MaterialPicker } from "@grid/block-materials/components";
 import { formatMoney } from "@grid/block-quotes/money";
 import { kitMaterialKey, marginLow, priceKit, type ItemPrice, type KitLineKind } from "../pricing";
@@ -37,6 +38,8 @@ export interface KitJson {
     markupPct: number | null;
     optional: boolean;
     wholeUnits: boolean;
+    /** Standards it's done to (docs/standards-block.md). */
+    standards?: LineStandard[];
   }[];
 }
 
@@ -82,6 +85,7 @@ export function KitEditor({
   currency,
   locale,
   taxName,
+  standardsOn = false,
 }: {
   /** Null for a new Kit. */
   initial: KitJson | null;
@@ -94,6 +98,8 @@ export function KitEditor({
   currency: string;
   locale: string;
   taxName: string;
+  /** A Standards library is on: lines get Add a Standard. */
+  standardsOn?: boolean;
 }) {
   const [form, setForm] = useState({
     name: initial?.name ?? "",
@@ -254,7 +260,16 @@ export function KitEditor({
                     key={line.key}
                     leading={line.kind === "LABOUR" ? <Hammer aria-hidden className="size-5 shrink-0 text-primary" /> : line.kind === "MATERIAL" ? <Package aria-hidden className="size-5 shrink-0 text-primary" /> : <Receipt aria-hidden className="size-5 shrink-0 text-primary" />}
                     title={name}
-                    meta={`${KIND_WORD[line.kind]} · ${line.qty} ${line.unit}${priced ? ` × ${money(priced.unitSellCents)} = ${money(priced.sellCents)}` : ""}${line.kind === "LABOUR" && item && !line.customRate ? ` · ${item.name} rate` : ""}`}
+                    meta={
+                      <>
+                        {(line.standards ?? []).map((standard) => (
+                          <span key={`${standard.sourceReference}:${standard.clause}`} className="block">
+                            {lineStandardText(standard)}
+                          </span>
+                        ))}
+                        {`${KIND_WORD[line.kind]} · ${line.qty} ${line.unit}${priced ? ` × ${money(priced.unitSellCents)} = ${money(priced.sellCents)}` : ""}${line.kind === "LABOUR" && item && !line.customRate ? ` · ${item.name} rate` : ""}`}
+                      </>
+                    }
                     badges={
                       <>
                         {line.optional && <Badge>Optional</Badge>}
@@ -377,6 +392,7 @@ export function KitEditor({
           materialPrices={materialPrices}
           onMaterialPicked={(materialId) => void loadMaterialPrices([materialId])}
           canSeeCosts={canSeeCosts}
+          standardsOn={standardsOn}
           money={money}
           onClose={() => setEditing(null)}
           onSave={(line) => (putLine(line), setEditing(null))}
@@ -446,6 +462,7 @@ function LineSheet({
   materialPrices,
   onMaterialPicked,
   canSeeCosts,
+  standardsOn,
   money,
   onClose,
   onSave,
@@ -458,6 +475,7 @@ function LineSheet({
   materialPrices: Map<string, MaterialPriceJson>;
   onMaterialPicked: (materialId: string) => void;
   canSeeCosts: boolean;
+  standardsOn: boolean;
   money: (cents: number) => string;
   onClose: () => void;
   onSave: (line: EditLine) => void;
@@ -476,6 +494,7 @@ function LineSheet({
     markupPct: line.markupPct == null ? "" : String(line.markupPct),
     optional: line.optional,
     wholeUnits: line.wholeUnits,
+    standards: line.standards ?? [],
   });
   // A material line picks from Materials (Materials part 5); an older line's price list material still shows until swapped.
   const [pickingMaterial, setPickingMaterial] = useState(false);
@@ -499,6 +518,7 @@ function LineSheet({
       markupPct: line.kind === "MATERIAL" ? (canSeeCosts ? optNum(draft.markupPct) : line.markupPct) : null,
       optional: draft.optional,
       wholeUnits: line.kind === "MATERIAL" && draft.wholeUnits,
+      standards: draft.standards,
     });
   };
   const ready = line.kind === "MATERIAL" ? !!(draft.materialId || draft.priceItemId) : line.kind === "LABOUR" ? !!draft.rate : !!draft.description.trim();
@@ -612,6 +632,14 @@ function LineSheet({
               <span className="block text-sm text-muted-foreground">Ticked off when adding the Kit, e.g. a ceiling patch</span>
             </span>
           </label>
+          {standardsOn && (
+            <div className="flex flex-col gap-2">
+              <Label>Standards</Label>
+              <LineStandards standards={draft.standards} onRemove={(gone) => setDraft({ ...draft, standards: draft.standards.filter((standard) => standard !== gone) })} />
+              <StandardsPicker picked={draft.standards} onPick={(standard) => setDraft({ ...draft, standards: [...draft.standards, standard] })} />
+              <p className="text-sm text-muted-foreground">Shows under the line on quotes as "As per …", every time the Kit is added.</p>
+            </div>
+          )}
           <FormActions>
             {!isNew && (
               <div className="flex gap-2">

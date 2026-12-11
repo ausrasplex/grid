@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { titleCase, toOptionalAddress } from "@grid/core";
+import { readLineStandards, titleCase, toOptionalAddress } from "@grid/core";
 import { SWIPE_ACTIONS } from "./swipe";
 
 const uuid = z.string().uuid();
@@ -121,6 +121,12 @@ export const lineSchema = z
     markupFrom: z.enum(["LINE", "KIT"]).nullable().optional(),
     /** A labour line with a typed-in rate. */
     customRate: z.boolean().optional(),
+    /** Standards it's done to, with their details copied (docs/standards-block.md). Tidied by readLineStandards. */
+    standards: z
+      .array(z.unknown())
+      .max(20)
+      .optional()
+      .transform((value) => readLineStandards(value ?? [])),
     /** Part of a Kit (docs/kits-block.md). */
     kitGroup: z.string().max(60).nullable().optional(),
     kitId: uuid.nullable().optional(),

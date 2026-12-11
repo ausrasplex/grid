@@ -4,10 +4,10 @@
 // change it, add from the price list, totals update as you type, and it
 // saves itself. Once sent it's read-only: revisions, PDF, accept/decline.
 
-import { addressOf, isEmptyAddress, type Address } from "@grid/core";
+import { addressOf, isEmptyAddress, type Address, type LineStandard } from "@grid/core";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Boxes, Copy, FileText, FolderInput, ListPlus, Package, Plus, Send, Star, ToggleLeft, Trash2, type LucideIcon } from "lucide-react";
-import { AddressField, Alert, Badge, Button, Icon, Checkbox, Field, FormActions, Label, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, type TakeoffLink, rowLines, pickerLines, SwitchText } from "@grid/ui";
+import { AddressField, Alert, Badge, Button, Icon, Checkbox, Field, FormActions, Label, LineStandards, StandardsPicker, PageHeader, SearchInput, Section, Segmented, SelectField, Sheet, SheetContent, Stack, Switch, api, cn, useAction, QuoteAddProvider, QuoteTakeoffProvider, type QuoteAddChoice, type QuoteAddValue, type QuoteTakeoffValue, type TakeoffLink, rowLines, pickerLines, SwitchText } from "@grid/ui";
 import { calculate, formatMoney, groupBySection, markedUpUnitCents, markupChoiceFor, markupFor, withKits } from "../money";
 import { markupLabel, type MarkupContext } from "@grid/block-materials/markups";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
@@ -55,6 +55,8 @@ export interface LineJson {
   kitQty?: number | null;
   kitDisplay?: "LINE" | "ITEMISED" | null;
   kitFixed?: boolean;
+  /** Standards it's done to, shown under it as "As per AS/NZS 3000:2018 Cl 3.7.2" (docs/standards-block.md). */
+  standards?: LineStandard[];
 }
 
 export interface QuoteJson {
@@ -85,6 +87,8 @@ export interface QuoteJson {
   termsDocs: { id: string; name: string }[];
   internalNotes: string | null;
   projectId: string | null;
+  /** A Standards library is on: lines get Add a Standard. */
+  standardsOn?: boolean;
   acceptedAt: string | null;
   acceptedHow: string | null;
   acceptedNote: string | null;
@@ -318,6 +322,7 @@ export function QuoteEditor({
           kitQty: line.kitQty ?? null,
           kitDisplay: line.kitDisplay ?? null,
           kitFixed: line.kitFixed ?? false,
+          standards: line.standards ?? [],
         })),
     }),
     [form, lines, quote.title, quote.canSeeCosts, templateForClient],
@@ -520,6 +525,7 @@ export function QuoteEditor({
       >
         <span className="min-w-0 flex-1">
           <span className="block font-medium whitespace-pre-line">{line.description || <em className="text-muted-foreground">No description</em>}</span>
+          {!!line.standards?.length && <LineStandards standards={line.standards} className="mt-0.5" />}
           <span className="block text-sm text-muted-foreground tabular-nums">
             {line.qty} {line.unit} × {money(totals.lines[index]?.unitCents ?? Math.round(line.sell * 100))}
             {codeLabel(line.taxCodeId) && ` · ${codeLabel(line.taxCodeId)}`}
@@ -823,6 +829,7 @@ export function QuoteEditor({
           markupPct={markupPct}
           markupContext={quote.markupContext ?? null}
           markupOn={quote.canSeeCosts ? markupPct != null : quote.materialsMarkup}
+          standards={quote.standardsOn ? { jobId: quote.projectId } : null}
           onClose={() => setEditing(null)}
           onSave={(line) => (putLine(line), setEditing(null))}
           onDelete={() => (removeLine(editing), setEditing(null))}
@@ -1055,6 +1062,7 @@ function LineSheet({
   markupPct,
   markupContext,
   markupOn,
+  standards,
   onClose,
   onSave,
   onDelete,
@@ -1073,6 +1081,8 @@ function LineSheet({
   markupContext: MarkupContext | null;
   /** The materials markup is on (for people who can't see the %). */
   markupOn: boolean;
+  /** A Standards library is on: Add a Standard, the job's editions first. */
+  standards: { jobId: string | null } | null;
   onClose: () => void;
   onSave: (line: LineJson) => void;
   onDelete: () => void;
@@ -1093,6 +1103,7 @@ function LineSheet({
     rate: line.customRate ? "CUSTOM" : (line.priceItemId ?? "CUSTOM"),
     /** The line's own markup %; blank uses its Kit's, then the quote's. */
     markup: line.markupFrom === "LINE" && line.markupPct != null ? String(line.markupPct) : "",
+    lineStandards: line.standards ?? [],
   });
   const rates = useLabourRates(draft.kind === "LABOUR");
   const taxRate = codes.find((code) => code.id === draft.taxCodeId)?.rate ?? 0;
@@ -1145,6 +1156,7 @@ function LineSheet({
               optional: draft.optional,
               kind: draft.kind === "OTHER" ? null : draft.kind,
               markupSell: draft.kind === "MATERIAL" ? line.markupSell : null,
+              standards: draft.lineStandards,
               // A labour line on a named rate keeps its item; a typed rate is "Custom".
               ...(draft.kind === "LABOUR" ? { customRate: draft.rate === "CUSTOM", priceItemId: draft.rate === "CUSTOM" ? line.priceItemId : draft.rate } : { customRate: false }),
               ...(canSeeCosts && draft.kind === "MATERIAL"
@@ -1240,6 +1252,13 @@ function LineSheet({
             <Checkbox checked={draft.optional} onCheckedChange={(checked) => setDraft({ ...draft, optional: checked === true })} />
             <span>Optional extra (not in the total)</span>
           </label>
+          {standards && (
+            <div className="flex flex-col gap-2">
+              <Label>Standards</Label>
+              <LineStandards standards={draft.lineStandards} onRemove={(gone) => setDraft({ ...draft, lineStandards: draft.lineStandards.filter((standard) => standard !== gone) })} />
+              <StandardsPicker jobId={standards.jobId} picked={draft.lineStandards} onPick={(standard) => setDraft({ ...draft, lineStandards: [...draft.lineStandards, standard] })} />
+            </div>
+          )}
           <FormActions>
             {!isNew && (
               <div className="flex gap-2">

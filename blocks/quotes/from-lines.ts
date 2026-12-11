@@ -7,7 +7,8 @@
 //   - the main quote has gone to the client or been accepted: a new
 //     Variation of it, on the same job (decided 11 Dec 2026)
 
-import { badRequest, forbidden, requireCompany, type QuoteFromLinesInput, type QuoteFromLinesResult, type RequestContext } from "@grid/core";
+import { badRequest, forbidden, readLineStandards, requireCompany, type QuoteFromLinesInput, type QuoteFromLinesResult, type RequestContext } from "@grid/core";
+import type { Prisma } from "@grid/db";
 import { audit, db } from "@grid/db";
 import { getProject } from "@grid/block-projects";
 import { createQuote, createVariation, taxSettings } from "./service";
@@ -54,6 +55,7 @@ export async function quoteFromLines(ctx: RequestContext, input: QuoteFromLinesI
         sell: 0,
         taxCodeId: settings.defaultTaxCodeId,
         optional: line.optional,
+        standards: readLineStandards(line.standards ?? []) as unknown as Prisma.InputJsonValue,
       })),
     });
     await tx.quoteEvent.create({ data: { quoteId: target.id, type: "LINES_ADDED", byUserId: ctx.userId, note: `${input.from}: ${input.lines.length} line${input.lines.length === 1 ? "" : "s"} to price` } });

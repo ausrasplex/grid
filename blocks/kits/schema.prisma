@@ -64,6 +64,9 @@ model KitLine {
   optional    Boolean  @default(false)
   /// Sold in whole units (a 100 m roll): rounds up after multiplying.
   wholeUnits  Boolean  @default(false)
+  /// Standards it's done to (docs/standards-block.md), each with a copy of the
+  /// clause's details; copied onto the quote line every time the Kit is added.
+  standards   Json     @default("[]")
 
   @@index([kitId, sort])
 }

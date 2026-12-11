@@ -4,7 +4,7 @@
 // own (ctx.companyId) and needs the job. A sent report is frozen: Edit
 // makes the next revision (sending.ts).
 
-import { app, badRequest, notFound, requireCompany, type RequestContext, type StandardClause } from "@grid/core";
+import { app, badRequest, hasStandardsLibrary as coreHasStandardsLibrary, notFound, requireCompany, type RequestContext, type StandardClause } from "@grid/core";
 import { audit, db, numberFloor, type Tx } from "@grid/db";
 import { getProject, type JobView } from "@grid/block-projects";
 import { jobPhotosByIds, type JobPhotoView } from "@grid/block-photos";
@@ -612,9 +612,8 @@ export async function roomSuggestions(ctx: RequestContext, projectId: string): P
 }
 
 /** Is a Standards library switched on for this business (the Search Standards box)? */
-export function hasStandardsLibrary(ctx: RequestContext): boolean {
-  return app().registry.blocks.some((block) => block.standardsLookup && ctx.enabledBlocks.has(block.id));
-}
+/** Is a Standards library on? (Now in core, for every Block; kept here for Reports' callers.) */
+export const hasStandardsLibrary = coreHasStandardsLibrary;
 
 export type FoundClause = StandardClause & { sourceBlockId: string; openUrl: string };
 

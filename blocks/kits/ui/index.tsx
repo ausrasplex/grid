@@ -4,7 +4,7 @@
 //   /kits/<id>       one Kit
 //   panel "quote.add"  "Kit" in a draft quote's Add sheet
 
-import { can } from "@grid/core";
+import { can, hasStandardsLibrary } from "@grid/core";
 import type { BlockPages, BlockPanels } from "@grid/ui";
 import { getTaxSettings } from "@grid/block-quotes";
 import { getKit, getSettings, listKits } from "../service";
@@ -35,6 +35,7 @@ export const pages: BlockPages = {
           canSeeCosts={canSeeCosts}
           marginTargetPct={settings.marginTargetPct}
           displayLocked={settings.display === "ALWAYS_LINE"}
+          standardsOn={hasStandardsLibrary(ctx)}
           {...money}
         />
       );

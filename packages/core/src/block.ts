@@ -1,6 +1,7 @@
 // The contract every block fills in. A block is a folder with a
 // block.ts that default-exports defineBlock({...}).
 
+import type { LineStandard, StandardsUsedOnHook } from "./standards.ts";
 import type { HomeWidgetDef } from "./home-widgets.ts";
 
 /** Permission keys are "<block>.<thing>[.<action>]", e.g. "rfis.create". */
@@ -356,6 +357,12 @@ export interface BlockDefinition {
    */
   jumpSearch?: () => Promise<JumpSearchHook>;
   /**
+   * Where clauses from a Standards library are used on this Block's things
+   * (reports, quote lines, Checklist items…), for the clause's "Used on"
+   * card (docs/standards-block.md "Used on"). Lazy.
+   */
+  standardsUsedOn?: () => Promise<StandardsUsedOnHook>;
+  /**
    * Room names this block knows for a job ("Kitchen", "Switchboard"), for
    * suggestions when another Block asks for a room (a Reports item's
    * Location). Asked only when the business has the block on. Lazy.
@@ -417,7 +424,8 @@ export interface QuoteFromLinesInput {
   /** The quote's title when a new one is started. */
   title: string;
   /** Lines with no price yet: qty 1, each, $0, for the costs to be filled in. */
-  lines: { description: string; optional: boolean }[];
+  /** standards: clauses from a Standards library to show under the line ("As per …"). */
+  lines: { description: string; optional: boolean; standards?: LineStandard[] }[];
   /** Written in the quote's history and the activity log: "From report R-1001". */
   from: string;
 }

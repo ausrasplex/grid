@@ -2,7 +2,7 @@
 //   /checklists/job/<job>   the job's checklist: tick, add, change and reorder
 //   panel "job.top"         the small Checklist card at the top of a job page
 
-import { can, notFound } from "@grid/core";
+import { can, hasStandardsLibrary, notFound } from "@grid/core";
 import { AddMoreChip, type BlockPages, type BlockPanels, CardLink, PageHeader } from "@grid/ui";
 import { getProject, type JobAddMorePanelProps, type JobTopPanelProps } from "@grid/block-projects";
 import { ArrowLeft, ListChecks } from "lucide-react";
@@ -30,6 +30,7 @@ export const pages: BlockPages = {
           canTick={can(ctx, "checklists.items.tick")}
           canManage={can(ctx, "checklists.items.manage")}
           archived={!!job.archivedAt}
+          standardsOn={hasStandardsLibrary(ctx)}
           showTitle={false}
         />
       </>

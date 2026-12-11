@@ -41,6 +41,8 @@ export default defineBlock({
     { id: "reports.report", name: "Report", permission: "reports.view", load: async () => (await import("./doc")).reportParts },
     { id: "reports.sentEmail", name: "Report sent", kind: "email", load: async () => (await import("./emails")).sentEmail },
   ],
+  // Where Standards are used on its things, for a clause's "Used on" (docs/standards-block.md).
+  standardsUsedOn: async () => (await import("./standards-used")).standardsUsedOn,
   routes: async () => (await import("./routes")).routes,
   // Kept PDFs of sent versions.
   fileAccess: async () => (await import("./attachables")).canReadReportFile,

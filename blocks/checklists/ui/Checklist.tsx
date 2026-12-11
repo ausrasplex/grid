@@ -7,7 +7,8 @@
 
 import { useMemo, useState } from "react";
 import { Check, Pencil, Plus, Trash2 } from "lucide-react";
-import { Alert, Button, Section, api, cn, useAction, rowLines } from "@grid/ui";
+import { Alert, Button, LineStandards, Section, StandardsPicker, api, cn, useAction, rowLines } from "@grid/ui";
+import { lineStandardText, type LineStandard } from "@grid/core";
 import { showOrder } from "../lines";
 import type { ChecklistItemJson } from "../service";
 
@@ -31,6 +32,7 @@ export function Checklist({
   canManage,
   archived,
   showTitle = true,
+  standardsOn = false,
 }: {
   jobId: string;
   initial: ChecklistItemJson[];
@@ -40,6 +42,8 @@ export function Checklist({
   archived: boolean;
   /** Off on the Checklist page, where the page header has the title. */
   showTitle?: boolean;
+  /** A Standards library is on: items can have Standards linked in Edit (docs/standards-block.md). */
+  standardsOn?: boolean;
 }) {
   const [items, setItems] = useState(initial);
   const [adding, setAdding] = useState("");
@@ -73,6 +77,11 @@ export function Checklist({
     if (saved) replace(saved);
   };
 
+  const setStandards = async (item: ChecklistItemJson, standards: LineStandard[]) => {
+    const saved = await action.run(() => api<ChecklistItemJson>(`/checklists/items/${item.id}/standards`, { method: "PUT", body: { standards } }));
+    if (saved) replace(saved);
+  };
+
   const remove = async (item: ChecklistItemJson) => {
     const removed = await action.run(() => api(`/checklists/items/${item.id}`, { method: "DELETE" }));
     if (removed) setItems((current) => current.filter((entry) => entry.id !== item.id));
@@ -80,7 +89,16 @@ export function Checklist({
 
   const row = (item: ChecklistItemJson) =>
     editing ? (
-      <EditRow key={item.id} item={item} onRename={(text) => void rename(item, text)} onRemove={() => void remove(item)} busy={action.busy} />
+      <EditRow
+        key={item.id}
+        item={item}
+        jobId={jobId}
+        standardsOn={standardsOn}
+        onRename={(text) => void rename(item, text)}
+        onStandards={(standards) => void setStandards(item, standards)}
+        onRemove={() => void remove(item)}
+        busy={action.busy}
+      />
     ) : (
       <TickRow key={item.id} item={item} onTick={() => void tick(item)} disabled={!mayTick} />
     );
@@ -189,6 +207,9 @@ function TickRow({ item, onTick, disabled }: { item: ChecklistItemJson; onTick: 
         </span>
         <span className="min-w-0 flex-1">
           <span className={cn("block break-words", done && "text-muted-foreground line-through")}>{item.text}</span>
+          {item.standards.length > 0 && (
+            <span className="block text-sm text-muted-foreground">{item.standards.map((standard) => lineStandardText(standard)).join(" · ")}</span>
+          )}
           {done && item.doneBy && item.doneAt && (
             <span className="block text-sm text-muted-foreground">
               {item.doneBy.name} · {when(item.doneAt)}
@@ -201,10 +222,27 @@ function TickRow({ item, onTick, disabled }: { item: ChecklistItemJson; onTick: 
 }
 
 /** Edit mode: rename in place (saves when you leave the box), Bin to remove. */
-function EditRow({ item, onRename, onRemove, busy }: { item: ChecklistItemJson; onRename: (text: string) => void; onRemove: () => void; busy: boolean }) {
+function EditRow({
+  item,
+  jobId,
+  standardsOn,
+  onRename,
+  onStandards,
+  onRemove,
+  busy,
+}: {
+  item: ChecklistItemJson;
+  jobId: string;
+  standardsOn: boolean;
+  onRename: (text: string) => void;
+  onStandards: (standards: LineStandard[]) => void;
+  onRemove: () => void;
+  busy: boolean;
+}) {
   const [text, setText] = useState(item.text);
   return (
-    <li className="flex items-center gap-2 px-4 py-2 sm:px-5">
+    <li className="flex flex-col gap-1 px-4 py-2 sm:px-5">
+      <div className="flex items-center gap-2">
       <input
         aria-label="Item"
         value={text}
@@ -218,6 +256,13 @@ function EditRow({ item, onRename, onRemove, busy }: { item: ChecklistItemJson; 
       <Button type="button" variant="ghost" aria-label={`Remove ${item.text}`} title="Remove" disabled={busy} onClick={onRemove} className="size-touch shrink-0 p-0 text-destructive">
         <Trash2 />
       </Button>
+      </div>
+      {standardsOn && (
+        <>
+          <LineStandards standards={item.standards} onRemove={(gone) => onStandards(item.standards.filter((standard) => standard !== gone))} />
+          <StandardsPicker jobId={jobId} picked={item.standards} label="Link a Standard" onPick={(standard) => onStandards([...item.standards, standard])} />
+        </>
+      )}
     </li>
   );
 }

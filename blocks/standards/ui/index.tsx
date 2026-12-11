@@ -78,6 +78,7 @@ export const pages: BlockPages = {
         clause={found.clause}
         book={found.book}
         notes={found.notes}
+        usedOn={found.usedOn}
         otherEditions={found.otherEditions}
         // Notes this person can add to: their own, and the team's if they write for the business.
         myNotes={notes.filter((note) => note.scope === "mine" || writeForBusiness)}

@@ -4,7 +4,7 @@
 // with a copy in Xero). The xero Block does its part through the events
 // this emits and the functions at the end of this file (index.ts).
 
-import { app, badRequest, conflict, notFound, requireCompany, type RequestContext } from "@grid/core";
+import { app, badRequest, conflict, hasStandardsLibrary, lineStandardText, notFound, readLineStandards, requireCompany, type RequestContext } from "@grid/core";
 import { audit, db, saveGeneratedFile, type Prisma, type Tx } from "@grid/db";
 import { getProject } from "@grid/block-projects";
 import { getClient, quoteDetails } from "@grid/block-clients";
@@ -171,6 +171,7 @@ async function makeDraft(companyId: string, userId: string | null, projectId: st
             taxCodeId: line.taxCodeId,
             taxLabel: line.taxLabel,
             taxRate: line.taxRate,
+            standards: (line.standards ?? []) as unknown as Prisma.InputJsonValue,
           })),
         },
       },
@@ -319,7 +320,11 @@ export async function getInvoice(ctx: RequestContext, id: string) {
       /** Picked from Materials, and the markup that priced it ("Job 15%"): only for people who see costs. */
       materialId: line.materialId,
       markupLabel: ctx.permissions.has("quotes.costs.view") ? line.markupLabel : null,
+      /** Standards it's done to ("As per AS/NZS 3000:2018 Cl 3.7.2"). */
+      standards: readLineStandards(line.standards),
     })),
+    /** A Standards library is on: lines get Add a Standard. */
+    standardsOn: hasStandardsLibrary(ctx),
     frozenLines: snapshot?.lines ?? null,
     totals: { subtotalExCents: totals.subtotalExCents, taxCents: totals.taxCents, totalCents: totals.totalCents },
     paidCents: invoice.paidCents,
@@ -436,6 +441,7 @@ export async function updateDraft(ctx: RequestContext, id: string, input: Update
       markupPct: material?.markupPct ?? null,
       markupFrom: material?.markupFrom ?? null,
       markupLabel: material?.markupLabel ?? null,
+      standards: (line.standards ?? []) as unknown as Prisma.InputJsonValue,
     };
   });
   await db.$transaction(async (tx) => {
@@ -493,6 +499,7 @@ async function buildSnapshot(companyId: string, invoice: InvoiceRow, userId: str
       amountCents: totals.lines[index]!.amountCents,
       taxLabel: line.taxLabel,
       taxRate: Number(line.taxRate),
+      standards: readLineStandards(line.standards).map(lineStandardText),
     })),
     totals: {
       subtotalExCents: totals.subtotalExCents,
@@ -848,7 +855,7 @@ export async function voidInvoice(ctx: RequestContext, id: string, input: { reas
         redoOfId: invoice.id,
         totalCents: invoice.totalCents,
         createdById: ctx.userId,
-        lines: { create: invoice.lines.map(({ id: _id, invoiceId: _invoiceId, ...line }) => line) },
+        lines: { create: invoice.lines.map(({ id: _id, invoiceId: _invoiceId, standards, ...line }) => ({ ...line, standards: (standards ?? []) as unknown as Prisma.InputJsonValue })) },
       },
     });
     await carryAttachments(tx, invoice.id, redo.id, ctx.userId);

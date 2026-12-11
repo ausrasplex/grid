@@ -3,7 +3,7 @@
 // the job, ticking needs checklists.items.tick, changing the list needs
 // checklists.items.manage. An archived job's list is kept as it was.
 
-import { badRequest, can, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type RequestContext } from "@grid/core";
+import { badRequest, can, notFound, readLineStandards, requireCompany, type JobLeftover, type JobLeftoversHook, type LineStandard, type RequestContext } from "@grid/core";
 import { audit, db } from "@grid/db";
 import { getProject } from "@grid/block-projects";
 import { itemsFromText, reportLineText } from "./lines";
@@ -17,9 +17,11 @@ export interface ChecklistItemJson {
   /** When it was ticked off, or null while it's still to do. */
   doneAt: string | null;
   doneBy: { id: string | null; name: string } | null;
+  /** Standards linked to it ("As per AS/NZS 3000:2018 Cl 3.7.2"). */
+  standards: LineStandard[];
 }
 
-type ItemRecord = { id: string; text: string; position: number; doneAt: Date | null; doneById: string | null; doneByName: string | null };
+type ItemRecord = { id: string; text: string; position: number; doneAt: Date | null; doneById: string | null; doneByName: string | null; standards: unknown };
 
 const toJson = (item: ItemRecord): ChecklistItemJson => ({
   id: item.id,
@@ -27,9 +29,10 @@ const toJson = (item: ItemRecord): ChecklistItemJson => ({
   position: item.position,
   doneAt: item.doneAt?.toISOString() ?? null,
   doneBy: item.doneAt ? { id: item.doneById, name: item.doneByName ?? "Someone" } : null,
+  standards: readLineStandards(item.standards),
 });
 
-const itemSelect = { id: true, text: true, position: true, doneAt: true, doneById: true, doneByName: true } as const;
+const itemSelect = { id: true, text: true, position: true, doneAt: true, doneById: true, doneByName: true, standards: true } as const;
 
 /** The job (checks you can see it); for changes, it mustn't be archived. */
 async function jobFor(ctx: RequestContext, projectId: string, forChange: boolean) {
@@ -79,6 +82,27 @@ export async function renameItem(ctx: RequestContext, itemId: string, text: stri
   return db.$transaction(async (tx) => {
     const item = await tx.checklistItem.update({ where: { id: itemId }, data: { text }, select: itemSelect });
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "ChecklistItem", entityId: itemId, action: "renamed", diff: { before: before.text, after: text, projectId: before.projectId } });
+    return toJson(item);
+  });
+}
+
+/** Links Standards to an item (the whole list, each with its details copied; docs/standards-block.md). */
+export async function setItemStandards(ctx: RequestContext, itemId: string, standards: LineStandard[]): Promise<ChecklistItemJson> {
+  const companyId = requireCompany(ctx);
+  const before = await itemFor(ctx, itemId);
+  const list = readLineStandards(standards);
+  return db.$transaction(async (tx) => {
+    const item = await tx.checklistItem.update({ where: { id: itemId }, data: { standards: list as unknown as object[] }, select: itemSelect });
+    await audit(tx, {
+      blockId: MOD,
+      actorId: ctx.userId,
+      companyId,
+      projectId: before.projectId,
+      entityType: "ChecklistItem",
+      entityId: itemId,
+      action: "standards_set",
+      diff: { text: before.text, standards: list.map((standard) => `${standard.code}${standard.version ? `:${standard.version}` : ""} ${standard.clause}`.trim()) },
+    });
     return toJson(item);
   });
 }

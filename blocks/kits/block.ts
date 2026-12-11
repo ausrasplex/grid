@@ -19,6 +19,8 @@ export default defineBlock({
     FOREMAN: ["kits.view"],
   },
   menus: [{ id: "kits.list", group: "Clients & quotes", keywords: ["bundles", "templates", "labour rates", "markup", "margin"], slot: "settings.company", label: "Kits", icon: "clipboard", href: "/kits", permission: "kits.view", order: 51 }],
+  // Where Standards are used on its things, for a clause's "Used on" (docs/standards-block.md).
+  standardsUsedOn: async () => (await import("./standards-used")).standardsUsedOn,
   routes: async () => (await import("./routes")).routes,
   // How Kits show on quotes, for the quotes Block (it doesn't import this one).
   kitSettings: async () => (await import("./service")).kitSettingsInfo,

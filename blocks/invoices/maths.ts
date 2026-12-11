@@ -65,7 +65,7 @@ export interface InvoiceSnapshot {
   siteAddress: string | null;
   jobNumber: string | null;
   quoteNumbers: string[];
-  lines: { section: string | null; description: string; qty: number; unit: string; unitCents: number; amountCents: number; taxLabel: string; taxRate: number }[];
+  lines: { section: string | null; description: string; qty: number; unit: string; unitCents: number; amountCents: number; taxLabel: string; taxRate: number; /** "As per AS/NZS 3000:2018 Cl 3.7.2" (docs/standards-block.md). */ standards?: string[] }[];
   totals: { subtotalExCents: number; taxCents: number; totalCents: number; taxByCode: { label: string; rate: number; taxCents: number }[] };
   tax: { taxName: string; pricesIncludeTax: boolean; currency: string; locale: string; registrationLabel: string; registrationNumber: string | null };
   notes: string | null;

@@ -3,6 +3,7 @@
 // money maths, so it runs the same on the customer's phone and the server.
 
 import { calculate, groupBySection, withKits, type Totals } from "./money.ts";
+import type { LineStandard } from "@grid/core";
 
 export interface QuoteSnapshot {
   number: string;
@@ -43,6 +44,10 @@ export interface QuoteSnapshot {
      * sent before Kits.
      */
     kit?: { group: string; name: string; detail: string | null; qty: number; display: "LINE" | "ITEMISED" } | null;
+    /** "As per AS/NZS 3000:2018 Cl 3.7.2" lines under it (docs/standards-block.md). Missing on quotes sent before. */
+    standards?: string[];
+    /** The same Standards with their details, so an invoice made from the quote keeps them linked. */
+    standardRefs?: LineStandard[];
   }[];
   totals: { subtotalExCents: number; taxCents: number; totalCents: number; optionsIncCents: number; taxByCode: { label: string; rate: number; taxCents: number }[] };
   tax: {
@@ -140,6 +145,9 @@ export function displayRows(lines: SnapshotLine[]): DisplayRow[] {
         section: first.section,
         description: kit.name,
         detail: kit.detail,
+        // One line for the Kit: its lines' Standards, each once.
+        standards: [...new Set(entry.items.flatMap(({ line }) => line.standards ?? []))],
+        standardRefs: entry.items.flatMap(({ line }) => line.standardRefs ?? []).filter((ref, position, all) => all.findIndex((other) => other.sourceReference === ref.sourceReference && other.code === ref.code && other.clause === ref.clause) === position),
         qty: quantity,
         unit: "each",
         unitCents: Math.round(amountCents / quantity),

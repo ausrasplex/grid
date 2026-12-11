@@ -18,6 +18,9 @@ model ChecklistItem {
   /// thing (a Reports item), so the same thing is never added twice.
   sourceBlockId String?
   sourceRef     String?
+  /// Standards linked to it (docs/standards-block.md "the Checklist"), each
+  /// with a copy of the clause's details; shown under the item.
+  standards     Json      @default("[]")
 
   @@index([companyId, projectId, position])
   @@index([projectId])

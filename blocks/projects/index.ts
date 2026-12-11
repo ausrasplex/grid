@@ -9,6 +9,7 @@ export {
   setProjectStatus,
   type JobStage,
   canSeeJob,
+  activeVisibleJobs,
   jobLabelsForSystem,
   jobsAt,
   myActiveJobs,
