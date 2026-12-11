@@ -39,8 +39,9 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   const tipped = isLongDescription(subtitle);
+  // The buttons sit centred on the whole title block (title, back link, meta), not on the top line (Dec 2026).
   return (
-    <header className={cn("mb-4 flex justify-between gap-3 sm:mb-6", status ? "items-center" : "items-start")}>
+    <header className="mb-4 flex items-center justify-between gap-3 sm:mb-6">
       <div className={cn("min-w-0", status && "flex flex-col items-start gap-2")}>
         {/* With a status chip (the job page) the title stays on one line, ending in "…" when it's too long. */}
         <h1
