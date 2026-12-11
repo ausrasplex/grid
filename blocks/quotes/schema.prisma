@@ -187,6 +187,15 @@ model Quote {
   voidReason       String?
   /// Made by "Void and redo": the voided quote this one replaces.
   redoOfId         String?
+  /// A Variation (docs/quotations-block.md "Variations"): the job's main quote
+  /// it changes, always the main one, never another variation. Null: a main quote.
+  variationOfId    String?
+  /// Its place under the main quote: 1 for Q-1040-V1. The number shown is in `number`.
+  variationNumber  Int?
+  /// On a main quote: the highest variation number given out, so one is never used twice.
+  lastVariationNumber Int           @default(0)
+  /// A variation marked done on its own (for the week it counts in, later). Stored now.
+  completedAt      DateTime?
   currentRevisionId String?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
@@ -200,6 +209,7 @@ model Quote {
 
   @@unique([companyId, number])
   @@index([companyId, status])
+  @@index([variationOfId])
 }
 
 /// The lines being edited. Sending copies them into a revision.

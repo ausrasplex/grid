@@ -460,13 +460,13 @@ const LIVE_MAIN = ["DRAFT", "SENT", "ACCEPTED"] as const;
  */
 async function assertRoomForMainQuote(tx: Tx, companyId: string, projectId: string) {
   const live = await tx.quote.findFirst({
-    where: { companyId, projectId, deletedAt: null, status: { in: [...LIVE_MAIN] } },
+    where: { companyId, projectId, deletedAt: null, variationOfId: null, status: { in: [...LIVE_MAIN] } },
     select: { number: true, status: true },
     orderBy: { createdAt: "desc" },
   });
   if (!live) return;
   const how = live.status === "ACCEPTED" ? "was accepted" : live.status === "SENT" ? "is with the client" : "is a draft";
-  throw conflict(`This job already has quote ${live.number}, which ${how}. A job has one main quote: change that one, or decline, withdraw or void it first.`);
+  throw conflict(`This job already has quote ${live.number}, which ${how}. A job has one main quote: change that one, add a Variation to it, or decline, withdraw or void it first.`);
 }
 
 /**
@@ -590,6 +590,13 @@ export async function getQuote(ctx: RequestContext, id: string) {
     /** "Void and redo": the quote this one replaces, and the one that replaced it. */
     redoOf: quote.redoOfId ? await db.quote.findFirst({ where: { id: quote.redoOfId, companyId, deletedAt: null }, select: { id: true, number: true } }) : null,
     redoneAs: await db.quote.findFirst({ where: { redoOfId: quote.id, companyId, deletedAt: null }, select: { id: true, number: true } }),
+    // Variations (docs/quotations-block.md "Variations"): the main quote it changes, or the ones under it.
+    variationOf: quote.variationOfId ? await db.quote.findFirst({ where: { id: quote.variationOfId, companyId }, select: { id: true, number: true, title: true, status: true } }) : null,
+    variations: quote.variationOfId
+      ? []
+      : await db.quote.findMany({ where: { variationOfId: quote.id, companyId, deletedAt: null }, orderBy: { variationNumber: "asc" }, select: { id: true, number: true, title: true, status: true } }),
+    // On a main quote that's gone out; a variation offers another for its main quote.
+    canAddVariation: !!quote.projectId && (quote.variationOfId ? ["SENT", "ACCEPTED"].includes((await db.quote.findFirst({ where: { id: quote.variationOfId, companyId, deletedAt: null }, select: { status: true } }))?.status ?? "") : quote.status === "SENT" || quote.status === "ACCEPTED"),
     /** On for everyone; the % only with quotes.costs.view. */
     materialsMarkup: quote.materialsMarkup,
     materialsMarkupPct: showCost && quote.materialsMarkupPct != null ? Number(quote.materialsMarkupPct) : null,
@@ -1134,7 +1141,7 @@ export async function sendQuote(ctx: RequestContext, id: string, input: SendInpu
       ],
     }, { companyId });
   }
-  await emit("quotes.sent", { quoteId: id, revisionId: revision.id, projectId: quote.projectId }, ctx);
+  await emit("quotes.sent", { quoteId: id, revisionId: revision.id, projectId: quote.projectId, variation: !!quote.variationOfId }, ctx);
   return { id, revision: label, link };
 }
 
@@ -1253,29 +1260,30 @@ export async function acceptQuote(ctx: RequestContext, id: string, input: { note
 
 export async function declineQuote(ctx: RequestContext, id: string, reason?: string) {
   const companyId = requireCompany(ctx);
-  const projectId = await db.$transaction(async (tx) => {
+  const answered = await db.$transaction(async (tx) => {
     const quote = await ownQuote(tx, companyId, id);
     if (quote.status !== "SENT") throw conflict("This quote isn't waiting for an answer");
     await tx.quote.update({ where: { id }, data: { status: "DECLINED", declinedAt: new Date(), declineReason: reason ?? null } });
     await revokeSignRequests(tx, MOD, id, "Declined another way");
     await event(tx, id, "DECLINED", ctx.userId, reason);
-    return quote.projectId;
+    return { projectId: quote.projectId, variation: !!quote.variationOfId };
   });
-  await emit("quotes.declined", { quoteId: id, projectId }, ctx);
+  // `variation`: a Variation's answer doesn't move its job back (Jobs listens).
+  await emit("quotes.declined", { quoteId: id, ...answered }, ctx);
   return { id };
 }
 
 export async function withdrawQuote(ctx: RequestContext, id: string) {
   const companyId = requireCompany(ctx);
-  const projectId = await db.$transaction(async (tx) => {
+  const answered = await db.$transaction(async (tx) => {
     const quote = await ownQuote(tx, companyId, id);
     if (quote.status !== "SENT" && quote.status !== "DRAFT") throw conflict("This quote can't be withdrawn now");
     await tx.quote.update({ where: { id }, data: { status: "WITHDRAWN" } });
     await revokeSignRequests(tx, MOD, id, "Withdrawn");
     await event(tx, id, "WITHDRAWN", ctx.userId);
-    return quote.projectId;
+    return { projectId: quote.projectId, variation: !!quote.variationOfId };
   });
-  await emit("quotes.withdrawn", { quoteId: id, projectId }, ctx);
+  await emit("quotes.withdrawn", { quoteId: id, ...answered }, ctx);
   return { id };
 }
 
@@ -1285,6 +1293,7 @@ const NOT_COPIED_ON_REDO = new Set([
   "sentAt", "viewedAt", "acceptedAt", "acceptedHow", "acceptedNote", "acceptedOptions", "signRequestId",
   "declinedAt", "declineReason", "voidedAt", "voidReason", "redoOfId", "currentRevisionId",
   "deletedAt", "deletedById", "uploadedFileId", "uploadedTotal",
+  "variationNumber", "lastVariationNumber", "completedAt",
   "lines", "revisions", "events", "client",
 ]);
 
@@ -1320,7 +1329,8 @@ export async function voidQuote(ctx: RequestContext, id: string, input: { reason
     const redo = await tx.quote.create({
       data: {
         ...(kept as Omit<Prisma.QuoteUncheckedCreateInput, "number" | "createdById">),
-        number: await nextNumber(tx, companyId, settings.quotePrefix),
+        // A voided variation's redo is the main quote's next variation (Q-1040-V3), else the next quote number.
+        ...(quote.variationOfId ? await nextVariation(tx, companyId, quote.variationOfId) : { number: await nextNumber(tx, companyId, settings.quotePrefix) }),
         validUntil: new Date(Date.now() + settings.validityDays * 86_400_000),
         redoOfId: quote.id,
         createdById: ctx.userId,
@@ -1333,7 +1343,7 @@ export async function voidQuote(ctx: RequestContext, id: string, input: { reason
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: quote.projectId, entityType: "Quote", entityId: redo.id, action: "created", diff: { number: redo.number, redoOf: quote.number } });
     return { projectId: quote.projectId, redoId: redo.id };
   });
-  await emit("quotes.voided", { quoteId: id, projectId: result.projectId }, ctx);
+  await emit("quotes.voided", { quoteId: id, projectId: result.projectId, variation: !!current.variationOfId }, ctx);
   return { id, redoId: result.redoId };
 }
 
@@ -1427,7 +1437,7 @@ export async function uploadQuote(ctx: RequestContext, input: UploadQuoteInput) 
 /** The quote a job came from (job page panel). */
 export async function quoteForJob(ctx: RequestContext, projectId: string) {
   const companyId = requireCompany(ctx);
-  const quote = await db.quote.findFirst({ where: { companyId, projectId, deletedAt: null }, include: { lines: true }, orderBy: { createdAt: "desc" } });
+  const quote = await db.quote.findFirst({ where: { companyId, projectId, deletedAt: null, variationOfId: null }, include: { lines: true }, orderBy: { createdAt: "desc" } });
   if (!quote) return null;
   const settings = await taxSettings(companyId);
   const totals = calculate(linesForMaths(quote.lines), mathSettings(quote, settings));
@@ -1446,7 +1456,7 @@ export async function quotesForJob(ctx: RequestContext, projectId: string) {
   const rows = await db.quote.findMany({ where: { companyId, projectId, deletedAt: null }, include: { lines: true }, orderBy: { createdAt: "desc" } });
   const settings = await taxSettings(companyId);
   const agreed = await acceptedTotals(rows);
-  const quotes = rows.map((quote) => {
+  const shown = (quote: (typeof rows)[number]) => {
     const totals = calculate(linesForMaths(quote.lines), mathSettings(quote, settings));
     const total = quote.uploadedTotal != null ? cents(quote.uploadedTotal)! : (agreed.get(quote.currentRevisionId ?? "") ?? totals.totalCents);
     return {
@@ -1458,9 +1468,97 @@ export async function quotesForJob(ctx: RequestContext, projectId: string) {
       uploaded: !!quote.uploadedFileId,
       total: formatMoney(total, settings.currency, settings.locale),
     };
+  };
+  // Main quotes, newest first, each with its Variations under it (oldest first: V1, V2…).
+  const mains = rows.filter((quote) => !quote.variationOfId);
+  const quotes = mains.map((main) => ({
+    ...shown(main),
+    variations: rows
+      .filter((quote) => quote.variationOfId === main.id)
+      .sort((first, second) => (first.variationNumber ?? 0) - (second.variationNumber ?? 0))
+      .map(shown),
+  }));
+  // Variations whose main quote has been deleted still show, on their own.
+  const orphans = rows.filter((quote) => quote.variationOfId && !mains.some((main) => main.id === quote.variationOfId)).map((quote) => ({ ...shown(quote), variations: [] }));
+  const live = mains.find((quote) => (LIVE_MAIN as readonly string[]).includes(quote.status));
+  return {
+    quotes: [...quotes, ...orphans],
+    canStartMain: !live,
+    // A Variation needs a main quote that has gone to the client or been accepted.
+    variationOf: live && (live.status === "SENT" || live.status === "ACCEPTED") ? { id: live.id, number: live.number } : null,
+  };
+}
+
+// ---------------------------------------------------------------------
+// Variations (docs/quotations-block.md "Variations")
+// ---------------------------------------------------------------------
+
+/** The main quote's next variation number and its shown number (Q-1040-V2). Never reused. */
+async function nextVariation(tx: Tx, companyId: string, mainId: string) {
+  const main = await tx.quote.update({ where: { id: mainId }, data: { lastVariationNumber: { increment: 1 } }, select: { number: true, lastVariationNumber: true, companyId: true } });
+  if (main.companyId !== companyId) throw notFound("Quote not found");
+  return { variationNumber: main.lastVariationNumber, number: `${main.number}-V${main.lastVariationNumber}` };
+}
+
+/**
+ * Starts a Variation of a job's main quote: a quote of its own on the same
+ * job, client and address, numbered under the main one (Q-1040-V1). The main
+ * quote must have gone to the client or been accepted (decided Dec 2026;
+ * before that, changes are just edits to the draft). A variation of a
+ * variation is a variation of its main quote.
+ */
+export async function createVariation(ctx: RequestContext, quoteId: string, input: { title?: string | null } = {}) {
+  const companyId = requireCompany(ctx);
+  if (!ctx.permissions.has("quotes.create")) throw forbidden("You can't write quotes");
+  const asked = await ownQuote(db, companyId, quoteId);
+  const main = asked.variationOfId ? await ownQuote(db, companyId, asked.variationOfId) : asked;
+  if (main.status !== "SENT" && main.status !== "ACCEPTED") {
+    throw conflict(main.status === "DRAFT" ? `${main.number} is still a draft: change it instead. Variations are for after it's gone to the client.` : `${main.number} isn't with the client or accepted, so it can't have variations.`);
+  }
+  if (!main.projectId) throw conflict("This quote isn't on a job");
+  const job = await getProject(ctx, main.projectId);
+  if (job.archivedAt) throw badRequest("This job is archived: restore it to add a variation");
+  const variation = await db.$transaction(async (tx) => {
+    const settings = await taxSettings(companyId, tx);
+    const numbering = await nextVariation(tx, companyId, main.id);
+    const created = await tx.quote.create({
+      data: {
+        companyId,
+        ...numbering,
+        variationOfId: main.id,
+        title: input.title?.trim() || `Variation to ${main.title}`,
+        clientId: main.clientId,
+        siteAddress: main.siteAddress,
+        siteStreet: main.siteStreet,
+        siteSuburb: main.siteSuburb,
+        siteState: main.siteState,
+        sitePostcode: main.sitePostcode,
+        siteCountry: main.siteCountry,
+        sitePlaceId: main.sitePlaceId,
+        siteLatitude: main.siteLatitude,
+        siteLongitude: main.siteLongitude,
+        siteId: main.siteId,
+        buildingId: main.buildingId,
+        levelId: main.levelId,
+        projectId: main.projectId,
+        templateId: main.templateId,
+        termsChoice: main.termsChoice,
+        termsDocId: main.termsDocId,
+        termsPlacement: main.termsPlacement,
+        pricesIncludeTax: settings.pricesIncludeTax,
+        validUntil: new Date(Date.now() + settings.validityDays * 86_400_000),
+        terms: settings.defaultTerms,
+        createdById: ctx.userId,
+      },
+    });
+    await event(tx, created.id, "CREATED", ctx.userId, `Variation of ${main.number}`);
+    await event(tx, main.id, "VARIATION", ctx.userId, `${created.number} started`);
+    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: main.projectId, entityType: "Quote", entityId: created.id, action: "created", diff: { number: created.number, title: created.title, variationOf: main.number } });
+    await keepMarkupContext(tx, companyId, created.id);
+    return created;
   });
-  const live = rows.find((quote) => (LIVE_MAIN as readonly string[]).includes(quote.status));
-  return { quotes, canStartMain: !live };
+  await emit("quotes.created", { quoteId: variation.id, projectId: main.projectId }, ctx);
+  return { id: variation.id, number: variation.number, projectId: main.projectId };
 }
 
 /** Price list items by id, removed ones too (marked), for the kits Block's prices and warnings. */

@@ -21,12 +21,6 @@ import { StatusChip } from "./shared";
 /** Dates → strings, the way they reach a client component anyway. */
 const json = <T,>(value: unknown): T => JSON.parse(JSON.stringify(value)) as T;
 
-const backToJob = (job: { id: string; name: string }) => (
-  <a href={`/jobs/${job.id}`} className="inline-flex items-center gap-1 hover:underline">
-    <ArrowLeft className="size-3.5" /> {job.name}
-  </a>
-);
-
 export const pages: BlockPages = {
   settings: async ({ ctx }) => {
     if (!can(ctx, "reports.settings")) throw forbidden("Only the Owner can change the report settings.");
@@ -48,12 +42,7 @@ export const pages: BlockPages = {
     if (!can(ctx, "reports.view")) throw forbidden("You don't have permission to see reports.");
     const job = await getProject(ctx, jobId);
     const reports = await listReports(ctx, job.id);
-    return (
-      <>
-        <PageHeader title="Reports" meta={backToJob(job)} />
-        <ReportsList jobId={job.id} initial={reports} canEdit={can(ctx, "reports.edit") && !job.archivedAt} />
-      </>
-    );
+    return <ReportsList job={{ id: job.id, name: job.name }} initial={reports} canEdit={can(ctx, "reports.edit") && !job.archivedAt} />;
   },
 
   // /reports/<report>

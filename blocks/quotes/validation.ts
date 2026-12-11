@@ -227,3 +227,6 @@ export type UserSettingsInput = z.infer<typeof userSettingsSchema>;
 export const termsCreateSchema = z.object({ name: z.string().trim().min(1, "Give them a name").max(120), fileId: uuid }).strict();
 export const termsVersionSchema = z.object({ fileId: uuid }).strict();
 export const termsUpdateSchema = z.object({ name: z.string().trim().min(1).max(120), archived: z.boolean() }).partial().strict();
+
+/** A new Variation: its title (else "Variation to <the main quote's title>"). */
+export const variationSchema = z.object({ title: z.string().trim().max(200).nullish() }).strict();

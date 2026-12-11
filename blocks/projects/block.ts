@@ -88,11 +88,11 @@ export default defineBlock({
     // Jobs keep a copy of the client's name (lists, search, the Sites list).
     "clients.renamed": async (payload) => (await import("./service")).clientRenamed(payload),
     // A job's quote moves it New → Quoted → Active (docs/stage-2-projects.md "Job first, then quote"). Events, so Jobs doesn't depend on Quotes.
-    "quotes.sent": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null }, meta, "SENT"),
+    "quotes.sent": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null; variation?: boolean }, meta, "SENT"),
     "quotes.accepted": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null }, meta, "ACCEPTED"),
-    "quotes.declined": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null }, meta, "ANSWERED"),
-    "quotes.withdrawn": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null }, meta, "ANSWERED"),
-    "quotes.voided": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null }, meta, "ANSWERED"),
+    "quotes.declined": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null; variation?: boolean }, meta, "ANSWERED"),
+    "quotes.withdrawn": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null; variation?: boolean }, meta, "ANSWERED"),
+    "quotes.voided": async (payload, meta) => (await import("./service")).quoteChanged(payload as { projectId?: string | null; variation?: boolean }, meta, "ANSWERED"),
     // An invoice means the work has started: the job shows Active.
     "invoices.created": async (payload, meta) => (await import("./service")).invoiceMadeForJob(payload as { projectId?: string | null }, meta),
     // Forget a deleted floor as anyone's "last area" on a job.

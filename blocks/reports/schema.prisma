@@ -225,7 +225,7 @@ model ReportQuote {
   quoteNumber String
   /// The quote's job (a new job when the report's job already had its quote out).
   projectId   String
-  /// "new", "added" or "newJob" (QuoteFromLinesResult).
+  /// "new", "added" or "variation" (QuoteFromLinesResult).
   how         String
   itemIds     String[]
   createdById String

@@ -260,11 +260,14 @@ export async function invoiceMadeForJob(event: { projectId?: string | null }, me
  *               open: closing it as Not won is done by hand.
  */
 export async function quoteChanged(
-  event: { projectId?: string | null },
+  event: { projectId?: string | null; variation?: boolean },
   meta: { companyId: string | null; actorId: string | null },
   what: "SENT" | "ACCEPTED" | "ANSWERED",
 ) {
   if (!event.projectId || !meta.companyId) return;
+  // A Variation going out or being answered doesn't move its job between New and Quoted:
+  // the main quote does that (docs/quotations-block.md "Variations"). An accepted one still makes it Active.
+  if (event.variation && what !== "ACCEPTED") return;
   const companyId = meta.companyId;
   const projectId = event.projectId;
   const result = await db.$transaction(async (tx) => {

@@ -1,10 +1,11 @@
 "use client";
 
 // A job's reports (docs/reports-block.md): newest first, each opening its
-// own page. New report asks for a title and a date, then opens it.
+// own page. New report (in the page header, like every other page's main
+// action) asks for a title and a date, then opens it.
 import { useState } from "react";
-import { Plus } from "lucide-react";
-import { ActionButton, Alert, Button, EmptyState, Field, Section, Sheet, SheetContent, api, rowLines, useAction } from "@grid/ui";
+import { ArrowLeft, Plus } from "lucide-react";
+import { ActionButton, Alert, Button, EmptyState, Field, PageHeader, Section, Sheet, SheetContent, api, rowLines, useAction } from "@grid/ui";
 import { StatusChip, dayLabel } from "./shared";
 
 export interface ReportListJson {
@@ -20,7 +21,8 @@ export interface ReportListJson {
 
 const todayText = () => new Date().toLocaleDateString("en-CA");
 
-export function ReportsList({ jobId, initial, canEdit }: { jobId: string; initial: ReportListJson[]; canEdit: boolean }) {
+export function ReportsList({ job, initial, canEdit }: { job: { id: string; name: string }; initial: ReportListJson[]; canEdit: boolean }) {
+  const jobId = job.id;
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [reportDate, setReportDate] = useState(todayText);
@@ -34,13 +36,17 @@ export function ReportsList({ jobId, initial, canEdit }: { jobId: string; initia
 
   return (
     <>
-      {canEdit && (
-        <div className="mb-4 flex justify-end">
-          <ActionButton icon={<Plus />} label="New report" onClick={() => setOpen(true)} />
-        </div>
-      )}
+      <PageHeader
+        title="Reports"
+        meta={
+          <a href={`/jobs/${job.id}`} className="inline-flex items-center gap-1 hover:underline">
+            <ArrowLeft className="size-3.5" /> {job.name}
+          </a>
+        }
+        actions={canEdit ? <ActionButton icon={<Plus />} label="New report" onClick={() => setOpen(true)} /> : undefined}
+      />
       {initial.length === 0 ? (
-        <EmptyState title="No reports on this job yet" action={canEdit ? <Button onClick={() => setOpen(true)}>New report</Button> : undefined}>
+        <EmptyState title="No reports on this job yet">
           A report lists each issue with its photos, how bad it is, where it is and the Standards it breaks.
         </EmptyState>
       ) : (

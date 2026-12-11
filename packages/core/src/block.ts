@@ -419,10 +419,10 @@ export interface QuoteFromLinesInput {
 export interface QuoteFromLinesResult {
   quoteId: string;
   number: string;
-  /** The job the quote is on (a new one when the job's quote had already gone out). */
+  /** The job the quote is on: always the job asked for. */
   projectId: string;
-  /** "new": a new quote on the job; "added": added to the job's draft quote; "newJob": the job's quote had gone out, so a new job at the same site. */
-  how: "new" | "added" | "newJob";
+  /** "new": a new main quote on the job; "added": added to the job's draft quote; "variation": the job's quote had gone to the client or been accepted, so a Variation of it. */
+  how: "new" | "added" | "variation";
 }
 
 /** One clause found in a Standards library (standardsLookup hook). */

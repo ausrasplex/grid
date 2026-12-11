@@ -192,6 +192,22 @@ Also available without Foremen: an Estimator draft can require Owner approval be
 - **Compare** any two revisions: added/removed/changed lines and total difference.
 - Client sees only the latest sent revision (with history if the company allows).
 
+## 5a. Variations (built Dec 2026)
+
+Decided Nov 2026 (`blocks/quotes-variations-plan.md` in the Grid project) and changed 11 Dec 2026: a Variation can be added once the main quote has **gone to the client or been accepted**, not only once accepted.
+
+- **A job has one main quote and its Variations.** A Variation is a quote of its own (`Quote.variationOfId` → the main quote), so it has everything a quote has: lines, Kits, markups, PDF, sending, signing, Record acceptance, Void and redo.
+- **Always the main quote's.** A Variation of a Variation is a Variation of its main quote. **New variation** on a variation's page makes the main quote's next one.
+- **Numbered under the main quote**: Q-1040-V1, Q-1040-V2… in the order made (`variationNumber`; the main quote's `lastVariationNumber` makes sure a number is never given out twice, even after a delete). The full number is in `number`, so Jump to search, the Quotes list and PDFs show it as it is. A voided Variation's **Void and redo** makes the main quote's next Variation (V3), not a new main quote.
+- **Same job, client, address and template** as the main quote. Title "Variation to <main quote's title>" to start with.
+- **Where:** the job's **Quote card** lists Variations under their main quote, and its **+** offers **New variation** once the main quote is sent or accepted (New quote and Attach a quote PDF while there's no live main quote). The main quote's page has a **Variations** card with the list and **New variation**; a Variation's page says "Variation of Q-1040".
+- **One main quote still holds:** `assertRoomForMainQuote` and the Quote card only count main quotes, so Variations never block or count as a second main quote.
+- **The job's stage** (New → Quoted → Active) follows the main quote: a Variation being sent, declined, withdrawn or voided doesn't move it (`variation: true` on the `quotes.sent` / `declined` / `withdrawn` / `voided` events). An accepted Variation still makes the job Active.
+- **Invoices** take accepted Variations like any accepted quote on the job.
+- **Deleting:** a main quote can't be deleted while it has Variations (its `inUse` answers for "Quote"). A Variation is deleted like any quote (drafts, withdrawn, declined, expired or voided).
+- **From a report** (`docs/reports-block.md` "Quote from a report"): once the main quote is sent or accepted, Make a quote makes a Variation with the report's items as lines.
+- **Stored for later:** `Quote.completedAt`, for marking a Variation done on its own (the Earnings widget's week). Withdrawing or declining a main quote that has Variations is allowed; they stay listed under it.
+
 ## 6. Sending and acceptance
 
 - Sent as a **PDF from the company's own template (§6a, Document Templates block)** + a **secure link** (unguessable, expires with the quote) showing the same design online.

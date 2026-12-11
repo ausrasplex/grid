@@ -17,6 +17,7 @@ import {
   termsCreateSchema,
   termsVersionSchema,
   termsUpdateSchema,
+  variationSchema,
 } from "./validation";
 import * as terms from "./terms";
 import * as markups from "./markups";
@@ -112,6 +113,8 @@ export const routes: Routes = {
   "POST /:id/send": { permission: "quotes.send", handler: (ctx, request) => svc.sendQuote(ctx, request.params.id!, sendSchema.parse(request.body)) },
   // Take-off from plans (phase 4c): the job to count from (a Quoting job is made when there's none).
   "POST /:id/takeoff": { permission: "quotes.create", handler: (ctx, request) => svc.startTakeoff(ctx, request.params.id!) },
+  // A Variation of the job's main quote (docs/quotations-block.md "Variations").
+  "POST /:id/variations": { permission: "quotes.create", handler: (ctx, request) => svc.createVariation(ctx, request.params.id!, variationSchema.parse(request.body ?? {})) },
   "POST /:id/reopen": { permission: "quotes.create", handler: (ctx, request) => svc.reopenQuote(ctx, request.params.id!) },
   "POST /:id/accept": { permission: "quotes.send", handler: (ctx, request) => svc.acceptQuote(ctx, request.params.id!, acceptSchema.parse(request.body ?? {})) },
   "POST /:id/decline": { permission: "quotes.send", handler: (ctx, request) => svc.declineQuote(ctx, request.params.id!, declineSchema.parse(request.body ?? {}).reason) },
