@@ -1,7 +1,9 @@
 // Standards pages and the panel on Job settings (docs/standards-block.md).
 //   /standards               search, Books and Notes
 //   /standards/notes         the same, on Notes
-//   /standards/book/<id>     one book: details, sharing, editions, clauses
+//   /standards/book/<id>     one book: details, sharing, editions, its PDF, clauses
+//   /standards/book/<id>/pdf[/<page>]   the unlocked PDF, open at a page
+//   /standards/book/<id>/pdf/check      the clauses found in it, to tick and add
 //   /standards/clause/<id>   one clause: page in the copy, Notes, other editions
 //   /standards/note/<id>     one Standards Note and its clauses
 //   panel "job.settings"     the job's Standards editions
@@ -9,8 +11,10 @@
 import { can, forbidden, notFound } from "@grid/core";
 import type { BlockPages, BlockPanels } from "@grid/ui";
 import type { JobSettingsPanelProps } from "@grid/block-projects";
+import { guesses, pdfState, viewerPages } from "../pdfs";
 import { getBook, getClause, getNote, jobEditions, listBooks, listNotes } from "../service";
 import { BookPage } from "./BookPage";
+import { CheckGuesses, PdfViewer } from "./BookPdf";
 import { ClausePage } from "./ClausePage";
 import { JobEditions } from "./JobEditions";
 import { NotePage } from "./NotePage";
@@ -39,11 +43,22 @@ export const pages: BlockPages = {
     );
   },
 
-  book: async ({ ctx, params: [bookId] }) => {
+  // /standards/book/<id>, …/pdf[/<page>] (the viewer), …/pdf/check (clauses found in the PDF)
+  book: async ({ ctx, params: [bookId, sub, arg] }) => {
     mustView(ctx);
     if (!bookId) throw notFound();
-    const [{ book, clauses, editions, supersedes }, books] = await Promise.all([getBook(ctx, bookId), listBooks(ctx)]);
-    return <BookPage book={book} initialClauses={clauses} editions={editions} supersedes={supersedes} books={books} canAddForBusiness={can(ctx, "standards.books.manage") && !!ctx.companyId} solo={ctx.solo} />;
+    if (sub === "pdf") {
+      const { book } = await getBook(ctx, bookId);
+      if (arg === "check") {
+        if (!book.canEdit) throw forbidden("Only whoever looks after this book can add clauses to it.");
+        return <CheckGuesses book={book} guesses={await guesses(ctx, bookId)} />;
+      }
+      const startPage = arg && /^\d+$/.test(arg) ? Number(arg) : null;
+      return <PdfViewer book={book} pages={await viewerPages(ctx, bookId)} startPage={startPage} />;
+    }
+    if (sub) throw notFound();
+    const [{ book, clauses, editions, supersedes }, books, pdf] = await Promise.all([getBook(ctx, bookId), listBooks(ctx), pdfState(ctx, bookId)]);
+    return <BookPage book={book} initialClauses={clauses} editions={editions} supersedes={supersedes} books={books} pdf={pdf} canAddForBusiness={can(ctx, "standards.books.manage") && !!ctx.companyId} solo={ctx.solo} />;
   },
 
   clause: async ({ ctx, params: [clauseId] }) => {

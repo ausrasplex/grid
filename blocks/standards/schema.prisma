@@ -32,6 +32,14 @@ model StandardsBook {
   supersedes     StandardsBook[]   @relation("StandardsSupersede")
   /// "Laptop, Adobe" or "Printed copy in the ute".
   whereMyCopyIs  String?
+  /// An unlocked PDF of the book (S&I Rules, regulations…), read and searchable
+  /// in Grid (docs/standards-block.md "Unlocked PDFs"). Never a bought, locked Standard.
+  pdfFileId      String?
+  /// READING, READY, LOCKED (DRM or a password: Grid can't read it), NO_TEXT (a scan), FAILED.
+  pdfStatus      String?
+  pdfPageCount   Int?
+  pdfReadAt      DateTime?
+  pdfPages       StandardsPdfPage[]
   /// Who outside can see it, for later (roadmap rule 6).
   visibility     String            @default("PRIVATE")
   createdById    String
@@ -68,6 +76,8 @@ model StandardsClause {
   heading   String              @default("")
   /// The page in the copy you own, to find it quickly in your own PDF or print.
   page      String?
+  /// The page in the unlocked PDF in Grid (1 = its first page), to open it there.
+  pdfPage   Int?
   /// "Amdt 2" when an amendment changed it.
   changedIn String?
   /// Sorts by number the way the book does: 3.7.2 before 3.10 (made from number).
@@ -137,4 +147,18 @@ model StandardsJobEdition {
 
   @@unique([projectId, code])
   @@index([companyId])
+}
+
+/// One page's text of a book's unlocked PDF, for full-text search (Part 3).
+model StandardsPdfPage {
+  id     String                   @id @default(uuid())
+  bookId String
+  book   StandardsBook            @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  /// 1 = the PDF's first page.
+  page   Int
+  text   String
+  search Unsupported("tsvector")?
+
+  @@unique([bookId, page])
+  @@index([search], type: Gin)
 }

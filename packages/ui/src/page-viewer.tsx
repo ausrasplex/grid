@@ -244,7 +244,7 @@ export function PageViewer({
       <div ref={wrapper} className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" style={{ touchAction: "pan-x pan-y" }}>
         <div className={cn("mx-auto flex flex-col gap-3", zoom === 1 && "max-w-4xl")} style={{ width: zoom === 1 ? undefined : `${zoom * 100}%` }}>
           {pages.map((page, index) => (
-            <div key={page.src} ref={(element) => void (pageRefs.current[index] = element)} data-page={index + 1} className="paper relative scroll-mt-16 overflow-hidden rounded-md bg-white shadow-sm">
+            <div key={page.src} ref={(element) => void (pageRefs.current[index] = element)} data-page={index + 1} className="paper relative scroll-mt-36 overflow-hidden rounded-md bg-white shadow-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={page.src}

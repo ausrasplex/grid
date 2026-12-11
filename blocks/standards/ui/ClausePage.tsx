@@ -3,8 +3,8 @@
 // One clause (docs/standards-block.md "Pages"): its book and page in the
 // copy, the Notes linked to it, and the same number in other editions.
 import { useState } from "react";
-import { ArrowLeft, Plus } from "lucide-react";
-import { Alert, Badge, Button, PageHeader, Section, Stack, api, rowLines, useAction } from "@grid/ui";
+import { ArrowLeft, FileText, Plus } from "lucide-react";
+import { Alert, Badge, Button, PageHeader, Section, Stack, api, buttonVariants, rowLines, useAction } from "@grid/ui";
 import type { BookJson, ClauseJson } from "../service";
 import { NewNoteSheet, type NoteListJson } from "./StandardsHome";
 
@@ -44,7 +44,16 @@ export function ClausePage({
         }
       />
       <Stack>
-        <Section title="In your copy">
+        <Section
+          title="In your copy"
+          actions={
+            book.pdfStatus === "READY" && clause.pdfPage ? (
+              <a href={`/standards/book/${book.id}/pdf/${clause.pdfPage}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                <FileText className="size-4" /> Open in the PDF
+              </a>
+            ) : undefined
+          }
+        >
           <dl className="grid gap-3 text-sm sm:grid-cols-3">
             <div>
               <dt className="text-muted-foreground">Page</dt>
