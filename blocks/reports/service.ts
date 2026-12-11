@@ -1,8 +1,8 @@
 // Reports on a job (docs/reports-block.md): the report, its items (one
 // issue each, with photos, a Title, Severity, Location, Notes and Standards)
 // and Standards references on the whole report. Everything is the business's
-// own (ctx.companyId) and needs the job. An issued report is frozen (build
-// step 3 adds issuing and revisions).
+// own (ctx.companyId) and needs the job. A sent report is frozen: Edit
+// makes the next revision (sending.ts).
 
 import { app, badRequest, notFound, requireCompany, type RequestContext, type StandardClause } from "@grid/core";
 import { audit, db, numberFloor, type Tx } from "@grid/db";
@@ -98,8 +98,18 @@ export interface ReportJson {
   /** Titled writing at the start of the report ("Attendance", "Recommendations"). */
   sections: ReportSectionJson[];
   status: "DRAFT" | "ISSUED";
+  /** The last sent version's letter ("A"), or null when never sent. */
   revision: string | null;
+  /** The last sent version's number (0: never sent). */
+  revisionNumber: number;
   issuedAt: string | null;
+  /** The licence that prints under "Prepared by", copied from the preparer's Wallet. */
+  licenceId: string | null;
+  licenceLabel: string | null;
+  /** The Document template it's drawn with (null: the business's default). */
+  templateId: string | null;
+  /** Sent versions, newest first. */
+  sentVersions: { revision: string; sentAt: string; sentHow: string; sentTo: string | null; sentBy: string }[];
   standards: StandardRefJson[];
   items: ReportItemJson[];
   updatedAt: string;
@@ -126,7 +136,7 @@ async function reportFor(ctx: RequestContext, reportId: string, forChange: boole
   const report = /^[0-9a-f-]{36}$/.test(reportId) ? await db.report.findFirst({ where: { id: reportId, companyId, deletedAt: null } }) : null;
   if (!report) throw notFound("Report not found");
   const job = await jobFor(ctx, report.projectId, forChange);
-  if (forChange && report.status === "ISSUED") throw badRequest("This report has been issued, so it can't be changed");
+  if (forChange && report.status === "ISSUED") throw badRequest("This report has been sent, so it can't be changed. Tap Edit to make a new revision.");
   return { report, job };
 }
 
@@ -201,11 +211,13 @@ const toPhoto = (photo: JobPhotoView): ReportPhotoJson => ({
 /** The whole report, items, photos and Standards included. */
 export async function getReport(ctx: RequestContext, reportId: string): Promise<{ report: ReportJson; job: JobView }> {
   const { report, job } = await reportFor(ctx, reportId, false);
-  const [sections, items, references] = await Promise.all([
+  const [sections, items, references, revisions] = await Promise.all([
     db.reportSection.findMany({ where: { reportId: report.id }, orderBy: { position: "asc" }, select: { id: true, title: true, body: true } }),
     db.reportItem.findMany({ where: { reportId: report.id }, orderBy: { position: "asc" }, include: { photos: { orderBy: { position: "asc" } } } }),
     db.reportStandardRef.findMany({ where: { reportId: report.id }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] }),
+    db.reportRevision.findMany({ where: { reportId: report.id }, orderBy: { revision: "desc" }, select: { revision: true, sentAt: true, sentHow: true, sentTo: true, sentById: true } }),
   ]);
+  const senders = new Map((await db.user.findMany({ where: { id: { in: [...new Set(revisions.map((revision) => revision.sentById))] } }, select: { id: true, name: true } })).map((user) => [user.id, user.name]));
   const photos = await jobPhotosByIds(ctx, report.projectId, items.flatMap((item) => item.photos.map((photo) => photo.photoId)));
   const photoById = new Map(photos.map((photo) => [photo.id, photo]));
   return {
@@ -221,7 +233,18 @@ export async function getReport(ctx: RequestContext, reportId: string): Promise<
       sections,
       status: report.status,
       revision: revisionLetter(report.revision),
+      revisionNumber: report.revision,
       issuedAt: report.issuedAt?.toISOString() ?? null,
+      licenceId: report.licenceId,
+      licenceLabel: report.licenceLabel,
+      templateId: report.templateId,
+      sentVersions: revisions.map((revision) => ({
+        revision: revisionLetter(revision.revision) ?? "A",
+        sentAt: revision.sentAt.toISOString(),
+        sentHow: revision.sentHow,
+        sentTo: revision.sentTo,
+        sentBy: senders.get(revision.sentById) ?? "Someone",
+      })),
       standards: references.filter((reference) => !reference.itemId).map(toRef),
       items: items.map((item) => {
         const itemPhotos = item.photos.map((photo) => photoById.get(photo.photoId)).filter((photo): photo is JobPhotoView => !!photo);

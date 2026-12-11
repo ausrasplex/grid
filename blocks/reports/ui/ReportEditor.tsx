@@ -5,7 +5,7 @@
 // typed), Severity, Location (area and room), Notes, Photos and Standards.
 // Make a quote turns picked items into lines to price.
 import { useMemo, useState } from "react";
-import { ArrowUp, Camera, Check, ImagePlus, Plus, Trash2, X } from "lucide-react";
+import { ArrowUp, Camera, Check, FileText, ImagePlus, Mail, Plus, Send, Trash2, X } from "lucide-react";
 import {
   ActionButton,
   Alert,
@@ -13,6 +13,9 @@ import {
   EmptyState,
   Field,
   FormActions,
+  Icon,
+  PageHeader,
+  Segmented,
   SelectField,
   Section,
   Sheet,
@@ -26,10 +29,11 @@ import {
   rowLines,
   useAction,
 } from "@grid/ui";
+import { EmailTrail, type TrackedEmailJson } from "@grid/block-sending/trail";
 import type { ReportQuoteJson } from "../quoting";
 import type { ReportItemJson, ReportJson, ReportSectionJson, StandardRefJson } from "../service";
 import type { SeverityJson, StandardJson, TitleJson } from "./ReportSettings";
-import { SeverityTag, TextBox, dayLabel } from "./shared";
+import { SeverityTag, StatusChip, TextBox, dayLabel } from "./shared";
 
 export interface JobPhotoJson {
   id: string;
@@ -63,9 +67,21 @@ interface Props {
   canDelete: boolean;
   canTakePhotos: boolean;
   canQuote: boolean;
+  /** A Standards Block is on: only then do reports have Standards (decided 11 Dec 2026). */
   hasLibrary: boolean;
   /** Titles to offer for a new Section: the business's used ones, then Attendance, Scope, Findings… */
   sectionTitles: string[];
+  /** Send it (reports.issue). */
+  canSend: boolean;
+  /** Edit a sent report as a new revision (reports.edit, job not archived). */
+  canReopen: boolean;
+  emailReady: boolean;
+  clientEmail: string;
+  /** Emails to the client about it, and when they were opened. */
+  emails: TrackedEmailJson[];
+  /** The preparer's own Wallet licences (only they can pick one), or null for anyone else. */
+  licences: { id: string; label: string }[] | null;
+  templates: { id: string; name: string; isDefault: boolean }[];
 }
 
 const areaKey = (buildingId: string | null, levelId: string | null) => (buildingId ? `${buildingId}:${levelId ?? ""}` : "");
@@ -104,11 +120,78 @@ export function ReportEditor(props: Props) {
       setReport(await api<ReportJson>(`/reports/${report.id}/items/order`, { method: "PUT", body: { ids } }));
     });
 
-  return (
-    <Stack>
-      {report.status === "ISSUED" && <Alert>This report has been issued, so it can't be changed.</Alert>}
+  const draft = report.status === "DRAFT";
+  const nextLetter = String.fromCharCode(65 + report.revisionNumber);
+  const [sending, setSending] = useState(false);
+  const [emailing, setEmailing] = useState(false);
+  const canSendNow = draft && (report.items.length > 0 || report.sections.length > 0);
+  const latest = report.sentVersions[0];
 
-      <DetailsCard report={report} canEdit={canEdit} onSaved={setReport} />
+  return (
+    <>
+      {/* Laid out like a quote: the title, the number and status, then Job and PDF on the right. */}
+      <PageHeader
+        title={report.title || "Report"}
+        meta={
+          <span className="flex flex-wrap items-center gap-2">
+            <span>{report.number}</span>
+            <StatusChip status={report.status} />
+            {report.revision && <span className="text-xs text-muted-foreground">Rev {report.revision}</span>}
+          </span>
+        }
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <a href={`/jobs/${job.id}`} aria-label="Open the job" title="Open the job">
+                <Icon name="job" />
+                <span className="hidden sm:inline">Job</span>
+              </a>
+            </Button>
+            <Button variant="outline" asChild>
+              <a href={`/reports/${report.id}/pdf`}>
+                <FileText />
+                <span className="hidden sm:inline">{draft ? "Preview PDF" : "PDF"}</span>
+              </a>
+            </Button>
+          </>
+        }
+      />
+    <Stack>
+      {!draft && latest && (
+        <Section>
+          <div className="flex flex-col gap-3">
+            <p>
+              Rev {latest.revision} sent {dayLabel(latest.sentAt.slice(0, 10))}
+              {latest.sentTo ? ` to ${latest.sentTo}` : " (sent by you)"}. It&apos;s kept as it was sent and won&apos;t change.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              {props.canSend && (
+                <Button variant="outline" onClick={() => setEmailing(true)}>
+                  <Mail /> Email it
+                </Button>
+              )}
+              {props.canReopen && (
+                <Button
+                  variant="outline"
+                  disabled={action.busy}
+                  onClick={() =>
+                    void action.run(async () => {
+                      await api(`/reports/${report.id}/reopen`, { body: {} });
+                      window.location.reload();
+                    })
+                  }
+                >
+                  Edit (new revision)
+                </Button>
+              )}
+            </div>
+            <Alert variant="error">{action.error}</Alert>
+          </div>
+        </Section>
+      )}
+      <EmailTrail emails={props.emails} />
+
+      <DetailsCard report={report} canEdit={canEdit} onSaved={setReport} licences={props.licences} templates={props.templates} />
 
       <SectionsCard
         key={`sections-${report.id}`}
@@ -119,16 +202,19 @@ export function ReportEditor(props: Props) {
         onSaved={(sections) => setReport((current) => ({ ...current, sections }))}
       />
 
-      <Section title="Standards for the whole report" description="What the inspection was done against. Left off the PDF when empty.">
-        <StandardsEditor
-          key={`report-${report.updatedAt}`}
-          value={report.standards}
-          books={props.standards}
-          canEdit={canEdit}
-          path={`/reports/${report.id}/standards`}
-          onSaved={(standards) => setReport((current) => ({ ...current, standards }))}
-        />
-      </Section>
+      {/* Standards only with a Standards Block installed (docs/reports-block.md "Standards"). */}
+      {props.hasLibrary && (
+        <Section title="Standards for the whole report" description="What the inspection was done against. Left off the PDF when empty.">
+          <StandardsEditor
+            key={`report-${report.updatedAt}`}
+            value={report.standards}
+            books={props.standards}
+            canEdit={canEdit}
+            path={`/reports/${report.id}/standards`}
+            onSaved={(standards) => setReport((current) => ({ ...current, standards }))}
+          />
+        </Section>
+      )}
 
       <Section
         title={`Items${report.items.length ? ` · ${report.items.length}` : ""}`}
@@ -157,7 +243,7 @@ export function ReportEditor(props: Props) {
                     <span className="text-sm text-muted-foreground">{[areaName(item.buildingId, item.levelId), item.room].filter(Boolean).join(" · ")}</span>
                   )}
                   {item.notes && <span className="line-clamp-2 text-sm">{item.notes}</span>}
-                  {item.standards.length > 0 && <span className="text-sm text-muted-foreground">{item.standards.map(referenceText).join("; ")}</span>}
+                  {props.hasLibrary && item.standards.length > 0 && <span className="text-sm text-muted-foreground">{item.standards.map(referenceText).join("; ")}</span>}
                   {item.photos.length > 0 && (
                     <span className="flex gap-1.5 overflow-hidden">
                       {item.photos.slice(0, 6).map((photo) => (
@@ -203,6 +289,39 @@ export function ReportEditor(props: Props) {
         </Section>
       )}
 
+      {report.sentVersions.length > 0 && (
+        <Section flush title="Sent versions">
+          <ul className={rowLines}>
+            {report.sentVersions.map((version) => (
+              <li key={version.revision} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 sm:px-5">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">Rev {version.revision}</span>
+                  <span className="block truncate text-sm text-muted-foreground">
+                    {dayLabel(version.sentAt.slice(0, 10))} · {version.sentTo ? `Emailed to ${version.sentTo}` : "Sent by you"} · {version.sentBy}
+                  </span>
+                </span>
+                <Button variant="outline" size="sm" asChild>
+                  <a href={`/reports/${report.id}/pdf/rev/${version.revision}`}>
+                    <FileText /> PDF
+                  </a>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {draft && props.canSend && (
+        <div className="sticky bottom-24 z-10 flex flex-col gap-2 sm:static sm:flex-row sm:justify-end md:bottom-4">
+          {/* The faded button floats over the page on phones: blur what's behind it so it still reads (as on quotes). */}
+          <div className={cn("rounded-(--radius-button)", !canSendNow && "bg-background/40 backdrop-blur-md")}>
+            <Button size="lg" className="w-full shadow-lg sm:shadow-sm" disabled={!canSendNow} onClick={() => setSending(true)}>
+              <Send /> {report.revisionNumber ? `Send Rev ${nextLetter}` : "Send report"}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {props.canDelete && <DeleteCard reportId={report.id} jobId={job.id} />}
 
       {itemSheet && (
@@ -217,6 +336,7 @@ export function ReportEditor(props: Props) {
           onTitleSaved={(title) => setTitles((list) => [...list, title])}
           severities={props.severities}
           books={props.standards}
+          standardsOn={props.hasLibrary}
           rooms={props.rooms}
           photos={props.photos}
           canEdit={canEdit}
@@ -230,6 +350,9 @@ export function ReportEditor(props: Props) {
         />
       )}
 
+      {sending && <SendSheet report={report} nextLetter={nextLetter} clientEmail={props.clientEmail} emailReady={props.emailReady} onClose={() => setSending(false)} />}
+      {emailing && <EmailSheet report={report} clientEmail={props.clientEmail} emailReady={props.emailReady} onClose={() => setEmailing(false)} />}
+
       {quoteOpen && (
         <QuoteSheet
           report={report}
@@ -242,12 +365,125 @@ export function ReportEditor(props: Props) {
         />
       )}
     </Stack>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- sending
+
+/** Send: email it with the PDF attached, or mark it sent and send it yourself. Like a quote's Send. */
+function SendSheet({ report, nextLetter, clientEmail, emailReady, onClose }: { report: ReportJson; nextLetter: string; clientEmail: string; emailReady: boolean; onClose: () => void }) {
+  const [how, setHow] = useState<"email" | "manual">(emailReady ? "email" : "manual");
+  const [to, setTo] = useState(clientEmail);
+  const [message, setMessage] = useState("");
+  const action = useAction();
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent desktop="dialog" title={`Send ${report.number} Rev ${nextLetter}`} description="The PDF is kept as sent and won't change. Its items go on the job's Checklist.">
+        <form
+          className="flex flex-col gap-3 px-2"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const result = await action.run(() => api(`/reports/${report.id}/send`, { body: how === "email" ? { how, to, message: message || undefined } : { how } }));
+            if (result) window.location.reload();
+          }}
+        >
+          <Segmented
+            label="How"
+            value={how}
+            onChange={setHow}
+            items={[
+              { value: "email", label: "Email it" },
+              { value: "manual", label: "I'll send it" },
+            ]}
+          />
+          {how === "email" ? (
+            emailReady ? (
+              <>
+                <Field label="To" type="email" inputMode="email" value={to} onChange={(event) => setTo(event.target.value)} required />
+                <TextBox id="send-message" label="Message" hint="Optional. The PDF is attached, and replies come to you." value={message} onChange={setMessage} />
+              </>
+            ) : (
+              <Alert>Email isn&apos;t set up yet (Settings › Business email). Choose &quot;I&apos;ll send it&quot; and send the PDF yourself.</Alert>
+            )
+          ) : (
+            <p className="text-sm text-muted-foreground">Marks the report as sent and keeps the PDF. Download it and send it however you like.</p>
+          )}
+          <Alert variant="error">{action.error}</Alert>
+          <FormActions>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={action.busy || (how === "email" && !emailReady)}>
+              {action.busy ? "Sending…" : how === "email" ? "Send" : "Mark as sent"}
+            </Button>
+          </FormActions>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** Email it: the last sent version again (it was sent by hand, or someone else wants a copy). */
+function EmailSheet({ report, clientEmail, emailReady, onClose }: { report: ReportJson; clientEmail: string; emailReady: boolean; onClose: () => void }) {
+  const [to, setTo] = useState(clientEmail);
+  const [message, setMessage] = useState("");
+  const [sent, setSent] = useState(false);
+  const action = useAction();
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent desktop="dialog" title={`Email ${report.number} Rev ${report.revision}`} description="The PDF as it was sent, attached.">
+        <form
+          className="flex flex-col gap-3 px-2"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const result = await action.run(() => api(`/reports/${report.id}/email`, { body: { to, message: message || undefined } }));
+            if (result) setSent(true);
+          }}
+        >
+          {!emailReady ? (
+            <Alert>Email isn&apos;t set up yet (Settings › Business email). Download the PDF and send it yourself.</Alert>
+          ) : sent ? (
+            <Alert variant="success">Sent to {to}.</Alert>
+          ) : (
+            <>
+              <Field label="To" type="email" inputMode="email" value={to} onChange={(event) => setTo(event.target.value)} required />
+              <TextBox id="email-message" label="Message" hint="Optional. Replies come to you." value={message} onChange={setMessage} />
+            </>
+          )}
+          <Alert variant="error">{action.error}</Alert>
+          <FormActions>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {sent ? "Done" : "Cancel"}
+            </Button>
+            {emailReady && !sent && (
+              <Button type="submit" disabled={action.busy || !to}>
+                {action.busy ? "Sending…" : "Send"}
+              </Button>
+            )}
+          </FormActions>
+        </form>
+      </SheetContent>
+    </Sheet>
   );
 }
 
 // ---------------------------------------------------------------- details
 
-function DetailsCard({ report, canEdit, onSaved }: { report: ReportJson; canEdit: boolean; onSaved: (report: ReportJson) => void }) {
+function DetailsCard({
+  report,
+  canEdit,
+  onSaved,
+  licences,
+  templates,
+}: {
+  report: ReportJson;
+  canEdit: boolean;
+  onSaved: (report: ReportJson) => void;
+  licences: { id: string; label: string }[] | null;
+  templates: { id: string; name: string; isDefault: boolean }[];
+}) {
+  const choose = useAction();
   const [title, setTitle] = useState(report.title);
   const [reportDate, setReportDate] = useState(report.reportDate);
   const action = useAction();
@@ -265,6 +501,12 @@ function DetailsCard({ report, canEdit, onSaved }: { report: ReportJson; canEdit
             <dt className="text-muted-foreground">Prepared by</dt>
             <dd className="font-medium">{report.preparedByName}</dd>
           </div>
+          {report.licenceLabel && (
+            <div>
+              <dt className="text-muted-foreground">Licence</dt>
+              <dd className="font-medium">{report.licenceLabel}</dd>
+            </div>
+          )}
         </dl>
       </Section>
     );
@@ -280,6 +522,30 @@ function DetailsCard({ report, canEdit, onSaved }: { report: ReportJson; canEdit
       >
         <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
         <Field label="Date" type="date" value={reportDate} onChange={(event) => setReportDate(event.target.value)} hint="The day of the inspection." />
+        {licences && (
+          <SelectField
+            label="Licence on the report"
+            hint={licences.length ? "Prints under Prepared by. From your Wallet." : "Add your licence to your Wallet to print its number on reports."}
+            value={report.licenceId ?? ""}
+            disabled={choose.busy}
+            onChange={(event) => void choose.run(async () => onSaved(await api<ReportJson>(`/reports/${report.id}/licence`, { method: "PUT", body: { licenceId: event.target.value || null } })))}
+            options={[{ value: "", label: "None" }, ...licences.map((licence) => ({ value: licence.id, label: licence.label }))]}
+          />
+        )}
+        {templates.length > 1 && (
+          <SelectField
+            label="Template"
+            hint="How the PDF looks (Settings › Document templates)."
+            value={report.templateId ?? ""}
+            disabled={choose.busy}
+            onChange={(event) => void choose.run(async () => onSaved(await api<ReportJson>(`/reports/${report.id}/template`, { method: "PUT", body: { templateId: event.target.value || null } })))}
+            options={[
+              { value: "", label: `The default (${templates.find((template) => template.isDefault)?.name ?? "first"})` },
+              ...templates.map((template) => ({ value: template.id, label: template.name })),
+            ]}
+          />
+        )}
+        <Alert variant="error">{choose.error}</Alert>
         <Alert variant="error">{action.error}</Alert>
         {changed && (
           <FormActions>
@@ -557,6 +823,7 @@ function ItemSheet(props: {
   onTitleSaved: (title: TitleJson) => void;
   severities: SeverityJson[];
   books: StandardJson[];
+  standardsOn: boolean;
   rooms: string[];
   photos: JobPhotoJson[];
   canEdit: boolean;
@@ -646,7 +913,7 @@ function ItemSheet(props: {
           ) : undefined
         }
       >
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-5 px-2">
           {/* Title */}
           <div className="flex flex-col gap-2">
             <Field label="Title" placeholder="e.g. Loose wiring" value={title} disabled={!canEdit} onChange={(event) => (setTitle(event.target.value), setTitleId(null))} />
@@ -751,11 +1018,13 @@ function ItemSheet(props: {
             {canEdit && props.photos.length === 0 && <p className="text-sm text-muted-foreground">No photos on this job yet. Take some, then pick them here.</p>}
           </div>
 
-          {/* Standards */}
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">Standards</span>
-            <StandardsEditor value={item?.standards ?? []} books={props.books} canEdit={canEdit} onChange={setStandards} />
-          </div>
+          {/* Standards: only with a Standards Block installed. */}
+          {props.standardsOn && (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium">Standards</span>
+              <StandardsEditor value={item?.standards ?? []} books={props.books} canEdit={canEdit} onChange={setStandards} />
+            </div>
+          )}
 
           <Alert variant="error">{action.error}</Alert>
 
@@ -800,7 +1069,7 @@ function PhotoPicker({
           </Button>
         }
       >
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-3 gap-2 px-2 sm:grid-cols-4">
           {photos.map((photo) => {
             const position = ticked.indexOf(photo.id);
             return (
@@ -850,7 +1119,7 @@ function QuoteSheet({ report, onClose, onMade }: { report: ReportJson; onClose: 
           </Button>
         }
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 px-2">
           <label className="flex items-center justify-between gap-4">
             <SwitchText title="Put the severity in each line" description='e.g. "Loose wiring (Dangerous)"' />
             <Switch checked={withSeverity} onCheckedChange={setWithSeverity} />

@@ -7,25 +7,43 @@ Decided with the owner on 11 Dec 2026. The planning notes are in the Grid projec
 ## Decisions
 
 1. **The report and its items.** The report has a title, a date, who prepared it, its Sections and its own Standards. Each item has a Title, Severity, Location, Notes, Standards and photos. Anything left empty is left off the PDF.
-2. **Saved on the job.** A job has a Reports list. Drafts can be changed. Once a report is **issued** (downloaded as final or emailed) that revision is frozen, like a sent quote. Changing it makes a new revision (Rev B).
-3. **Business lists** in Settings › Reports: **Titles**, **Severity tags** and **Standards books**. Picked as chips; Titles can still be typed (and saved to the list from the item). Hide, never delete: reports keep their own copy of the words.
+2. **Saved on the job, sent like a quote.** A job has a Reports list. Drafts can be changed. **Send** emails it or marks it sent ("I'll send it"); that version is frozen as Rev A with its PDF kept, like a sent quote. **Edit (new revision)** makes a draft that goes out as Rev B. The screens say Sent; the code's status is `ISSUED`.
+3. **Business lists** in Settings › Reports: **Titles**, **Severity tags** and (with a Standards Block) **Standards books**. Picked as chips; Titles can still be typed (and saved to the list from the item). Hide, never delete: reports keep their own copy of the words.
 4. **Location** fills itself in: Building and Level from the first photo's area (until picked by hand), **Room** typed with suggestions (rooms already on this job's reports, then the Handover list through the core `jobRooms` hook), and later the **spot on the plan** for a pinned photo.
 5. **Severity tag per item**: starters Dangerous (red), High (amber), Medium (yellow), Low (blue), Advisory (grey), plus the business's own. Colours are theme colours only: Amber is mixed from the theme's red and warning colours because the theme has no orange.
-6. **Issued items go on the job's Checklist** as "Report: <Title>", unless Settings › Reports' switch is off. Each line remembers its item (`ChecklistItem.sourceBlockId` / `sourceRef`), so a later revision only adds new items.
+6. **Sent items go on the job's Checklist** as "Report: <Title>", unless Settings › Reports' switch is off. Each line remembers its item (`ChecklistItem.sourceBlockId` / `sourceRef`), so a later revision only adds new items.
 7. **No client sign-off on reports.** The fix is quoted, and the client signs the quote.
-8. **A heading with the business's own details** (logo, name, contact email and phone, ABN, licence, prepared by, date, report number) as a template element. Build step 3.
+8. **A heading with the business's own details**: Grid's Document header element (logo, name, contact email, phone, ABN) with the report's lines (report number, revision, date, prepared by, licence). The licence is picked from the preparer's own Wallet on the report (`licenceId`, its number copied into `licenceLabel`), and only by them.
 9. **Standards books are named individually with their version**: title (Wiring Rules), code (AS/NZS 3000) and version (2018), shown as AS/NZS 3000:2018. A new version is its own book. Each reference keeps a copy of the book's title, code and version, and the book it came from (`standardId`).
 10. **Room for a Standards library Block** (later): see below.
 11. **Quote from a report** (decided 11 Dec 2026): picked items become quote lines titled from the item, with the Severity tag in the line if asked ("Loose wiring (Dangerous)"). Every line is fixed; each can be switched to an optional extra.
 12. **Sections** (decided 11 Dec 2026): repeatable Title and Message pairs at the start of the report, in order ("Attendance: I attended the site on behalf of…", "Recommendations: …"). They replaced the single Notes box.
+13. **Laid out like a quote** (decided 11 Dec 2026): the job page's Reports card looks like the Quote card (+ on the right, the reports listed underneath), and a report's page like a quote's (the title, number and status, Job and PDF buttons; Send at the bottom; the Sent card, Sent versions and Emails).
+14. **Standards only with a Standards Block installed** (decided 11 Dec 2026): until then the report's Standards card, each item's Standards, Settings › Reports' Standards books and the PDF's Standards are all hidden. The tables, routes and the PDF's Standards element are kept for it. The Standards Block comes once Reports is finished.
 
 ## Screens
 
-- **Settings › Reports** (`/reports/settings`, `reports.settings`): the Checklist switch, then Titles, Severity tags (name and colour) and Standards books (code, version, title), each with Add, move up, Change, Hide and Show.
-- **The job page**: a **Reports** card once there's a report ("2 reports · 1 draft"), else "+ Report" in Add more. With Reports on, the **Report** button on Photos & notes opens the job's Reports list instead of the old print page.
-- **A job's reports** (`/reports/job/<job>`): newest first, with Draft or Issued, and **New report** (title and date).
-- **A report** (`/reports/<report>`): Details (title, date); **Sections** (add from suggestions: the business's used titles, then Attendance, Scope, Findings, Recommendations, Limitations, or a blank one; move up, remove, Save sections; empty ones are dropped); **Standards for the whole report**; **Items** (numbered, with the severity tag, location, notes, Standards and photo thumbnails; move up; tap to change); **Quote the fixes**; **Delete report**.
-- **An item** (a sheet): Title chips and box (Save to the Titles list), Severity chips (None or a tag), Building and level (jobs with more than one area), Room with suggestions, Notes, Photos (Pick photos from the job's, numbered in the order tapped, or Take a photo), Standards (pick a book, then the clause, clause heading and note), and Take this item off the report.
+- **Settings › Reports** (`/reports/settings`, `reports.settings`): the Checklist switch, then Titles and Severity tags (name and colour), each with Add, move up, Change, Hide and Show. Standards books show here only with a Standards Block.
+- **The job page**: the **Reports** card (`job.money`, beside the Quote card, `ui/JobReports.tsx`): "Reports", **+** for a new report (`/reports/job/<job>/new` opens New report), and each report underneath with its number, Draft or Sent, Rev, title, date and item count. "No reports yet" while empty. With Reports on, the **Report** button on Photos & notes opens the job's Reports list instead of the old print page.
+- **A job's reports** (`/reports/job/<job>`): newest first, **New report** in the page header (title and date).
+- **A report** (`/reports/<report>`), laid out like a quote: the header has the title, the number with Draft or Sent and its Rev, and **Job** and **Preview PDF** / **PDF** buttons. Then, once sent, the card saying when and to whom Rev A went with **Email it** and **Edit (new revision)**, and the Emails card (opened, links). Then Details (title, date, **Licence on the report** for the preparer, **Template**); **Sections** (add from suggestions: the business's used titles, then Attendance, Scope, Findings, Recommendations, Limitations, or a blank one; move up, remove, Save sections; empty ones are dropped); **Items** (numbered, with the severity tag, location, notes and photo thumbnails; move up; tap to change); **Quote the fixes**; **Sent versions** (each Rev with its PDF); **Send report** / **Send Rev B** (sticky at the bottom on phones, like Send quote); **Delete report**.
+- **The PDF** (`/reports/<report>/pdf`, `…/pdf/rev/A` for a sent version): the pages inside Grid with Download, like a quote's.
+- **An item** (a sheet): Title chips and box (Save to the Titles list), Severity chips (None or a tag), Building and level (jobs with more than one area), Room with suggestions, Notes, Photos (Pick photos from the job's, numbered in the order tapped, or Take a photo), and Take this item off the report.
+
+## The PDF
+
+- Document type **`reports.report`** in Settings › Document templates (`doc/`). Elements: Grid's **Document header** (the heading), **Job and client**, **Sections**, **Standards** (prints nothing without a Standards Block), **Items table** (number, title, severity, where) and **Items** (layout: one after another, kept together, or each on its own page; photos per row 1–4; photo height; severity, where, notes, Standards and captions each on or off). Severity tags print in fixed colours that suit paper (`SEVERITY_PRINT`).
+- Starters: **Defect report** (the default: Sections, then each item with big photos kept together), **Inspection report** (a summary table, then the items) and **Photo report** (mostly photos).
+- Placeholders: report number, revision, title, date, item count, prepared by (name, email, licence), job (name, number, address) and client.
+- A draft's preview is drawn fresh, marked DRAFT. A sent version's PDF is kept (`ReportRevision.pdfFileId`) and never drawn again; its data is kept in `snapshot` without the photos' pictures, so it can be drawn again if the file goes missing.
+
+## Sending
+
+- **Send report** (`reports.issue`): **Email it** (to the client's address to start with, a message, the PDF attached; the `reports.sentEmail` template in Settings › Email templates; email tracking) or **I'll send it** (marks it sent and keeps the PDF). If the email fails nothing changes. Needs a Section or an item.
+- Sending freezes the next revision (`ReportRevision`: snapshot, kept PDF, template version, how, to, who, when), sets the report Sent, and says `reports.issued`, so the Checklist adds its items.
+- **Edit (new revision)** (`reports.edit`) makes it a draft again; it goes out as Rev B. Sent versions stay as they were.
+- **Email it** on a sent report emails the last version again.
+- **Attach to invoices**: each sent report's latest version is offered on an invoice's Attachments card (`jobAttachables`, "Reports").
 
 ## Quote from a report
 
@@ -43,7 +61,7 @@ The report lists the quotes made from it (`ReportQuote`). Quotes' history shows 
 
 ## Room for a Standards library Block
 
-A later Block will bring the business's Standards books into Grid, searchable, each named with its version. Reports is ready for it:
+Standards show only once a Block answering `standardsLookup` is installed (`hasStandardsLibrary`): the report's Standards card, each item's Standards, Settings › Reports' Standards books and the PDF's Standards. A later Block will bring the business's Standards books into Grid, searchable, each named with its version. Reports is ready for it:
 
 - Core hook **`standardsLookup`**: `search(ctx, text)` returns clauses (book title, code, version, clause, heading, extract, reference) and `open(reference)` gives the address to open one. `GET /api/reports/standards/search` asks every Block that answers it; the Search Standards box will only show when one does (`hasStandardsLibrary`).
 - Every reference (`ReportStandardRef`) is stored the same way however it was added: `bookTitle`, `code`, `version`, `clause`, `clauseHeading`, `note`, `standardId` (the Settings book), `sourceBlockId` and `sourceReference` (the library's), and `extract` (only where the library's licence allows).
@@ -57,21 +75,21 @@ A later Block will bring the business's Standards books into Grid, searchable, e
 
 ## Permissions
 
-`reports.view` (Foreman, Employee, Viewer), `reports.edit` (Foreman, Employee), `reports.issue` (Foreman), `reports.delete` and `reports.settings` (Owners and Admins).
+`reports.view` (Foreman, Employee, Viewer), `reports.edit` (Foreman, Employee), `reports.issue` (send; Foreman), `reports.delete` and `reports.settings` (Owners and Admins).
 
 ## Tables
 
-`Report`, `ReportSection`, `ReportItem`, `ReportItemPhoto` (job photos by id, in order), `ReportStandardRef`, `ReportTitle`, `ReportSeverity`, `ReportStandard`, `ReportSettings`, `ReportQuote`. Migration `20261211010604_reports` (also adds `ChecklistItem.sourceBlockId` and `sourceRef`). Photos are read through Photos' `jobPhotosByIds()`.
+`Report`, `ReportSection`, `ReportItem`, `ReportItemPhoto` (job photos by id, in order), `ReportStandardRef`, `ReportTitle`, `ReportSeverity`, `ReportStandard`, `ReportSettings`, `ReportQuote`, `ReportRevision` (sent versions). Migrations `20261211010604_reports` (also adds `ChecklistItem.sourceBlockId` and `sourceRef`) and `20261211034758_report_sending` (`ReportRevision`, `Report.licenceLabel`). Photos are read through Photos' `jobPhotosByIds()`.
 
 ## Build order
 
 1. ✅ Database, Settings › Reports, permissions, the `standardsLookup` hook, the Checklist's link back (11 Dec 2026).
-2. ✅ The Reports list and card on the job, the report screen with Sections, items and Standards (11 Dec 2026).
+2. ✅ The Reports list and card on the job, the report screen with Sections and items (11 Dec 2026).
 3. ✅ Quote from a report (11 Dec 2026).
-4. Document type `reports.report` with the **Report heading**, Sections, Report Standards and Items elements and the starters (Photo report, Defect report, Inspection report); Download; **Issue** with revisions; items onto the Checklist (`reports.issued`, already handled by Checklists).
-5. Email to client with tracking (`reports.sent`); attach to invoices (`jobAttachables`).
+4. ✅ The PDF (`reports.report`, its elements and three starters), Send with revisions, items onto the Checklist, email to client with tracking, attach to invoices, the Quote-style job card and page (11 Dec 2026).
+5. Add to report from the photo viewer and from several photos.
 6. Plan cut-outs for pinned photos (`showPlanSpot` is already stored).
-7. Later, its own plan: the Standards library Block.
+7. Then its own plan: the **Standards Block** (Standards books, search, and turning Standards on in Reports).
 
 ## Still to decide
 

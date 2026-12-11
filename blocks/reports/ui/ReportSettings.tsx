@@ -38,10 +38,12 @@ interface Props {
   standards: StandardJson[];
   addToChecklist: boolean;
   checklistOn: boolean;
+  /** A Standards Block is installed: only then are Standards books listed here. */
+  standardsOn: boolean;
   canManage: boolean;
 }
 
-export function ReportSettings({ titles, severities, standards, addToChecklist, checklistOn, canManage }: Props) {
+export function ReportSettings({ titles, severities, standards, addToChecklist, checklistOn, standardsOn, canManage }: Props) {
   const [toChecklist, setToChecklist] = useState(addToChecklist);
   const action = useAction();
   return (
@@ -69,7 +71,7 @@ export function ReportSettings({ titles, severities, standards, addToChecklist, 
         </Section>
         <TitlesList initial={titles} canManage={canManage} />
         <SeverityList initial={severities} canManage={canManage} />
-        <StandardsList initial={standards} canManage={canManage} />
+        {standardsOn && <StandardsList initial={standards} canManage={canManage} />}
       </Stack>
     </>
   );

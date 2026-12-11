@@ -3,7 +3,7 @@
 // clean-up removes it for good. Its number is never given out again.
 
 import { conflict, notFound, requireCompany, requirePutBack, type CleanupItem, type DeletedItem, type InUseQuery, type JobAreaMoveHook, type LevelUsage, type RequestContext } from "@grid/core";
-import { audit, db, namesById, raiseNumberFloor, type Tx } from "@grid/db";
+import { audit, db, namesById, purgeStoredFile, raiseNumberFloor, type Tx } from "@grid/db";
 import { reportNumber } from "./service";
 
 const MOD = "reports";
@@ -63,9 +63,12 @@ export async function purgeDeleted(options: { before: Date; dryRun: boolean }): 
   const reports = await db.report.findMany({ where: { deletedAt: { lt: options.before } }, select: { id: true, companyId: true, projectId: true, number: true, title: true }, take: 2000 });
   const items: CleanupItem[] = reports.map((report) => ({ companyId: report.companyId, kind: "deleted-report", label: `Report ${reportNumber(report.number)} ${report.title}`, refId: report.id, bytes: 0 }));
   if (options.dryRun || !reports.length) return items;
+  await (await import("./pdf")).dropCache(reports.map((report) => report.id));
   await db.$transaction(async (tx) => {
     for (const report of reports) {
       await raiseNumberFloor(tx, report.companyId, "report", report.number);
+      // Its sent versions' kept PDFs go too.
+      for (const revision of await tx.reportRevision.findMany({ where: { reportId: report.id, pdfFileId: { not: null } }, select: { pdfFileId: true } })) await purgeStoredFile(tx, revision.pdfFileId!);
       await tx.report.delete({ where: { id: report.id } });
       await audit(tx, { blockId: MOD, actorId: null, companyId: report.companyId, projectId: report.projectId, entityType: "Report", entityId: report.id, action: "removed_for_good", diff: { number: reportNumber(report.number), title: report.title } });
     }
@@ -80,12 +83,15 @@ export async function inUse(query: InUseQuery): Promise<LevelUsage[]> {
 }
 
 export async function purgeProject(projectId: string): Promise<string[]> {
-  const reports = await db.report.findMany({ where: { projectId }, select: { companyId: true, number: true } });
+  const reports = await db.report.findMany({ where: { projectId }, select: { id: true, companyId: true, number: true } });
+  await (await import("./pdf")).dropCache(reports.map((report) => report.id));
+  const files = await db.reportRevision.findMany({ where: { report: { projectId }, pdfFileId: { not: null } }, select: { pdfFileId: true } });
   await db.$transaction(async (tx) => {
     for (const report of reports) await raiseNumberFloor(tx, report.companyId, "report", report.number);
     await tx.report.deleteMany({ where: { projectId } });
   });
-  return [];
+  // The kept PDFs: the clean-up removes the files it's handed back.
+  return files.map((file) => file.pdfFileId!);
 }
 
 export async function companyUsage(companyId: string): Promise<LevelUsage[]> {

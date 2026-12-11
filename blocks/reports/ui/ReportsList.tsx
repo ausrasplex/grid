@@ -21,9 +21,9 @@ export interface ReportListJson {
 
 const todayText = () => new Date().toLocaleDateString("en-CA");
 
-export function ReportsList({ job, initial, canEdit }: { job: { id: string; name: string }; initial: ReportListJson[]; canEdit: boolean }) {
+export function ReportsList({ job, initial, canEdit, startNew = false }: { job: { id: string; name: string }; initial: ReportListJson[]; canEdit: boolean; startNew?: boolean }) {
   const jobId = job.id;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startNew);
   const [title, setTitle] = useState("");
   const [reportDate, setReportDate] = useState(todayText);
   const action = useAction();
@@ -82,7 +82,7 @@ export function ReportsList({ job, initial, canEdit }: { job: { id: string; name
           }
         >
           <form
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-4 px-2"
             onSubmit={(event) => {
               event.preventDefault();
               if (title.trim()) void create();

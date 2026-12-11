@@ -9,8 +9,12 @@
     "./ui": "./ui/index.tsx"
   },
   "dependencies": {
+    "@grid/block-clients": "workspace:*",
+    "@grid/block-credentials": "workspace:*",
     "@grid/block-photos": "workspace:*",
     "@grid/block-projects": "workspace:*",
+    "@grid/block-sending": "workspace:*",
+    "@grid/block-templates": "workspace:*",
     "@grid/core": "workspace:*",
     "@grid/db": "workspace:*",
     "@grid/ui": "workspace:*",

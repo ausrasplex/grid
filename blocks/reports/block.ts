@@ -9,11 +9,12 @@ export default defineBlock({
   name: "Reports",
   version: "1.0.0",
   description: "Inspection and defect reports: each issue with its photos, a title, how bad it is, where it is and the Standards it breaks.",
-  dependsOn: ["projects", "photos"],
+  // Templates draw the PDF and the email; Sending tracks it; Clients and the Wallet (credentials) fill in who.
+  dependsOn: ["projects", "photos", "templates", "sending", "clients", "credentials"],
   permissions: [
     { key: "reports.view", label: "See reports" },
     { key: "reports.edit", label: "Make and change reports", description: "Drafts: items, photos, Standards and notes" },
-    { key: "reports.issue", label: "Issue and email reports", description: "Freeze a revision and send it to the client" },
+    { key: "reports.issue", label: "Send reports", description: "Email a report to the client, or mark it sent: that version is frozen and kept" },
     { key: "reports.delete", label: "Delete reports", description: "They wait in Recently deleted first" },
     { key: "reports.settings", label: "Change the report settings", description: "Titles, Severity tags, Standards books and the Checklist switch" },
   ],
@@ -35,7 +36,16 @@ export default defineBlock({
       order: 53,
     },
   ],
+  // Settings › Document templates and Email templates (docs/reports-block.md "The PDF", "Sending").
+  documentTypes: [
+    { id: "reports.report", name: "Report", permission: "reports.view", load: async () => (await import("./doc")).reportParts },
+    { id: "reports.sentEmail", name: "Report sent", kind: "email", load: async () => (await import("./emails")).sentEmail },
+  ],
   routes: async () => (await import("./routes")).routes,
+  // Kept PDFs of sent versions.
+  fileAccess: async () => (await import("./attachables")).canReadReportFile,
+  // Sent reports can go with the job's invoice.
+  jobAttachables: async () => (await import("./attachables")).jobAttachables,
   // When a report is issued, the Checklist Block adds its items (docs/reports-block.md "The Checklist").
   emits: ["reports.created", "reports.issued"],
   inUse: async () => (await import("./deleting")).inUse,

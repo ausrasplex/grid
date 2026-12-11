@@ -4,7 +4,8 @@
 enum ReportStatus {
   /// Still being written: anything can change.
   DRAFT
-  /// Issued (downloaded as final or emailed): this revision is frozen.
+  /// Sent (emailed, or marked as sent to send yourself): this revision is
+  /// frozen and kept (ReportRevision). The screens say "Sent", like quotes.
   ISSUED
 }
 
@@ -24,6 +25,9 @@ model Report {
   preparedByName String
   /// A Wallet ticket of theirs to print the licence number from (Wallet is the person's own).
   licenceId      String?
+  /// What prints for it ("A-grade electrical licence A123456"), copied when picked,
+  /// because only its owner can read their Wallet.
+  licenceLabel   String?
   status         ReportStatus @default(DRAFT)
   /// 0 until first issued; Rev A = 1, Rev B = 2 (docs/reports-block.md "Revisions").
   revision       Int          @default(0)
@@ -41,6 +45,7 @@ model Report {
   deletedById    String?
 
   sections       ReportSection[]
+  revisions      ReportRevision[]
   items          ReportItem[]
   standards      ReportStandardRef[]
   quotes         ReportQuote[]
@@ -233,4 +238,30 @@ model ReportQuote {
 
   @@index([reportId])
   @@index([quoteId])
+}
+
+/// A sent version of a report: Rev A, Rev B… (docs/reports-block.md
+/// "Sending"). Everything the PDF showed is frozen in `snapshot`, and the
+/// PDF itself is kept, so it never changes even if photos or settings do.
+model ReportRevision {
+  id                String   @id @default(uuid())
+  reportId          String
+  report            Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  companyId         String
+  /// 1 = Rev A.
+  revision          Int
+  /// The report's document data as it was sent (ReportDocData in doc/values.ts).
+  snapshot          Json
+  /// The kept PDF (StoredFile, block reports), once drawn.
+  pdfFileId         String?
+  /// The Document template version it was drawn with.
+  templateVersionId String?
+  /// "EMAIL" or "MANUAL" (I'll send it).
+  sentHow           String
+  sentTo            String?
+  sentById          String
+  sentAt            DateTime @default(now())
+
+  @@unique([reportId, revision])
+  @@index([companyId])
 }

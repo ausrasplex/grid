@@ -1,5 +1,5 @@
 // Bits the report screens share. No "use client": server pages use them too.
-import { Label, cn } from "@grid/ui";
+import { Badge, Label, cn } from "@grid/ui";
 
 /** Severity colours are theme colours, never raw ones (docs/visual-style.md). */
 export const SEVERITY_DOT: Record<string, string> = {
@@ -31,13 +31,9 @@ export function SeverityTag({ name, colour, className }: { name: string; colour:
   );
 }
 
-/** A Draft or Issued chip for a report. */
-export function StatusChip({ status, revision }: { status: "DRAFT" | "ISSUED"; revision: string | null }) {
-  return (
-    <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-semibold", status === "ISSUED" ? "bg-success/20 text-foreground" : "bg-muted text-muted-foreground")}>
-      {status === "ISSUED" ? `Issued${revision ? ` · Rev ${revision}` : ""}` : revision ? `Draft · Rev ${revision}` : "Draft"}
-    </span>
-  );
+/** A report's status, the same badges as a quote's: Draft, or Sent once a version has gone out. */
+export function StatusChip({ status }: { status: "DRAFT" | "ISSUED"; revision?: string | null }) {
+  return status === "ISSUED" ? <Badge variant="default">Sent</Badge> : <Badge variant="outline">Draft</Badge>;
 }
 
 /** "11 Dec 2026" from "2026-12-11". */
