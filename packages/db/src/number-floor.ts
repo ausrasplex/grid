@@ -1,11 +1,11 @@
 // Numbers are never given out twice (docs/recently-deleted.md "Numbers").
-// Quote, job and asset numbers are worked out as "one more than the highest
+// Quote, job, asset and report numbers are worked out as "one more than the highest
 // there is", so once a deleted one is removed for good its number would come
 // back. The clean-up raises the floor first; the number makers start above it.
 
 import type { Tx } from "./client";
 
-export type NumberSeries = "quote" | "job" | "asset";
+export type NumberSeries = "quote" | "job" | "asset" | "report";
 
 /** The highest number ever used in this series that's no longer in the database (0 when none). */
 export async function numberFloor(tx: Tx, companyId: string, series: NumberSeries): Promise<number> {

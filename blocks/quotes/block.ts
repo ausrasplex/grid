@@ -37,6 +37,8 @@ export default defineBlock({
     { id: "quotes.codeEmail", name: "Code to sign a quote", kind: "email", load: async () => (await import("./emails")).codeEmail },
   ],
   routes: async () => (await import("./routes")).routes,
+  // Another Block (Reports) starts a quote from plain lines (docs/reports-block.md "Quote from a report").
+  quoteFromLines: async () => (await import("./from-lines")).quoteFromLines,
   homeWidgets: [
     {
       id: "quotes.quotesOut",

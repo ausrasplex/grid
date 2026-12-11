@@ -181,6 +181,51 @@ export async function feed(
   };
 }
 
+/** A job photo another Block shows (Reports' items): pinned to a plan or not. */
+export interface JobPhotoView extends PhotoItem {
+  /** Pinned to a plan sheet: where (for the Reports plan cut-out). */
+  pin: { sheetId: string; x: number; y: number } | null;
+}
+
+/**
+ * These photos on this job, in the order asked for, that you can see and
+ * aren't deleted. Ids that don't match are left out (a photo deleted since).
+ */
+export async function jobPhotosByIds(ctx: RequestContext, projectId: string, photoIds: string[]): Promise<JobPhotoView[]> {
+  const companyId = requireCompany(ctx);
+  const wanted = [...new Set(photoIds)];
+  if (!wanted.length) return [];
+  if (!(await canSeeJob(ctx, projectId))) throw notFound("Job not found");
+  const photos = await db.jobPhoto.findMany({ where: { id: { in: wanted }, projectId, deletedAt: null, ...visibleTo(companyId) } });
+  const files = await db.storedFile.findMany({ where: { id: { in: photos.map((photo) => photo.fileId) } }, select: { id: true, width: true, height: true } });
+  const fileDims = new Map(files.map((file) => [file.id, file]));
+  const noteCounts = await photoNoteCounts(photos.map((photo) => photo.id));
+  const users = await db.user.findMany({ where: { id: { in: [...new Set(photos.map((photo) => photo.takenById))] } }, select: { id: true, name: true } });
+  const name = new Map(users.map((user) => [user.id, user.name]));
+  const byId = new Map(
+    photos.map((photo): [string, JobPhotoView] => [
+      photo.id,
+      {
+        kind: "photo",
+        id: photo.id,
+        fileId: photo.fileId,
+        caption: photo.caption,
+        tag: photo.tag,
+        at: photo.takenAt,
+        by: name.get(photo.takenById) ?? "Someone",
+        byId: photo.takenById,
+        buildingId: photo.buildingId,
+        levelId: photo.levelId,
+        width: fileDims.get(photo.fileId)?.width ?? null,
+        height: fileDims.get(photo.fileId)?.height ?? null,
+        notes: noteCounts.get(photo.id) ?? 0,
+        pin: photo.planSheetId && photo.planX !== null && photo.planY !== null ? { sheetId: photo.planSheetId, x: photo.planX, y: photo.planY } : null,
+      },
+    ]),
+  );
+  return wanted.map((id) => byId.get(id)).filter((photo): photo is JobPhotoView => !!photo);
+}
+
 // ---------------------------------------------------------------------
 // Photos
 // ---------------------------------------------------------------------

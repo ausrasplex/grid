@@ -1,0 +1,918 @@
+"use client";
+
+// One report (docs/reports-block.md): its details, the Standards for the
+// whole report, and its items. Each item opens in a sheet: Title (chips or
+// typed), Severity, Location (area and room), Notes, Photos and Standards.
+// Make a quote turns picked items into lines to price.
+import { useMemo, useState } from "react";
+import { ArrowUp, Camera, Check, ImagePlus, Plus, Trash2, X } from "lucide-react";
+import {
+  ActionButton,
+  Alert,
+  Button,
+  EmptyState,
+  Field,
+  FormActions,
+  SelectField,
+  Section,
+  Sheet,
+  SheetContent,
+  Stack,
+  Switch,
+  SwitchText,
+  api,
+  buttonVariants,
+  cn,
+  rowLines,
+  useAction,
+} from "@grid/ui";
+import type { ReportQuoteJson } from "../quoting";
+import type { ReportItemJson, ReportJson, ReportSectionJson, StandardRefJson } from "../service";
+import type { SeverityJson, StandardJson, TitleJson } from "./ReportSettings";
+import { SeverityTag, TextBox, dayLabel } from "./shared";
+
+export interface JobPhotoJson {
+  id: string;
+  fileId: string;
+  caption: string | null;
+  tag: "NONE" | "BEFORE" | "AFTER";
+  at: string;
+  buildingId: string | null;
+  levelId: string | null;
+}
+
+interface Area {
+  buildingId: string;
+  buildingName: string;
+  levelId: string | null;
+  levelName: string | null;
+}
+
+interface Props {
+  initial: ReportJson;
+  job: { id: string; name: string };
+  areas: Area[];
+  titles: TitleJson[];
+  severities: SeverityJson[];
+  standards: StandardJson[];
+  rooms: string[];
+  photos: JobPhotoJson[];
+  quotes: ReportQuoteJson[];
+  canEdit: boolean;
+  canSaveTitles: boolean;
+  canDelete: boolean;
+  canTakePhotos: boolean;
+  canQuote: boolean;
+  hasLibrary: boolean;
+  /** Titles to offer for a new Section: the business's used ones, then Attendance, Scope, Findings… */
+  sectionTitles: string[];
+}
+
+const areaKey = (buildingId: string | null, levelId: string | null) => (buildingId ? `${buildingId}:${levelId ?? ""}` : "");
+
+/** "AS/NZS 3000:2018 Cl 3.7.2 – RCD protection" */
+function referenceText(reference: Pick<StandardRefJson, "name" | "clause" | "clauseHeading">): string {
+  const clause = reference.clause?.trim() ? (/^\d/.test(reference.clause.trim()) ? `Cl ${reference.clause.trim()}` : reference.clause.trim()) : null;
+  const main = [reference.name, clause].filter(Boolean).join(" ");
+  return reference.clauseHeading ? `${main} – ${reference.clauseHeading}` : main;
+}
+
+export function ReportEditor(props: Props) {
+  const { job, areas, canEdit } = props;
+  const [report, setReport] = useState(props.initial);
+  const [itemSheet, setItemSheet] = useState<{ item: ReportItemJson | null } | null>(null);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [quotes, setQuotes] = useState(props.quotes);
+  const [titles, setTitles] = useState(props.titles);
+  const action = useAction();
+
+  const multiBuilding = new Set(areas.map((area) => area.buildingId)).size > 1;
+  const areaName = (buildingId: string | null, levelId: string | null) => {
+    if (!buildingId) return null;
+    const area = areas.find((entry) => entry.buildingId === buildingId && (entry.levelId ?? null) === (levelId ?? null)) ?? areas.find((entry) => entry.buildingId === buildingId);
+    if (!area) return null;
+    if (levelId && area.levelId === levelId) return multiBuilding ? `${area.buildingName} · ${area.levelName}` : area.levelName;
+    return area.buildingName;
+  };
+
+  const reload = () => action.run(async () => setReport(await api<ReportJson>(`/reports/${report.id}`)));
+
+  const moveUp = (index: number) =>
+    action.run(async () => {
+      const ids = report.items.map((item) => item.id);
+      [ids[index - 1], ids[index]] = [ids[index]!, ids[index - 1]!];
+      setReport(await api<ReportJson>(`/reports/${report.id}/items/order`, { method: "PUT", body: { ids } }));
+    });
+
+  return (
+    <Stack>
+      {report.status === "ISSUED" && <Alert>This report has been issued, so it can't be changed.</Alert>}
+
+      <DetailsCard report={report} canEdit={canEdit} onSaved={setReport} />
+
+      <SectionsCard
+        key={`sections-${report.id}`}
+        reportId={report.id}
+        initial={report.sections}
+        suggestions={props.sectionTitles}
+        canEdit={canEdit}
+        onSaved={(sections) => setReport((current) => ({ ...current, sections }))}
+      />
+
+      <Section title="Standards for the whole report" description="What the inspection was done against. Left off the PDF when empty.">
+        <StandardsEditor
+          key={`report-${report.updatedAt}`}
+          value={report.standards}
+          books={props.standards}
+          canEdit={canEdit}
+          path={`/reports/${report.id}/standards`}
+          onSaved={(standards) => setReport((current) => ({ ...current, standards }))}
+        />
+      </Section>
+
+      <Section
+        title={`Items${report.items.length ? ` · ${report.items.length}` : ""}`}
+        description="One issue each, with its photos."
+        actions={canEdit && report.items.length > 0 ? <ActionButton icon={<Plus />} label="Add item" onClick={() => setItemSheet({ item: null })} /> : undefined}
+        flush
+      >
+        {report.items.length === 0 ? (
+          <div className="p-4 sm:p-5">
+            <EmptyState title="No items yet" padded={false} action={canEdit ? <Button onClick={() => setItemSheet({ item: null })}>Add item</Button> : undefined}>
+              Add an item for each issue: pick its photos, give it a title and say how bad it is.
+            </EmptyState>
+          </div>
+        ) : (
+          <ul className={rowLines}>
+            {report.items.map((item, index) => (
+              <li key={item.id} className="flex items-start gap-3 px-4 py-3 sm:px-5">
+                <button type="button" className="flex min-w-0 flex-1 flex-col gap-1.5 text-left" onClick={() => setItemSheet({ item })}>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold break-words">
+                      <span className="text-muted-foreground">{index + 1}.</span> {item.title}
+                    </span>
+                    {item.severity && <SeverityTag name={item.severity.name} colour={item.severity.colour} />}
+                  </span>
+                  {(areaName(item.buildingId, item.levelId) || item.room) && (
+                    <span className="text-sm text-muted-foreground">{[areaName(item.buildingId, item.levelId), item.room].filter(Boolean).join(" · ")}</span>
+                  )}
+                  {item.notes && <span className="line-clamp-2 text-sm">{item.notes}</span>}
+                  {item.standards.length > 0 && <span className="text-sm text-muted-foreground">{item.standards.map(referenceText).join("; ")}</span>}
+                  {item.photos.length > 0 && (
+                    <span className="flex gap-1.5 overflow-hidden">
+                      {item.photos.slice(0, 6).map((photo) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img key={photo.id} src={`/api/files/${photo.fileId}?v=thumb`} alt={photo.caption ?? ""} className="size-14 shrink-0 rounded-md bg-muted object-cover" />
+                      ))}
+                      {item.photos.length > 6 && <span className="flex size-14 shrink-0 items-center justify-center rounded-md bg-muted text-sm font-semibold">+{item.photos.length - 6}</span>}
+                    </span>
+                  )}
+                  {item.missingPhotos > 0 && <span className="text-sm text-muted-foreground">{item.missingPhotos === 1 ? "1 photo has been deleted from the job" : `${item.missingPhotos} photos have been deleted from the job`}</span>}
+                </button>
+                {canEdit && index > 0 && (
+                  <Button variant="outline" size="icon" aria-label="Move up" title="Move up" disabled={action.busy} onClick={() => void moveUp(index)}>
+                    <ArrowUp className="size-4" />
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Alert variant="error">{action.error}</Alert>
+      </Section>
+
+      {props.canQuote && report.items.length > 0 && (
+        <Section title="Quote the fixes" description="The items become lines on a quote, ready for you to put the costs in.">
+          {quotes.length > 0 && (
+            <ul className="mb-4 flex flex-col gap-2">
+              {quotes.map((quote) => (
+                <li key={`${quote.quoteId}-${quote.createdAt}`} className="text-sm">
+                  <a href={`/quotes/${quote.quoteId}`} className="font-semibold text-primary hover:underline">
+                    {quote.quoteNumber}
+                  </a>{" "}
+                  <span className="text-muted-foreground">
+                    · {quote.itemCount} item{quote.itemCount === 1 ? "" : "s"} · {quote.how === "added" ? "added to the job's draft quote" : quote.how === "newJob" ? "on a new job at this site" : "new quote"} · {dayLabel(quote.createdAt.slice(0, 10))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button variant="outline" onClick={() => setQuoteOpen(true)}>
+            Make a quote
+          </Button>
+        </Section>
+      )}
+
+      {props.canDelete && <DeleteCard reportId={report.id} jobId={job.id} />}
+
+      {itemSheet && (
+        <ItemSheet
+          key={itemSheet.item?.id ?? "new"}
+          reportId={report.id}
+          jobId={job.id}
+          item={itemSheet.item}
+          areas={areas}
+          areaName={areaName}
+          titles={titles}
+          onTitleSaved={(title) => setTitles((list) => [...list, title])}
+          severities={props.severities}
+          books={props.standards}
+          rooms={props.rooms}
+          photos={props.photos}
+          canEdit={canEdit}
+          canSaveTitles={props.canSaveTitles}
+          canTakePhotos={props.canTakePhotos}
+          onClose={() => setItemSheet(null)}
+          onSaved={() => {
+            setItemSheet(null);
+            void reload();
+          }}
+        />
+      )}
+
+      {quoteOpen && (
+        <QuoteSheet
+          report={report}
+          onClose={() => setQuoteOpen(false)}
+          onMade={(quote) => {
+            setQuotes((list) => [quote, ...list]);
+            setQuoteOpen(false);
+            window.location.href = `/quotes/${quote.quoteId}`;
+          }}
+        />
+      )}
+    </Stack>
+  );
+}
+
+// ---------------------------------------------------------------- details
+
+function DetailsCard({ report, canEdit, onSaved }: { report: ReportJson; canEdit: boolean; onSaved: (report: ReportJson) => void }) {
+  const [title, setTitle] = useState(report.title);
+  const [reportDate, setReportDate] = useState(report.reportDate);
+  const action = useAction();
+  const changed = title !== report.title || reportDate !== report.reportDate;
+
+  if (!canEdit)
+    return (
+      <Section title="Details">
+        <dl className="grid gap-3 text-sm sm:grid-cols-3">
+          <div>
+            <dt className="text-muted-foreground">Date</dt>
+            <dd className="font-medium">{dayLabel(report.reportDate)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Prepared by</dt>
+            <dd className="font-medium">{report.preparedByName}</dd>
+          </div>
+        </dl>
+      </Section>
+    );
+
+  return (
+    <Section title="Details" description={`Prepared by ${report.preparedByName}`}>
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void action.run(async () => onSaved(await api<ReportJson>(`/reports/${report.id}`, { method: "PUT", body: { title, reportDate } })));
+        }}
+      >
+        <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
+        <Field label="Date" type="date" value={reportDate} onChange={(event) => setReportDate(event.target.value)} hint="The day of the inspection." />
+        <Alert variant="error">{action.error}</Alert>
+        {changed && (
+          <FormActions>
+            <Button type="submit" disabled={!title.trim() || action.busy}>
+              Save details
+            </Button>
+          </FormActions>
+        )}
+      </form>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------- Sections
+
+/**
+ * Titled writing at the start of the report, as many as wanted, in order:
+ * "Attendance: I attended the site on behalf of…", "Recommendations: …".
+ * Left off the PDF when there are none.
+ */
+function SectionsCard({
+  reportId,
+  initial,
+  suggestions,
+  canEdit,
+  onSaved,
+}: {
+  reportId: string;
+  initial: ReportSectionJson[];
+  suggestions: string[];
+  canEdit: boolean;
+  onSaved: (sections: ReportSectionJson[]) => void;
+}) {
+  const [sections, setSections] = useState(initial.map(({ title, body }) => ({ title, body })));
+  const [dirty, setDirty] = useState(false);
+  const action = useAction();
+  const update = (next: { title: string; body: string }[]) => {
+    setSections(next);
+    setDirty(true);
+  };
+  const used = new Set(sections.map((section) => section.title.trim().toLowerCase()));
+  const offered = suggestions.filter((title) => !used.has(title.toLowerCase())).slice(0, 8);
+
+  if (!canEdit)
+    return initial.length ? (
+      <Section title="Sections">
+        <div className="flex flex-col gap-5">
+          {initial.map((section) => (
+            <div key={section.id}>
+              {section.title && <h3 className="font-semibold">{section.title}</h3>}
+              <p className="whitespace-pre-wrap">{section.body}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+    ) : null;
+
+  return (
+    <Section title="Sections" description="Writing at the start of the report, e.g. Attendance or Recommendations. Add as many as you like.">
+      <div className="flex flex-col gap-4">
+        {sections.map((section, index) => (
+          <div key={index} className="flex flex-col gap-3 rounded-lg bg-muted/50 p-3">
+            <div className="flex items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <Field label="Title" placeholder="e.g. Attendance" value={section.title} onChange={(event) => update(sections.map((entry, position) => (position === index ? { ...entry, title: event.target.value } : entry)))} />
+              </div>
+              {index > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  aria-label="Move up"
+                  title="Move up"
+                  onClick={() => {
+                    const next = [...sections];
+                    [next[index - 1], next[index]] = [next[index]!, next[index - 1]!];
+                    update(next);
+                  }}
+                >
+                  <ArrowUp className="size-4" />
+                </Button>
+              )}
+              <Button type="button" variant="outline" size="icon" aria-label="Remove this section" title="Remove" onClick={() => update(sections.filter((_, position) => position !== index))}>
+                <X className="size-4" />
+              </Button>
+            </div>
+            <TextBox
+              id={`section-${index}`}
+              label="Message"
+              rows={5}
+              value={section.body}
+              placeholder="e.g. I attended the site on behalf of… to inspect…"
+              onChange={(body) => update(sections.map((entry, position) => (position === index ? { ...entry, body } : entry)))}
+            />
+          </div>
+        ))}
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium">Add a section</span>
+          <div className="flex flex-wrap gap-2">
+            {offered.map((title) => (
+              <button key={title} type="button" className="inline-flex h-touch items-center gap-1.5 rounded-full border border-input px-3 text-sm font-medium hover:bg-hover" onClick={() => update([...sections, { title, body: "" }])}>
+                <Plus className="size-4" /> {title}
+              </button>
+            ))}
+            <button type="button" className="inline-flex h-touch items-center gap-1.5 rounded-full border border-dashed border-input px-3 text-sm font-medium hover:bg-hover" onClick={() => update([...sections, { title: "", body: "" }])}>
+              <Plus className="size-4" /> Blank section
+            </button>
+          </div>
+        </div>
+        <Alert variant="error">{action.error}</Alert>
+        {dirty && (
+          <div>
+            <Button
+              type="button"
+              disabled={action.busy}
+              onClick={() =>
+                void action.run(async () => {
+                  const saved = await api<ReportSectionJson[]>(`/reports/${reportId}/sections`, { method: "PUT", body: { sections: sections.map((section) => ({ title: section.title.trim(), body: section.body.trim() })) } });
+                  setSections(saved.map(({ title, body }) => ({ title, body })));
+                  setDirty(false);
+                  onSaved(saved);
+                })
+              }
+            >
+              Save sections
+            </Button>
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------- Standards
+
+interface RefDraft {
+  standardId: string | null;
+  code: string;
+  version: string;
+  name: string;
+  clause: string;
+  clauseHeading: string;
+  note: string;
+}
+
+const draftOf = (reference: StandardRefJson): RefDraft => ({
+  standardId: reference.standardId,
+  code: reference.code,
+  version: reference.version ?? "",
+  name: reference.name,
+  clause: reference.clause ?? "",
+  clauseHeading: reference.clauseHeading ?? "",
+  note: reference.note ?? "",
+});
+
+const bodyOf = (draft: RefDraft) => ({
+  standardId: draft.standardId,
+  ...(draft.standardId ? {} : { code: draft.code, version: draft.version || null }),
+  clause: draft.clause || null,
+  clauseHeading: draft.clauseHeading || null,
+  note: draft.note || null,
+});
+
+/**
+ * The Standards on a report or an item: one row each with its clause. Pick a
+ * book's chip to add it. With `path` it saves itself; without, the parent
+ * saves (an item's sheet) through `onChange`.
+ */
+function StandardsEditor({
+  value,
+  books,
+  canEdit,
+  path,
+  onSaved,
+  onChange,
+}: {
+  value: StandardRefJson[];
+  books: StandardJson[];
+  canEdit: boolean;
+  path?: string;
+  onSaved?: (standards: StandardRefJson[]) => void;
+  onChange?: (drafts: RefDraft[]) => void;
+}) {
+  const [drafts, setDrafts] = useState<RefDraft[]>(value.map(draftOf));
+  const [dirty, setDirty] = useState(false);
+  const action = useAction();
+  const update = (next: RefDraft[]) => {
+    setDrafts(next);
+    setDirty(true);
+    onChange?.(next);
+  };
+  const shownBooks = books.filter((book) => !book.hidden);
+
+  if (!canEdit) {
+    return value.length ? (
+      <ul className="flex flex-col gap-1">
+        {value.map((reference) => (
+          <li key={reference.id}>
+            <span className="font-medium">{referenceText(reference)}</span>
+            {reference.note && <span className="block text-sm text-muted-foreground">{reference.note}</span>}
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p className="text-sm text-muted-foreground">None.</p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {drafts.map((draft, index) => (
+        <div key={index} className="flex flex-col gap-3 rounded-lg bg-muted/50 p-3">
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 font-semibold break-words">{draft.name}</span>
+            <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${draft.name}`} onClick={() => update(drafts.filter((_, position) => position !== index))}>
+              <X className="size-4" />
+            </Button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+            <Field label="Clause" placeholder="e.g. 3.7.2" value={draft.clause} onChange={(event) => update(drafts.map((entry, position) => (position === index ? { ...entry, clause: event.target.value } : entry)))} />
+            <Field label="Clause heading" placeholder="Optional" value={draft.clauseHeading} onChange={(event) => update(drafts.map((entry, position) => (position === index ? { ...entry, clauseHeading: event.target.value } : entry)))} />
+          </div>
+          <Field label="Note" placeholder="Optional" value={draft.note} onChange={(event) => update(drafts.map((entry, position) => (position === index ? { ...entry, note: event.target.value } : entry)))} />
+        </div>
+      ))}
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-medium">Add a Standard</span>
+        <div className="flex flex-wrap gap-2">
+          {shownBooks.map((book) => (
+            <button
+              key={book.id}
+              type="button"
+              title={book.title || undefined}
+              className="inline-flex h-touch items-center gap-1.5 rounded-full border border-input px-3 text-sm font-medium hover:bg-hover"
+              onClick={() => update([...drafts, { standardId: book.id, code: book.code, version: book.version, name: book.name, clause: "", clauseHeading: "", note: "" }])}
+            >
+              <Plus className="size-4" /> {book.name}
+            </button>
+          ))}
+          {shownBooks.length === 0 && <span className="text-sm text-muted-foreground">Add Standards books in Settings › Reports.</span>}
+        </div>
+      </div>
+      {path && dirty && (
+        <div>
+          <Button
+            type="button"
+            disabled={action.busy}
+            onClick={() =>
+              void action.run(async () => {
+                const saved = await api<StandardRefJson[]>(path, { method: "PUT", body: { standards: drafts.map(bodyOf) } });
+                setDrafts(saved.map(draftOf));
+                setDirty(false);
+                onSaved?.(saved);
+              })
+            }
+          >
+            Save Standards
+          </Button>
+        </div>
+      )}
+      <Alert variant="error">{action.error}</Alert>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- an item
+
+function ItemSheet(props: {
+  reportId: string;
+  jobId: string;
+  item: ReportItemJson | null;
+  areas: Area[];
+  areaName: (buildingId: string | null, levelId: string | null) => string | null;
+  titles: TitleJson[];
+  onTitleSaved: (title: TitleJson) => void;
+  severities: SeverityJson[];
+  books: StandardJson[];
+  rooms: string[];
+  photos: JobPhotoJson[];
+  canEdit: boolean;
+  canSaveTitles: boolean;
+  canTakePhotos: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { item, canEdit } = props;
+  const [title, setTitle] = useState(item?.title ?? "");
+  const [titleId, setTitleId] = useState<string | null>(item?.titleId ?? null);
+  const [severityId, setSeverityId] = useState<string | null>(item?.severity?.id ?? null);
+  const [area, setArea] = useState(areaKey(item?.buildingId ?? null, item?.levelId ?? null));
+  const [areaTouched, setAreaTouched] = useState(!!item);
+  const [room, setRoom] = useState(item?.room ?? "");
+  const [notes, setNotes] = useState(item?.notes ?? "");
+  const [photoIds, setPhotoIds] = useState<string[]>(item?.photos.map((photo) => photo.id) ?? []);
+  const [standards, setStandards] = useState<RefDraft[] | null>(null);
+  const [picking, setPicking] = useState(false);
+  const action = useAction();
+
+  const photoById = useMemo(() => {
+    const known = new Map(props.photos.map((photo) => [photo.id, photo]));
+    for (const photo of item?.photos ?? []) if (!known.has(photo.id)) known.set(photo.id, { ...photo });
+    return known;
+  }, [props.photos, item]);
+  const shownTitles = props.titles.filter((entry) => !entry.hidden);
+  // Picked from the list, or typed the same as one on it.
+  const titleChosen = (entry: TitleJson) => titleId === entry.id || (!titleId && entry.name.toLowerCase() === title.trim().toLowerCase());
+  const typedIsNew = !!title.trim() && !props.titles.some((entry) => entry.name.toLowerCase() === title.trim().toLowerCase());
+  // A hidden tag already on the item stays offered.
+  const severityChoices = props.severities.filter((severity) => !severity.hidden || severity.id === severityId);
+
+  const pickPhotos = (ids: string[]) => {
+    setPhotoIds(ids);
+    // Location: the first photo's area, until it's picked by hand.
+    if (!areaTouched) {
+      const first = ids.map((id) => photoById.get(id)).find((photo) => photo?.buildingId);
+      if (first) setArea(areaKey(first.buildingId, first.levelId));
+    }
+  };
+
+  const save = () =>
+    action.run(async () => {
+      const [buildingId, levelId] = area ? area.split(":") : [null, null];
+      const body = {
+        title: title.trim(),
+        titleId,
+        severityId,
+        buildingId: buildingId || null,
+        levelId: levelId || null,
+        room: room.trim() || null,
+        notes: notes.trim() || null,
+        photoIds,
+      };
+      const saved = item
+        ? await api<ReportItemJson>(`/reports/items/${item.id}`, { method: "PUT", body })
+        : await api<ReportItemJson>(`/reports/${props.reportId}/items`, { body });
+      if (standards) await api(`/reports/${props.reportId}/items/${saved.id}/standards`, { method: "PUT", body: { standards: standards.map(bodyOf) } });
+      props.onSaved();
+    });
+
+  const remove = () =>
+    action.run(async () => {
+      if (!item) return;
+      await api(`/reports/items/${item.id}`, { method: "DELETE" });
+      props.onSaved();
+    });
+
+  const saveTitleToList = () =>
+    action.run(async () => {
+      const saved = await api<TitleJson>("/reports/titles/quick", { body: { name: title.trim() } });
+      props.onTitleSaved(saved);
+      setTitleId(saved.id);
+    });
+
+  return (
+    <Sheet open onOpenChange={(open) => !open && props.onClose()}>
+      <SheetContent
+        side="right"
+        title={item ? (canEdit ? "Change item" : item.title) : "Add item"}
+        footer={
+          canEdit ? (
+            <Button size="lg" className="w-full" disabled={!title.trim() || action.busy} onClick={() => void save()}>
+              {item ? "Save item" : "Add item"}
+            </Button>
+          ) : undefined
+        }
+      >
+        <div className="flex flex-col gap-5">
+          {/* Title */}
+          <div className="flex flex-col gap-2">
+            <Field label="Title" placeholder="e.g. Loose wiring" value={title} disabled={!canEdit} onChange={(event) => (setTitle(event.target.value), setTitleId(null))} />
+            {canEdit && (
+              <div className="flex flex-wrap gap-2">
+                {shownTitles.map((entry) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    aria-pressed={titleChosen(entry)}
+                    onClick={() => (setTitle(entry.name), setTitleId(entry.id))}
+                    className={cn("inline-flex min-h-10 items-center rounded-full border px-3 text-sm font-medium", titleChosen(entry) ? "border-primary bg-primary text-primary-foreground" : "border-input hover:bg-hover")}
+                  >
+                    {entry.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {canEdit && props.canSaveTitles && typedIsNew && (
+              <div>
+                <Button type="button" variant="ghost" size="sm" disabled={action.busy} onClick={() => void saveTitleToList()}>
+                  <Plus className="size-4" /> Save "{title.trim()}" to the Titles list
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Severity */}
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium">Severity</legend>
+            <div className="flex flex-wrap gap-2">
+              {[{ id: null as string | null, name: "None", colour: "" }, ...severityChoices].map((severity) => (
+                <button
+                  key={severity.id ?? "none"}
+                  type="button"
+                  disabled={!canEdit}
+                  aria-pressed={severityId === severity.id}
+                  onClick={() => setSeverityId(severity.id)}
+                  className={cn("rounded-full border-2", severityId === severity.id ? "border-primary" : "border-transparent")}
+                >
+                  {severity.id ? <SeverityTag name={severity.name} colour={severity.colour} className="min-h-10" /> : <span className="inline-flex min-h-10 items-center rounded-full bg-muted px-3 text-sm font-semibold text-muted-foreground">None</span>}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          {/* Location */}
+          <div className="flex flex-col gap-3">
+            {props.areas.length > 1 && (
+              <SelectField
+                label="Building and level"
+                value={area}
+                disabled={!canEdit}
+                onChange={(event) => (setArea(event.target.value), setAreaTouched(true))}
+                options={[{ value: "", label: "Not set" }, ...props.areas.map((entry) => ({ value: areaKey(entry.buildingId, entry.levelId), label: props.areaName(entry.buildingId, entry.levelId) ?? entry.buildingName }))]}
+              />
+            )}
+            <Field label="Room" placeholder="e.g. Kitchen, Switchboard" list="report-rooms" value={room} disabled={!canEdit} onChange={(event) => setRoom(event.target.value)} />
+            <datalist id="report-rooms">
+              {props.rooms.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
+
+          {/* Notes */}
+          {canEdit ? <TextBox id="item-notes" label="Notes" rows={4} value={notes} onChange={setNotes} placeholder="What's wrong and what's needed" /> : item?.notes && <p className="whitespace-pre-wrap">{item.notes}</p>}
+
+          {/* Photos */}
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium">Photos{photoIds.length ? ` · ${photoIds.length}` : ""}</span>
+            {photoIds.length > 0 && (
+              <div className="grid grid-cols-3 gap-2">
+                {photoIds.map((id) => {
+                  const photo = photoById.get(id);
+                  return (
+                    <div key={id} className="relative">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {photo && <img src={`/api/files/${photo.fileId}?v=thumb`} alt={photo.caption ?? ""} className="aspect-square w-full rounded-md bg-muted object-cover" />}
+                      {canEdit && (
+                        <button type="button" aria-label="Take this photo off the item" onClick={() => setPhotoIds(photoIds.filter((entry) => entry !== id))} className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-full bg-black/60 text-white">
+                          <X className="size-4" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            {canEdit && (
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => setPicking(true)} disabled={props.photos.length === 0}>
+                  <ImagePlus className="size-4" /> Pick photos
+                </Button>
+                {props.canTakePhotos && (
+                  <a href={`/photos/capture/${props.jobId}`} className={buttonVariants({ variant: "outline" })}>
+                    <Camera className="size-4" /> Take a photo
+                  </a>
+                )}
+              </div>
+            )}
+            {canEdit && props.photos.length === 0 && <p className="text-sm text-muted-foreground">No photos on this job yet. Take some, then pick them here.</p>}
+          </div>
+
+          {/* Standards */}
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium">Standards</span>
+            <StandardsEditor value={item?.standards ?? []} books={props.books} canEdit={canEdit} onChange={setStandards} />
+          </div>
+
+          <Alert variant="error">{action.error}</Alert>
+
+          {canEdit && item && (
+            <div className="border-t pt-4">
+              <Button type="button" variant="ghost" className="text-destructive" disabled={action.busy} onClick={() => void remove()}>
+                <Trash2 className="size-4" /> Take this item off the report
+              </Button>
+            </div>
+          )}
+        </div>
+      </SheetContent>
+      {picking && <PhotoPicker photos={props.photos} picked={photoIds} areaName={props.areaName} onClose={() => setPicking(false)} onDone={(ids) => (pickPhotos(ids), setPicking(false))} />}
+    </Sheet>
+  );
+}
+
+/** The job's photos, newest first, to tick for an item. */
+function PhotoPicker({
+  photos,
+  picked,
+  areaName,
+  onClose,
+  onDone,
+}: {
+  photos: JobPhotoJson[];
+  picked: string[];
+  areaName: (buildingId: string | null, levelId: string | null) => string | null;
+  onClose: () => void;
+  onDone: (ids: string[]) => void;
+}) {
+  const [ticked, setTicked] = useState<string[]>(picked);
+  const toggle = (id: string) => setTicked((list) => (list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]));
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        title="Pick photos"
+        description="Tap photos to put them on the item, in the order you tap them."
+        footer={
+          <Button size="lg" className="w-full" onClick={() => onDone(ticked)}>
+            Use {ticked.length} photo{ticked.length === 1 ? "" : "s"}
+          </Button>
+        }
+      >
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {photos.map((photo) => {
+            const position = ticked.indexOf(photo.id);
+            return (
+              <button key={photo.id} type="button" aria-pressed={position >= 0} onClick={() => toggle(photo.id)} className="relative text-left">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/files/${photo.fileId}?v=thumb`} alt={photo.caption ?? ""} className={cn("aspect-square w-full rounded-md bg-muted object-cover", position >= 0 && "ring-4 ring-primary")} />
+                {position >= 0 && <span className="absolute top-1 left-1 flex size-7 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{position + 1}</span>}
+                <span className="mt-1 block truncate text-xs text-muted-foreground">{[photo.tag === "BEFORE" ? "Before" : photo.tag === "AFTER" ? "After" : null, areaName(photo.buildingId, photo.levelId), dayLabel(photo.at.slice(0, 10))].filter(Boolean).join(" · ")}</span>
+              </button>
+            );
+          })}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------- Make a quote
+
+/**
+ * Pick the items for the quote (all to start with), tick any that are
+ * optional extras (none to start with: every line is fixed), and choose
+ * whether each line carries its Severity tag.
+ */
+function QuoteSheet({ report, onClose, onMade }: { report: ReportJson; onClose: () => void; onMade: (quote: ReportQuoteJson) => void }) {
+  const [itemIds, setItemIds] = useState(report.items.map((item) => item.id));
+  const [optionalIds, setOptionalIds] = useState<string[]>([]);
+  const [withSeverity, setWithSeverity] = useState(report.items.some((item) => item.severity));
+  const action = useAction();
+  const lineText = (item: ReportItemJson) => (withSeverity && item.severity ? `${item.title} (${item.severity.name})` : item.title);
+  const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]);
+
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent
+        side="right"
+        title="Make a quote"
+        description="Each item becomes a line at $0 for you to price. If this job's quote is still a draft, the lines are added to it. If it has already gone to the client, a new job is made at this site for the fixes."
+        footer={
+          <Button
+            size="lg"
+            className="w-full"
+            disabled={!itemIds.length || action.busy}
+            onClick={() => void action.run(async () => onMade(await api<ReportQuoteJson>(`/reports/${report.id}/quotes`, { body: { itemIds, optionalIds: optionalIds.filter((id) => itemIds.includes(id)), withSeverity } })))}
+          >
+            Make quote with {itemIds.length} line{itemIds.length === 1 ? "" : "s"}
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <label className="flex items-center justify-between gap-4">
+            <SwitchText title="Put the severity in each line" description='e.g. "Loose wiring (Dangerous)"' />
+            <Switch checked={withSeverity} onCheckedChange={setWithSeverity} />
+          </label>
+          <ul className={cn(rowLines, "rounded-lg bg-card")}>
+            {report.items.map((item) => {
+              const picked = itemIds.includes(item.id);
+              const optional = optionalIds.includes(item.id);
+              return (
+                <li key={item.id} className="flex flex-col gap-2 px-3 py-3">
+                  <button type="button" aria-pressed={picked} onClick={() => setItemIds(toggle(itemIds, item.id))} className="flex items-start gap-3 text-left">
+                    <span className={cn("mt-0.5 flex size-6 shrink-0 items-center justify-center rounded border-2", picked ? "border-primary bg-primary text-primary-foreground" : "border-input")}>{picked && <Check className="size-4" />}</span>
+                    <span className={cn("min-w-0 flex-1 font-medium break-words", !picked && "text-muted-foreground line-through")}>{lineText(item)}</span>
+                  </button>
+                  {picked && (
+                    <label className="ml-9 flex items-center justify-between gap-3">
+                      <SwitchText title="Optional extra" description={optional ? "The client can choose it" : "Off: a fixed line on the quote"} />
+                      <Switch checked={optional} onCheckedChange={() => setOptionalIds(toggle(optionalIds, item.id))} />
+                    </label>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <Alert variant="error">{action.error}</Alert>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+// ---------------------------------------------------------------- delete
+
+function DeleteCard({ reportId, jobId }: { reportId: string; jobId: string }) {
+  const [sure, setSure] = useState(false);
+  const action = useAction();
+  return (
+    <Section title="Delete report" description="It waits in Settings › Recently deleted first, where an Admin can put it back.">
+      {sure ? (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setSure(false)}>
+            Keep it
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={action.busy}
+            onClick={() =>
+              void action.run(async () => {
+                await api(`/reports/${reportId}`, { method: "DELETE" });
+                window.location.href = `/reports/job/${jobId}`;
+              })
+            }
+          >
+            Yes, delete it
+          </Button>
+        </div>
+      ) : (
+        <Button variant="outline" className="text-destructive" onClick={() => setSure(true)}>
+          <Trash2 className="size-4" /> Delete report
+        </Button>
+      )}
+      <Alert variant="error">{action.error}</Alert>
+    </Section>
+  );
+}

@@ -40,3 +40,9 @@ export async function inUse(query: InUseQuery): Promise<LevelUsage[]> {
   if (query.entityType !== "Project") return [];
   return [{ count: await db.handoverItem.count({ where: { projectId: query.entityId } }), one: "handover line", many: "handover lines" }];
 }
+
+/** The rooms on a job's handover list, most lines first (core jobRooms hook: suggestions for a Reports item's room). */
+export async function jobRooms(companyId: string, projectId: string): Promise<string[]> {
+  const rooms = await db.handoverItem.groupBy({ by: ["room"], where: { companyId, projectId, room: { not: null } }, _count: { _all: true } });
+  return rooms.sort((first, second) => second._count._all - first._count._all).map((row) => row.room!);
+}

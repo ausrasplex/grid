@@ -24,3 +24,8 @@ test("to do in list order, then done with the latest first", () => {
   assert.deepEqual(todo.map((item) => item.id), ["d", "b"]);
   assert.deepEqual(done.map((item) => item.id), ["c", "a"]);
 });
+
+test("a report item's checklist line", async () => {
+  const { reportLineText } = await import("../lines.ts");
+  assert.equal(reportLineText(" Loose wiring "), "Report: Loose wiring");
+});

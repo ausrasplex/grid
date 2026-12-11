@@ -26,6 +26,7 @@ const config: NextConfig = {
     "@grid/block-kits",
     "@grid/block-documents",
     "@grid/block-handover",
+    "@grid/block-reports",
     "@grid/block-analytics",
     "@grid/block-invoices",
     "@grid/block-xero",

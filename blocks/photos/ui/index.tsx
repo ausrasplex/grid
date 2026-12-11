@@ -79,7 +79,8 @@ export const pages: BlockPages = {
             </a>
           }
           actions={
-            <a href={`/photos/report/${job.id}`} aria-label="Report" title="Report" className={cn(buttonVariants({ variant: "outline" }), "size-touch px-0 sm:w-auto sm:px-4")}>
+            // With the Reports Block on, Report opens the job's saved reports (docs/reports-block.md).
+            <a href={ctx.enabledBlocks.has("reports") && can(ctx, "reports.view") ? `/reports/job/${job.id}` : `/photos/report/${job.id}`} aria-label="Report" title="Report" className={cn(buttonVariants({ variant: "outline" }), "size-touch px-0 sm:w-auto sm:px-4")}>
               <Icon name="file" />
               <span className="hidden sm:inline">Report</span>
             </a>

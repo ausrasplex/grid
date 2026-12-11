@@ -6,7 +6,7 @@
 import { badRequest, can, notFound, requireCompany, type JobLeftover, type JobLeftoversHook, type RequestContext } from "@grid/core";
 import { audit, db } from "@grid/db";
 import { getProject } from "@grid/block-projects";
-import { itemsFromText } from "./lines";
+import { itemsFromText, reportLineText } from "./lines";
 
 const MOD = "checklists";
 
@@ -160,3 +160,38 @@ export const leftovers: JobLeftoversHook = {
     for (const item of (await listItems(ctx, projectId)).filter((entry) => !entry.doneAt)) await tickItem(ctx, item.id, true);
   },
 };
+
+/**
+ * A report was issued (the Reports Block's "reports.issued", docs/reports-block.md
+ * "The Checklist"): each item goes on the job's list as "Report: <Title>",
+ * remembering which item it came from so a later revision only adds new ones.
+ * Reports doesn't need this Block: it only says the report went out.
+ */
+export async function addFromReport(
+  payload: { reportId: string; projectId: string; addToChecklist: boolean; items: { id: string; title: string }[] },
+  meta: { companyId: string | null; actorId: string | null },
+): Promise<number> {
+  const companyId = meta.companyId;
+  if (!companyId || !payload.addToChecklist || !payload.items.length) return 0;
+  return db.$transaction(async (tx) => {
+    const already = await tx.checklistItem.findMany({
+      where: { companyId, projectId: payload.projectId, sourceBlockId: "reports", sourceRef: { in: payload.items.map((item) => item.id) } },
+      select: { sourceRef: true },
+    });
+    const done = new Set(already.map((item) => item.sourceRef));
+    const fresh = payload.items.filter((item) => !done.has(item.id));
+    if (!fresh.length) return 0;
+    const last = await tx.checklistItem.findFirst({ where: { companyId, projectId: payload.projectId }, orderBy: { position: "desc" }, select: { position: true } });
+    let position = (last?.position ?? 0) + 1;
+    const actor = meta.actorId ?? "system";
+    for (const reportItem of fresh) {
+      const text = reportLineText(reportItem.title);
+      const item = await tx.checklistItem.create({
+        data: { companyId, projectId: payload.projectId, text, position: position++, createdById: actor, sourceBlockId: "reports", sourceRef: reportItem.id },
+        select: { id: true },
+      });
+      await audit(tx, { blockId: MOD, actorId: meta.actorId, companyId, entityType: "ChecklistItem", entityId: item.id, action: "added", diff: { text, projectId: payload.projectId, from: "report" } });
+    }
+    return fresh.length;
+  });
+}

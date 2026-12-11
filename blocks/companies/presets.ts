@@ -17,7 +17,7 @@ export const TRADE_PRESETS: Record<TradePreset, { blocks: string[]; features: Re
     features: { measureArea: true },
   },
   ELECTRICAL: {
-    blocks: [...everyone, "rfis", "revisions", "variations", "measure"],
+    blocks: [...everyone, "rfis", "revisions", "variations", "measure", "reports"],
     features: { measureArea: false }, // lengths and counts only
   },
   MECHANICAL: { blocks: [...everyone, "rfis", "revisions", "variations", "measure"], features: { measureArea: true } },
@@ -36,7 +36,7 @@ export const BUSINESS_SIZES = ["solo", "team"] as const;
 export type BusinessSize = (typeof BUSINESS_SIZES)[number];
 
 /** What a sole trader needs day to day. */
-export const SOLO_BLOCKS = ["sites", "projects", "checklists", "photos", "quotes", "kits", "templates", "plans", "markups", "documents", "assets"];
+export const SOLO_BLOCKS = ["sites", "projects", "checklists", "photos", "quotes", "kits", "templates", "plans", "markups", "documents", "assets", "reports"];
 
 /** Blocks that only make sense with other people. One switch away in the Store. */
 export const TEAM_BLOCKS = ["rfis", "revisions", "variations", "swms", "forms", "inductions"];
