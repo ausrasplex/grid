@@ -126,7 +126,7 @@ export function WidgetCard({
   const body = empty ? <p className={cn("text-muted-foreground", look === "soft" ? "px-5 pb-5" : "px-4 pb-4 sm:px-6")}>{empty}</p> : children;
   return (
     <section data-slot="widget" className={cn("h-full overflow-hidden bg-card", look === "soft" ? "rounded-[24px]" : "rounded-xl")}>
-      <div className={cn("flex items-center justify-between gap-3", look === "soft" ? "px-5 pt-4 pb-2" : "px-4 pt-3 pb-2 sm:px-6")}>
+      <div className={cn("flex min-h-touch items-center justify-between gap-3", look === "soft" ? "px-5 pt-4 pb-2" : "px-4 pt-3 pb-2 sm:px-6")}>
         <div className="min-w-0">
           <h2 className={cn("font-semibold tracking-tight", look === "soft" ? "text-xl" : "text-lg")}>{title}</h2>
           {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}

@@ -120,9 +120,10 @@ export function Section({
         <CardHeader className={cn(flush && "pb-3")}>
           {/* The buttons sit level with the title; the description runs underneath. */}
           {(title || actions || leading) && (
-            <div className="flex items-center justify-between gap-3">
+            // Buttons too wide to sit beside the title on a phone wrap underneath it rather than squashing it.
+            <div className="flex min-h-touch flex-wrap items-center justify-between gap-x-3 gap-y-2">
               {title ? (
-                <div className="flex min-w-0 items-center gap-1.5">
+                <div className="flex max-w-full min-w-0 shrink-0 items-center gap-1.5">
                   <CardTitle className="min-w-0">{titleCase(title)}</CardTitle>
                   {/* A long description goes behind a "?" beside the title (Dec 2026). */}
                   {tipped && <InfoTip label={`About ${titleCase(title)}`}>{description}</InfoTip>}
@@ -132,7 +133,7 @@ export function Section({
               ) : (
                 <span />
               )}
-              {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+              {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
             </div>
           )}
           {description && !tipped && <CardDescription>{description}</CardDescription>}
