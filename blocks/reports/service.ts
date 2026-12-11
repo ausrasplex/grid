@@ -150,16 +150,26 @@ async function itemFor(ctx: RequestContext, itemId: string) {
 
 export async function listReports(ctx: RequestContext, projectId: string): Promise<ReportListRow[]> {
   const companyId = requireCompany(ctx);
-  await jobFor(ctx, projectId, false);
+  const job = await jobFor(ctx, projectId, false);
   const reports = await db.report.findMany({
     where: { companyId, projectId, deletedAt: null },
     orderBy: [{ reportDate: "desc" }, { number: "desc" }],
     include: { _count: { select: { items: true } } },
   });
+  // A title with {placeholders} shows filled, as on the PDF (docs/reports-block.md "Placeholders").
+  const filled = new Map<string, string>();
+  if (reports.some((report) => report.title.includes("{"))) {
+    const [{ reportTextFacts }, { fillReportText, reportTextValues }] = await Promise.all([import("./pdf"), import("./text-placeholders")]);
+    for (const report of reports.filter((entry) => entry.title.includes("{"))) {
+      const { report: full } = await getReport(ctx, report.id);
+      const { facts } = await reportTextFacts(ctx, full, job);
+      filled.set(report.id, fillReportText(report.title, reportTextValues(facts)));
+    }
+  }
   return reports.map((report) => ({
     id: report.id,
     number: reportNumber(report.number),
-    title: report.title,
+    title: filled.get(report.id) ?? report.title,
     reportDate: day(report.reportDate),
     status: report.status,
     revision: revisionLetter(report.revision),

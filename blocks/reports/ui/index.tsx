@@ -16,6 +16,7 @@ import { getProject, type JobMoneyPanelProps } from "@grid/block-projects";
 import { listSeverities, listStandards, listTitles, reportSettings } from "../lists";
 import { canQuote, quotesFromReport } from "../quoting";
 import { getReport, hasStandardsLibrary, listReports, roomSuggestions, sectionTitleSuggestions } from "../service";
+import { reportTextFacts } from "../pdf";
 import { licenceChoices, reportClientEmail, templateChoices } from "../sending";
 import { JobReports } from "./JobReports";
 import { ReportEditor, type JobPhotoJson } from "./ReportEditor";
@@ -62,7 +63,7 @@ export const pages: BlockPages = {
     if (sub) throw notFound();
     const { report, job } = await getReport(ctx, reportId);
     const canEdit = can(ctx, "reports.edit") && report.status === "DRAFT" && !job.archivedAt;
-    const [titles, severities, standards, rooms, photos, quotes, sectionTitles, emails, client, licences, templates, emailReady] = await Promise.all([
+    const [titles, severities, standards, rooms, photos, quotes, sectionTitles, emails, client, licences, templates, emailReady, textFacts] = await Promise.all([
       listTitles(ctx),
       listSeverities(ctx),
       listStandards(ctx),
@@ -76,6 +77,7 @@ export const pages: BlockPages = {
       canEdit && report.preparedById === ctx.userId ? licenceChoices(ctx) : Promise.resolve(null),
       canEdit ? templateChoices(ctx) : Promise.resolve([]),
       app().mail.configured({ companyId: ctx.companyId! }),
+      reportTextFacts(ctx, report, job).then((result) => result.facts),
     ]);
     return (
       <>
@@ -103,6 +105,7 @@ export const pages: BlockPages = {
           templates={templates}
           canQuote={canQuote(ctx)}
           hasLibrary={hasStandardsLibrary(ctx)}
+          textFacts={textFacts}
         />
       </>
     );

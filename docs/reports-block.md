@@ -45,6 +45,26 @@ Decided with the owner on 11 Dec 2026. The planning notes are in the Grid projec
 - **Email it** on a sent report emails the last version again.
 - **Attach to invoices**: each sent report's latest version is offered on an invoice's Attachments card (`jobAttachables`, "Reports").
 
+## Placeholders
+
+Decided and built 11 Dec 2026, for repeat text: type `I attended {site} today and witnessed a leaking water mains meter.` and the report says "I attended 20 Thomas Drive, Sunshine West today and witnessed…". They work in the report's **title**, **Section titles and messages**, and each **item's title and notes**.
+
+- The words keep `{site}` while you write; they're filled when the PDF is drawn and frozen into the sent version (`buildDocData` in `pdf.ts`), and in the quote lines and Checklist lines made from the items. The screen shows the filled words wherever it's not being edited.
+- **Insert** next to Message and Notes lists them all, with search and what each says on this report ("Here: Sunshine West"); tapping one puts it at the cursor. A **Shows as** line under any box with a `{` shows the words filled in.
+- Same engine as Document templates: `{client_first_name|there}` for when it's empty, `{date|date:"d/MM/yyyy"}`, `|upper`, `|lower`, `|title`. Empty ones show nothing. One Grid doesn't know (a typo, `{sitee}`) stays as typed so it's seen, and Shows as warns about it.
+- Item ones (`{room}`, `{severity}`…) only work in an item; in a Section they show nothing, and Shows as says so.
+- The list and the filling live in `blocks/reports/text-placeholders.ts` (pure, tested).
+
+| Group | Placeholders |
+|---|---|
+| Site | `{site}` (street and suburb), `{site_address}` (the full address), `{street}`, `{suburb}`, `{state}`, `{postcode}`, `{site_name}` |
+| Job and report | `{job}`, `{job_number}`, `{report_number}`, `{report_title}`, `{date}` (the report's date, 10 Dec 2026), `{date_long}` (Thursday 10 December 2026), `{day}` (Thursday), `{today}`, `{item_count}`, `{items_list}` (1. … one per line) |
+| Client | `{client}`, `{client_first_name}`, `{client_business}`, `{client_or_business}`, `{client_phone}`, `{client_email}`, `{client_address}` |
+| You and your business | `{me}` (who prepared it), `{my_first_name}`, `{my_licence}` (the licence picked for the report), `{company}`, `{company_phone}`, `{company_email}`, `{company_abn}`, `{company_licence}` |
+| This item | `{item_number}`, `{item_title}`, `{severity}`, `{location}` (level · room), `{building}`, `{level}`, `{room}`, `{photo_count}` |
+
+These are the report's own words. The PDF's layout has its own placeholders (`{report_number}`, `{prepared_by_name}`…) in Settings › Document templates.
+
 ## Quote from a report
 
 **Make a quote** lists the items (all ticked), each with an **Optional extra** switch (off: a fixed line), and **Put the severity in each line** (on when any item has a tag). Each picked item becomes a line: qty 1, each, $0, the business's default tax code, for the costs to be filled in on the quote.
@@ -87,9 +107,10 @@ Standards show only once a Block answering `standardsLookup` is installed (`hasS
 2. ✅ The Reports list and card on the job, the report screen with Sections and items (11 Dec 2026).
 3. ✅ Quote from a report (11 Dec 2026).
 4. ✅ The PDF (`reports.report`, its elements and three starters), Send with revisions, items onto the Checklist, email to client with tracking, attach to invoices, the Quote-style job card and page (11 Dec 2026).
-5. Add to report from the photo viewer and from several photos.
-6. Plan cut-outs for pinned photos (`showPlanSpot` is already stored).
-7. Then its own plan: the **Standards Block** (Standards books, search, and turning Standards on in Reports).
+5. ✅ Placeholders in the report's words (11 Dec 2026).
+6. Add to report from the photo viewer and from several photos.
+7. Plan cut-outs for pinned photos (`showPlanSpot` is already stored).
+8. Then its own plan: the **Standards Block** (Standards books, search, and turning Standards on in Reports).
 
 ## Still to decide
 

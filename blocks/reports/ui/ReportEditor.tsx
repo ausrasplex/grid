@@ -5,6 +5,7 @@
 // typed), Severity, Location (area and room), Notes, Photos and Standards.
 // Make a quote turns picked items into lines to price.
 import { useMemo, useState } from "react";
+import type { PlaceholderValues } from "@grid/block-templates/types";
 import { ArrowUp, Camera, Check, FileText, ImagePlus, Mail, Plus, Send, Trash2, X } from "lucide-react";
 import {
   ActionButton,
@@ -33,6 +34,8 @@ import { EmailTrail, type TrackedEmailJson } from "@grid/block-sending/trail";
 import type { ReportQuoteJson } from "../quoting";
 import type { ReportItemJson, ReportJson, ReportSectionJson, StandardRefJson } from "../service";
 import type { SeverityJson, StandardJson, TitleJson } from "./ReportSettings";
+import { fillReportText, itemTextValues, reportTextValues, type ReportTextFacts } from "../text-placeholders";
+import { PlaceholderPreview, PlaceholderTextBox } from "./PlaceholderText";
 import { SeverityTag, StatusChip, TextBox, dayLabel } from "./shared";
 
 export interface JobPhotoJson {
@@ -69,6 +72,8 @@ interface Props {
   canQuote: boolean;
   /** A Standards Block is on: only then do reports have Standards (decided 11 Dec 2026). */
   hasLibrary: boolean;
+  /** What {placeholders} in the report's words are made from (docs/reports-block.md "Placeholders"). */
+  textFacts: ReportTextFacts;
   /** Titles to offer for a new Section: the business's used ones, then Attendance, Scope, Findings… */
   sectionTitles: string[];
   /** Send it (reports.issue). */
@@ -93,9 +98,16 @@ function referenceText(reference: Pick<StandardRefJson, "name" | "clause" | "cla
   return reference.clauseHeading ? `${main} – ${reference.clauseHeading}` : main;
 }
 
+type ItemValuesFor = (fields: { number: number; title: string; severity: string | null; buildingId: string | null; levelId: string | null; room: string | null; photoCount: number }) => PlaceholderValues;
+
 export function ReportEditor(props: Props) {
   const { job, areas, canEdit } = props;
   const [report, setReport] = useState(props.initial);
+  // Follows the report as it's edited: {date}, {report_title}, {items_list}.
+  const baseValues = useMemo(
+    () => reportTextValues({ ...props.textFacts, report: { ...props.textFacts.report, title: report.title, day: report.reportDate, itemTitles: report.items.map((item) => item.title) }, preparedBy: { ...props.textFacts.preparedBy, licence: report.licenceLabel } }),
+    [props.textFacts, report],
+  );
   const [itemSheet, setItemSheet] = useState<{ item: ReportItemJson | null } | null>(null);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [quotes, setQuotes] = useState(props.quotes);
@@ -110,6 +122,21 @@ export function ReportEditor(props: Props) {
     if (levelId && area.levelId === levelId) return multiBuilding ? `${area.buildingName} · ${area.levelName}` : area.levelName;
     return area.buildingName;
   };
+
+  // An item's {placeholders}: {room}, {severity}, {item_number}… on top of the report's.
+  const itemValues: ItemValuesFor = (fields) => {
+    const building = fields.buildingId ? areas.find((entry) => entry.buildingId === fields.buildingId) : undefined;
+    const level = fields.levelId ? areas.find((entry) => entry.buildingId === fields.buildingId && entry.levelId === fields.levelId) : undefined;
+    const location = [areaName(fields.buildingId, fields.levelId), fields.room].filter(Boolean).join(" · ") || null;
+    return { ...itemTextValues(baseValues, { ...fields, building: building?.buildingName ?? null, level: level?.levelName ?? null, location }), items_list: itemsList };
+  };
+  const valuesOf = (item: ReportItemJson, index: number) =>
+    itemValues({ number: index + 1, title: item.title, severity: item.severity?.name ?? null, buildingId: item.buildingId, levelId: item.levelId, room: item.room, photoCount: item.photos.length });
+  // {items_list} with each item's own placeholders filled ({room} in a title), as on the PDF.
+  let itemsList: string | null = null;
+  const filledTitles = report.items.map((item, index) => fillReportText(item.title, valuesOf(item, index)));
+  itemsList = filledTitles.length ? filledTitles.map((title, index) => `${index + 1}. ${title}`).join("\n") : null;
+  const fillValues: PlaceholderValues = { ...baseValues, items_list: itemsList };
 
   const reload = () => action.run(async () => setReport(await api<ReportJson>(`/reports/${report.id}`)));
 
@@ -131,7 +158,7 @@ export function ReportEditor(props: Props) {
     <>
       {/* Laid out like a quote: the title, the number and status, then Job and PDF on the right. */}
       <PageHeader
-        title={report.title || "Report"}
+        title={fillReportText(report.title, fillValues) || "Report"}
         meta={
           <span className="flex flex-wrap items-center gap-2">
             <span>{report.number}</span>
@@ -191,7 +218,7 @@ export function ReportEditor(props: Props) {
       )}
       <EmailTrail emails={props.emails} />
 
-      <DetailsCard report={report} canEdit={canEdit} onSaved={setReport} licences={props.licences} templates={props.templates} />
+      <DetailsCard report={report} canEdit={canEdit} onSaved={setReport} licences={props.licences} templates={props.templates} fillValues={fillValues} />
 
       <SectionsCard
         key={`sections-${report.id}`}
@@ -199,6 +226,7 @@ export function ReportEditor(props: Props) {
         initial={report.sections}
         suggestions={props.sectionTitles}
         canEdit={canEdit}
+        fillValues={fillValues}
         onSaved={(sections) => setReport((current) => ({ ...current, sections }))}
       />
 
@@ -235,14 +263,14 @@ export function ReportEditor(props: Props) {
                 <button type="button" className="flex min-w-0 flex-1 flex-col gap-1.5 text-left" onClick={() => setItemSheet({ item })}>
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold break-words">
-                      <span className="text-muted-foreground">{index + 1}.</span> {item.title}
+                      <span className="text-muted-foreground">{index + 1}.</span> {fillReportText(item.title, valuesOf(item, index))}
                     </span>
                     {item.severity && <SeverityTag name={item.severity.name} colour={item.severity.colour} />}
                   </span>
                   {(areaName(item.buildingId, item.levelId) || item.room) && (
                     <span className="text-sm text-muted-foreground">{[areaName(item.buildingId, item.levelId), item.room].filter(Boolean).join(" · ")}</span>
                   )}
-                  {item.notes && <span className="line-clamp-2 text-sm">{item.notes}</span>}
+                  {item.notes && <span className="line-clamp-2 text-sm">{fillReportText(item.notes, valuesOf(item, index))}</span>}
                   {props.hasLibrary && item.standards.length > 0 && <span className="text-sm text-muted-foreground">{item.standards.map(referenceText).join("; ")}</span>}
                   {item.photos.length > 0 && (
                     <span className="flex gap-1.5 overflow-hidden">
@@ -332,6 +360,8 @@ export function ReportEditor(props: Props) {
           item={itemSheet.item}
           areas={areas}
           areaName={areaName}
+          number={itemSheet.item ? report.items.findIndex((entry) => entry.id === itemSheet.item!.id) + 1 : report.items.length + 1}
+          itemValues={itemValues}
           titles={titles}
           onTitleSaved={(title) => setTitles((list) => [...list, title])}
           severities={props.severities}
@@ -356,6 +386,7 @@ export function ReportEditor(props: Props) {
       {quoteOpen && (
         <QuoteSheet
           report={report}
+          titleOf={(item) => fillReportText(item.title, valuesOf(item, report.items.indexOf(item)))}
           onClose={() => setQuoteOpen(false)}
           onMade={(quote) => {
             setQuotes((list) => [quote, ...list]);
@@ -476,12 +507,14 @@ function DetailsCard({
   onSaved,
   licences,
   templates,
+  fillValues,
 }: {
   report: ReportJson;
   canEdit: boolean;
   onSaved: (report: ReportJson) => void;
   licences: { id: string; label: string }[] | null;
   templates: { id: string; name: string; isDefault: boolean }[];
+  fillValues: PlaceholderValues;
 }) {
   const choose = useAction();
   const [title, setTitle] = useState(report.title);
@@ -520,7 +553,10 @@ function DetailsCard({
           void action.run(async () => onSaved(await api<ReportJson>(`/reports/${report.id}`, { method: "PUT", body: { title, reportDate } })));
         }}
       >
-        <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
+        <div className="flex flex-col gap-2">
+          <Field label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
+          <PlaceholderPreview text={title} values={fillValues} inItem={false} />
+        </div>
         <Field label="Date" type="date" value={reportDate} onChange={(event) => setReportDate(event.target.value)} hint="The day of the inspection." />
         {licences && (
           <SelectField
@@ -571,12 +607,14 @@ function SectionsCard({
   initial,
   suggestions,
   canEdit,
+  fillValues,
   onSaved,
 }: {
   reportId: string;
   initial: ReportSectionJson[];
   suggestions: string[];
   canEdit: boolean;
+  fillValues: PlaceholderValues;
   onSaved: (sections: ReportSectionJson[]) => void;
 }) {
   const [sections, setSections] = useState(initial.map(({ title, body }) => ({ title, body })));
@@ -595,8 +633,8 @@ function SectionsCard({
         <div className="flex flex-col gap-5">
           {initial.map((section) => (
             <div key={section.id}>
-              {section.title && <h3 className="font-semibold">{section.title}</h3>}
-              <p className="whitespace-pre-wrap">{section.body}</p>
+              {section.title && <h3 className="font-semibold">{fillReportText(section.title, fillValues)}</h3>}
+              <p className="whitespace-pre-wrap">{fillReportText(section.body, fillValues)}</p>
             </div>
           ))}
         </div>
@@ -632,12 +670,14 @@ function SectionsCard({
                 <X className="size-4" />
               </Button>
             </div>
-            <TextBox
+            <PlaceholderPreview text={section.title} values={fillValues} inItem={false} />
+            <PlaceholderTextBox
               id={`section-${index}`}
               label="Message"
               rows={5}
+              values={fillValues}
               value={section.body}
-              placeholder="e.g. I attended the site on behalf of… to inspect…"
+              placeholder="e.g. I attended {site} on {date} to inspect…"
               onChange={(body) => update(sections.map((entry, position) => (position === index ? { ...entry, body } : entry)))}
             />
           </div>
@@ -819,6 +859,8 @@ function ItemSheet(props: {
   item: ReportItemJson | null;
   areas: Area[];
   areaName: (buildingId: string | null, levelId: string | null) => string | null;
+  number: number;
+  itemValues: ItemValuesFor;
   titles: TitleJson[];
   onTitleSaved: (title: TitleJson) => void;
   severities: SeverityJson[];
@@ -856,6 +898,16 @@ function ItemSheet(props: {
   const typedIsNew = !!title.trim() && !props.titles.some((entry) => entry.name.toLowerCase() === title.trim().toLowerCase());
   // A hidden tag already on the item stays offered.
   const severityChoices = props.severities.filter((severity) => !severity.hidden || severity.id === severityId);
+  const [chosenBuilding, chosenLevel] = area ? area.split(":") : [null, null];
+  const values = props.itemValues({
+    number: props.number,
+    title: title.trim(),
+    severity: props.severities.find((severity) => severity.id === severityId)?.name ?? null,
+    buildingId: chosenBuilding || null,
+    levelId: chosenLevel || null,
+    room: room.trim() || null,
+    photoCount: photoIds.length,
+  });
 
   const pickPhotos = (ids: string[]) => {
     setPhotoIds(ids);
@@ -904,7 +956,7 @@ function ItemSheet(props: {
     <Sheet open onOpenChange={(open) => !open && props.onClose()}>
       <SheetContent
         side="right"
-        title={item ? (canEdit ? "Change item" : item.title) : "Add item"}
+        title={item ? (canEdit ? "Change item" : fillReportText(item.title, values)) : "Add item"}
         footer={
           canEdit ? (
             <Button size="lg" className="w-full" disabled={!title.trim() || action.busy} onClick={() => void save()}>
@@ -917,6 +969,7 @@ function ItemSheet(props: {
           {/* Title */}
           <div className="flex flex-col gap-2">
             <Field label="Title" placeholder="e.g. Loose wiring" value={title} disabled={!canEdit} onChange={(event) => (setTitle(event.target.value), setTitleId(null))} />
+            {canEdit && <PlaceholderPreview text={title} values={values} inItem />}
             {canEdit && (
               <div className="flex flex-wrap gap-2">
                 {shownTitles.map((entry) => (
@@ -935,7 +988,7 @@ function ItemSheet(props: {
             {canEdit && props.canSaveTitles && typedIsNew && (
               <div>
                 <Button type="button" variant="ghost" size="sm" disabled={action.busy} onClick={() => void saveTitleToList()}>
-                  <Plus className="size-4" /> Save "{title.trim()}" to the Titles list
+                  <Plus className="size-4 shrink-0" /> <span className="whitespace-normal text-left">Save "{title.trim()}" to the Titles list</span>
                 </Button>
               </div>
             )}
@@ -980,7 +1033,11 @@ function ItemSheet(props: {
           </div>
 
           {/* Notes */}
-          {canEdit ? <TextBox id="item-notes" label="Notes" rows={4} value={notes} onChange={setNotes} placeholder="What's wrong and what's needed" /> : item?.notes && <p className="whitespace-pre-wrap">{item.notes}</p>}
+          {canEdit ? (
+            <PlaceholderTextBox id="item-notes" label="Notes" rows={4} inItem values={values} value={notes} onChange={setNotes} placeholder="What's wrong and what's needed, e.g. Found in the {room}." />
+          ) : (
+            item?.notes && <p className="whitespace-pre-wrap">{fillReportText(item.notes, values)}</p>
+          )}
 
           {/* Photos */}
           <div className="flex flex-col gap-2">
@@ -1094,12 +1151,12 @@ function PhotoPicker({
  * optional extras (none to start with: every line is fixed), and choose
  * whether each line carries its Severity tag.
  */
-function QuoteSheet({ report, onClose, onMade }: { report: ReportJson; onClose: () => void; onMade: (quote: ReportQuoteJson) => void }) {
+function QuoteSheet({ report, titleOf, onClose, onMade }: { report: ReportJson; titleOf: (item: ReportItemJson) => string; onClose: () => void; onMade: (quote: ReportQuoteJson) => void }) {
   const [itemIds, setItemIds] = useState(report.items.map((item) => item.id));
   const [optionalIds, setOptionalIds] = useState<string[]>([]);
   const [withSeverity, setWithSeverity] = useState(report.items.some((item) => item.severity));
   const action = useAction();
-  const lineText = (item: ReportItemJson) => (withSeverity && item.severity ? `${item.title} (${item.severity.name})` : item.title);
+  const lineText = (item: ReportItemJson) => (withSeverity && item.severity ? `${titleOf(item)} (${item.severity.name})` : titleOf(item));
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]);
 
   return (
