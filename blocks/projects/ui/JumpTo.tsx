@@ -6,12 +6,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Badge, EmptyState, Icon, List, PageHeader, RowIcon, SearchInput, Section, Stack, api, cn, groupLabel } from "@grid/ui";
-import type { SearchResult } from "../service";
+import type { MoreResults, SearchResult } from "../service";
 
 interface Results {
   exact: SearchResult | null;
   jobs: SearchResult[];
   sites: SearchResult[];
+  /** Other Blocks' results (the core jumpSearch hook): Standards' clauses… */
+  more?: MoreResults[];
 }
 
 export function JumpTo() {
@@ -32,7 +34,7 @@ export function JumpTo() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const first = response?.exact ?? response?.jobs[0] ?? response?.sites[0];
+  const first = response?.exact ?? response?.jobs[0] ?? response?.sites[0] ?? response?.more?.[0]?.results[0];
 
   return (
     <>
@@ -65,7 +67,14 @@ export function JumpTo() {
             ))}
           </Group>
         )}
-        {response && query.trim() && !response.exact && !response.jobs.length && !response.sites.length && (
+        {response?.more?.map((group) => (
+          <Group key={group.blockId} title={group.title}>
+            {group.results.map((result) => (
+              <Row key={result.id} result={{ type: "job", id: result.id, title: result.title, meta: result.meta, trail: "", href: result.href }} icon={result.icon} />
+            ))}
+          </Group>
+        ))}
+        {response && query.trim() && !response.exact && !response.jobs.length && !response.sites.length && !response.more?.length && (
           <Section flush>
             <EmptyState title="Nothing found">Try a different number, or part of the street or client's name.</EmptyState>
           </Section>
@@ -86,12 +95,12 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function Row({ result, highlight }: { result: SearchResult; highlight?: boolean }) {
+function Row({ result, highlight, icon }: { result: SearchResult; highlight?: boolean; icon?: string }) {
   return (
     <li>
       <a href={result.href} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-hover active:bg-hover sm:px-5">
         <RowIcon>
-          <Icon name={result.type === "job" ? "job" : "map"} />
+          <Icon name={(icon ?? (result.type === "job" ? "job" : "map")) as Parameters<typeof Icon>[0]["name"]} />
         </RowIcon>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">

@@ -350,6 +350,12 @@ export interface BlockDefinition {
    */
   standardsLookup?: () => Promise<StandardsLookupHook>;
   /**
+   * Results this Block adds to Jump to search (docs/navigation.md §6),
+   * shown under its own heading after jobs and sites. Only asked once
+   * something's typed, and only for Blocks the business has on. Lazy.
+   */
+  jumpSearch?: () => Promise<JumpSearchHook>;
+  /**
    * Room names this block knows for a job ("Kitchen", "Switchboard"), for
    * suggestions when another Block asks for a room (a Reports item's
    * Location). Asked only when the business has the block on. Lazy.
@@ -423,6 +429,25 @@ export interface QuoteFromLinesResult {
   projectId: string;
   /** "new": a new main quote on the job; "added": added to the job's draft quote; "variation": the job's quote had gone to the client or been accepted, so a Variation of it. */
   how: "new" | "added" | "variation";
+}
+
+/** One thing a Block found for Jump to search. */
+export interface JumpResult {
+  id: string;
+  /** An icon name from @grid/ui's icon set ("book", "note", "file"…). */
+  icon: string;
+  title: string;
+  /** One line under the title: where it's from, a bit of its words. */
+  meta: string;
+  href: string;
+}
+
+/** A Block's part of Jump to search (jumpSearch hook). */
+export interface JumpSearchHook {
+  /** The heading its results go under: "Standards". */
+  title: string;
+  /** The best few for what's typed, best first. Keep it to a handful. */
+  search: (ctx: RequestContext, text: string) => Promise<JumpResult[]>;
 }
 
 /** One clause found in a Standards library (standardsLookup hook). */

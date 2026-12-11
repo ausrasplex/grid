@@ -1,5 +1,6 @@
 import type { Routes } from "@grid/core";
 import * as pdfs from "./pdfs";
+import * as search from "./search";
 import * as service from "./service";
 import { bookSchema, guessesSchema, pdfSchema, clauseSchema, jobEditionSchema, linkSchema, noteSchema, shareSchema, supersededSchema } from "./validation";
 
@@ -39,7 +40,9 @@ export const routes: Routes = {
   "POST /notes/:id/links": { permission: view, handler: (ctx, request) => service.linkClause(ctx, request.params.id!, linkSchema.parse(request.body).clauseId) },
   "DELETE /notes/:id/links/:linkId": { permission: view, handler: (ctx, request) => service.unlinkClause(ctx, request.params.id!, request.params.linkId!) },
 
-  // ?text=3.7.2&job=<project id>
+  // Clauses, Notes and PDF pages at once (/standards' search). ?text=…&job=<project id>
+  "GET /search/all": { permission: view, handler: (ctx, request) => search.searchEverything(ctx, request.query.get("text") ?? "", request.query.get("job")) },
+  // Clauses only (pickers). ?text=3.7.2&job=<project id>
   "GET /search": { permission: view, handler: (ctx, request) => service.searchClauses(ctx, request.query.get("text") ?? "", { projectId: request.query.get("job") }) },
 
   "GET /jobs/:jobId/editions": { permission: view, handler: (ctx, request) => service.jobEditions(ctx, request.params.jobId!) },

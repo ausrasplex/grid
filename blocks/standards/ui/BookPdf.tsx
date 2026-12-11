@@ -158,7 +158,7 @@ export function PdfCard({ book, initial }: { book: BookJson; initial: PdfStateJs
   );
 }
 
-export function PdfViewer({ book, pages, startPage }: { book: BookJson; pages: [number, number][] | null; startPage: number | null }) {
+export function PdfViewer({ book, pages, startPage, startQuery = null }: { book: BookJson; pages: [number, number][] | null; startPage: number | null; startQuery?: string | null }) {
   const find = async (query: string): Promise<{ matches: FindMatch[]; ready: boolean }> => api(`/standards/books/${book.id}/pdf/find?${new URLSearchParams({ text: query })}`);
   return (
     <>
@@ -175,7 +175,7 @@ export function PdfViewer({ book, pages, startPage }: { book: BookJson; pages: [
           title={book.name}
           pages={pages.map(([width, height], index) => ({ src: `/api/standards/books/${book.id}/pdf/pages/p${index + 1}.jpg`, width, height }))}
           find={find}
-          start={startPage ? { page: startPage } : null}
+          start={startPage || startQuery ? { page: startPage ?? undefined, query: startQuery ?? undefined } : null}
         />
       ) : (
         <EmptyState title="The PDF isn't ready yet">It's still being read, or there's a problem with it. See the book's page.</EmptyState>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clauseFromLine, guessClauses, linesOf, type Word } from "../guess.ts";
+import { clauseFromLine, guessClauses, headingAtMatch, isContentsPage, linesOf, type Word } from "../guess.ts";
 
 /** A line of words at a height, spaced across the page. */
 const line = (top: number, text: string): Word[] => text.split(" ").map((word, index) => [0.1 + index * 0.05, top, 0.14 + index * 0.05, top + 0.012, word]);
@@ -37,4 +37,26 @@ test("contents and body join up: printed page from contents, PDF page from the b
     { kind: "CLAUSE", number: "3.7", heading: "Protection against overload current", pdfPage: 3, page: null },
     { kind: "CLAUSE", number: "3.7.2", heading: "Protection against overload", pdfPage: 3, page: "119" },
   ]);
+});
+
+test("a match on a page sits under the heading above it", () => {
+  const page: Word[] = [...line(0.1, "3 METERING"), ...line(0.15, "3.1 Meter position"), ...line(0.2, "Shall be accessible."), ...line(0.3, "3.2.4 Access to meters"), ...line(0.35, "Keys shall be kept.")];
+  assert.deepEqual(headingAtMatch(page, "meter"), { kind: "CLAUSE", number: "3" });
+  assert.deepEqual(headingAtMatch(page, "accessible"), { kind: "CLAUSE", number: "3.1" });
+  assert.deepEqual(headingAtMatch(page, "keys"), { kind: "CLAUSE", number: "3.2.4" });
+  assert.equal(headingAtMatch(page, "transformer"), null);
+  const carriedOver: Word[] = [...line(0.1, "the keys are kept."), ...line(0.2, "4 SERVICE FUSES")];
+  assert.equal(headingAtMatch(carriedOver, "keys"), "above");
+  assert.deepEqual(headingAtMatch(page, '"access to" -fuse'), { kind: "CLAUSE", number: "3.1" });
+});
+
+test("a match in an appendix sits under the appendix", () => {
+  const page: Word[] = [...line(0.1, "APPENDIX A METER BOX LAYOUTS"), ...line(0.2, "Sample layouts.")];
+  assert.deepEqual(headingAtMatch(page, "sample"), { kind: "APPENDIX", number: "A" });
+});
+
+test("a contents page is told apart", () => {
+  const contents: Word[] = [...line(0.1, "1 GENERAL ........ 3"), ...line(0.15, "1.1 Scope ........ 3"), ...line(0.2, "2 SUPPLY ........ 4")];
+  assert.equal(isContentsPage(contents), true);
+  assert.equal(isContentsPage(line(0.1, "3.1 Meter position")), false);
 });
