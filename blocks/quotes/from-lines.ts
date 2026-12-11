@@ -1,17 +1,16 @@
 // A quote from plain lines another Block hands over (the core quoteFromLines
 // hook; docs/reports-block.md "Quote from a report"): each line is qty 1,
-// each, $0, for the costs to be filled in. A job has one main quote
-// (docs/stage-2-projects.md "Job first, then quote"), so:
-//   - no quote on the job yet: a new quote on it
-//   - the job's quote is still a draft: the lines are added to the end of it
-//   - the job's quote has gone to the client or been accepted: a new job at
-//     the same site, for the same client, with the new quote (until
-//     Variations are built: then it becomes a Variation)
+// each, $0, for the costs to be filled in. A job has one main quote and its
+// Variations (docs/quotations-block.md "Variations"), so:
+//   - no main quote on the job yet: a new main quote
+//   - the main quote is still a draft: the lines are added to the end of it
+//   - the main quote has gone to the client or been accepted: a new
+//     Variation of it, on the same job (decided 11 Dec 2026)
 
 import { badRequest, forbidden, requireCompany, type QuoteFromLinesInput, type QuoteFromLinesResult, type RequestContext } from "@grid/core";
 import { audit, db } from "@grid/db";
 import { getProject } from "@grid/block-projects";
-import { createQuote, taxSettings } from "./service";
+import { createQuote, createVariation, taxSettings } from "./service";
 
 const MOD = "quotes";
 
@@ -23,7 +22,7 @@ export async function quoteFromLines(ctx: RequestContext, input: QuoteFromLinesI
   const job = await getProject(ctx, input.projectId);
 
   const live = await db.quote.findFirst({
-    where: { companyId, projectId: job.id, deletedAt: null, status: { in: ["DRAFT", "SENT", "ACCEPTED"] } },
+    where: { companyId, projectId: job.id, deletedAt: null, variationOfId: null, status: { in: ["DRAFT", "SENT", "ACCEPTED"] } },
     select: { id: true, number: true, status: true, uploadedFileId: true },
     orderBy: { createdAt: "desc" },
   });
@@ -35,9 +34,9 @@ export async function quoteFromLines(ctx: RequestContext, input: QuoteFromLinesI
   } else if (live.status === "DRAFT" && !live.uploadedFileId) {
     target = { id: live.id, number: live.number, projectId: job.id, how: "added" };
   } else {
-    // The job's quote is out: the fixes go on a new job at the same site.
-    const made = await createQuote(ctx, { title: input.title, clientId: job.clientId, siteId: job.siteId, siteAddress: undefined });
-    target = { id: made.id, number: made.number, projectId: made.projectId!, how: "newJob" };
+    // The main quote has gone out: the work goes on a Variation of it, on the same job.
+    const made = await createVariation(ctx, live.id, { title: input.title });
+    target = { id: made.id, number: made.number, projectId: job.id, how: "variation" };
   }
 
   const settings = await taxSettings(companyId);

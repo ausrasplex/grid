@@ -10,7 +10,7 @@
 //   /quotes/terms           Settings › Terms & conditions (T&C PDFs)
 //   /q/<token>                the customer's page (public; rewrites to /p/quotes/q/<token>)
 //   slots this page offers: "quote.takeoff" (Markups' Take-off), "quote.add" (Kits' Add a Kit)
-//   panel "job.money"         the job's Quote card: its quotes, and + (New quote, Attach a quote PDF)
+//   panel "job.money"         the job's Quote card: its quotes with Variations under the main one, and + (New quote, Attach a quote PDF, New variation)
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -227,11 +227,11 @@ export const panels: BlockPanels = {
   "job.money": async (props) => {
     const { ctx, job } = props as typeof props & JobMoneyPanelProps;
     if (!can(ctx, "quotes.view")) return null;
-    const { quotes, canStartMain } = await quotesForJob(ctx, job.id);
+    const { quotes, canStartMain, variationOf } = await quotesForJob(ctx, job.id);
     const canCreate = can(ctx, "quotes.create") && !job.archived;
     // Nothing yet and nobody here can add one: say nothing.
     if (!quotes.length && !canCreate) return null;
-    return <JobQuotes jobId={job.id} quotes={json<JobQuoteJson[]>(quotes)} canStartMain={canStartMain} canCreate={canCreate} />;
+    return <JobQuotes jobId={job.id} quotes={json<JobQuoteJson[]>(quotes)} canStartMain={canStartMain} canCreate={canCreate} variationOf={variationOf} />;
   },
 };
 

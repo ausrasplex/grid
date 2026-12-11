@@ -31,13 +31,13 @@ Decided with the owner on 11 Dec 2026. The planning notes are in the Grid projec
 
 **Make a quote** lists the items (all ticked), each with an **Optional extra** switch (off: a fixed line), and **Put the severity in each line** (on when any item has a tag). Each picked item becomes a line: qty 1, each, $0, the business's default tax code, for the costs to be filled in on the quote.
 
-A job has one main quote (`docs/stage-2-projects.md` "Job first, then quote"), so:
+A job has one main quote and its Variations (`docs/stage-2-projects.md` "Job first, then quote"), so:
 
 | The job's quote | What happens |
 |---|---|
 | None yet | A new quote on the job, "Fixes – <report title>" |
 | A draft | The lines are added to the end of it |
-| Sent or accepted | A new job at the same site for the same client, with a new quote. When Variations are built this becomes a Variation instead |
+| Sent or accepted | A **Variation** of it on the same job (Q-1040-V1), decided 11 Dec 2026 (`docs/quotations-block.md` §5a) |
 
 The report lists the quotes made from it (`ReportQuote`). Quotes' history shows "Lines added: From report R-1001: 2 lines to price". Reports doesn't depend on Quotes: it asks through the core **`quoteFromLines`** hook (`blocks/quotes/from-lines.ts`), and the Quote the fixes card only shows when Quotes is on and the person has `quotes.create`. It works on drafts and issued reports.
 

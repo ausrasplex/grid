@@ -112,9 +112,14 @@ const GO_WITH_JOB = ["DRAFT", "VOID"] as const;
  * Quotes for a job, client or site (docs/recently-deleted.md): a job with a
  * quote isn't empty, and a client or site with quotes isn't deleted. A job
  * whose only quotes are drafts or voided still counts as empty: they go with
- * it (jobDeleted below). Variations (when they come) will answer for "Quote" here too.
+ * it (jobDeleted below). A main quote with Variations answers for "Quote": they go first.
  */
 export async function inUse(query: InUseQuery): Promise<LevelUsage[]> {
+  // A main quote with Variations under it: they go first.
+  if (query.entityType === "Quote") {
+    const count = await db.quote.count({ where: { companyId: query.companyId, variationOfId: query.entityId, ...(query.includeDeleted ? {} : { deletedAt: null }) } });
+    return [{ count, one: "variation", many: "variations" }];
+  }
   const field = query.entityType === "Project" ? "projectId" : query.entityType === "Client" ? "clientId" : query.entityType === "Site" ? "siteId" : null;
   if (!field) return [];
   const goesWithJob = query.entityType === "Project" && !query.includeDeleted ? { status: { notIn: [...GO_WITH_JOB] } } : {};

@@ -216,7 +216,7 @@ async function decline(token: string, body: unknown, caller: Caller) {
     await tx.quoteEvent.create({ data: { quoteId: quote.id, type: "DECLINED", note: `Declined online by the client${reason ? `: ${reason}` : ""}` } });
   });
   // A Quoting job becomes Not won (Jobs listens).
-  await app().events.emit("quotes.declined", { quoteId: quote.id, projectId: quote.projectId }, { emittedBy: MOD, companyId: signRequest.companyId, actorId: null });
+  await app().events.emit("quotes.declined", { quoteId: quote.id, projectId: quote.projectId, variation: !!quote.variationOfId }, { emittedBy: MOD, companyId: signRequest.companyId, actorId: null });
   await emailBusiness(
     signRequest.companyId,
     quote.id,

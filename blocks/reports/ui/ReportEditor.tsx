@@ -191,7 +191,7 @@ export function ReportEditor(props: Props) {
                     {quote.quoteNumber}
                   </a>{" "}
                   <span className="text-muted-foreground">
-                    · {quote.itemCount} item{quote.itemCount === 1 ? "" : "s"} · {quote.how === "added" ? "added to the job's draft quote" : quote.how === "newJob" ? "on a new job at this site" : "new quote"} · {dayLabel(quote.createdAt.slice(0, 10))}
+                    · {quote.itemCount} item{quote.itemCount === 1 ? "" : "s"} · {quote.how === "added" ? "added to the job's draft quote" : quote.how === "variation" ? "a Variation of the job's quote" : "new quote"} · {dayLabel(quote.createdAt.slice(0, 10))}
                   </span>
                 </li>
               ))}
@@ -838,7 +838,7 @@ function QuoteSheet({ report, onClose, onMade }: { report: ReportJson; onClose: 
       <SheetContent
         side="right"
         title="Make a quote"
-        description="Each item becomes a line at $0 for you to price. If this job's quote is still a draft, the lines are added to it. If it has already gone to the client, a new job is made at this site for the fixes."
+        description="Each item becomes a line at $0 for you to price. No quote on the job yet: a new one. The job's quote still a draft: the lines are added to it. Already sent or accepted: a Variation of it, on this job."
         footer={
           <Button
             size="lg"

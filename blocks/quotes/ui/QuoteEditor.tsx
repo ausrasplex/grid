@@ -109,6 +109,10 @@ export interface QuoteJson {
   /** "Void and redo": the quote this one replaces, and the one that replaced it. */
   redoOf: { id: string; number: string } | null;
   redoneAs: { id: string; number: string } | null;
+  /** Variations (docs/quotations-block.md "Variations"): the main quote this one changes, or the ones under it. */
+  variationOf: { id: string; number: string; title: string; status: string } | null;
+  variations: { id: string; number: string; title: string; status: string }[];
+  canAddVariation: boolean;
   /** Emails to the client about it, and when they were opened. */
   emails: TrackedEmailJson[];
   /** Materials markup on this quote; the % only for people who can see costs. */
@@ -607,6 +611,7 @@ export function QuoteEditor({
       <Stack>
         <Alert variant="error">{saveError && `Couldn't save: ${saveError}`}</Alert>
 
+        <VariationsCard quote={quote} canCreate={permissions.edit} />
         {!draft && <Outcome quote={quote} permissions={permissions} onAnswer={setAnswer} reload={reload} />}
         <EmailTrail emails={quote.emails} />
 
@@ -1832,6 +1837,7 @@ const EVENT_LABEL: Record<string, string> = {
   REDO: "Redo of a voided quote",
   JOB_CREATED: "Job made",
   LINES_ADDED: "Lines added",
+  VARIATION: "Variation",
 };
 
 function SentDetails({ quote }: { quote: QuoteJson }) {
@@ -1912,3 +1918,58 @@ export function DeleteQuote({ id, neverSent }: { id: string; neverSent: boolean 
   );
 }
 
+
+/**
+ * Variations (docs/quotations-block.md "Variations"): on a variation, the
+ * main quote it changes; on a main quote that's gone to the client or been
+ * accepted, its variations and New variation.
+ */
+function VariationsCard({ quote, canCreate }: { quote: QuoteJson; canCreate: boolean }) {
+  const action = useAction();
+  const mainId = quote.variationOf?.id ?? quote.id;
+  const startVariation = () =>
+    action.run(async () => {
+      const made = await api<{ id: string }>(`/quotes/${mainId}/variations`, { body: {} });
+      window.location.href = `/quotes/${made.id}`;
+    });
+  if (quote.variationOf)
+    return (
+      <p className="text-sm text-muted-foreground">
+        Variation of{" "}
+        <a className="font-semibold underline underline-offset-4" href={`/quotes/${quote.variationOf.id}`}>
+          {quote.variationOf.number}
+        </a>{" "}
+        {quote.variationOf.title}
+      </p>
+    );
+  if (!quote.variations.length && !(canCreate && quote.canAddVariation)) return null;
+  return (
+    <Section
+      title="Variations"
+      description="Changes to this quote's work, each its own quote the client says yes or no to."
+      actions={
+        canCreate && quote.canAddVariation ? (
+          <Button variant="outline" disabled={action.busy} onClick={() => void startVariation()}>
+            <Plus /> New variation
+          </Button>
+        ) : undefined
+      }
+      flush={quote.variations.length > 0}
+    >
+      {quote.variations.length > 0 && (
+        <ul className={rowLines}>
+          {quote.variations.map((variation) => (
+            <li key={variation.id}>
+              <a href={`/quotes/${variation.id}`} className="flex min-h-touch items-center gap-3 px-4 py-3 hover:bg-hover sm:px-5">
+                <span className="shrink-0 font-semibold">{variation.number}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">{variation.title}</span>
+                <StatusBadge status={variation.status} viewed={false} />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Alert variant="error">{action.error}</Alert>
+    </Section>
+  );
+}

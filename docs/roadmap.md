@@ -23,7 +23,7 @@ Status: **agreed.** Build for a **sole trader first** and expand to teams, then 
 | **7. Teams** | Members screen, invites, roles in use (including the built-in **Apprentice** role with a year, see below), My work across people, onboarding inductions; **check in / out and Who's where** (`attendance`), **leave requests and the leave calendar** (`leave`), see "Phase 7: check-in, Who's where and leave" | — | Foremen, apprentices, per-project roles; timesheets built on check-ins |
 | **8. Multi-company projects** (stage 2b proper) | Contract chain, company invites, site/project QR access, placement, managed sites, project listing | — | Builders hosting jobs, subcontractors under them |
 | **9. Inductions & credentials** | Site/company/project/area inductions, the rest of the wallet (inductions in it, sharing, requirements), compliance, employment details | — | Builder inductions, chain inductions, induction builder later |
-| **10+.** | RFIs, revision requests, variations, SWMS & forms, reports, hosted site & federation; Documents later parts: OCR for scanned documents, product barcode scanning, the product catalogue, product notes, installed products on plans (`documents-block.md` build order 5–9) | | |
+| **10+.** | RFIs, revision requests, SWMS & forms, reports, hosted site & federation; Documents later parts: OCR for scanned documents, product barcode scanning, the product catalogue, product notes, installed products on plans (`documents-block.md` build order 5–9) | | |
 
 The centre button grows with the phases too (`navigation.md` §5a): **Scan** today → **Take a photo** for a sole trader once Photos is on (2b-lite) → an **Actions** menu (Scan, Photo, …) for team members checked in to a site (phases 7–8).
 
@@ -93,7 +93,7 @@ Detailed designs: `materials-block.md`, `photos-block.md`, `backups.md`, `stage-
 ### Solo preset
 
 - A **business size** choice sits alongside the trade preset (`startingBlocks(trade, size)` in `blocks/companies/presets.ts`). Blocks that aren't built yet are skipped, so a new company today starts with only the core. Solo turns on: `sites`, `projects`, `photos`, `quotes`, `templates`, `plans`, `markups`, `documents`, `assets`.
-- It leaves the team blocks off (`rfis`, `revisions`, `variations`, `swms`, `forms`, team `inductions`). They're one switch away in Settings › Blocks.
+- It leaves the team blocks off (`rfis`, `revisions`, `swms`, `forms`, team `inductions`). (Variations are part of Quotes since Dec 2026, for everyone: `quotations-block.md` §5a.) They're one switch away in Settings › Blocks.
 
 ## Phase 4c: trade icons and take-offs (planned, decided Nov 2026)
 
