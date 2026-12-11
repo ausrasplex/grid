@@ -45,6 +45,20 @@ export async function register() {
   } catch (error) {
     console.error("[startup] couldn't put quotes onto jobs", error);
   }
+  // Settings › Reports' Standards books move into the Standards Block as each business's books (Dec 2026, docs/standards-block.md "Reports").
+  try {
+    const { booksToMove, markBooksMoved } = await import("@grid/block-reports");
+    const { moveInBusinessBooks } = await import("@grid/block-standards");
+    let count = 0;
+    for (const [companyId, books] of await booksToMove()) {
+      const moved = await moveInBusinessBooks(companyId, books);
+      await markBooksMoved(moved, "standards");
+      count += moved.size;
+    }
+    if (count) console.log(`[startup] moved ${count} Standards book(s) from Settings › Reports into Standards`);
+  } catch (error) {
+    console.error("[startup] couldn't move Standards books into Standards", error);
+  }
   // Scheduled jobs (storage clean-up). Failing to start them mustn't stop the app.
   try {
     const { startJobs } = await import("./lib/jobs");

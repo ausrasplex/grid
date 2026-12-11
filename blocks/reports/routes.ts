@@ -26,7 +26,7 @@ export const routes: Routes = {
   "PUT /standards/order": { permission: "reports.settings", handler: (ctx, request) => lists.reorder(ctx, "reportStandard", orderSchema.parse(request.body).ids) },
   "PUT /standards/:id": { permission: "reports.settings", handler: (ctx, request) => lists.saveStandard(ctx, request.params.id!, standardSchema.parse(request.body)) },
   // A Standards library Block, when one is on (nothing answers yet).
-  "GET /standards/search": { permission: "reports.view", handler: (ctx, request) => service.searchStandards(ctx, request.query.get("text") ?? "") },
+  "GET /standards/search": { permission: "reports.view", handler: (ctx, request) => service.searchStandards(ctx, request.query.get("text") ?? "", request.query.get("job")) },
 
   "GET /settings": { permission: "reports.view", handler: (ctx) => lists.reportSettings(ctx.companyId!) },
   "PUT /settings": { permission: "reports.settings", handler: (ctx, request) => lists.saveReportSettings(ctx, settingsSchema.parse(request.body)) },

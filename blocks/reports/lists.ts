@@ -294,3 +294,33 @@ async function nextSortOrder(tx: Tx, table: ListTable, companyId: string): Promi
   const last = await list.aggregate({ where: { companyId }, _max: { sortOrder: true } });
   return (last._max.sortOrder ?? -1) + 1;
 }
+
+// ---------------------------------------------------------------- moving books to the Standards Block
+
+/**
+ * Settings › Reports' Standards books not yet moved into the Standards
+ * Block, by business (docs/standards-block.md "Reports"). The app's start-up
+ * hands them over and calls markBooksMoved with the new book ids.
+ */
+export async function booksToMove(): Promise<Map<string, { key: string; title: string; code: string; version: string; createdById: string }[]>> {
+  const rows = await db.reportStandard.findMany({ where: { sourceReference: null, hiddenAt: null }, orderBy: { sortOrder: "asc" } });
+  const byCompany = new Map<string, { key: string; title: string; code: string; version: string; createdById: string }[]>();
+  if (!rows.length) return byCompany;
+  // Whoever set up the business stands in as who added it (the old rows didn't keep that).
+  const admins = await db.membership.findMany({ where: { companyId: { in: [...new Set(rows.map((row) => row.companyId))] }, status: "ACTIVE" }, orderBy: { createdAt: "asc" }, select: { companyId: true, userId: true } });
+  for (const row of rows) {
+    const createdById = admins.find((member) => member.companyId === row.companyId)?.userId;
+    if (!createdById) continue;
+    const list = byCompany.get(row.companyId) ?? [];
+    list.push({ key: row.id, title: row.title, code: row.code, version: row.version, createdById });
+    byCompany.set(row.companyId, list);
+  }
+  return byCompany;
+}
+
+/** Links each moved book to its new home, so it isn't moved again. */
+export async function markBooksMoved(moved: Map<string, string>, blockId: string) {
+  for (const [reportStandardId, bookId] of moved) {
+    await db.reportStandard.update({ where: { id: reportStandardId }, data: { sourceBlockId: blockId, sourceReference: bookId } });
+  }
+}

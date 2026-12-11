@@ -6,7 +6,7 @@
 // Hiding keeps it on reports that already used it.
 import { useState, type ReactNode } from "react";
 import { ArrowUp } from "lucide-react";
-import { Alert, Button, Field, PageHeader, Section, Stack, Switch, SwitchText, api, cn, rowLines, useAction } from "@grid/ui";
+import { Alert, Button, Field, PageHeader, Section, Stack, Switch, SwitchText, api, buttonVariants, cn, rowLines, useAction } from "@grid/ui";
 import { SEVERITY_COLOUR_NAMES, SEVERITY_DOT, SeverityTag } from "./shared";
 
 export interface TitleJson {
@@ -71,7 +71,16 @@ export function ReportSettings({ titles, severities, standards, addToChecklist, 
         </Section>
         <TitlesList initial={titles} canManage={canManage} />
         <SeverityList initial={severities} canManage={canManage} />
-        {standardsOn && <StandardsList initial={standards} canManage={canManage} />}
+        {/* The books live in the Standards Block now (docs/standards-block.md "Reports"). */}
+        {standardsOn && (
+          <Section title="Standards books" description="Your books and their clauses are kept in Standards, where reports search them.">
+            <div>
+              <a href="/standards" className={buttonVariants({ variant: "outline" })}>
+                Open Standards
+              </a>
+            </div>
+          </Section>
+        )}
       </Stack>
     </>
   );
@@ -290,36 +299,3 @@ function SeverityList({ initial, canManage }: { initial: SeverityJson[]; canMana
   );
 }
 
-function StandardsList({ initial, canManage }: { initial: StandardJson[]; canManage: boolean }) {
-  const [rows, setRows] = useState(initial);
-  return (
-    <EditableList
-      title="Standards books"
-      description="Each book with its version, e.g. AS/NZS 3000:2018 Wiring Rules. A new version is its own book, so older reports keep the version they used. Clauses are typed on each item."
-      path="/reports/standards"
-      rows={rows}
-      setRows={setRows}
-      canManage={canManage}
-      emptyDraft={{ title: "", code: "", version: "" }}
-      draftOf={(row) => ({ title: row.title, code: row.code, version: row.version })}
-      bodyOf={(draft) => draft}
-      ready={(draft) => !!draft.code.trim()}
-      show={(row) => (
-        <>
-          <span className="font-semibold break-words">{row.name}</span>
-          <span className="text-sm text-muted-foreground">{[row.title || null, row.useCount ? `Used ${row.useCount} time${row.useCount === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}</span>
-        </>
-      )}
-      form={(draft, setDraft, autoFocus) => (
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-          <Field label="Code" placeholder="AS/NZS 3000" value={draft.code} autoFocus={autoFocus} onChange={(event) => setDraft({ ...draft, code: event.target.value })} />
-          <Field label="Version" placeholder="2018" inputMode="numeric" value={draft.version} onChange={(event) => setDraft({ ...draft, version: event.target.value })} />
-          <div className="sm:col-span-2">
-            <Field label="Title" placeholder="Wiring Rules" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
-          </div>
-        </div>
-      )}
-      addLabel="Add book"
-    />
-  );
-}

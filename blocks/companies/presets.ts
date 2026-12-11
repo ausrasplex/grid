@@ -13,11 +13,11 @@ const everyone = ["projects", "checklists", "plans", "markups", "photos", "docum
 
 export const TRADE_PRESETS: Record<TradePreset, { blocks: string[]; features: Record<string, boolean> }> = {
   BUILDER: {
-    blocks: [...everyone, "rfis", "revisions", "variations", "forms", "measure", "reports"],
+    blocks: [...everyone, "rfis", "revisions", "variations", "forms", "measure", "reports", "standards"],
     features: { measureArea: true },
   },
   ELECTRICAL: {
-    blocks: [...everyone, "rfis", "revisions", "variations", "measure", "reports"],
+    blocks: [...everyone, "rfis", "revisions", "variations", "measure", "reports", "standards"],
     features: { measureArea: false }, // lengths and counts only
   },
   MECHANICAL: { blocks: [...everyone, "rfis", "revisions", "variations", "measure"], features: { measureArea: true } },
@@ -36,7 +36,7 @@ export const BUSINESS_SIZES = ["solo", "team"] as const;
 export type BusinessSize = (typeof BUSINESS_SIZES)[number];
 
 /** What a sole trader needs day to day. */
-export const SOLO_BLOCKS = ["sites", "projects", "checklists", "photos", "quotes", "kits", "templates", "plans", "markups", "documents", "assets", "reports"];
+export const SOLO_BLOCKS = ["sites", "projects", "checklists", "photos", "quotes", "kits", "templates", "plans", "markups", "documents", "assets", "reports", "standards"];
 
 /** Blocks that only make sense with other people. One switch away in the Store. */
 export const TEAM_BLOCKS = ["rfis", "revisions", "variations", "swms", "forms", "inductions"];

@@ -15,7 +15,7 @@ import type { TrackedEmailJson } from "@grid/block-sending/trail";
 import { getProject, type JobMoneyPanelProps } from "@grid/block-projects";
 import { listSeverities, listStandards, listTitles, reportSettings } from "../lists";
 import { canQuote, quotesFromReport } from "../quoting";
-import { getReport, hasStandardsLibrary, listReports, roomSuggestions, sectionTitleSuggestions } from "../service";
+import { getReport, hasStandardsLibrary, libraryLinks, listReports, roomSuggestions, sectionTitleSuggestions } from "../service";
 import { reportTextFacts } from "../pdf";
 import { licenceChoices, reportClientEmail, templateChoices } from "../sending";
 import { JobReports } from "./JobReports";
@@ -63,7 +63,7 @@ export const pages: BlockPages = {
     if (sub) throw notFound();
     const { report, job } = await getReport(ctx, reportId);
     const canEdit = can(ctx, "reports.edit") && report.status === "DRAFT" && !job.archivedAt;
-    const [titles, severities, standards, rooms, photos, quotes, sectionTitles, emails, client, licences, templates, emailReady, textFacts] = await Promise.all([
+    const [titles, severities, standards, rooms, photos, quotes, sectionTitles, emails, client, licences, templates, emailReady, textFacts, links] = await Promise.all([
       listTitles(ctx),
       listSeverities(ctx),
       listStandards(ctx),
@@ -78,6 +78,8 @@ export const pages: BlockPages = {
       canEdit ? templateChoices(ctx) : Promise.resolve([]),
       app().mail.configured({ companyId: ctx.companyId! }),
       reportTextFacts(ctx, report, job).then((result) => result.facts),
+      // Standards Block references open on its clause page.
+      libraryLinks(ctx, [...report.standards, ...report.items.flatMap((item) => item.standards)]),
     ]);
     return (
       <>
@@ -106,6 +108,7 @@ export const pages: BlockPages = {
           canQuote={canQuote(ctx)}
           hasLibrary={hasStandardsLibrary(ctx)}
           textFacts={textFacts}
+          libraryLinks={links}
         />
       </>
     );

@@ -8,7 +8,7 @@ Decided with the owner on 11 Dec 2026. The planning notes are in the Grid projec
 
 1. **The report and its items.** The report has a title, a date, who prepared it, its Sections and its own Standards. Each item has a Title, Severity, Location, Notes, Standards and photos. Anything left empty is left off the PDF.
 2. **Saved on the job, sent like a quote.** A job has a Reports list. Drafts can be changed. **Send** emails it or marks it sent ("I'll send it"); that version is frozen as Rev A with its PDF kept, like a sent quote. **Edit (new revision)** makes a draft that goes out as Rev B. The screens say Sent; the code's status is `ISSUED`.
-3. **Business lists** in Settings › Reports: **Titles**, **Severity tags** and (with a Standards Block) **Standards books**. Picked as chips; Titles can still be typed (and saved to the list from the item). Hide, never delete: reports keep their own copy of the words.
+3. **Business lists** in Settings › Reports: **Titles** and **Severity tags** (Standards books moved into the Standards Block, Dec 2026). Picked as chips; Titles can still be typed (and saved to the list from the item). Hide, never delete: reports keep their own copy of the words.
 4. **Location** fills itself in: Building and Level from the first photo's area (until picked by hand), **Room** typed with suggestions (rooms already on this job's reports, then the Handover list through the core `jobRooms` hook), and later the **spot on the plan** for a pinned photo.
 5. **Severity tag per item**: starters Dangerous (red), High (amber), Medium (yellow), Low (blue), Advisory (grey), plus the business's own. Colours are theme colours only: Amber is mixed from the theme's red and warning colours because the theme has no orange.
 6. **Sent items go on the job's Checklist** as "Report: <Title>", unless Settings › Reports' switch is off. Each line remembers its item (`ChecklistItem.sourceBlockId` / `sourceRef`), so a later revision only adds new items.
@@ -19,11 +19,11 @@ Decided with the owner on 11 Dec 2026. The planning notes are in the Grid projec
 11. **Quote from a report** (decided 11 Dec 2026): picked items become quote lines titled from the item, with the Severity tag in the line if asked ("Loose wiring (Dangerous)"). Every line is fixed; each can be switched to an optional extra.
 12. **Sections** (decided 11 Dec 2026): repeatable Title and Message pairs at the start of the report, in order ("Attendance: I attended the site on behalf of…", "Recommendations: …"). They replaced the single Notes box.
 13. **Laid out like a quote** (decided 11 Dec 2026): the job page's Reports card looks like the Quote card (+ on the right, the reports listed underneath), and a report's page like a quote's (the title, number and status, Job and PDF buttons; Send at the bottom; the Sent card, Sent versions and Emails).
-14. **Standards only with a Standards Block installed** (decided 11 Dec 2026): until then the report's Standards card, each item's Standards, Settings › Reports' Standards books and the PDF's Standards are all hidden. The tables, routes and the PDF's Standards element are kept for it. The Standards Block comes once Reports is finished.
+14. **Standards only with a Standards Block installed** (decided 11 Dec 2026): until then the report's Standards card, each item's Standards, Settings › Reports' Standards books and the PDF's Standards are all hidden. The tables, routes and the PDF's Standards element are kept for it. Built: see "Standards (the Standards Block)" below.
 
 ## Screens
 
-- **Settings › Reports** (`/reports/settings`, `reports.settings`): the Checklist switch, then Titles and Severity tags (name and colour), each with Add, move up, Change, Hide and Show. Standards books show here only with a Standards Block.
+- **Settings › Reports** (`/reports/settings`, `reports.settings`): the Checklist switch, then Titles and Severity tags (name and colour), each with Add, move up, Change, Hide and Show. With the Standards Block on, a Standards books card points to `/standards`, where the books now live.
 - **The job page**: the **Reports** card (`job.money`, beside the Quote card, `ui/JobReports.tsx`): "Reports", **+** for a new report (`/reports/job/<job>/new` opens New report), and each report underneath with its number, Draft or Sent, Rev, title, date and item count. "No reports yet" while empty. With Reports on, the **Report** button on Photos & notes opens the job's Reports list instead of the old print page.
 - **A job's reports** (`/reports/job/<job>`): newest first, **New report** in the page header (title and date).
 - **A report** (`/reports/<report>`), laid out like a quote: the header has the title, the number with Draft or Sent and its Rev, and **Job** and **Preview PDF** / **PDF** buttons. Then, once sent, the card saying when and to whom Rev A went with **Email it** and **Edit (new revision)**, and the Emails card (opened, links). Then Details (title, date, **Licence on the report** for the preparer, **Template**); **Sections** (add from suggestions: the business's used titles, then Attendance, Scope, Findings, Recommendations, Limitations, or a blank one; move up, remove, Save sections; empty ones are dropped); **Items** (numbered, with the severity tag, location, notes and photo thumbnails; move up; tap to change); **Quote the fixes**; **Sent versions** (each Rev with its PDF); **Send report** / **Send Rev B** (sticky at the bottom on phones, like Send quote); **Delete report**.
@@ -79,13 +79,13 @@ A job has one main quote and its Variations (`docs/stage-2-projects.md` "Job fir
 
 The report lists the quotes made from it (`ReportQuote`). Quotes' history shows "Lines added: From report R-1001: 2 lines to price". Reports doesn't depend on Quotes: it asks through the core **`quoteFromLines`** hook (`blocks/quotes/from-lines.ts`), and the Quote the fixes card only shows when Quotes is on and the person has `quotes.create`. It works on drafts and issued reports.
 
-## Room for a Standards library Block
+## Standards (the Standards Block)
 
-Standards show only once a Block answering `standardsLookup` is installed (`hasStandardsLibrary`): the report's Standards card, each item's Standards, Settings › Reports' Standards books and the PDF's Standards. A later Block will bring the business's Standards books into Grid, searchable, each named with its version. Reports is ready for it:
+Standards show only once a Block answering `standardsLookup` is on (`hasStandardsLibrary`): the report's Standards card, each item's Standards and the PDF's Standards. The **Standards Block** (`docs/standards-block.md`, built 11 Dec 2026) answers it.
 
-- Core hook **`standardsLookup`**: `search(ctx, text)` returns clauses (book title, code, version, clause, heading, extract, reference) and `open(reference)` gives the address to open one. `GET /api/reports/standards/search` asks every Block that answers it; the Search Standards box will only show when one does (`hasStandardsLibrary`).
-- Every reference (`ReportStandardRef`) is stored the same way however it was added: `bookTitle`, `code`, `version`, `clause`, `clauseHeading`, `note`, `standardId` (the Settings book), `sourceBlockId` and `sourceReference` (the library's), and `extract` (only where the library's licence allows).
-- `ReportStandard` has `sourceBlockId` and `sourceReference` too, to link a saved book to a library book later.
+- **Search Standards** on a report or an item searches the clause index (`GET /api/reports/standards/search?text=&job=`, every Block answering the hook): the job's editions first ("This job"), then Current, superseded ones tagged. Tapping a clause copies it onto the report: `ReportStandardRef` keeps `bookTitle`, `code`, `version`, `clause`, `clauseHeading`, `sourceBlockId` ("standards") and `sourceReference` (the clause id), so the report reads the same if the book changes or goes. It shows **Open in Standards** (`hook.open`). **Type one in** adds one by hand.
+- Settings › Reports' **Standards books** moved into Standards at start-up as each business's books (`booksToMove`, `markBooksMoved`; `ReportStandard.sourceReference` is the new book). Settings › Reports points to Standards now. References made from those old books keep their `standardId` and still read as before.
+- `extract` stays empty: no words from a Standard go on a report.
 
 ## Numbers and deleting
 
@@ -110,7 +110,7 @@ Standards show only once a Block answering `standardsLookup` is installed (`hasS
 5. ✅ Placeholders in the report's words (11 Dec 2026).
 6. Add to report from the photo viewer and from several photos.
 7. Plan cut-outs for pinned photos (`showPlanSpot` is already stored).
-8. Then its own plan: the **Standards Block** (Standards books, search, and turning Standards on in Reports).
+8. ✅ Its own plan: the **Standards Block**, part 1 built 11 Dec 2026 (`docs/standards-block.md`).
 
 ## Still to decide
 
