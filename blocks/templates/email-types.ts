@@ -90,6 +90,8 @@ export const emailStarter = {
   code: () => node("email.code", { text: "{code}", size: "large" }, { backgroundColor: "theme:light", paddingTop: 14, paddingBottom: 14, align: "center", borderRadius: 6, spaceBelow: 16 }),
   divider: () => node("divider", {}, { spaceAbove: 6, spaceBelow: 14 }),
   footer: () => node("email.footer", {}, { textColor: "theme:muted", spaceBelow: 0 }),
+  /** The sender's signature (Settings › Emails › Signatures); their name when nobody has one. */
+  signature: () => node("signature", { fallback: "{sender_name}" }, { spaceBelow: 16 }),
   /** Small grey text (the "You can ignore this" line). */
   note: (text: string) => node("text", { content: richFromText(text) }, { textColor: "theme:muted", fontSize: "sm", spaceBelow: 14 }),
 };

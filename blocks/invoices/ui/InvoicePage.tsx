@@ -16,6 +16,7 @@ import { StatusBadge } from "./StatusBadge";
 import { SEND_WITH_WORDS, dayText, todayIso, type InvoiceJson } from "./shared";
 import { EmailTrail } from "@grid/block-sending/trail";
 import { InvoiceAttachments } from "./InvoiceAttachments";
+import { SignaturePicker } from "@grid/block-templates/signature-picker";
 
 interface LineForm {
   key: string;
@@ -199,6 +200,7 @@ export function InvoicePage({
   const [how, setHow] = useState<"email" | "manual">("email");
   const [to, setTo] = useState("");
   const [message, setMessage] = useState("");
+  const [signatureDesignId, setSignatureDesignId] = useState<string | null>(null);
   const approve = useAction();
   const sendWith = SEND_WITH_WORDS[invoice.sendWithNow] ?? SEND_WITH_WORDS.GRID!;
 
@@ -651,7 +653,7 @@ export function InvoicePage({
                 disabled={approve.busy}
                 onClick={() =>
                   void approve.run(async () => {
-                    const result = await api<InvoiceJson>(`/invoices/${invoice.id}/approve`, { method: "POST", body: { how, ...(how === "email" ? { to } : {}), message: message || null } });
+                    const result = await api<InvoiceJson>(`/invoices/${invoice.id}/approve`, { method: "POST", body: { how, ...(how === "email" ? { to, signatureDesignId } : {}), message: message || null } });
                     setInvoice(result);
                     setApproveOpen(false);
                   })
@@ -680,6 +682,7 @@ export function InvoicePage({
               <>
                 <Field label="To" type="email" value={to} onChange={(event) => setTo(event.target.value)} required hint={invoice.sendWithNow === "XERO" ? "The client's contact in Xero gets this email address." : undefined} />
                 {invoice.sendWithNow !== "XERO" && <TextBox id="approve-message" label="Message (optional)" value={message} onChange={setMessage} />}
+                {invoice.sendWithNow !== "XERO" && <SignaturePicker emailType="invoices.invoiceEmail" message={message} value={signatureDesignId} onChange={setSignatureDesignId} />}
               </>
             )}
             {invoice.attachments.length > 0 && (
@@ -788,7 +791,7 @@ export function InvoicePage({
                 disabled={sendingAgain.busy}
                 onClick={() =>
                   void sendingAgain.run(async () => {
-                    const body = invoice.sendWith === "XERO" ? {} : { ...(againTo.trim() ? { to: againTo.trim() } : {}), message: againMessage.trim() || null };
+                    const body = invoice.sendWith === "XERO" ? {} : { ...(againTo.trim() ? { to: againTo.trim() } : {}), message: againMessage.trim() || null, signatureDesignId };
                     setInvoice(await api<InvoiceJson>(`/invoices/${invoice.id}/send-again`, { method: "POST", body }));
                     setAgainOpen(false);
                   })
@@ -804,6 +807,7 @@ export function InvoicePage({
               <>
                 <Field label="To" type="email" value={againTo} onChange={(event) => setAgainTo(event.target.value)} required />
                 <TextBox id="send-again-message" label="Message" value={againMessage} onChange={setAgainMessage} rows={5} />
+                <SignaturePicker emailType="invoices.copyEmail" message={againMessage} value={signatureDesignId} onChange={setSignatureDesignId} />
                 <p className="text-sm text-muted-foreground">
                   Under your message: the total{invoice.paidCents > 0 && invoice.owingCents > 0 ? ", what's been paid and what's still to pay" : ""}
                   {invoice.owingCents > 0 ? ", the due date and how to pay" : ""}.

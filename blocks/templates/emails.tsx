@@ -12,6 +12,7 @@ import { chooseTemplate, elementsFor, renderTheme, shapesFor, sharedValues, syst
 import { EmailDocument } from "./email-renderer";
 import { cleanValues, embedPictures, singleQuotesInStyles, fallbackDetailsLine, missingDetails, textFromHtml, type BusinessDetails, type InlinePicture } from "./email-rules";
 import { fillText } from "./placeholders";
+import { SIGNATURE_TOKEN, asksForSignature, insertSignature, markTypedSignature, type FrozenSignature } from "./signature-rules";
 import { toHtml } from "./render";
 import type { FieldValues, PlaceholderValues, RenderTheme, TemplateContent } from "./types";
 
@@ -29,6 +30,8 @@ interface DrawRequest {
   settings: unknown;
   values: PlaceholderValues;
   preview: boolean;
+  /** Whose signature {signature} and the Signature element show (signatures.ts). */
+  signature: FrozenSignature | null;
 }
 
 interface DrawnEmail {
@@ -49,12 +52,15 @@ async function drawEmail(request: DrawRequest): Promise<DrawnEmail> {
   const settingFields = parts.settings ? await parts.settings(systemContext(request.companyId, null)) : [];
   const settings: FieldValues = cleanFields(settingFields, request.settings);
   const theme = await renderTheme(request.companyId, content, parts, { preview: request.preview, email: true });
-  const values: PlaceholderValues = { ...(await sharedValues(request.companyId, theme, null)), ...request.values };
+  const hasSignature = !!request.signature?.html;
+  // {signature} typed in the Message box is drawn like the template's own.
+  const values: PlaceholderValues = { ...(await sharedValues(request.companyId, theme, null)), signature: hasSignature ? SIGNATURE_TOKEN : null, ...markTypedSignature(request.values, hasSignature) };
   const fill = (text: string) => fillText(text, values, { keepUnknown: request.preview }).replace(/\s+/g, " ").trim();
   const subject = fill(String(settings.subject ?? ""));
   const preheader = fill(String(settings.preheader ?? ""));
-  const draw = (after?: string) =>
-    toHtml(
+  const draw = async (after?: string) =>
+    insertSignature(
+      await toHtml(
       EmailDocument({
         content,
         elements: elementsFor(parts),
@@ -66,6 +72,8 @@ async function drawEmail(request: DrawRequest): Promise<DrawnEmail> {
         preheader,
         after: after ? <p className="small muted" style={{ margin: "18px 0 0", paddingTop: 12, borderTop: "1px solid #e5e7eb" }}>{after}</p> : undefined,
       }),
+      ),
+      request.signature?.html ?? null,
     );
   let html = await draw();
   let text = textFromHtml(html);
@@ -93,11 +101,14 @@ export interface ComposedEmail {
  * email type (copied from the starter the first time). Null when the type
  * isn't an email Grid knows, so the Block's own words go instead.
  */
-export async function composeEmail(companyId: string, use: EmailTemplateUse): Promise<ComposedEmail | null> {
+export async function composeEmail(companyId: string, use: EmailTemplateUse, getSignature: () => Promise<FrozenSignature | null> = async () => null): Promise<ComposedEmail | null> {
   const definition = app().registry.documentType(use.type);
   if (!definition || definition.kind !== "email") return null;
   const template = await chooseTemplate(companyId, use.type);
-  const drawn = await drawEmail({ companyId, docType: use.type, content: template.content, settings: template.settings, values: cleanValues(use.values), preview: false });
+  // The signature is only drawn when the template or a typed message asks for it.
+  const asks = /"type":"signature"|\{signature[|}]/.test(JSON.stringify(template.content)) || Object.values(use.values).some((value) => typeof value === "string" && asksForSignature(value));
+  const signature = asks ? await getSignature() : null;
+  const drawn = await drawEmail({ companyId, docType: use.type, content: template.content, settings: template.settings, values: cleanValues(use.values), preview: false, signature });
   // Most email apps drop <style>: every rule goes onto the elements (media queries stay for phones).
   const inlined = juice(singleQuotesInStyles(drawn.html), JUICE);
   const { html, pictures } = embedPictures(inlined);
@@ -108,7 +119,9 @@ export async function composeEmail(companyId: string, use: EmailTemplateUse): Pr
 export async function previewEmail(ctx: RequestContext, input: { docType: string; content: unknown; settings?: unknown }) {
   const companyId = requireCompany(ctx);
   const parts = await typeParts(input.docType);
-  const drawn = await drawEmail({ companyId, docType: input.docType, content: input.content, settings: input.settings ?? {}, values: parts.sample() as PlaceholderValues, preview: true });
+  // {signature} shows the signature of whoever is looking.
+  const signature = await (await import("./signatures")).freezeSignature(companyId, { userId: ctx.userId }).catch(() => null);
+  const drawn = await drawEmail({ companyId, docType: input.docType, content: input.content, settings: input.settings ?? {}, values: parts.sample() as PlaceholderValues, preview: true, signature });
   const company = await db.company.findUnique({ where: { id: companyId }, select: { name: true } });
   return { html: drawn.html, email: { from: company?.name ?? "", subject: drawn.subject, preheader: drawn.preheader, text: drawn.text, missing: drawn.missing } };
 }
@@ -119,12 +132,15 @@ export async function sendTestEmail(ctx: RequestContext, templateId: string, inp
   const template = await db.docTemplate.findFirst({ where: { id: templateId, companyId, deletedAt: null } });
   if (!template) throw notFound("That template isn't there any more");
   const parts = await typeParts(template.docType);
+  // A signature design: an email showing the signature, filled in with my details.
+  if (parts.kind === "signature") return (await import("./signatures")).sendSignatureTest(ctx, { content: input.content });
   if (parts.kind !== "email" || !ctx.enabledBlocks.has(app().registry.documentType(template.docType)?.blockId ?? "")) throw notFound("That isn't an email");
   const user = await db.user.findUnique({ where: { id: ctx.userId }, select: { email: true, name: true } });
   if (!user?.email) throw badRequest("Your account has no email address to send it to");
-  if (!(await app().mail.configured({ companyId }))) throw badRequest("Email isn't set up yet (Settings › Business email, or the server's Settings › Email).");
+  if (!(await app().mail.configured({ companyId }))) throw badRequest("Email isn't set up yet (Settings › Domain & mail server, or the server's Settings › Email).");
   const values = { ...(parts.sample() as PlaceholderValues), sender_name: user.name, sender_email: user.email };
-  const drawn = await drawEmail({ companyId, docType: template.docType, content: input.content, settings: input.settings ?? {}, values, preview: false });
+  const signature = await (await import("./signatures")).freezeSignature(companyId, { userId: ctx.userId }).catch(() => null);
+  const drawn = await drawEmail({ companyId, docType: template.docType, content: input.content, settings: input.settings ?? {}, values, preview: false, signature });
   const inlined = juice(singleQuotesInStyles(drawn.html), JUICE);
   const { html, pictures } = embedPictures(inlined);
   await app().mail.send({ to: user.email, subject: `Test: ${drawn.subject || parts.name}`, text: drawn.text, html, attachments: pictures }, { companyId });

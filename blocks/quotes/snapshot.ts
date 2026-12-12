@@ -56,7 +56,14 @@ export interface QuoteSnapshot {
     registrationNumber: string | null;
     documentTitle: string;
   };
-  preparedBy: { name: string; email: string };
+  /** `id` since Dec 2026 (whose signature goes on it). */
+  preparedBy: { id?: string; name: string; email: string };
+  /**
+   * The sender's signature as it was when sent (docs/templates-block.md
+   * "Signatures"), so {signature} on the PDF never changes. Missing before
+   * Dec 2026, and on drafts (drawn for whoever is preparing it).
+   */
+  signature?: import("@grid/block-templates/signature-rules").FrozenSignature | null;
   /** Sent with a link to accept and sign online (3b). */
   acceptOnline?: boolean;
   /**

@@ -826,7 +826,7 @@ async function buildSnapshot(companyId: string, quoteId: string, userId: string,
   const settings = await taxSettings(companyId);
   const [company, user] = await Promise.all([
     db.company.findUniqueOrThrow({ where: { id: companyId }, select: { abn: true } }),
-    db.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, email: true } }),
+    db.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, name: true, email: true } }),
   ]);
   const totals = calculate(linesForMaths(quote.lines), mathSettings(quote, settings));
   const kitSettings = await kitSettingsFor(companyId);
@@ -900,7 +900,9 @@ export async function renderQuotePdf(
     ]);
     if (await templateVersion(companyId, snapshot.templateVersionId)) {
       const data: QuoteDocData = { snapshot, draft, accepted: signed?.accepted, certificate: signed?.certificate, businessEmail: theme.email, businessPhone: theme.phone };
-      const base = { companyId, docType: DOC_TYPE, template: { versionId: snapshot.templateVersionId }, data, generatedBy: snapshot.preparedBy.name };
+      // {signature}: the one kept when it was sent, else the preparer's now (drafts).
+      const signature = snapshot.signature !== undefined ? snapshot.signature : { userId: snapshot.preparedBy.id ?? null };
+      const base = { companyId, docType: DOC_TYPE, template: { versionId: snapshot.templateVersionId }, data, generatedBy: snapshot.preparedBy.name, signature };
       // T&C on the end: the quote, then its pages, then (once signed) the signing certificate.
       if (snapshot.termsFile?.placement === "END") {
         // Drawn without page numbers; the whole thing is numbered once joined (the T&C pages keep their own footers).
@@ -1063,7 +1065,9 @@ export async function sendQuote(ctx: RequestContext, id: string, input: SendInpu
   const online = settings.onlineAccept && !!codeEmail && (await app().mail.configured({ companyId }));
 
   const label = String.fromCharCode(65 + quote.revisions.length); // A, B, C…
-  const snapshot = { ...(await buildSnapshot(companyId, id, ctx.userId, label)), acceptOnline: online };
+  // The sender's signature, kept with the revision so its PDF never changes.
+  const signature = await (await import("@grid/block-templates/signatures")).freezeSignature(companyId, { userId: ctx.userId, designId: input.signatureDesignId ?? null });
+  const snapshot = { ...(await buildSnapshot(companyId, id, ctx.userId, label)), acceptOnline: online, signature };
   const pdf = await renderQuotePdf(companyId, snapshot, false);
   const filename = `${quote.number} Rev ${label}.pdf`;
 
@@ -1113,6 +1117,8 @@ export async function sendQuote(ctx: RequestContext, id: string, input: SendInpu
         `Reply to this email with any questions.\n\n${snapshot.preparedBy.name}`,
       // When the client opens it (docs/business-email.md "Email tracking").
       track: { blockId: MOD, recordId: id, kind: `${snapshot.tax.documentTitle} ${quote.number} Rev ${label}`, projectId: quote.projectId, sentById: ctx.userId },
+      // {signature}: the sender's, with the design they picked.
+      signature: { userId: ctx.userId, designId: input.signatureDesignId ?? null },
       // The business's design for it (Settings › Email templates); the words above are the fallback.
       template: {
         type: "quotes.sentEmail",

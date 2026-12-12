@@ -5,7 +5,7 @@ import * as documents from "./documents";
 import { renderPdf, toHtml } from "./render";
 import { SampleDocument } from "./sample";
 import * as svc from "./service";
-import { createTemplateSchema, downloadFontSchema, fontValueSchema, previewSchema, templateContentSchema, templateDetailsSchema, testEmailSchema, themeSchema } from "./validation";
+import { chooseSignatureSchema, drawnSignatureSchema, signatureAssignmentsSchema, signatureDetailsSchema, signatureSettingsSchema, createTemplateSchema, downloadFontSchema, fontValueSchema, previewSchema, templateContentSchema, templateDetailsSchema, testEmailSchema, themeSchema } from "./validation";
 
 const manage = "templates.manage";
 
@@ -59,5 +59,24 @@ export const routes: Routes = {
     permission: "templates.view",
     handler: async (ctx, request) => (await import("./emails")).sendTestEmail(ctx, request.params.id!, testEmailSchema.parse(request.body)),
   },
+  // Signatures (docs/templates-block.md "Signatures"): Settings › Emails › Signatures, Profile › My signature, the Send screen's picker.
+  "GET /signatures": { permission: "templates.view", handler: async (ctx) => (await import("./signatures")).signaturesOverview(ctx) },
+  "PUT /signatures/designs/:id/assignments": {
+    permission: manage,
+    handler: async (ctx, request) => (await import("./signatures")).setAssignments(ctx, request.params.id!, signatureAssignmentsSchema.parse(request.body).assignments),
+  },
+  "PUT /signatures/settings": { permission: manage, handler: async (ctx, request) => (await import("./signatures")).setSignatureSettings(ctx, signatureSettingsSchema.parse(request.body)) },
+  // The Owner for anyone; a member for themselves when the business allows it (checked inside).
+  "PUT /signatures/people/:userId": { handler: async (ctx, request) => (await import("./signatures")).setPersonDetails(ctx, request.params.userId!, signatureDetailsSchema.parse(request.body)) },
+  "POST /signatures/test": { permission: "templates.view", handler: async (ctx, request) => (await import("./signatures")).sendSignatureTest(ctx, testEmailSchema.parse(request.body)) },
+  // ?emailType=quotes.sentEmail: the Send screen (does that email's template already show a signature?). ?previews=1: each design drawn for me.
+  "GET /signatures/mine": {
+    handler: async (ctx, request) => (await import("./signatures")).mySignature(ctx, { emailType: request.query.get("emailType"), drawPreviews: request.query.get("previews") === "1" }),
+  },
+  "PUT /signatures/mine": { handler: async (ctx, request) => (await import("./signatures")).chooseMyDesign(ctx, chooseSignatureSchema.parse(request.body).templateId) },
+  // The drawn signature is the person's own (any business, or none).
+  "GET /signatures/drawn": { requireCompany: false, handler: async (ctx) => (await import("./signatures")).getDrawnSignature(ctx) },
+  "PUT /signatures/drawn": { requireCompany: false, handler: async (ctx, request) => (await import("./signatures")).saveDrawnSignature(ctx, drawnSignatureSchema.parse(request.body).image) },
+  "DELETE /signatures/drawn": { requireCompany: false, handler: async (ctx) => (await import("./signatures")).removeDrawnSignature(ctx) },
   "POST /documents/:id/restore/:versionId": { permission: manage, handler: (ctx, request) => documents.restoreVersion(ctx, request.params.id!, request.params.versionId!) },
 };

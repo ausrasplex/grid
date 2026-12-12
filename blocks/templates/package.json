@@ -15,7 +15,10 @@
     "./sticker-layouts": "./sticker-layouts.ts",
     "./sticker-document": "./sticker-document.tsx",
     "./emails": "./emails.tsx",
-    "./email-types": "./email-types.ts"
+    "./email-types": "./email-types.ts",
+    "./signatures": "./signatures.tsx",
+    "./signature-rules": "./signature-rules.ts",
+    "./signature-picker": "./ui/SignaturePicker.tsx"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

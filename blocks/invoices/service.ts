@@ -465,7 +465,7 @@ async function buildSnapshot(companyId: string, invoice: InvoiceRow, userId: str
     taxSettings(companyId),
     settingsFor(companyId),
     db.company.findUniqueOrThrow({ where: { id: companyId }, select: { abn: true } }),
-    userId ? db.user.findUnique({ where: { id: userId }, select: { name: true, email: true } }) : null,
+    userId ? db.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true } }) : null,
     invoice.clientId ? getClient(ctx, invoice.clientId) : null,
     invoice.projectId ? getProject(ctx, invoice.projectId).catch(() => null) : null,
   ]);
@@ -504,7 +504,7 @@ async function buildSnapshot(companyId: string, invoice: InvoiceRow, userId: str
     notes: invoice.notes,
     paymentDetails: settings.paymentDetails,
     footerNote: settings.footerNote,
-    preparedBy: { name: user?.name ?? "", email: user?.email ?? "" },
+    preparedBy: { ...(user ? { id: user.id } : {}), name: user?.name ?? "", email: user?.email ?? "" },
     templateVersionId: template.versionId,
   };
 }
@@ -520,7 +520,8 @@ export async function renderInvoicePdf(companyId: string, snapshot: InvoiceSnaps
     const { renderDocumentPdf, templateVersion } = await import("@grid/block-templates/documents");
     if (await templateVersion(companyId, snapshot.templateVersionId)) {
       const data: InvoiceDocData = { snapshot, draft };
-      return renderDocumentPdf({ companyId, docType: INVOICE_DOC_TYPE, template: { versionId: snapshot.templateVersionId }, data, generatedBy: snapshot.preparedBy.name });
+      // {signature}: the one kept at Approve, else the preparer's now (drafts).
+      return renderDocumentPdf({ companyId, docType: INVOICE_DOC_TYPE, template: { versionId: snapshot.templateVersionId }, data, generatedBy: snapshot.preparedBy.name, signature: snapshot.signature !== undefined ? snapshot.signature : { userId: snapshot.preparedBy.id ?? null } });
     }
   }
   const [{ themeFor, renderPdf, toHtml }, { createElement }, { InvoiceDocument }] = await Promise.all([import("@grid/block-templates"), import("react"), import("./document")]);
@@ -630,7 +631,9 @@ export async function approveInvoice(ctx: RequestContext, id: string, input: App
   if (!draft.clientId) throw badRequest("Pick who the invoice is for");
   const issueDate = today();
   const dueDate = draft.dueDate ?? new Date(issueDate.getTime() + settings.dueDays * DAY);
-  const unnumbered = await buildSnapshot(companyId, { ...draft, dueDate }, ctx.userId, null, issueDate);
+  // The approver's signature, kept with the invoice so its PDF (and receipt) never change.
+  const signature = await (await import("@grid/block-templates/signatures")).freezeSignature(companyId, { userId: ctx.userId, designId: input.signatureDesignId ?? null });
+  const unnumbered = { ...(await buildSnapshot(companyId, { ...draft, dueDate }, ctx.userId, null, issueDate)), signature };
   const sentNow = sendWith !== "XERO";
 
   const snapshot = await db.$transaction(async (tx) => {
@@ -695,6 +698,7 @@ export async function approveInvoice(ctx: RequestContext, id: string, input: App
       template: email.template,
       // When the client opens it (docs/business-email.md "Email tracking").
       track: { blockId: MOD, recordId: id, kind: `Invoice ${snapshot.number}`, projectId: draft.projectId, sentById: ctx.userId },
+      signature: { userId: ctx.userId, designId: input.signatureDesignId ?? null },
       attachments: [{ filename: `${snapshot.number}.pdf`, content: new Uint8Array(attachment), contentType: "application/pdf" }],
     }, { companyId });
     await db.$transaction((tx) => logEvent(tx, id, "SENT", ctx.userId, `Emailed to ${input.to}`));
@@ -755,6 +759,7 @@ async function emailFilesLink(ctx: RequestContext, input: { id: string; projectI
           values: { document_title: input.documentTitle, invoice_title: input.title, files_link: input.link.url, files_count: String(input.link.count), sender_name: input.from.name || null, sender_email: input.from.email || null },
         },
         track: { blockId: MOD, recordId: input.id, kind: "Files link", projectId: input.projectId, sentById: ctx.userId },
+        signature: { userId: ctx.userId },
       },
       { companyId },
     );

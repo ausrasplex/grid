@@ -60,6 +60,8 @@ import {
   User,
   Users,
   Tag,
+  Signature,
+  Eye,
   type LucideIcon,
 } from "lucide-react";
 
@@ -122,6 +124,8 @@ export const ICONS: Record<string, LucideIcon> = {
   tag: Tag,
   percent: Percent,
   truck: Truck,
+  signature: Signature,
+  eye: Eye,
 };
 
 export function Icon({ name, className }: { name?: string; className?: string }) {

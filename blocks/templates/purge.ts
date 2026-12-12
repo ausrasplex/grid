@@ -10,4 +10,8 @@ export async function purgeCompany(companyId: string): Promise<void> {
   // Versions go with their template (onDelete: Cascade).
   await db.docTemplate.deleteMany({ where: { companyId } });
   await db.renderedDocument.deleteMany({ where: { companyId } });
+  // Who uses which signature design, and each member's signature details. Drawn signatures belong to the people, so they stay.
+  await db.signatureAssignment.deleteMany({ where: { companyId } });
+  await db.signaturePerson.deleteMany({ where: { companyId } });
+  await db.signatureSettings.deleteMany({ where: { companyId } });
 }

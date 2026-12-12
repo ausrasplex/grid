@@ -77,6 +77,8 @@ export const approveSchema = z
     how: z.enum(["email", "manual"]),
     to: z.string().trim().email("That email address doesn't look right").optional(),
     message: optText(5000),
+    /** A signature design picked just for this one (docs/templates-block.md "Signatures"). */
+    signatureDesignId: z.string().uuid().nullable().optional(),
   })
   .strict()
   .refine((value) => value.how !== "email" || !!value.to, { message: "Who should it go to?", path: ["to"] });
@@ -100,6 +102,7 @@ export const sendAgainSchema = z
   .object({
     to: z.string().trim().email("That email address doesn't look right").optional(),
     message: optText(5000),
+    signatureDesignId: z.string().uuid().nullable().optional(),
   })
   .strict();
 export type SendAgainInput = z.infer<typeof sendAgainSchema>;

@@ -18,6 +18,7 @@ import { PriceBookPicker, lineKindOf, type PriceItemJson } from "./PriceBookPick
 import { KitHeader, KitSheet, useLabourRates } from "./QuoteKit";
 import { isSwipeAction, type SwipeAction } from "../swipe";
 import { EmailTrail, type TrackedEmailJson } from "@grid/block-sending/trail";
+import { SignaturePicker } from "@grid/block-templates/signature-picker";
 
 export interface LineJson {
   key: string;
@@ -1506,6 +1507,7 @@ function SendSheet({
   const [how, setHow] = useState<"email" | "manual">(emailReady ? "email" : "manual");
   const [to, setTo] = useState(clientEmail);
   const [message, setMessage] = useState("");
+  const [signatureDesignId, setSignatureDesignId] = useState<string | null>(null);
   const action = useAction();
   const nextRevision = String.fromCharCode(65 + quote.revisions.length);
   return (
@@ -1515,7 +1517,7 @@ function SendSheet({
           className="flex flex-col gap-3 px-2"
           onSubmit={async (event) => {
             event.preventDefault();
-            const result = await action.run(() => api(`/quotes/${quote.id}/send`, { body: how === "email" ? { how, to, message: message || undefined } : { how } }));
+            const result = await action.run(() => api(`/quotes/${quote.id}/send`, { body: how === "email" ? { how, to, message: message || undefined, signatureDesignId } : { how } }));
             if (result) onSent();
           }}
         >
@@ -1533,6 +1535,7 @@ function SendSheet({
               <>
                 <Field label="To" type="email" inputMode="email" value={to} onChange={(event) => setTo(event.target.value)} required />
                 <TextArea label="Message" hint="Optional. The PDF is attached, the email has a link to accept and sign online, and replies come to you." value={message} onChange={setMessage} />
+                <SignaturePicker emailType="quotes.sentEmail" message={message} value={signatureDesignId} onChange={setSignatureDesignId} />
               </>
             ) : (
               <Alert>Email isn&apos;t set up on this server yet (Settings › Email). Choose &quot;I&apos;ll send it&quot; and send the PDF yourself.</Alert>

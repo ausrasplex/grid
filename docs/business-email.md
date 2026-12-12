@@ -1,12 +1,25 @@
 # Business email & web address: agreed design
 
-Status: **agreed 30 Nov 2026. Parts 1 and 2 built. Web addresses changed 10 Dec 2026 (a business's own address is a full sign-in address, locked to that business) and built.**
+Status: **agreed 30 Nov 2026. Parts 1 and 2 built. Web addresses changed 10 Dec 2026 (a business's own address is a full sign-in address, locked to that business) and built. Screens renamed and regrouped 12 Dec 2026 and built (see "Settings layout").**
 
 One Grid server should be able to serve several businesses properly. Each business sends quotes, invoices and alerts **from its own email** and shares links **on its own web address**, while the server admin keeps the things that belong to the machine.
 
+## Settings layout (decided and built 12 Dec 2026)
+
+| Where | What's there | Who |
+|---|---|---|
+| **Settings › Business › Domain & mail server** (`/sending`, group Company) | The business's email server (SMTP) and its web address | Owners (`sending.email.manage`, `sending.address.manage`) |
+| **Settings › Emails** (a new Settings group) | **Email templates** (`/templates/emails`), **Signatures** (`/templates/signatures`, `docs/templates-block.md` "Signatures") and **Email tracking** (`/sending/tracking`, moved off the mail server page) | Owners; Signatures can be seen by anyone with `templates.view` |
+| **Settings › Server** | The server admin's settings (Part 4) | Server admin |
+
+- **Why "Domain & mail server":** it names exactly the two things on the screen. Under the business's card it's clearly the business's own, not the server admin's, and "mail" stops an Owner thinking it's where Grid itself runs.
+- **Why tracking moved:** it's about what client emails do, not how they're sent, so it sits with Templates and Signatures. The mail server page links to it.
+- The route stays `/sending` and the Block stays `sending`; Email tracking keeps its API (`/api/sending/tracking`) and permission. `SETTINGS_GROUPS` in core gained "Emails" (after Company).
+- Older names below ("Settings › Business email", "Settings › Email & web address") are what the screen was called when each part was built.
+
 ## Server vs business
 
-| Server (server admin) | Business (Owner, Settings › Business email) |
+| Server (server admin) | Business (Owner, Settings › Business › Domain & mail server) |
 |---|---|
 | Storage and clean-up, Backups, Plans & PDFs sharpness (they depend on the hardware), sign-up mode, security | Email server (SMTP host, login, From name and address) |
 | **Server email** (Settings › Email): sign-in links, password resets, Wallet reminders, and the fallback for businesses without their own | Web address for Grid, e.g. `app.sparkyco.com.au` (see "Web addresses") |
@@ -75,7 +88,7 @@ How a new Owner gets going on a self-hosted, invite-only server, from nothing to
 1. **Part 1 (built):** company-aware mail with the "via Grid" fallback and Reply-To; every send says who it's from; one `appUrl`/`publicUrl`.
 2. **Part 2 (built):** `CompanyEmail`, Settings › Business email, Save's login check, Send test, Activity entries; `lib/mail.ts` uses the business's own server when it's working (one connection per business).
 3. **Part 3:** `CompanyDomain`, TXT check, sign-in on the business's address locked to the business, team links on it (**built 10 Dec 2026**, see "Web addresses"). Still to do: the business-matches-domain check on public pages and `publicUrl(path, companyId)` using the domain for client links.
-4. **Part 4:** the server admin's settings grouped under **Settings › Server**; the optional business Maps key.
+4. **Part 4:** the server admin's settings grouped under **Settings › Server**; the optional business Maps key. (The 12 Dec 2026 regroup, Domain & mail server and Settings › Emails, is built: see "Settings layout".)
 
 ### What part 1 built
 

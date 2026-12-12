@@ -177,6 +177,8 @@ async function sign(token: string, body: unknown, caller: Caller) {
       text: `Hi ${input.signerName},\n\nThanks for accepting ${snapshot.tax.documentTitle.toLowerCase()} ${snapshot.number} (${snapshot.title}) for ${money} incl. ${snapshot.tax.taxName}. Your signed copy is attached.\n\n${theme.companyName} will be in touch about the next steps.\n`,
       attachments: [{ filename, content: new Uint8Array(signed.signedPdf), contentType: "application/pdf" }],
       track: { blockId: MOD, recordId: quote.id, kind: "Signed copy", projectId, sentById: null },
+      // {signature}: whoever sent the quote.
+      signature: { userId: snapshot.preparedBy.id ?? null },
       template: {
         type: "quotes.signedEmail",
         values: {
@@ -256,6 +258,8 @@ export const publicRoutes: PublicRoutes = {
         data: { snapshot, draft: false, businessEmail: theme.email, businessPhone: theme.phone },
         format: "html",
         generatedBy: snapshot.preparedBy.name,
+        // The signature kept when it was sent (none on quotes sent before signatures).
+        signature: snapshot.signature ?? null,
       });
       return new Response(rendered.html, {
         headers: {

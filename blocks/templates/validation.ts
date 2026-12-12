@@ -49,3 +49,25 @@ export const downloadFontSchema = z.object({ family: z.string().max(100).refine(
 
 /** Send a test email to myself: the template as it is in the editor (docs/templates-block.md "Email templates"). */
 export const testEmailSchema = z.object({ content: z.unknown(), settings: z.unknown().optional() }).strict();
+
+// Signatures (docs/templates-block.md "Signatures").
+
+/** Who uses a signature design: the whole list for it at once. */
+export const signatureAssignmentsSchema = z
+  .object({
+    assignments: z.array(
+      z.object({ target: z.enum(["everyone", "role", "department", "member"]), targetId: z.string().max(60).default(""), use: z.enum(["default", "allowed"]) }).strict(),
+    ),
+  })
+  .strict();
+
+/** A member's details on signatures. */
+export const signatureDetailsSchema = z.object({ jobTitle: optionalText(120).optional(), mobile: optionalText(40).optional() }).strict();
+
+export const signatureSettingsSchema = z.object({ membersEditDetails: z.boolean() }).strict();
+
+/** Profile › My signature: the design I use (null = my Default). */
+export const chooseSignatureSchema = z.object({ templateId: z.string().uuid().nullable() }).strict();
+
+/** A drawn signature from the phone: a PNG as a data URL (checked again on the server). */
+export const drawnSignatureSchema = z.object({ image: z.string().startsWith("data:image/png;base64,") }).strict();

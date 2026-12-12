@@ -22,7 +22,7 @@ export const sentEmail = emailTypeParts({
       isDefault: true,
       subject: "Report {report_number}: {report_title}",
       preheader: "The report PDF is attached",
-      body: [part.header(), part.text("Hi {client_first_name|there},"), part.message(), part.text("The report is attached as a PDF.\n{sender_name}"), part.divider(), part.footer()],
+      body: [part.header(), part.text("Hi {client_first_name|there},"), part.message(), part.text("The report is attached as a PDF."), part.signature(), part.divider(), part.footer()],
     },
   ],
 });

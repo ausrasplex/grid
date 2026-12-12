@@ -32,6 +32,22 @@ export interface OutgoingMail {
    * couldn't be drawn. Only for business emails.
    */
   template?: EmailTemplateUse;
+  /**
+   * Whose signature `{signature}` shows (docs/templates-block.md
+   * "Signatures"): the person it's from, and the design they picked for this
+   * email when they have more than one. Left out, or `userId: null` (Grid
+   * sending for the client: a signing code, a receipt with no sender): the
+   * business's default design with the person's details left out. Only for
+   * business emails.
+   */
+  signature?: MailSignature;
+}
+
+/** Whose signature an email carries. */
+export interface MailSignature {
+  userId: string | null;
+  /** A design picked on the Send screen; ignored unless the person is allowed it. */
+  designId?: string | null;
 }
 
 /** Which email template, and its placeholder values ("quotes.sentEmail", { quote_number: "Q-1040" }). */

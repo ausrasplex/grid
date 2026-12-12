@@ -47,7 +47,8 @@ async function renderReceiptPdf(companyId: string, snapshot: InvoiceSnapshot, re
   const { chooseTemplate, renderDocumentPdf } = await import("@grid/block-templates/documents");
   const template = await chooseTemplate(companyId, RECEIPT_DOC_TYPE);
   const data: ReceiptDocData = { snapshot, receipt };
-  const pdf = await renderDocumentPdf({ companyId, docType: RECEIPT_DOC_TYPE, template: { versionId: template.versionId }, data, generatedBy: snapshot.preparedBy.name });
+  // {signature}: the invoice's, kept at Approve.
+  const pdf = await renderDocumentPdf({ companyId, docType: RECEIPT_DOC_TYPE, template: { versionId: template.versionId }, data, generatedBy: snapshot.preparedBy.name, signature: snapshot.signature !== undefined ? snapshot.signature : { userId: snapshot.preparedBy.id ?? null } });
   return { pdf, templateVersionId: template.versionId };
 }
 
@@ -139,6 +140,8 @@ async function deliver(
       template: email.template,
       // When the client opens it (docs/business-email.md "Email tracking").
       track: { blockId: MOD, recordId: invoice.id, kind: `${receipt.title} ${snapshot.number ?? ""}`.trim(), projectId: invoice.projectId, sentById: options.userId ?? invoice.approvedById },
+      // Sent by itself: the signature of whoever sent the invoice (or Send receipt's person).
+      signature: { userId: options.userId ?? snapshot.preparedBy.id ?? invoice.approvedById ?? null },
       attachments: [{ filename: `${snapshot.number ?? "Invoice"} ${receipt.title.toLowerCase()}.pdf`, content: new Uint8Array(pdf), contentType: "application/pdf" }],
     },
     { companyId },

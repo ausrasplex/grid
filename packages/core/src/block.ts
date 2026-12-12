@@ -85,7 +85,7 @@ export interface MenuItem {
 }
 
 /** The headings a business's settings sit under on the Settings page, in this order (Dec 2026). */
-export const SETTINGS_GROUPS = ["Company", "Clients & quotes", "Finance", "Jobs", "Materials & assets"] as const;
+export const SETTINGS_GROUPS = ["Company", "Emails", "Clients & quotes", "Finance", "Jobs", "Materials & assets"] as const;
 export type SettingsGroup = (typeof SETTINGS_GROUPS)[number];
 
 /** Who is making a request, resolved once per request by the app. */
@@ -404,9 +404,10 @@ export interface DocumentTypeDef {
    * "document" (a PDF, the default) or "email": an email a business sends a
    * client, designed in Settings › Email templates with the same editor
    * (docs/templates-block.md "Email templates"). Email ids end in "Email":
-   * "quotes.sentEmail".
+   * "quotes.sentEmail". "signature": a signature design (only the templates
+   * Block's own `templates.signature`, Settings › Emails › Signatures).
    */
-  kind?: "document" | "email";
+  kind?: "document" | "email" | "signature";
   /** Lazy: the document type's parts. */
   load: () => Promise<unknown>;
 }

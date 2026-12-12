@@ -173,7 +173,7 @@ export async function sendThroughBusiness(companyId: string, mail: OutgoingMail)
     const answer = serverAnswer(error);
     // Kept for Settings › Business email (updateMany: never throws if the row has gone).
     await db.companyEmail.updateMany({ where: { companyId }, data: { lastError: answer, lastErrorAt: new Date() } }).catch(() => undefined);
-    throw badRequest(`Your business's email server didn't send it: ${answer} (Settings › Business email)`);
+    throw badRequest(`Your business's email server didn't send it: ${answer} (Settings › Domain & mail server)`);
   }
   // Working again: the old answer no longer applies.
   if (row.lastError) await db.companyEmail.updateMany({ where: { companyId }, data: { lastError: null, lastErrorAt: null } }).catch(() => undefined);

@@ -1,6 +1,6 @@
 "use client";
 
-// Settings › Business email › Email tracking: the business's privacy switch
+// Settings › Emails › Email tracking: the business's privacy switch
 // (docs/business-email.md "Email tracking"). Saves as soon as it's flipped.
 
 import { useState } from "react";

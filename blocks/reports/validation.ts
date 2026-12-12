@@ -132,6 +132,8 @@ export const sendSchema = z
     how: z.enum(["email", "manual"]),
     to: z.string().trim().email("That email address doesn't look right").optional(),
     message: z.string().trim().max(5000).optional(),
+    /** A signature design picked just for this one (docs/templates-block.md "Signatures"). */
+    signatureDesignId: z.string().uuid().nullable().optional(),
   })
   .strict();
 
@@ -139,6 +141,8 @@ export const emailAgainSchema = z
   .object({
     to: z.string().trim().email("That email address doesn't look right"),
     message: z.string().trim().max(5000).optional(),
+    /** A signature design picked just for this one (docs/templates-block.md "Signatures"). */
+    signatureDesignId: z.string().uuid().nullable().optional(),
   })
   .strict();
 

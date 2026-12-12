@@ -16,6 +16,8 @@ import { attachFile, audit, cacheRoot, db, DbNull, getRenderingSettings, openSto
 import { cleanContent, cleanFields, defaultContent, textsIn, walk, type ElementShape } from "./content";
 import { emailElements } from "./elements/email";
 import { genericElements } from "./elements/generic";
+import { drawnSignatureElement, signatureElement } from "./elements/signature";
+import { SIGNATURE_DOC_TYPE, SIGNATURE_PLACEHOLDER_DEF, SIGNATURE_TOKEN, insertSignature, type FrozenSignature } from "./signature-rules";
 import { FOOTER_PLACEHOLDERS, SHARED_PLACEHOLDERS, fillText, unknownPlaceholders } from "./placeholders";
 import { pdfPageFor, TemplateDocument } from "./renderer";
 import { renderPdf, toHtml } from "./render";
@@ -31,7 +33,8 @@ const MOD = "templates";
 
 const loaded = new Map<string, Promise<DocumentTypeParts>>();
 
-export type TemplateKind = "document" | "email";
+/** "signature": a signature design (Settings › Emails › Signatures), drawn with the email elements. */
+export type TemplateKind = "document" | "email" | "signature";
 
 /** A document type's parts (placeholders, elements, starters…), loaded once. */
 export async function typeParts(docType: string): Promise<DocumentTypeParts & { id: string; name: string; permission?: string; kind: TemplateKind }> {
@@ -47,10 +50,20 @@ export async function typeParts(docType: string): Promise<DocumentTypeParts & { 
 
 type KindedParts = DocumentTypeParts & { kind?: TemplateKind };
 
-/** Generic elements (the email set for emails), then the document type's own. */
+/** Email elements a signature design can't use: they're about the email it goes in. */
+const NOT_IN_SIGNATURES = new Set(["email.message", "email.code", "email.header"]);
+
+/**
+ * Generic elements (the email set for emails and signature designs), the
+ * Signature element (not in a signature itself), then the document type's own.
+ */
 export function elementsFor(parts: KindedParts): ElementDef[] {
-  return [...(parts.kind === "email" ? emailElements : genericElements), ...(parts.elements as ElementDef[])];
+  if (parts.kind === "signature") return [...emailElements.filter((element) => !NOT_IN_SIGNATURES.has(element.type)), drawnSignatureElement as ElementDef, ...(parts.elements as ElementDef[])];
+  return [...(parts.kind === "email" ? emailElements : genericElements), signatureElement, ...(parts.elements as ElementDef[])];
 }
+
+/** Placeholders every template of this kind has: the business's, and {signature} (not inside a signature). */
+export const sharedPlaceholdersFor = (kind: TemplateKind | undefined) => (kind === "signature" ? SHARED_PLACEHOLDERS : [...SHARED_PLACEHOLDERS, SIGNATURE_PLACEHOLDER_DEF]);
 
 export const shapesFor = (parts: KindedParts): ElementShape[] =>
   elementsFor(parts).map((element) => ({ type: element.type, fields: element.fields, styleGroups: element.styleGroups, slots: element.container?.slots, single: element.single }));
@@ -249,6 +262,12 @@ export interface RenderRequest<Data> {
   /** Turn off "Page x of y" (the pages get numbered after being joined to others). */
   pageNumbers?: false;
   generatedBy?: string | null;
+  /**
+   * Whose signature {signature} shows (docs/templates-block.md "Signatures"):
+   * one kept on a sent document, or drawn now for a person. null: none.
+   * Left out: the business's default design without a person's details.
+   */
+  signature?: FrozenSignature | { userId: string | null; designId?: string | null } | null;
 }
 
 export interface Rendered {
@@ -271,9 +290,10 @@ export async function renderDocument<Data>(request: RenderRequest<Data>): Promis
   } else content = request.template.content;
   content = cleanContent(content, shapesFor(parts as DocumentTypeParts));
   const theme = await renderTheme(request.companyId, content, parts as DocumentTypeParts, { preview: request.preview });
-  const values = { ...(await sharedValues(request.companyId, theme, request.generatedBy ?? null)), ...parts.values(request.data) };
+  const signature = await signatureFor(request.companyId, request.signature);
+  const values = { ...(await sharedValues(request.companyId, theme, request.generatedBy ?? null)), signature: signature?.html ? SIGNATURE_TOKEN : null, ...parts.values(request.data) };
   const title = parts.title(request.data);
-  const html = await toHtml(
+  const drawn = await toHtml(
     TemplateDocument({
       content: request.only === "after" ? { ...content, body: [] } : content,
       elements: elementsFor(parts as DocumentTypeParts) as ElementDef<Data>[],
@@ -287,10 +307,23 @@ export async function renderDocument<Data>(request: RenderRequest<Data>): Promis
       watermark: request.only === "after" ? null : (parts.watermark?.(request.data) ?? null),
     }),
   );
+  const html = insertSignature(drawn, signature?.html ?? null);
   // The footer: the template's text, or the Branding footer, or the title.
   const footerText = fillText(content.footer.text || theme.footerText || title, { ...values, page: "{page}", pages: "{pages}" });
   const pdf = pdfPageFor(content, footerText);
   return { html, pdf: request.pageNumbers === false ? { ...pdf, pageNumbers: false } : pdf, title, pageNumbers: pdf.pageNumbers };
+}
+
+/** A kept signature as it is, or a person's drawn now (signatures.ts). */
+async function signatureFor(companyId: string, wanted: RenderRequest<unknown>["signature"]): Promise<FrozenSignature | null> {
+  // null: no signature (a document sent when there wasn't one).
+  if (wanted === null) return null;
+  if ("html" in (wanted ?? {})) return wanted as FrozenSignature;
+  const { freezeSignature } = await import("./signatures");
+  return freezeSignature(companyId, wanted ?? { userId: null }).catch((error) => {
+    console.error("[templates] couldn't draw the signature", error);
+    return null;
+  });
 }
 
 export async function renderDocumentPdf<Data>(request: Omit<RenderRequest<Data>, "format">): Promise<Buffer> {
@@ -357,7 +390,7 @@ export async function editorKit(ctx: RequestContext, docType: string) {
     name: parts.name,
     kind: parts.kind,
     elements,
-    placeholders: [...SHARED_PLACEHOLDERS, ...parts.placeholders],
+    placeholders: [...sharedPlaceholdersFor(parts.kind), ...parts.placeholders],
     footerPlaceholders: FOOTER_PLACEHOLDERS,
     settings,
     starters: parts.starters.map((starter) => ({ key: starter.key, name: starter.name, description: starter.description })),
@@ -392,7 +425,7 @@ async function cleanInput(ctx: RequestContext, docType: string, content: unknown
   const settingsFields = parts.settings ? await parts.settings(ctx) : [];
   const cleanedSettings = cleanFields(settingsFields, settings);
   // Placeholder names that don't exist, so the editor can list them (an email's subject too).
-  const known = [...SHARED_PLACEHOLDERS, ...parts.placeholders, ...FOOTER_PLACEHOLDERS].map((placeholder) => placeholder.name);
+  const known = [...sharedPlaceholdersFor(parts.kind), ...parts.placeholders, ...FOOTER_PLACEHOLDERS].map((placeholder) => placeholder.name);
   const settingTexts = settingsFields.flatMap((field) => (field.kind === "text" && typeof cleanedSettings[field.key] === "string" ? [cleanedSettings[field.key] as string] : []));
   const warnings = [...new Set([...textsIn(cleanedContent, shapes), ...settingTexts].flatMap((text) => unknownPlaceholders(text, known)))];
   return { content: cleanedContent, settings: cleanedSettings, warnings, parts };
@@ -487,7 +520,7 @@ export async function createTemplate(ctx: RequestContext, input: { docType: stri
   const companyId = requireCompany(ctx);
   requireType(ctx, input.docType);
   const parts = await typeParts(input.docType);
-  let content: unknown = parts.kind === "email" ? emailContent([]) : defaultContent();
+  let content: unknown = parts.kind === "email" || parts.kind === "signature" ? emailContent([]) : defaultContent();
   let settings: unknown = {};
   if (input.copyOf) {
     const source = await ownTemplate(db, companyId, input.copyOf);
@@ -530,6 +563,11 @@ export async function deleteTemplate(ctx: RequestContext, id: string) {
   await db.$transaction(async (tx) => {
     const template = await ownTemplate(tx, companyId, id);
     if (template.isDefault) throw conflict("This is the default. Make another template the default first.");
+    // A signature design: not everyone's Default, and whoever used it goes back to their own Default.
+    if (template.docType === SIGNATURE_DOC_TYPE) {
+      if (await tx.signatureAssignment.count({ where: { companyId, templateId: id, target: "everyone", use: "default" } })) throw conflict("This is everyone's Default signature. Make another design everyone's Default first.");
+      await (await import("./signatures")).dropDesignAssignments(tx, companyId, id);
+    }
     await tx.docTemplate.update({ where: { id }, data: { deletedAt: new Date() } });
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "DocTemplate", entityId: id, action: "deleted", diff: { name: template.name } });
   });
@@ -550,6 +588,12 @@ export async function previewTemplate(ctx: RequestContext, input: { docType: str
     const { previewEmail } = await import("./emails");
     return previewEmail(ctx, { docType: input.docType, content: input.content, settings: input.settings });
   }
+  // Signature designs: drawn for the member picked in Preview as, else with sample details (signatures.ts).
+  if (parts.kind === "signature") {
+    if (input.format === "pdf") throw badRequest("Signatures don't have a PDF of their own. Send a test email instead.");
+    const { previewSignature } = await import("./signatures");
+    return previewSignature(ctx, { content: input.content, memberId: input.recordId ?? null });
+  }
   let data: unknown;
   if (input.recordId) {
     if (!parts.load) throw badRequest("This document can't be previewed with a real one yet");
@@ -558,7 +602,8 @@ export async function previewTemplate(ctx: RequestContext, input: { docType: str
   } else data = parts.sample();
   const content = cleanContent(input.content, shapesFor(parts));
   const user = await db.user.findUnique({ where: { id: ctx.userId }, select: { name: true } });
-  const rendered = await renderDocument({ companyId, docType: input.docType, template: { content }, data, format: input.format, preview: input.format === "html", generatedBy: user?.name ?? null });
+  // {signature} shows the signature of whoever is looking.
+  const rendered = await renderDocument({ companyId, docType: input.docType, template: { content }, data, format: input.format, preview: input.format === "html", generatedBy: user?.name ?? null, signature: { userId: ctx.userId } });
   if (input.format === "html") return { html: rendered.html };
   return renderPdf(rendered.html, rendered.pdf);
 }

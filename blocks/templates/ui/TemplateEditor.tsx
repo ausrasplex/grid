@@ -34,8 +34,8 @@ export interface TemplateJson {
 export interface KitJson {
   docType: string;
   name: string;
-  /** "email": an email template (Settings › Email templates). */
-  kind: "document" | "email";
+  /** "email": an email template (Settings › Email templates). "signature": a signature design (Settings › Emails › Signatures). */
+  kind: "document" | "email" | "signature";
   elements: ElementMeta[];
   placeholders: PlaceholderDef[];
   footerPlaceholders: PlaceholderDef[];
@@ -353,7 +353,14 @@ function PageOptions({
           ))}
         </section>
       )}
-      {kit.kind === "email" ? (
+      {kit.kind === "signature" ? (
+        <section className="flex flex-col gap-2 rounded-lg border p-3">
+          <h3 className="text-sm font-semibold">One design for everyone</h3>
+          <p className="text-xs text-muted-foreground">
+            Person placeholders ({"{person_name}"}, {"{person_job_title}"}, {"{person_mobile}"}…) fill in for whoever it&apos;s from, and a line whose value is empty is left out. Pick someone in Preview as to see theirs.
+          </p>
+        </section>
+      ) : kit.kind === "email" ? (
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold">Email</h3>
           <ColourField label="Background around the email" value={content.page.background} onChange={(value) => page("background", value)} palette={palette} inheritLabel="Light grey" />
@@ -378,7 +385,7 @@ function PageOptions({
         </div>
         <ColourField label="Text colour" value={content.defaults.textColor} onChange={(value) => defaults("textColor", value)} palette={palette} inheritLabel="Normal" />
         <ColourField label="Accent colour (headings, table headings, totals)" value={content.defaults.accentColor} onChange={(value) => defaults("accentColor", value)} palette={palette} inheritLabel="Branding colour" />
-        <ContrastWarning text={content.defaults.textColor} background={kit.kind === "email" ? "" : content.page.background} palette={palette} />
+        <ContrastWarning text={content.defaults.textColor} background={kit.kind === "document" ? content.page.background : ""} palette={palette} />
       </section>
       {kit.kind === "document" && (
       <section className="flex flex-col gap-3">
@@ -435,8 +442,11 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
   const [name, setName] = useState(initial.name);
   const action = useAction();
   const isEmail = kit.kind === "email";
-  const fontContext = useMemo(() => ({ kind: kit.kind, canManage }), [kit.kind, canManage]);
-  const listHref = isEmail ? "/templates/emails" : "/templates/documents";
+  // Signature designs are drawn like emails: same widths, same Send test, no inbox line.
+  const isSignature = kit.kind === "signature";
+  const emailLike = isEmail || isSignature;
+  const fontContext = useMemo(() => ({ kind: kit.kind === "signature" ? ("email" as const) : kit.kind, canManage }), [kit.kind, canManage]);
+  const listHref = isSignature ? "/templates/signatures" : isEmail ? "/templates/emails" : "/templates/documents";
   const [device, setDevice] = useState<keyof typeof EMAIL_FRAME>("desktop");
   // On a phone, show the email as it looks on a phone.
   const phoneScreen = useMedia("(max-width: 640px)");
@@ -668,9 +678,9 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
     action.run(async () => {
       setTestNote(null);
       const result = await api<{ sentTo: string }>(`/templates/documents/${template.id}/test`, { method: "POST", body: { content: shown, settings: shownSettings } });
-      setTestNote(`Test email sent to ${result.sentTo}, with sample details.`);
+      setTestNote(isSignature ? `Test email sent to ${result.sentTo}, with your own details.` : `Test email sent to ${result.sentTo}, with sample details.`);
     });
-  const previewWidth = isEmail ? EMAIL_FRAME[device] : pageWidthPx(shown);
+  const previewWidth = emailLike ? EMAIL_FRAME[device] : pageWidthPx(shown);
   const openPdf = () => {
     setPdf({ open: true });
     api<{ key: string; pages: [number, number][] }>("/templates/documents/preview/pages", { method: "POST", body: { docType: template.docType, content: shown, recordId: recordId || null } })
@@ -742,7 +752,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
         Selected element
       </button>
       <button type="button" role="tab" aria-selected={panel === "page"} onClick={() => setPanel("page")} className={cn("flex h-10 flex-1 items-center justify-center rounded-md text-sm font-semibold", panel === "page" ? "bg-card shadow-sm" : "text-muted-foreground")}>
-        {isEmail ? "Email & subject" : "Page & settings"}
+        {isSignature ? "Design" : isEmail ? "Email & subject" : "Page & settings"}
       </button>
     </div>
   );
@@ -763,7 +773,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
     <div className={cn("flex flex-col gap-3", focused && "fixed inset-0 z-[45] overflow-hidden bg-background p-3 pt-[max(0.75rem,env(safe-area-inset-top))]")}>
       {!focused && (
         <a href={listHref} className="inline-flex min-h-touch items-center gap-1 self-start text-sm font-semibold text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> {isEmail ? "Email templates" : "Document templates"}
+          <ArrowLeft className="size-4" /> {isSignature ? "Signatures" : isEmail ? "Email templates" : "Document templates"}
         </a>
       )}
 
@@ -775,7 +785,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
           ) : (
             <h1 className="truncate text-xl font-bold">{template.name}</h1>
           )}
-          {template.isDefault && <Badge variant="secondary">Default</Badge>}
+          {template.isDefault && !isSignature && <Badge variant="secondary">Default</Badge>}
           <span className={cn("hidden text-sm whitespace-nowrap sm:inline", status === "error" ? "text-destructive" : "text-muted-foreground")}>{statusText[status]}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1">
@@ -792,7 +802,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
           <Button type="button" variant="outline" onClick={() => setHistoryOpen(true)}>
             <History /> <span className="hidden lg:inline">History</span>
           </Button>
-          {isEmail ? (
+          {emailLike ? (
             <Button type="button" variant="outline" onClick={sendTest} disabled={action.busy}>
               <Send /> <span className="hidden lg:inline">Send test</span>
             </Button>
@@ -834,21 +844,21 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
         </div>
       )}
 
-      {(kit.recent.length > 0 || isEmail) && (
+      {(kit.recent.length > 0 || emailLike) && (
         <div className="flex flex-wrap items-center gap-2">
           {kit.recent.length > 0 && (
             <>
               <Label htmlFor="preview-with" className="text-sm text-muted-foreground">
-                Preview with
+                {isSignature ? "Preview as" : "Preview with"}
               </Label>
               <div className="w-64 max-w-full">
-                <NativeSelect id="preview-with" value={recordId} onChange={(event) => setRecordId(event.target.value)} options={[{ value: "", label: "Sample details" }, ...kit.recent.map((record) => ({ value: record.id, label: record.label }))]} />
+                <NativeSelect id="preview-with" value={recordId} onChange={(event) => setRecordId(event.target.value)} options={[{ value: "", label: isSignature ? "Sample person" : "Sample details" }, ...kit.recent.map((record) => ({ value: record.id, label: record.label }))]} />
               </div>
             </>
           )}
-          {isEmail && (
+          {emailLike && (
             <>
-              <span className="text-sm text-muted-foreground">Shown with sample details.</span>
+              {isEmail && <span className="text-sm text-muted-foreground">Shown with sample details.</span>}
               <div className="ml-auto">
                 <DeviceToggle device={device} onChange={setDevice} />
               </div>
@@ -903,7 +913,7 @@ export function TemplateEditor({ initial, kit, palette, hasLogo, canManage }: { 
 
       {/* History */}
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-        <SheetContent side="right" title="History" description={isEmail ? "Every save is kept. New emails use the newest version." : "Every save is kept. Documents already sent keep the version they were made with."}>
+        <SheetContent side="right" title="History" description={isSignature ? "Every save is kept. New emails and documents use the newest version; ones already sent keep theirs." : isEmail ? "Every save is kept. New emails use the newest version." : "Every save is kept. Documents already sent keep the version they were made with."}>
           <ul className="flex flex-col gap-1 px-2">
             {template.versions.map((version) => (
               <li key={version.id} className="flex flex-wrap items-center gap-2 rounded-lg p-2 hover:bg-hover">

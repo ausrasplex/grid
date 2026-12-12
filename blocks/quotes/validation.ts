@@ -166,6 +166,8 @@ export const sendSchema = z
     how: z.enum(["email", "manual"]),
     to: z.string().trim().email("Check the email address").optional(),
     message: z.string().trim().max(5000).optional(),
+    /** A signature design picked just for this one (docs/templates-block.md "Signatures"). */
+    signatureDesignId: z.string().uuid().nullable().optional(),
   })
   .strict()
   .refine((value) => value.how === "manual" || !!value.to, "Who should it go to?");

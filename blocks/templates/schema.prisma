@@ -120,3 +120,67 @@ model DownloadedFont {
   downloadedForCompanyId String?
   createdAt      DateTime @default(now())
 }
+
+// ---------------------------------------------------------------------
+// Signatures (docs/templates-block.md "Signatures"): a business's signature
+// designs are templates of the document type `templates.signature`
+// (DocTemplate). These tables say who uses which design, the details that
+// fill a design in for each person, and each person's own drawn signature.
+// ---------------------------------------------------------------------
+
+/// Who a signature design is for, and whether it's their Default or one
+/// they're Allowed to pick (Settings › Emails › Signatures).
+model SignatureAssignment {
+  id         String   @id @default(uuid())
+  companyId  String
+  /// The design (a DocTemplate of `templates.signature`).
+  templateId String
+  /// "everyone" | "role" | "department" | "member"
+  target     String
+  /// The role's id, the department's id or the person's user id; "" for everyone.
+  targetId   String   @default("")
+  /// "default" | "allowed". One Default per target.
+  use        String   @default("default")
+  createdById String?
+  createdAt  DateTime @default(now())
+
+  @@unique([companyId, templateId, target, targetId])
+  @@index([companyId, target, targetId])
+}
+
+/// A person's details for signatures in one business, and the design they
+/// picked as their own (Profile › My signature).
+model SignaturePerson {
+  companyId        String
+  userId           String
+  /// "Electrician", "Office manager".
+  jobTitle         String?
+  /// Their mobile on signatures; empty = the phone on their Profile.
+  mobile           String?
+  /// The design they use unless they pick another when sending (must still be one they're allowed).
+  chosenTemplateId String?
+  updatedAt        DateTime @updatedAt
+
+  @@id([companyId, userId])
+}
+
+/// A business's signature settings.
+model SignatureSettings {
+  companyId          String   @id
+  /// Members may change their own job title and mobile (off: only the Owner sets them).
+  membersEditDetails Boolean  @default(false)
+  /// Departments in order (department ids), deciding between two Defaults for someone in more than one department. For when Departments arrive.
+  departmentOrder    String[] @default([])
+  updatedAt          DateTime @updatedAt
+}
+
+/// A person's handwritten signature, drawn on their phone (Profile › My
+/// signature). It belongs to the person, like the Wallet, never to a
+/// business: only they can draw, change or remove it. A clear-background PNG.
+model DrawnSignature {
+  userId    String   @id
+  png       Bytes
+  width     Int
+  height    Int
+  updatedAt DateTime @updatedAt
+}
