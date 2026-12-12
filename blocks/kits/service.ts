@@ -6,7 +6,7 @@
 // done to the Kit later changes the quote.
 
 import { randomUUID } from "node:crypto";
-import { badRequest, conflict, forbidden, notFound, requireCompany, type KitSettingsInfo, type RequestContext } from "@grid/core";
+import { badRequest, conflict, forbidden, notFound, readLineStandards, requireCompany, type KitSettingsInfo, type RequestContext } from "@grid/core";
 import { audit, db, type Prisma } from "@grid/db";
 import { appendQuoteLines, getQuote, materialPricesByIds, priceItemsByIds, taxSettings, type NewQuoteLine, type PriceItemPrice } from "@grid/block-quotes";
 import { marginLow, priceKit, type KitForPricing, type KitLineForPricing, itemFor, kitMaterialKey } from "./pricing";
@@ -129,6 +129,8 @@ function kitView(ctx: RequestContext, kit: KitRecord, items: Map<string, PriceIt
         markupPct: showCost && line.markupPct != null ? Number(line.markupPct) : null,
         optional: line.optional,
         wholeUnits: line.wholeUnits,
+        /** Standards it's done to ("As per AS/NZS 3000:2018 Cl 3.7.2"). */
+        standards: readLineStandards(line.standards),
         /** Price per unit and for one Kit, ex tax. */
         unitSell: dollars(result?.unitSellCents ?? 0),
         amount: dollars(result?.sellCents ?? 0),
@@ -241,6 +243,7 @@ export async function saveKit(ctx: RequestContext, id: string | null, input: Kit
           markupPct: line.kind !== "MATERIAL" ? null : showCost ? line.markupPct : (before?.markupPct ?? null),
           optional: line.optional,
           wholeUnits: line.kind === "MATERIAL" && line.wholeUnits,
+          standards: line.standards as unknown as Prisma.InputJsonValue,
         };
       }),
     });
@@ -265,7 +268,7 @@ export async function duplicateKit(ctx: RequestContext, id: string) {
         markupPct: kit.markupPct,
         display: kit.display,
         createdById: ctx.userId,
-        lines: { create: kit.lines.map(({ id: _id, kitId: _kitId, ...line }) => line) },
+        lines: { create: kit.lines.map(({ id: _id, kitId: _kitId, standards, ...line }) => ({ ...line, standards: (standards ?? []) as unknown as Prisma.InputJsonValue })) },
       },
     });
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Kit", entityId: copy.id, action: "duplicated", diff: { from: kit.name } });
@@ -344,6 +347,8 @@ export async function addToQuote(ctx: RequestContext, kitId: string, input: AddT
       markupPct: markupPct,
       markupFrom: markupPct == null ? null : line.markupPct != null ? "LINE" : "KIT",
       customRate: line.kind === "LABOUR" && (typed || line.customRate),
+      // The Kit line's Standards come across onto the quote line.
+      standards: readLineStandards(kit.lines.find((kitLine) => kitLine.id === line.id)?.standards),
       kitGroup: group,
       kitId: kit.id,
       kitName: kit.name,

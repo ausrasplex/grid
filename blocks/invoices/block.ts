@@ -40,6 +40,8 @@ export default defineBlock({
     { id: "invoices.filesEmail", name: "Photos and files link (with Xero)", kind: "email", load: async () => (await import("./emails")).filesEmail },
     { id: "invoices.filesCodeEmail", name: "Code to open photos and files", kind: "email", load: async () => (await import("./emails")).filesCodeEmail },
   ],
+  // Where Standards are used on its things, for a clause's "Used on" (docs/standards-block.md).
+  standardsUsedOn: async () => (await import("./standards-used")).standardsUsedOn,
   routes: async () => (await import("./routes")).routes,
   // The files link, /i/<token>: the approved invoice and its attachments, opened with an emailed code (docs/invoices-block.md §3d).
   publicRoutes: async () => (await import("./public")).publicRoutes,

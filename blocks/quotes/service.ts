@@ -19,7 +19,10 @@ import {
   conflict,
   emptyAddress,
   forbidden,
+  hasStandardsLibrary,
   notFound,
+  lineStandardText,
+  readLineStandards,
   refuseWhileUsed,
   requireCompany,
   type Address,
@@ -632,6 +635,8 @@ export async function getQuote(ctx: RequestContext, id: string) {
       kitQty: line.kitQty == null ? null : Number(line.kitQty),
       kitDisplay: line.kitDisplay as "LINE" | "ITEMISED" | null,
       kitFixed: line.kitFixed,
+      /** Standards it's done to ("As per AS/NZS 3000:2018 Cl 3.7.2"). */
+      standards: readLineStandards(line.standards),
     })),
     totals: { ...totals, costCents: showCost ? totals.costCents : 0, margin: showCost ? totals.margin : null },
     /** Settings › Kits: how Kits show on the PDF, and the margin to warn under (only with costs). */
@@ -640,6 +645,8 @@ export async function getQuote(ctx: RequestContext, id: string) {
     events: quote.events.map((event) => ({ type: event.type, at: event.at, by: event.byUserId ? (names.get(event.byUserId) ?? "Someone") : null, note: event.note })),
     settings: { currency: settings.currency, locale: settings.locale, taxName: settings.taxName, rounding: settings.rounding, defaultTaxCodeId: settings.defaultTaxCodeId, codes: settings.codes, ...(await userSettings(ctx)) },
     canSeeCosts: showCost,
+    /** A Standards library is on: lines get Add a Standard (docs/standards-block.md). */
+    standardsOn: hasStandardsLibrary(ctx),
     /** Made outside Grid: its PDF and the total written on it. */
     uploaded: quote.uploadedFileId ? { fileId: quote.uploadedFileId, totalCents: quote.uploadedTotal != null ? cents(quote.uploadedTotal)! : null } : null,
   };
@@ -730,6 +737,7 @@ export async function updateQuote(ctx: RequestContext, id: string, input: Update
               : { markupPct: line.markupPct ?? null, markupFrom: line.markupPct == null ? null : (line.markupFrom ?? "LINE") }),
             customRate: line.kind === "LABOUR" ? (line.customRate ?? false) : false,
             categoryId: line.kind === "MATERIAL" && line.materialId ? (materials.get(line.materialId)?.categoryId ?? null) : null,
+            standards: (line.standards ?? []) as unknown as Prisma.InputJsonValue,
             ...kitColumns(line),
           })),
         });
@@ -793,6 +801,7 @@ export async function appendQuoteLines(ctx: RequestContext, quoteId: string, lin
         markupFrom: line.markupPct == null ? null : (line.markupFrom ?? "KIT"),
         customRate: line.kind === "LABOUR" ? (line.customRate ?? false) : false,
         categoryId: line.kind === "MATERIAL" && line.materialId ? (materials.get(line.materialId)?.categoryId ?? null) : null,
+        standards: (line.standards ?? []) as unknown as Prisma.InputJsonValue,
         ...kitColumns(line),
       })),
     });
@@ -854,6 +863,9 @@ async function buildSnapshot(companyId: string, quoteId: string, userId: string,
       taxRate: codeFor(line.taxCodeId)?.rate ?? 0,
       optional: line.optional,
       kit: kitOf(line, kitSettings),
+      // "As per AS/NZS 3000:2018 Cl 3.7.2", as they read when it went out.
+      standards: readLineStandards(line.standards).map(lineStandardText),
+      standardRefs: readLineStandards(line.standards),
     })),
     totals: {
       subtotalExCents: totals.subtotalExCents,
@@ -1334,7 +1346,7 @@ export async function voidQuote(ctx: RequestContext, id: string, input: { reason
         validUntil: new Date(Date.now() + settings.validityDays * 86_400_000),
         redoOfId: quote.id,
         createdById: ctx.userId,
-        lines: { create: quote.lines.map(({ id: _lineId, quoteId: _quoteId, ...line }) => line) },
+        lines: { create: quote.lines.map(({ id: _lineId, quoteId: _quoteId, standards, ...line }) => ({ ...line, standards: (standards ?? []) as unknown as Prisma.InputJsonValue })) },
       },
     });
     // Keeps the voided quote's markups (it's the same work), unless it had none.

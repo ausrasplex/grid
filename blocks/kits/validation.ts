@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readLineStandards } from "@grid/core";
 
 const uuid = z.string().uuid();
 const optText = (max: number) =>
@@ -32,6 +33,12 @@ export const kitLineSchema = z
     markupPct: percent.nullable().default(null),
     optional: z.boolean().default(false),
     wholeUnits: z.boolean().default(false),
+    /** Standards it's done to, with their details copied (docs/standards-block.md). */
+    standards: z
+      .array(z.unknown())
+      .max(20)
+      .optional()
+      .transform((value) => readLineStandards(value ?? [])),
   })
   .strict()
   // Materials come from Materials (Materials part 5); labour from Labour & set prices, or a typed rate.

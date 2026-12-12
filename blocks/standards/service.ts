@@ -7,7 +7,7 @@
 // owner is still an active member there. Only the owner changes their own
 // book; Owners and Foremen (standards.books.manage) change the business's.
 
-import { badRequest, can, conflict, forbidden, notFound, requireCompany, type RequestContext, type StandardClause } from "@grid/core";
+import { app, badRequest, can, conflict, forbidden, notFound, requireCompany, type RequestContext, type StandardClause, type StandardUse } from "@grid/core";
 import { audit, db } from "@grid/db";
 import { getProject } from "@grid/block-projects";
 import {
@@ -373,9 +373,32 @@ export async function getClause(ctx: RequestContext, clauseId: string) {
   return {
     clause: clauseJson(clause),
     book,
+    usedOn: await clauseUsedOn(ctx, clauseId),
     notes: notes.map((note) => ({ id: note.id, title: note.title, scope: note.companyId ? ("business" as const) : ("mine" as const) })),
     otherEditions: otherBooks.map((entry) => ({ book: entry, clause: sameNumber.find((candidate) => candidate.bookId === entry.id) ?? null })).map(({ book: other, clause: found }) => ({ bookId: other.id, bookName: other.name, current: other.current, clauseId: found?.id ?? null, heading: found?.heading ?? null })),
   };
+}
+
+// Where this clause is used (docs/standards-block.md "Used on"): every
+// switched-on Block that answers the core standardsUsedOn hook lists its
+// active things (open quotes, unpaid invoices, saved Kits, unticked
+// checklist items, reports on active jobs) on jobs this person can see.
+const USED_ON_ORDER = ["Reports", "Quotes and invoices", "Kits", "Checklists"];
+
+export async function clauseUsedOn(ctx: RequestContext, clauseId: string): Promise<{ group: string; uses: StandardUse[] }[]> {
+  if (!ctx.companyId) return [];
+  const uses: StandardUse[] = [];
+  for (const block of app().registry.blocks) {
+    if (!block.standardsUsedOn || !ctx.enabledBlocks.has(block.id)) continue;
+    const usedOn = await block.standardsUsedOn();
+    uses.push(...(await usedOn(ctx, MOD, [clauseId])));
+  }
+  const groups = [...new Set(uses.map((use) => use.group))].sort((first, second) => {
+    const firstIndex = USED_ON_ORDER.indexOf(first);
+    const secondIndex = USED_ON_ORDER.indexOf(second);
+    return (firstIndex < 0 ? 99 : firstIndex) - (secondIndex < 0 ? 99 : secondIndex);
+  });
+  return groups.map((group) => ({ group, uses: uses.filter((use) => use.group === group) }));
 }
 
 // ---------------------------------------------------------------- Standards Notes

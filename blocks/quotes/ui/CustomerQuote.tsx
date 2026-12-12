@@ -225,6 +225,11 @@ function Lines({ rows, money }: { rows: DisplayRow[]; money: (cents: number) => 
                 <span className="min-w-0">
                   <span className="block font-medium whitespace-pre-line">{line.description}</span>
                   {line.detail && <span className="block text-sm whitespace-pre-line text-muted-foreground">{line.detail}</span>}
+                  {line.standards?.map((text) => (
+                    <span key={text} className="block text-sm text-muted-foreground">
+                      {text}
+                    </span>
+                  ))}
                   <span className="block text-sm text-muted-foreground tabular-nums">
                     {line.qty} {line.unit} × {money(line.unitCents)}
                   </span>

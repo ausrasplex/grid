@@ -4,11 +4,11 @@
 // line is fixed unless ticked as an optional extra. Reports doesn't need the
 // Quotes Block: it asks through the core quoteFromLines hook.
 
-import { app, badRequest, requireCompany, type QuoteFromLinesResult, type RequestContext } from "@grid/core";
+import { app, badRequest, requireCompany, type LineStandard, type QuoteFromLinesResult, type RequestContext } from "@grid/core";
 import { audit, db } from "@grid/db";
 import { quoteLinesFor } from "./quote-lines";
 import { reportFillValues } from "./pdf";
-import { getReport } from "./service";
+import { getReport, type StandardRefJson } from "./service";
 import { fillReportText } from "./text-placeholders";
 import type { MakeQuoteInput } from "./validation";
 
@@ -51,7 +51,8 @@ export async function makeQuote(ctx: RequestContext, reportId: string, input: Ma
   const result = await (await provider.quoteFromLines!())(ctx, {
     projectId: report.projectId,
     title: `Fixes – ${fillReportText(report.title, fill.values)}`,
-    lines: lines.map(({ description, optional }) => ({ description, optional })),
+    // An item's clauses from the Standards library go under its line ("As per …"); typed-in ones stay on the report.
+    lines: lines.map(({ itemId, description, optional }) => ({ description, optional, standards: libraryStandards(report.items.find((item) => item.id === itemId)?.standards ?? []) })),
     from,
   });
   const row = await db.$transaction(async (tx) => {
@@ -71,4 +72,13 @@ export async function makeQuote(ctx: RequestContext, reportId: string, input: Ma
     return saved;
   });
   return { quoteId: row.quoteId, quoteNumber: row.quoteNumber, projectId: row.projectId, how: result.how, itemCount: row.itemIds.length, createdAt: row.createdAt.toISOString() };
+}
+
+/** A report item's clauses that came from a Standards library, as quote line Standards. */
+function libraryStandards(references: StandardRefJson[]): LineStandard[] {
+  return references.flatMap((reference) =>
+    reference.sourceBlockId && reference.sourceReference && reference.clause
+      ? [{ sourceBlockId: reference.sourceBlockId, sourceReference: reference.sourceReference, code: reference.code, version: reference.version ?? "", bookTitle: reference.bookTitle ?? "", clause: reference.clause, heading: reference.clauseHeading }]
+      : [],
+  );
 }

@@ -56,6 +56,12 @@ function LineTable({ rows, data, options, chosenColumn }: { rows: Line[]; data: 
                 {line.description}
                 {columns.has("taxLabel") && line.taxLabel && <span className="muted small"> · {line.taxLabel}</span>}
                 {line.detail && <div className="muted small" style={{ whiteSpace: "pre-line" }}>{line.detail}</div>}
+                {/* "As per AS/NZS 3000:2018 Cl 3.7.2" (docs/standards-block.md) */}
+                {line.standards?.map((text) => (
+                  <div key={text} className="muted small">
+                    {text}
+                  </div>
+                ))}
               </td>
               {columns.has("qty") && (
                 <td className="num">

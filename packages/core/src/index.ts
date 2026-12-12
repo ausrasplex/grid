@@ -11,3 +11,4 @@ export * from "./address.ts";
 export * from "./capitals.ts";
 export * from "./home-widgets.ts";
 export * from "./in-use.ts";
+export * from "./standards.ts";

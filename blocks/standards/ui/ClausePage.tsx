@@ -1,10 +1,12 @@
 "use client";
 
 // One clause (docs/standards-block.md "Pages"): its book and page in the
-// copy, the Notes linked to it, and the same number in other editions.
+// copy, the Notes linked to it, where it's used ("Used on": active things on
+// jobs you can see), and the same number in other editions.
 import { useState } from "react";
 import { ArrowLeft, FileText, Plus } from "lucide-react";
 import { Alert, Badge, Button, PageHeader, Section, Stack, api, buttonVariants, rowLines, useAction } from "@grid/ui";
+import type { StandardUse } from "@grid/core";
 import type { BookJson, ClauseJson } from "../service";
 import { NewNoteSheet, type NoteListJson } from "./StandardsHome";
 
@@ -12,6 +14,7 @@ export function ClausePage({
   clause,
   book,
   notes,
+  usedOn,
   otherEditions,
   myNotes,
   canWriteForBusiness,
@@ -20,6 +23,7 @@ export function ClausePage({
   clause: ClauseJson;
   book: BookJson;
   notes: { id: string; title: string; scope: "mine" | "business" }[];
+  usedOn: { group: string; uses: StandardUse[] }[];
   otherEditions: { bookId: string; bookName: string; current: boolean; clauseId: string | null; heading: string | null }[];
   /** Notes you can add this clause to. */
   myNotes: NoteListJson[];
@@ -128,6 +132,33 @@ export function ClausePage({
             )}
             <Alert variant="error">{action.error}</Alert>
           </div>
+        </Section>
+
+        <Section title="Used on" description="Open quotes, unpaid invoices, saved Kits, unticked checklist items and reports on active jobs that point to this clause." flush>
+          {usedOn.length === 0 ? (
+            <p className="px-4 py-4 text-sm text-muted-foreground sm:px-5">Nothing active uses this clause. Add it from a quote, Kit, invoice or checklist line with Add a Standard.</p>
+          ) : (
+            usedOn.map((entry) => (
+              <div key={entry.group}>
+                <h3 className="px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:px-5">
+                  {entry.group} · {entry.uses.length}
+                </h3>
+                <ul className={rowLines}>
+                  {entry.uses.map((use) => (
+                    <li key={use.href + use.meta}>
+                      <a href={use.href} className="flex min-h-touch items-center gap-3 px-4 py-2.5 transition-colors hover:bg-hover sm:px-5">
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="font-semibold break-words">{use.title}</span>
+                          {use.meta && <span className="text-sm break-words text-muted-foreground">{use.meta}</span>}
+                        </span>
+                        {use.badge && <Badge variant="outline">{use.badge}</Badge>}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
         </Section>
 
         {otherEditions.length > 0 && (

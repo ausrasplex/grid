@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readLineStandards } from "@grid/core";
 import { titleCase } from "@grid/core";
 
 const uuid = z.string().uuid();
@@ -48,6 +49,12 @@ export const lineSchema = z
     taxCodeId: uuid.nullable(),
     /** Picked from Materials (Materials part 5). Its cost and markup are worked out and kept on the server. */
     materialId: uuid.nullable().optional(),
+    /** Standards it's done to, with their details copied (docs/standards-block.md). */
+    standards: z
+      .array(z.unknown())
+      .max(20)
+      .optional()
+      .transform((value) => readLineStandards(value ?? [])),
   })
   .strict();
 export type LineInput = z.infer<typeof lineSchema>;

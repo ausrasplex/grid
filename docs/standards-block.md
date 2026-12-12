@@ -1,6 +1,6 @@
 # Standards Block
 
-The Standards books you and your business own (AS/NZS 3000:2018 Wiring Rules…), each edition its own book, with a **clause index** you build, **Standards Notes** in your own words linked to clauses, and the **edition of each Standard a job is built to**. Reports search it to add references; quote lines and the Checklist will too (Part 5). Optional, from the Store. Planned and agreed 11 Dec 2026 (Claude project doc `blocks/standards-plan.md`).
+The Standards books you and your business own (AS/NZS 3000:2018 Wiring Rules…), each edition its own book, with a **clause index** you build, **Standards Notes** in your own words linked to clauses, and the **edition of each Standard a job is built to**. Reports search it to add references, and quote, Kit and invoice lines and job Checklist items can carry a clause (Part 5). Optional, from the Store. Planned and agreed 11 Dec 2026 (Claude project doc `blocks/standards-plan.md`).
 
 ## Why it's an index, not the books
 
@@ -22,7 +22,7 @@ Bought Australian Standards (Intertek Inform, was SAI Global) are DRM-locked PDF
 | Unlocked PDFs | Only in Standards, kept apart from Documents (Part 2). |
 | Starter list | None. You add the books you own. |
 | Offline | Clause indexes and Notes kept on the phone; unlocked PDFs when you choose (Part 4). |
-| Used in | Reports (Part 1), Jump to search (Part 3), quote lines and Variations, job Checklist items (Part 5). |
+| Used in | Reports (Part 1), Jump to search (Part 3), quote lines and Variations, Kit lines, invoice lines and job Checklist items (Part 5, built before Part 4). |
 
 ## What Part 1 built (11 Dec 2026)
 
@@ -63,10 +63,27 @@ Bought Australian Standards (Intertek Inform, was SAI Global) are DRM-locked PDF
 - **Jump to search** shows a Standards group: the best few clauses, Notes and PDF pages (not contents pages). This is the new core **`jumpSearch`** hook (`{ title, search(ctx, text) }` returning `JumpResult`s with an icon, title, meta and link): the job search (`GET /api/projects/search`) asks every Block the business has on and returns them as `more`, each under its own heading after jobs and sites. One Block failing doesn't stop the rest.
 - Reports' Search Standards still lists clauses only (a reference is a clause).
 
+## What Part 5 built (12 Dec 2026): Standards on lines and the Checklist
+
+Decided with the owner 12 Dec 2026, and built before Part 4 (offline).
+
+- **Add a Standard** on **quote lines (Variations too), Kit lines and invoice lines**, and **Link a Standard** on a job's **Checklist items** (in Edit). Only shows while a Standards library Block is on (`hasStandardsLibrary(ctx)` in `@grid/core`). One shared picker in `@grid/ui` (`StandardsPicker`, `LineStandards`) searches through `GET /api/lookup/standards?text=&job=`, which asks every switched-on Block answering `standardsLookup` (the job's editions first, already-picked ones greyed).
+- **How it shows:** its own small line under the description, **"As per AS/NZS 3000:2018 Cl 3.7.2"** (a table keeps its word: "Table 3.1"), with × to remove it. The description is never changed. On the quote screen, the client's online quote, the quote PDF, the Kit screen (under the line's name), the invoice and its PDF, and under Checklist items.
+- **What's kept:** a `standards` JSON list on `QuoteLine`, `KitLine`, `InvoiceLine` and `ChecklistItem`, each entry a copy of the clause's details (`sourceBlockId`, `sourceReference`, code, version, book title, clause, heading), like Notes' copied links: it reads the same if the book changes, stops being shared or goes. Tidied by `readLineStandards()` (the same clause once, up to 20 a line).
+- **They follow the work:** a Kit's line Standards come with it every time it's added to a quote (and a Kit shown as one line on the PDF lists its lines' Standards under it); sent quote versions keep them as text and as links (`standards`, `standardRefs` in the snapshot), so an invoice made from accepted quotes keeps them; Void and redo and Duplicate copy them; **Make a quote** from a report puts an item's library clauses under its line (typed-in references stay on the report), through the core `quoteFromLines` hook's new `standards` on each line.
+- **Used on** on a clause's page (`/standards/clause/<id>`): everything active that points to that clause, grouped **Reports, Quotes and invoices, Kits, Checklists**, each with a status tag, tap to open. Through the new core hook **`standardsUsedOn`** `(ctx, sourceBlockId, references) → StandardUse[]` (`{ group, title, meta, href, badge }`); each Block answers for its own things (`standards-used.ts` in quotes, invoices, kits, checklists, reports). Only things on jobs you can see (`activeVisibleJobs`/`canSeeJob` in projects), and only **active** ones:
+  - **Reports:** not deleted, on active jobs (drafts and sent).
+  - **Quotes and Variations:** drafts, sent and accepted, on active jobs.
+  - **Invoices:** drafts and not paid in full (waiting, sent, part paid); the job may be finished, as that's when invoices are made.
+  - **Kits:** saved (not deleted).
+  - **Checklists:** items not yet ticked, on active jobs.
+  It lists this clause in this edition only; the same number in another edition has its own page (Other editions links there).
+- Permissions: the line's own (editing a quote, Kit, invoice or Checklist); Used on shows a group only to people who can see that Block's things (`quotes.view`, `invoices.view`, `kits.view`, `reports.view`).
+
 ## Build order
 
 1. ✅ Books (mine, shared, the business's), editions, amendments, Current and Superseded; typing clauses; Standards Notes with copied links; a job's edition per Standard; `/standards`; `standardsLookup`; Settings › Reports' books moved in (11 Dec 2026).
 2. ✅ Unlocked PDFs: upload, guessed clause numbers and headings to check, the viewer at the clause's page, locked PDFs told apart (12 Dec 2026).
 3. ✅ Search: clauses, Notes and the words inside PDFs from one box, with the clause each PDF match sits under; Standards in Jump to search through the new `jumpSearch` hook (12 Dec 2026).
-4. Offline on the phone.
-5. Quote lines and Variations ("as per AS/NZS 3000:2018 Cl 3.7.2"), Checklist items linked to a clause.
+4. Offline on the phone (next for Standards).
+5. ✅ Quote lines and Variations, Kit lines and invoice lines ("As per AS/NZS 3000:2018 Cl 3.7.2"), Checklist items linked to a clause, and the clause's Used on (12 Dec 2026, built before 4).

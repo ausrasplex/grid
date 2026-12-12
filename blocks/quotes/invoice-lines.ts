@@ -4,6 +4,7 @@
 // client saw them (a Kit shown as one line stays one line). A quote made
 // outside Grid becomes one line for its total.
 
+import type { LineStandard } from "@grid/core";
 import { db } from "@grid/db";
 import { displayRows, type QuoteSnapshot } from "./snapshot";
 import { taxSettings } from "./service";
@@ -19,6 +20,8 @@ export interface AgreedLine {
   taxLabel: string;
   /** 0.1 for 10%. */
   taxRate: number;
+  /** Standards on the line, with their details (docs/standards-block.md). */
+  standards?: LineStandard[];
 }
 
 export interface AgreedQuote {
@@ -79,6 +82,7 @@ export async function acceptedQuotesForJob(companyId: string, projectId: string)
         taxCodeId: codeFor(row.taxLabel, rate)?.id ?? null,
         taxLabel: row.taxLabel,
         taxRate: rate,
+        standards: row.standardRefs ?? [],
       };
     });
     return { quoteId: quote.id, number: quote.number, title: quote.title, clientId: quote.clientId, pricesIncludeTax: snapshot.tax.pricesIncludeTax, lines };

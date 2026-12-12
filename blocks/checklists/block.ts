@@ -19,6 +19,8 @@ export default defineBlock({
     EMPLOYEE: ["checklists.items.tick", "checklists.items.manage"],
     VIEWER: ["checklists.items.tick"],
   },
+  // Where Standards are used on its things, for a clause's "Used on" (docs/standards-block.md).
+  standardsUsedOn: async () => (await import("./standards-used")).standardsUsedOn,
   routes: async () => (await import("./routes")).routes,
   on: {
     // An issued report's items go on the job's list as "Report: <Title>" (docs/reports-block.md "The Checklist").

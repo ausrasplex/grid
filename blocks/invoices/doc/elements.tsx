@@ -180,6 +180,12 @@ export const invoiceElements: ElementDef<InvoiceDocData>[] = [
                     <td className="text">
                       {line.description}
                       {columns.has("taxLabel") && line.taxLabel && <span className="muted small"> · {line.taxLabel}</span>}
+                      {/* "As per AS/NZS 3000:2018 Cl 3.7.2" (docs/standards-block.md) */}
+                      {line.standards?.map((text) => (
+                        <div key={text} className="muted small">
+                          {text}
+                        </div>
+                      ))}
                     </td>
                     {columns.has("qty") && (
                       <td className="num">

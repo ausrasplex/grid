@@ -351,6 +351,21 @@ export async function canSeeJob(ctx: RequestContext, projectId: string): Promise
 }
 
 /**
+ * Of these jobs, the ones still active that this business can see, with
+ * their names and job numbers ("J-1042 Leaking water meter"): for lists
+ * that only show live work (a Standards clause's "Used on",
+ * docs/standards-block.md). Finished, archived and deleted jobs are left out.
+ */
+export async function activeVisibleJobs(ctx: RequestContext, projectIds: string[]): Promise<Map<string, { name: string; jobNumber: string | null }>> {
+  if (!ctx.companyId || !projectIds.length) return new Map();
+  const rows = await db.project.findMany({
+    where: { id: { in: [...new Set(projectIds)] }, status: "ACTIVE", archivedAt: null, deletedAt: null, companies: { some: { companyId: ctx.companyId, status: VISIBLE } } },
+    select: { id: true, name: true, references: { where: { label: JOB_LABEL, companyId: ctx.companyId }, select: { value: true } } },
+  });
+  return new Map(rows.map((row) => [row.id, { name: row.name, jobNumber: row.references[0]?.value ?? null }]));
+}
+
+/**
  * Job names and numbers for labels in system logs (the clean-up history).
  * No access check: only for server jobs that already decided what to log.
  */

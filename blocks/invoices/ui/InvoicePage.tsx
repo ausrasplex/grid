@@ -6,7 +6,8 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, Boxes, Download, FileText, ListPlus, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
-import { Alert, Badge, Button, Field, FormActions, Label, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, Switch, api, newId, useAction, SwitchText } from "@grid/ui";
+import { Alert, Badge, Button, Field, FormActions, Label, LineStandards, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, StandardsPicker, Switch, api, newId, useAction, SwitchText } from "@grid/ui";
+import { lineStandardText, type LineStandard } from "@grid/core";
 import { ClientPicker } from "@grid/block-clients/components";
 import { formatMoney } from "@grid/block-quotes/money";
 import { PriceBookPicker, type PriceItemJson } from "@grid/block-quotes/price-book-picker";
@@ -29,6 +30,8 @@ interface LineForm {
   materialId?: string | null;
   /** Where its markup came from ("Job 15%"): only for people who see costs. */
   markupLabel?: string | null;
+  /** Standards it's done to (docs/standards-block.md). */
+  standards?: LineStandard[];
 }
 
 /** A material as a new line (POST /api/invoices/:id/material-lines). */
@@ -106,6 +109,7 @@ export function InvoicePage({
         taxCodeId: line.taxCodeId ?? "",
         materialId: line.materialId ?? null,
         markupLabel: line.markupLabel ?? null,
+        standards: line.standards ?? [],
       }),
     ),
   });
@@ -185,6 +189,7 @@ export function InvoicePage({
           unitPrice: Math.round(toNumber(line.unitPrice) * 100) / 100,
           taxCodeId: line.taxCodeId || null,
           materialId: line.materialId ?? null,
+          standards: line.standards ?? [],
         })),
       },
     });
@@ -392,6 +397,12 @@ export function InvoicePage({
                           <span className="font-semibold tabular-nums">{money(amount)}</span>
                         </span>
                       </div>
+                      {invoice.standardsOn && (
+                        <div className="flex flex-col gap-1">
+                          <LineStandards standards={line.standards ?? []} onRemove={(gone) => setLine(line.key, { standards: (line.standards ?? []).filter((standard) => standard !== gone) })} />
+                          <StandardsPicker jobId={invoice.job?.id ?? null} picked={line.standards ?? []} onPick={(standard) => setLine(line.key, { standards: [...(line.standards ?? []), standard] })} />
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -424,6 +435,14 @@ export function InvoicePage({
                 <li key={index} className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5">
                   <span className="min-w-0">
                     <span className="block font-medium">{line.description}</span>
+                    {(line.standards ?? []).map((standard) => {
+                      const text = typeof standard === "string" ? standard : lineStandardText(standard);
+                      return (
+                        <span key={text} className="block text-sm text-muted-foreground">
+                          {text}
+                        </span>
+                      );
+                    })}
                     <span className="block text-sm text-muted-foreground">
                       {[line.section, `${line.qty} ${line.unit !== "each" ? line.unit : ""} × ${money(line.unitCents)}`, line.taxLabel].filter(Boolean).join(" · ")}
                     </span>
