@@ -119,6 +119,8 @@ export async function emailShare(ctx: RequestContext, projectId: string, input: 
     attachments: [{ filename, content: new Uint8Array(pdf), contentType: "application/pdf" }],
     // When the client opens it (docs/business-email.md "Email tracking"); shows in Settings › Activity.
     track: { blockId: MOD, recordId: projectId, kind: "Handover link", projectId, sentById: ctx.userId },
+    // {signature}: the sender's, with the design they picked.
+    signature: { userId: ctx.userId, designId: input.signatureDesignId ?? null },
     // The business's design for it (Settings › Email templates); the words above are the fallback.
     template: {
       type: "handover.linkEmail",

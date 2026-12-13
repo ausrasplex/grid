@@ -71,7 +71,14 @@ export interface InvoiceSnapshot {
   notes: string | null;
   paymentDetails: string | null;
   footerNote: string | null;
-  preparedBy: { name: string; email: string };
+  /** `id` since Dec 2026 (whose signature goes on it). */
+  preparedBy: { id?: string; name: string; email: string };
+  /**
+   * The approver's signature as it was at Approve (docs/templates-block.md
+   * "Signatures"), so {signature} on the invoice and its receipt never
+   * changes. Missing before Dec 2026, and on drafts (drawn now).
+   */
+  signature?: import("@grid/block-templates/signature-rules").FrozenSignature | null;
   /**
    * The Settings › Document templates version it's drawn with (the business's
    * default Invoice template when it was approved). Invoices approved before

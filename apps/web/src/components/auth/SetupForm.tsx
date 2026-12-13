@@ -79,7 +79,7 @@ export function SetupForm({ userName }: { userName: string }) {
   );
 }
 
-/** The optional last step: their own address for Grid, now or later (Settings › Email & web address). */
+/** The optional last step: their own address for Grid, now or later (Settings › Domain & mail server). */
 function WebAddressStep({ later }: { later: string }) {
   return (
     <div className="flex flex-col gap-4">
@@ -90,7 +90,7 @@ function WebAddressStep({ later }: { later: string }) {
         </p>
       </div>
       <Section>
-        <p className="text-sm text-muted-foreground">Not sure? Skip it. You can add it any time in Settings › Email &amp; web address, and everything works on this address meanwhile.</p>
+        <p className="text-sm text-muted-foreground">Not sure? Skip it. You can add it any time in Settings › Domain &amp; mail server, and everything works on this address meanwhile.</p>
       </Section>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button size="lg" block onClick={() => (window.location.href = "/sending#web-address")}>

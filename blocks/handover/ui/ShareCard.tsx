@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Check, Copy, Link2, Mail } from "lucide-react";
 import { Alert, Button, Field, FormActions, Segmented, Sheet, SheetContent, api, useAction } from "@grid/ui";
 import { day, type ShareJson } from "./shared";
+import { SignaturePicker } from "@grid/block-templates/signature-picker";
 
 const fullLink = (link: string) => `${window.location.origin}${link}`;
 const DAYS = { never: null, "30": 30, "90": 90, "365": 365 } as const;
@@ -118,6 +119,7 @@ export function ShareCard({ projectId, hasClient }: { projectId: string; hasClie
 function EmailSheet({ projectId, hasClient, onClose, onSent }: { projectId: string; hasClient: boolean; onClose: () => void; onSent: (to: string) => Promise<void> }) {
   const [to, setTo] = useState("");
   const [message, setMessage] = useState("");
+  const [signatureDesignId, setSignatureDesignId] = useState<string | null>(null);
   const action = useAction();
   useEffect(() => {
     if (!hasClient) return;
@@ -134,7 +136,7 @@ function EmailSheet({ projectId, hasClient, onClose, onSent }: { projectId: stri
           onSubmit={(event) => {
             event.preventDefault();
             void action.run(async () => {
-              await api(`/handover/job/${projectId}/email`, { body: { to, message: message.trim() || undefined } });
+              await api(`/handover/job/${projectId}/email`, { body: { to, message: message.trim() || undefined, signatureDesignId } });
               await onSent(to);
             });
           }}
@@ -153,6 +155,7 @@ function EmailSheet({ projectId, hasClient, onClose, onSent }: { projectId: stri
               className="rounded-lg border border-input bg-card px-3 py-2 text-base"
             />
           </div>
+          <SignaturePicker emailType="handover.linkEmail" message={message} value={signatureDesignId} onChange={setSignatureDesignId} />
           <Alert variant="error">{action.error}</Alert>
           <FormActions>
             <Button type="button" variant="outline" onClick={onClose}>

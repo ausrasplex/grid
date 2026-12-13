@@ -15,7 +15,7 @@ export default async function EmailSettingsPage() {
     <>
       <PageHeader
         title="Email"
-        subtitle="The email server Grid uses for sign-in links and password resets, and for businesses that haven't set up their own (Settings › Business email). Change provider any time: fill in the new details, send a test, save."
+        subtitle="The email server Grid uses for sign-in links and password resets, and for businesses that haven't set up their own (Settings › Domain & mail server). Change provider any time: fill in the new details, send a test, save."
       />
       <EmailSettingsForm initial={{ ...settings, hasPassword: !!passwordEnc }} defaultTestTo={ctx.user.email} />
     </>

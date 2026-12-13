@@ -31,7 +31,7 @@ const files = (): ElementNode[] => [
   { ...part.button("See photos and files", "{files_link}", "files_link"), options: { label: "See photos and files", link: "{files_link}", look: "outline", size: "medium", fullWidth: true } },
   { ...part.note("You'll be asked for a code, which we'll email to this address."), showWhen: "files_link" },
 ];
-const signOff = (): ElementNode[] => [part.text("Reply to this email with any questions.\n{sender_name}"), part.divider(), part.footer()];
+const signOff = (): ElementNode[] => [part.text("Reply to this email with any questions."), part.signature(), part.divider(), part.footer()];
 
 export const invoiceEmail = emailTypeParts({
   subject: "{document_title} {invoice_number}: {invoice_title}",
@@ -161,7 +161,7 @@ export const filesEmail = emailTypeParts({
         part.text("Hi,"),
         part.text("Your {document_title|lower} for {invoice_title} is on its way in a separate email."),
         ...files(),
-        part.text("{sender_name}"),
+        part.signature(),
         part.divider(),
         part.footer(),
       ],

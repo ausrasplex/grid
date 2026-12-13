@@ -19,6 +19,8 @@ export interface SendInput {
   how: "email" | "manual";
   to?: string;
   message?: string;
+  /** A signature design picked just for this one. */
+  signatureDesignId?: string | null;
 }
 
 const firstName = (name: string | null | undefined) => name?.trim().split(/\s+/)[0] ?? null;
@@ -33,10 +35,10 @@ export async function reportClientEmail(ctx: RequestContext, projectId: string, 
 /** The report email (Settings › Email templates, `reports.sentEmail`), with the PDF attached and tracked. */
 async function emailReport(
   ctx: RequestContext,
-  input: { to: string; message: string | null; pdf: Buffer; filename: string; reportId: string; projectId: string; number: string; revision: string; title: string; jobName: string; itemCount: number; clientName: string | null },
+  input: { to: string; message: string | null; signatureDesignId?: string | null; pdf: Buffer; filename: string; reportId: string; projectId: string; number: string; revision: string; title: string; jobName: string; itemCount: number; clientName: string | null },
 ) {
   const companyId = requireCompany(ctx);
-  if (!(await app().mail.configured({ companyId }))) throw badRequest("Email isn't set up yet (Settings › Business email). Choose \"I'll send it\" and send the PDF yourself.");
+  if (!(await app().mail.configured({ companyId }))) throw badRequest("Email isn't set up yet (Settings › Domain & mail server). Choose \"I'll send it\" and send the PDF yourself.");
   const sender = await db.user.findUnique({ where: { id: ctx.userId }, select: { name: true, email: true } });
   const usualWords = `Please find attached our report ${input.number} for ${input.jobName}.`;
   await app().mail.send(
@@ -48,6 +50,8 @@ async function emailReport(
       attachments: [{ filename: input.filename, content: new Uint8Array(input.pdf), contentType: "application/pdf" }],
       // When the client opens it (docs/business-email.md "Email tracking"): the report's Emails card and Settings › Activity.
       track: { blockId: MOD, recordId: input.reportId, kind: `Report ${input.number} Rev ${input.revision}`, projectId: input.projectId, sentById: ctx.userId },
+      // {signature}: the sender's, with the design they picked.
+      signature: { userId: ctx.userId, designId: input.signatureDesignId ?? null },
       template: {
         type: "reports.sentEmail",
         values: {
@@ -83,11 +87,11 @@ export async function sendReport(ctx: RequestContext, reportId: string, input: S
   const revision = report.revisionNumber + 1;
   const letter = revisionLetter(revision)!;
   const data = await buildDocData(ctx, report, job, { sending: true, revision });
-  const { pdf, templateVersionId } = await renderReportPdf(companyId, data, report.templateId, report.preparedByName);
+  const { pdf, templateVersionId } = await renderReportPdf(companyId, data, report.templateId, report.preparedByName, report.preparedById);
   const filename = `${report.number} Rev ${letter} ${data.title}.pdf`;
   const clientName = data.client?.name ?? null;
   if (input.how === "email") {
-    await emailReport(ctx, { to: input.to!, message: input.message ?? null, pdf, filename, reportId: report.id, projectId: report.projectId, number: report.number, revision: letter, title: data.title, jobName: job.name, itemCount: report.items.length, clientName });
+    await emailReport(ctx, { to: input.to!, message: input.message ?? null, signatureDesignId: input.signatureDesignId ?? null, pdf, filename, reportId: report.id, projectId: report.projectId, number: report.number, revision: letter, title: data.title, jobName: job.name, itemCount: report.items.length, clientName });
   }
   await db.$transaction(async (tx) => {
     const file = await saveGeneratedFile(tx, { companyId, userId: ctx.userId, blockId: MOD, data: pdf, mime: "application/pdf", name: filename, ext: "pdf" });
@@ -142,13 +146,13 @@ export async function reopenReport(ctx: RequestContext, reportId: string) {
 }
 
 /** Emails the last sent version again (it was sent by hand, or to someone else too). */
-export async function emailAgain(ctx: RequestContext, reportId: string, input: { to: string; message?: string }) {
+export async function emailAgain(ctx: RequestContext, reportId: string, input: { to: string; message?: string; signatureDesignId?: string | null }) {
   const companyId = requireCompany(ctx);
   const { report, job } = await getReport(ctx, reportId);
   if (report.status !== "ISSUED" || !report.revision) throw conflict("Send the report first");
   const { pdf, filename, title } = await reportPdfFile(ctx, report.id, report.revision);
   const client = await reportClientEmail(ctx, report.projectId, job.clientId);
-  await emailReport(ctx, { to: input.to, message: input.message ?? null, pdf, filename, reportId: report.id, projectId: report.projectId, number: report.number, revision: report.revision, title, jobName: job.name, itemCount: report.items.length, clientName: client.name });
+  await emailReport(ctx, { to: input.to, message: input.message ?? null, signatureDesignId: input.signatureDesignId ?? null, pdf, filename, reportId: report.id, projectId: report.projectId, number: report.number, revision: report.revision, title, jobName: job.name, itemCount: report.items.length, clientName: client.name });
   await db.$transaction(async (tx) => {
     await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, projectId: report.projectId, entityType: "Report", entityId: report.id, action: "emailed", diff: { number: report.number, revision: `Rev ${report.revision}`, to: input.to } });
   });

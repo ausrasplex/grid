@@ -17,6 +17,8 @@ import type { Transporter } from "nodemailer";
 import { db, getEmailSettings, type EmailSettings } from "@grid/db";
 import { businessEmailInUse, prepareTrackedEmail, sendThroughBusiness, smtpTransport } from "@grid/block-sending";
 import { composeEmail } from "@grid/block-templates/emails";
+import { freezeSignature } from "@grid/block-templates/signatures";
+import { asksForSignature, insertSignatureText, type FrozenSignature } from "@grid/block-templates/signature-rules";
 import { fromHeader, serverSenderHeaders, type BusinessFrom, type MailSender, type OutgoingMail } from "@grid/core";
 
 export type Mail = OutgoingMail;
@@ -67,10 +69,14 @@ export async function signInLinksAvailable(): Promise<boolean> {
  * drawn, the Block's own subject and words go instead: the email still goes.
  */
 async function withTemplate(companyId: string, mail: Mail): Promise<Mail> {
-  if (!mail.template) return mail;
-  const plain: Mail = { ...mail, template: undefined };
+  // Drawn at most once, and only when something asks for it.
+  let drawing: Promise<FrozenSignature | null> | null = null;
+  const signature = () => (drawing ??= signatureFor(companyId, mail));
+  // The Block's own words, with {signature} as the signature's plain text.
+  const plain: Mail = { ...mail, template: undefined, signature: undefined, text: asksForSignature(mail.text) ? insertSignatureText(mail.text, (await signature())?.text ?? null) : mail.text };
+  if (!mail.template) return plain;
   try {
-    const composed = await composeEmail(companyId, mail.template);
+    const composed = await composeEmail(companyId, mail.template, signature);
     if (!composed) return plain;
     return {
       ...plain,
@@ -85,10 +91,23 @@ async function withTemplate(companyId: string, mail: Mail): Promise<Mail> {
   }
 }
 
+/**
+ * Whose signature the email carries (docs/templates-block.md "Signatures"),
+ * drawn once, only when the template or the words ask for {signature}.
+ */
+async function signatureFor(companyId: string, mail: Mail): Promise<FrozenSignature | null> {
+  try {
+    return await freezeSignature(companyId, mail.signature ?? { userId: null });
+  } catch (error) {
+    console.error(`[mail] couldn't draw the signature for business ${companyId}; sending without it`, error);
+    return null;
+  }
+}
+
 export async function sendMail(original: Mail, sender: MailSender): Promise<void> {
   // Grid's own emails are never tracked or drawn from a business's template;
   // only a business's emails to clients (docs/business-email.md "Email tracking").
-  if (sender === "server" && (original.track || original.template)) original = { ...original, track: undefined, template: undefined };
+  if (sender === "server" && (original.track || original.template || original.signature)) original = { ...original, track: undefined, template: undefined, signature: undefined };
   if (sender !== "server") original = await withTemplate(sender.companyId, original);
   const active = await serverEmail();
   // Nothing leaves the server without an email server: nothing to track either.

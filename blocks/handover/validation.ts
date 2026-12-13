@@ -66,6 +66,8 @@ export const shareSchema = z.object({
 export const emailSchema = z.object({
   to: z.email("Check the email address").max(200),
   message: z.string().trim().max(2000).optional(),
+  /** A signature design picked just for this one (docs/templates-block.md "Signatures"). */
+  signatureDesignId: z.string().uuid().nullable().optional(),
 });
 
 export type LineInput = z.infer<typeof lineSchema>;

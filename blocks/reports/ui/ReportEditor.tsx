@@ -39,6 +39,7 @@ import type { SeverityJson, StandardJson, TitleJson } from "./ReportSettings";
 import { fillReportText, itemTextValues, reportTextValues, type ReportTextFacts } from "../text-placeholders";
 import { PlaceholderPreview, PlaceholderTextBox } from "./PlaceholderText";
 import { SeverityTag, StatusChip, TextBox, dayLabel } from "./shared";
+import { SignaturePicker } from "@grid/block-templates/signature-picker";
 
 export interface JobPhotoJson {
   id: string;
@@ -413,6 +414,7 @@ function SendSheet({ report, nextLetter, clientEmail, emailReady, onClose }: { r
   const [how, setHow] = useState<"email" | "manual">(emailReady ? "email" : "manual");
   const [to, setTo] = useState(clientEmail);
   const [message, setMessage] = useState("");
+  const [signatureDesignId, setSignatureDesignId] = useState<string | null>(null);
   const action = useAction();
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -421,7 +423,7 @@ function SendSheet({ report, nextLetter, clientEmail, emailReady, onClose }: { r
           className="flex flex-col gap-3 px-2"
           onSubmit={async (event) => {
             event.preventDefault();
-            const result = await action.run(() => api(`/reports/${report.id}/send`, { body: how === "email" ? { how, to, message: message || undefined } : { how } }));
+            const result = await action.run(() => api(`/reports/${report.id}/send`, { body: how === "email" ? { how, to, message: message || undefined, signatureDesignId } : { how } }));
             if (result) window.location.reload();
           }}
         >
@@ -439,9 +441,10 @@ function SendSheet({ report, nextLetter, clientEmail, emailReady, onClose }: { r
               <>
                 <Field label="To" type="email" inputMode="email" value={to} onChange={(event) => setTo(event.target.value)} required />
                 <TextBox id="send-message" label="Message" hint="Optional. The PDF is attached, and replies come to you." value={message} onChange={setMessage} />
+                <SignaturePicker emailType="reports.sentEmail" message={message} value={signatureDesignId} onChange={setSignatureDesignId} />
               </>
             ) : (
-              <Alert>Email isn&apos;t set up yet (Settings › Business email). Choose &quot;I&apos;ll send it&quot; and send the PDF yourself.</Alert>
+              <Alert>Email isn&apos;t set up yet (Settings › Domain &amp; mail server). Choose &quot;I&apos;ll send it&quot; and send the PDF yourself.</Alert>
             )
           ) : (
             <p className="text-sm text-muted-foreground">Marks the report as sent and keeps the PDF. Download it and send it however you like.</p>
@@ -465,6 +468,7 @@ function SendSheet({ report, nextLetter, clientEmail, emailReady, onClose }: { r
 function EmailSheet({ report, clientEmail, emailReady, onClose }: { report: ReportJson; clientEmail: string; emailReady: boolean; onClose: () => void }) {
   const [to, setTo] = useState(clientEmail);
   const [message, setMessage] = useState("");
+  const [signatureDesignId, setSignatureDesignId] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
   const action = useAction();
   return (
@@ -474,18 +478,19 @@ function EmailSheet({ report, clientEmail, emailReady, onClose }: { report: Repo
           className="flex flex-col gap-3 px-2"
           onSubmit={async (event) => {
             event.preventDefault();
-            const result = await action.run(() => api(`/reports/${report.id}/email`, { body: { to, message: message || undefined } }));
+            const result = await action.run(() => api(`/reports/${report.id}/email`, { body: { to, message: message || undefined, signatureDesignId } }));
             if (result) setSent(true);
           }}
         >
           {!emailReady ? (
-            <Alert>Email isn&apos;t set up yet (Settings › Business email). Download the PDF and send it yourself.</Alert>
+            <Alert>Email isn&apos;t set up yet (Settings › Domain &amp; mail server). Download the PDF and send it yourself.</Alert>
           ) : sent ? (
             <Alert variant="success">Sent to {to}.</Alert>
           ) : (
             <>
               <Field label="To" type="email" inputMode="email" value={to} onChange={(event) => setTo(event.target.value)} required />
               <TextBox id="email-message" label="Message" hint="Optional. Replies come to you." value={message} onChange={setMessage} />
+              <SignaturePicker emailType="reports.sentEmail" message={message} value={signatureDesignId} onChange={setSignatureDesignId} />
             </>
           )}
           <Alert variant="error">{action.error}</Alert>

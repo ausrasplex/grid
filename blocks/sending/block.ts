@@ -24,7 +24,12 @@ export default defineBlock({
       description: "The business's own address for Grid (e.g. app.yourbusiness.com.au), where only its team signs in. Owners by default",
     },
   ],
-  menus: [{ id: "sending.email", group: "Company", keywords: ["SMTP", "email server", "domain", "web address", "sign-in address", "tracking", "from address"], slot: "settings.company", label: "Email & web address", icon: "mail", href: "/sending", permission: "sending.email.manage", order: 15 }],
+  menus: [
+    // Settings › Business › Domain & mail server (renamed from Email & web address, Dec 2026).
+    { id: "sending.email", group: "Company", keywords: ["SMTP", "email server", "mail server", "domain", "web address", "sign-in address", "from address"], slot: "settings.company", label: "Domain & mail server", icon: "mail", href: "/sending", permission: "sending.email.manage", activeFor: ["/sending"], order: 15 },
+    // Settings › Emails › Email tracking (moved off the mail server page, Dec 2026).
+    { id: "sending.tracking", group: "Emails", keywords: ["tracking", "opened", "link clicks", "privacy", "pixel"], slot: "settings.company", label: "Email tracking", icon: "eye", href: "/sending/tracking", permission: "sending.email.manage", order: 44 },
+  ],
   routes: async () => (await import("./routes")).routes,
   // The invisible picture and the links in tracked client emails (docs/business-email.md "Email tracking").
   publicRoutes: async () => (await import("./public")).publicRoutes,

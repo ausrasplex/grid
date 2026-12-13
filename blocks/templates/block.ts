@@ -39,9 +39,10 @@ export default defineBlock({
       activeFor: ["/templates/documents"],
       order: 41,
     },
+    // Settings › Emails (Dec 2026): Email templates, Signatures and Email tracking (the sending Block's).
     {
       id: "templates.emails",
-      group: "Clients & quotes",
+      group: "Emails",
       keywords: ["email", "email template", "branding", "logo", "quote email", "invoice email", "receipt email", "reminder"],
       slot: "settings.company",
       label: "Email templates",
@@ -51,7 +52,23 @@ export default defineBlock({
       activeFor: ["/templates/emails"],
       order: 42,
     },
+    {
+      id: "templates.signatures",
+      group: "Emails",
+      keywords: ["signature", "email signature", "sign-off", "job title", "mobile", "drawn signature"],
+      slot: "settings.company",
+      label: "Signatures",
+      icon: "signature",
+      href: "/templates/signatures",
+      permission: "templates.view",
+      activeFor: ["/templates/signatures"],
+      order: 43,
+    },
+    // Each person's own (Settings › You): their drawn signature and the design they use.
+    { id: "templates.mySignature", keywords: ["signature", "draw", "handwritten", "sign"], slot: "settings.user", label: "My signature", icon: "signature", href: "/templates/my-signature", order: 35 },
   ],
+  // Signature designs (docs/templates-block.md "Signatures"): made in the email editor, listed in Settings › Emails › Signatures.
+  documentTypes: [{ id: "templates.signature", name: "Signature", kind: "signature", load: async () => (await import("./signatures")).signatureType }],
   routes: async () => (await import("./routes")).routes,
   // Recently deleted running out (none here), and deleting a whole business.
   cleanup: async () => {

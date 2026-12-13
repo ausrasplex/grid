@@ -305,7 +305,8 @@ E4. Attachments from document templates; email log; per-type on/off.
 
 ## Menus
 
-- `settings.company`: "Branding" (theme), "Document templates" and "Email templates" (each grouped by type, from every enabled block). Email templates built Dec 2026 (`templates.emails`, `/templates/emails`).
+- `settings.company`: "Branding" (theme), "Document templates" and "Email templates" (each grouped by type, from every enabled block). Email templates built Dec 2026 (`templates.emails`, `/templates/emails`). Since 12 Dec 2026 Email templates and **Signatures** sit under **Settings › Emails** with Email tracking.
+- `settings.user`: "My signature" (`/templates/my-signature`).
 
 ## Data model
 
@@ -399,6 +400,44 @@ The owner asked for emails to be customisable like Invoices and Quotes: move det
 - **The editor for emails:** the preview is the email under an inbox line (From, Subject, preview line), on a **Computer** (680 px) or **Phone** (390 px; phones start on it). **Send test** emails it to you with sample details ("Test: " in the subject). There's no PDF, and the page, margins and page footer options are replaced by the email's background. Visibility keeps "Only when {placeholder} has a value" (Where is for documents only).
 - **Code:** `email-types.ts` (registering, starters), `email-rules.ts` (plain text, required details, cleaning values, pictures as attachments; pure and tested), `email-renderer.tsx`, `elements/email.tsx`, `emails.tsx` (`composeEmail`, `previewEmail`, `sendTestEmail`; server only). API: `GET /api/templates/documents?kind=email`, `POST /api/templates/documents/<id>/test`; the preview takes the settings so the subject shows.
 - **Not yet:** shared email layouts (one header and footer for every email), Reply-To/CC/BCC per email, attachments on/off per email, turning an email off, the sent email's template version in the email log, dark-mode preview, previewing with a real record.
+
+### Signatures (built Dec 2026)
+
+The owner asked for a `{signature}` shortcode for emails, reports, invoices and other documents: each person's signature goes where it's used, nothing when it isn't. Plan: `blocks/email-signatures-plan.md` in the Grid project.
+
+**Decided**
+- **The business sets the signatures**, not each person, but people have different roles (and, later, departments), so a business has **several signature designs** and chooses who uses each.
+- **Full drag-and-drop**: a design is a template of the document type **`templates.signature`** (`kind: "signature"`, registered by this Block itself), made in the email editor with the email elements (not Message, Code or Email header) plus **Drawn signature**. Versions, History, Duplicate, Full screen, Send test all work. **Person placeholders** fill in for whoever it's from, so one design does the whole team: `{person_name}`, `{person_first_name}`, `{person_job_title}`, `{person_role}`, `{person_department}` (empty until Departments), `{person_mobile}`, `{person_email}`. Lines whose value is empty drop out (Details box).
+- **`{signature}` works everywhere**: every document and email template (the `signature` placeholder is in every kind but signatures themselves), the **Signature** element (Text group; "When there's no signature, show" defaults to `{sender_name}`), and **the message typed when sending** (`{signature}` and `{signature|Jamie}` in a value are swapped too).
+- **Where it's set up: Settings › Emails › Signatures** (`/templates/signatures`, `templates.view` to see, `templates.manage` to change): Designs (New from a starter, a copy or blank; Open; Who uses it; Duplicate; Delete), **Team details** (each member's job title and mobile; an empty mobile uses their Profile phone), and **Members can change their own job title and mobile** (off by default).
+- **Who uses it** (`SignatureAssignment`): a design is given to **Everyone**, a **role**, a **department** (stored, hidden until Departments arrive) or a **member**, as **Default** or **Allowed**. One Default per target: making a design someone's Default moves the old one to Allowed. When several Defaults fit, the most specific wins: member › department › role › everyone; between two departments, `SignatureSettings.departmentOrder` (for the drag-and-drop order list when Departments come), else the first joined. Everyone's Default can't be deleted; deleting another design sends its people back to their Default.
+- **Starters:** **Standard** (drawn signature, name, job title, mobile, email, logo; everyone's Default the first time) and **Short** (name · business, mobile). The first time a business opens Signatures (or sends anything), they're copied and Standard is given to Everyone as Default.
+- **Choosing:** **Profile › My signature** (`/templates/my-signature`, Settings › You) lists the designs you're allowed, each drawn with your details; picking one makes it yours (`SignaturePerson.chosenTemplateId`, cleared back to the Default if it's taken away). On **Send** screens (quote, invoice approve and Send again, report Send and Email again, handover link) the **Signature** picker (`@grid/block-templates/signature-picker`) shows when you have more than one design and the email's template or your message uses `{signature}`, for just this email (`signatureDesignId` on the Send body). It warns when both use it ("already in this email").
+- **The drawn signature belongs to the person** (`DrawnSignature`, keyed by user, no business), like the Wallet: drawn with a finger or stylus in Profile › My signature, cropped to what's drawn, kept as a clear-background PNG (checked as a real PNG on the server). Only they can draw, redraw or remove it (audit `DrawnSignature`: drawn, redrawn, removed). It stays when they leave a business. An Owner previewing someone else's signature sees where it goes, never the signature itself. It isn't an e-signature (the quote-signing `signatures` Block is separate; this one's code is in `templates`).
+
+**Whose signature**
+| Where | Whose |
+|---|---|
+| An email sent by tapping Send | The sender, with the design they picked (`signature: { userId, designId }` on the mail) |
+| Report PDF | The report's creator (`preparedById`) |
+| Quote PDF | The sender, kept on the revision's snapshot; drafts: the preparer |
+| Invoice PDF and its receipt | The approver, kept on the invoice's snapshot at Approve |
+| Receipts sent by themselves | Whoever sent the invoice (or the person who tapped Send receipt) |
+| Emails with nobody behind them (signing codes, files link codes) | The business's Default for Everyone, with the person's details left out |
+
+**How it's drawn** (`signature-rules.ts`, pure and tested; `signatures.tsx`)
+- `freezeSignature(companyId, { userId, designId })` picks the design (`designToUse`: picked if allowed › chosen › Default), fills it with the person's values and drawn signature and returns a **`FrozenSignature`** `{ html, text, versionId, userId }`: tables and inline styles in a `.grid-signature` box whose own CSS shields it from a PDF's table borders, pictures as `data:` addresses (emails turn them into `cid:` attachments as usual).
+- Documents and emails are drawn with a stand-in (`SIGNATURE_TOKEN`) where the signature goes; afterwards `insertSignature()` swaps it for the HTML, splitting a paragraph around it (tables can't go inside a `<p>`). Plain emails get its text (`insertSignatureText`).
+- `renderDocument({ …, signature })` takes a kept `FrozenSignature`, `{ userId, designId }` to draw now, `null` for none, or nothing (the business's own). **Kept as sent:** quotes keep it on `QuoteSnapshot.signature`, invoices on `InvoiceSnapshot.signature`; reports and invoices keep their PDFs anyway. Snapshots now also keep `preparedBy.id`.
+- **Emails** (`apps/web/src/lib/mail.ts`): the signature is drawn at most once per email and only when the template (its content has a Signature element or `{signature}`) or the words ask for it. `OutgoingMail.signature` (`MailSignature` in `@grid/core`); never on Grid's own `"server"` emails.
+- The editors' previews show the signature of whoever is looking; a design's preview has **Preview as** (sample person or a member).
+- **Starters** of client emails end with the Signature element in place of `{sender_name}` (new businesses; templates already copied aren't touched).
+
+**Data:** `SignatureAssignment`, `SignaturePerson` (`companyId`+`userId`: job title, mobile, chosen design), `SignatureSettings` (members edit details, department order), `DrawnSignature` (migration `20261212000000_signatures`). Deleting a business removes its assignments, details and settings; drawn signatures stay with their people.
+
+**API** (`/api/templates/signatures…`): `GET /` (the Signatures page), `PUT /designs/:id/assignments`, `PUT /settings`, `PUT /people/:userId` (Owner, or yourself when allowed), `POST /test`, `GET`/`PUT /mine` (`?emailType=`, `?previews=1`), `GET`/`PUT`/`DELETE /drawn` (no business needed). Designs themselves use the `/documents` routes.
+
+**Not yet:** Departments (assignments and the order list are ready), a dark-mode or real-email preview of signatures, choosing a design per client, signatures in SMS and on team alerts (they stay plain).
 
 ## Build order
 

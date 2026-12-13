@@ -153,10 +153,11 @@ export async function buildDocData(ctx: RequestContext, report: ReportJson, job:
 }
 
 /** Draws a report's PDF with the business's chosen template (the report's own, else the default). */
-export async function renderReportPdf(companyId: string, data: ReportDocData, templateId: string | null, generatedBy: string | null): Promise<{ pdf: Buffer; templateVersionId: string | null }> {
+export async function renderReportPdf(companyId: string, data: ReportDocData, templateId: string | null, generatedBy: string | null, preparedById: string | null = null): Promise<{ pdf: Buffer; templateVersionId: string | null }> {
   const { chooseTemplate, renderDocumentPdf } = await import("@grid/block-templates/documents");
   const chosen = await chooseTemplate(companyId, REPORT_DOC_TYPE, [templateId]);
-  const pdf = await renderDocumentPdf({ companyId, docType: REPORT_DOC_TYPE, template: { versionId: chosen.versionId }, data, generatedBy });
+  // {signature}: the report's creator (the one in its heading). A sent report keeps it in its kept PDF.
+  const pdf = await renderDocumentPdf({ companyId, docType: REPORT_DOC_TYPE, template: { versionId: chosen.versionId }, data, generatedBy, signature: { userId: preparedById } });
   return { pdf, templateVersionId: chosen.versionId };
 }
 
@@ -204,12 +205,12 @@ export async function reportPdfFile(ctx: RequestContext, reportId: string, revis
     }
     // The kept PDF is missing: draw the frozen snapshot again.
     const data = await withPhotosAgain(wanted.snapshot as unknown as ReportDocData);
-    const { pdf } = await renderReportPdf(companyId, data, report.templateId, report.preparedByName);
+    const { pdf } = await renderReportPdf(companyId, data, report.templateId, report.preparedByName, report.preparedById);
     return { pdf, filename, label, report, title };
   }
   if (!report.items.length && !report.sections.length) throw badRequest("Add a Section or an item first: there's nothing to show yet");
   const data = await buildDocData(ctx, report, job, { sending: false, revision: report.revisionNumber + 1 });
-  const { pdf } = await renderReportPdf(companyId, data, report.templateId, report.preparedByName);
+  const { pdf } = await renderReportPdf(companyId, data, report.templateId, report.preparedByName, report.preparedById);
   return { pdf, filename: `${report.number} ${data.title} (draft).pdf`, label: "Draft preview", report, title: data.title };
 }
 

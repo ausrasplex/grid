@@ -65,7 +65,7 @@ function splitSpacing(css: CSSProperties) {
   return { outer: { paddingTop: marginTop, paddingBottom: marginBottom } as CSSProperties, inner };
 }
 
-function EmailNodes<Data>({ nodes, input, palette }: { nodes: ElementNode[]; input: EmailDrawInput<Data>; palette: Palette }): ReactNode {
+export function EmailNodes<Data>({ nodes, input, palette }: { nodes: ElementNode[]; input: EmailDrawInput<Data>; palette: Palette }): ReactNode {
   const byType = new Map(input.elements.map((element) => [element.type, element]));
   const fill = (text: string) => fillText(text, input.values, { keepUnknown: !!input.preview });
   const rows = nodes.flatMap((node) => {

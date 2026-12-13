@@ -43,22 +43,22 @@ export interface StarterJson {
 
 const day = (date: string) => new Date(date).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 
-type Kind = "document" | "email";
-const editorHref = (kind: Kind, id: string) => `/templates/${kind === "email" ? "emails" : "documents"}/${id}`;
+type Kind = "document" | "email" | "signature";
+export const editorHref = (kind: Kind, id: string) => `/templates/${kind === "email" ? "emails" : kind === "signature" ? "signatures" : "documents"}/${id}`;
 
-function NewTemplate({ group, starters, kind, open, onOpenChange }: { group: TemplateGroupJson; starters: StarterJson[]; kind: Kind; open: boolean; onOpenChange: (open: boolean) => void }) {
+export function NewTemplate({ group, starters, kind, open, onOpenChange }: { group: TemplateGroupJson; starters: StarterJson[]; kind: Kind; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [name, setName] = useState("");
   const [from, setFrom] = useState(starters[0] ? `starter:${starters[0].key}` : "blank");
   const create = useAction();
   const choices = [
     ...starters.map((starter) => ({ value: `starter:${starter.key}`, label: `Starter: ${starter.name}`, detail: starter.description })),
     ...group.templates.map((template) => ({ value: `copy:${template.id}`, label: `A copy of ${template.name}`, detail: template.unsaved ? "With its unsaved changes" : `Version ${template.version}` })),
-    { value: "blank", label: "Blank", detail: kind === "email" ? "An empty email to build up yourself" : "An empty page to build up yourself" },
+    { value: "blank", label: "Blank", detail: kind === "email" ? "An empty email to build up yourself" : kind === "signature" ? "An empty design to build up yourself" : "An empty page to build up yourself" },
   ];
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        title={kind === "email" ? `New "${group.name}" email` : `New ${group.name.toLowerCase()} template`}
+        title={kind === "signature" ? "New signature design" : kind === "email" ? `New "${group.name}" email` : `New ${group.name.toLowerCase()} template`}
         footer={
           <Button
             type="button"
@@ -79,7 +79,7 @@ function NewTemplate({ group, starters, kind, open, onOpenChange }: { group: Tem
         }
       >
         <div className="flex flex-col gap-4 px-2">
-          <Field label="Name" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Strata quote" autoFocus />
+          <Field label="Name" value={name} onChange={(event) => setName(event.target.value)} placeholder={kind === "signature" ? "e.g. Office" : "e.g. Strata quote"} autoFocus />
           <fieldset className="flex flex-col gap-1">
             <legend className="mb-2 text-sm font-medium">Start from</legend>
             {choices.map((choice) => (
