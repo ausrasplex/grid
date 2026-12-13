@@ -1,6 +1,8 @@
 // Business pictures and pictures in the Clients list
 // (docs/quotations-block.md "Pictures").
 //
+//   GET    /api/pictures/address/<file>.jpg               the sign-in screen's logo: the business picture of the
+//                                                         business whose own web address this is, to anyone
 //   GET    /api/pictures/company/<companyId>/<file>.jpg   a business picture: anyone in that business
 //   GET    /api/pictures/clients/<companyId>/<file>.jpg   a client's photo or a client business's logo:
 //                                                         that business's people who can see clients
@@ -24,6 +26,7 @@ import { canSeeBrandLogo, setBrandLogo } from "@grid/block-materials";
 import { pictureFromLogo } from "@grid/block-templates";
 import { getContext } from "@/lib/context";
 import { getSessionUserId } from "@/lib/session";
+import { addressLogoKey } from "@/lib/addresses";
 import "@/blocks"; // sets up the app, so audit entries get the IP and device
 
 type Params = { params: Promise<{ path: string[] }> };
@@ -35,10 +38,32 @@ const fail = (status: number, message: string) =>
   );
 const isId = (value: string | undefined): value is string => !!value && /^[0-9a-f-]{36}$/.test(value);
 
-export async function GET(_request: Request, { params }: Params) {
+/** Streams a stored square picture. */
+async function servePicture(key: string, cacheControl: string) {
+  try {
+    const { stream, size } = await openAvatar(key);
+    return new NextResponse(Readable.toWeb(stream) as ReadableStream, {
+      headers: { "content-type": "image/jpeg", "content-length": String(size), "cache-control": cacheControl },
+    });
+  } catch {
+    return fail(404, "Not found");
+  }
+}
+
+export async function GET(request: Request, { params }: Params) {
+  const path = (await params).path;
+  // The sign-in screen's logo on a business's own address, before anyone has signed in.
+  if (path[0] === "address") {
+    const file = path[1];
+    if (path.length !== 2 || !file || !/^[0-9a-f-]{36}\.jpg$/.test(file)) return fail(404, "Not found");
+    const key = await addressLogoKey(request.headers, file);
+    // A new picture gets a new name, so this one never changes.
+    return key ? servePicture(key, "public, max-age=31536000, immutable") : fail(404, "Not found");
+  }
+
   const userId = await getSessionUserId();
   if (!userId) return fail(401, "Sign in required");
-  const [folder, ownerId, file, ...rest] = (await params).path;
+  const [folder, ownerId, file, ...rest] = path;
   if (rest.length || !isId(ownerId) || !file || !/^[0-9a-f-]{36}\.jpg$/.test(file)) return fail(404, "Not found");
   const key = `pictures/${folder}/${ownerId}/${file}`;
 
@@ -59,20 +84,8 @@ export async function GET(_request: Request, { params }: Params) {
     allowed = !!ctx && ctx.companyId === ownerId && (await canSeeBrandLogo(ctx, key));
   }
   if (!allowed) return fail(404, "Not found");
-
-  try {
-    const { stream, size } = await openAvatar(key);
-    return new NextResponse(Readable.toWeb(stream) as ReadableStream, {
-      headers: {
-        "content-type": "image/jpeg",
-        "content-length": String(size),
-        // A new picture gets a new name, so this one never changes.
-        "cache-control": "private, max-age=31536000, immutable",
-      },
-    });
-  } catch {
-    return fail(404, "Not found");
-  }
+  // A new picture gets a new name, so this one never changes.
+  return servePicture(key, "private, max-age=31536000, immutable");
 }
 
 /** Who may change what: your business's picture, or a client's or client business's. */

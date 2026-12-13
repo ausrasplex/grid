@@ -10,8 +10,8 @@ interface Props {
   /** Nobody can sign in yet: the first account looks after the server. */
   firstAccount: boolean;
   canSignUp: boolean;
-  /** On a business's own web address: its name, shown on the screen. */
-  businessName?: string | null;
+  /** On a business's own web address: its name and logo (the logo shown on the card, the name only as its alt text). */
+  business?: { name: string; logoUrl: string | null } | null;
   /** Email is set up (or development), so sign-in links and resets work. */
   linksAvailable: boolean;
   linkError: string | null;
@@ -30,7 +30,7 @@ function message(error: { message?: string; status?: number } | null | undefined
   return error.message || fallback;
 }
 
-export function SignInForm({ firstAccount, canSignUp, businessName, linksAvailable, linkError, next }: Props) {
+export function SignInForm({ firstAccount, canSignUp, business, linksAvailable, linkError, next }: Props) {
   const [mode, setMode] = useState<Mode>(firstAccount ? "signup" : "password");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -73,7 +73,7 @@ export function SignInForm({ firstAccount, canSignUp, businessName, linksAvailab
   }
 
   const titles: Record<Mode, [string, string | undefined]> = {
-    password: [businessName ? `Sign in to ${businessName}` : "Sign in", businessName ? `For ${businessName}'s team.` : undefined],
+    password: ["Sign in", undefined],
     link: ["Email me a sign-in link", "Handy on a phone on site: no password to type."],
     forgot: ["Forgot your password?", "We'll email you a link to choose a new one."],
     signup: firstAccount
@@ -103,7 +103,17 @@ export function SignInForm({ firstAccount, canSignUp, businessName, linksAvailab
 
   return (
     <div className="flex flex-col gap-4">
-      <Section title={title} description={description}>
+      <Section
+        title={title}
+        description={description}
+        top={
+          business?.logoUrl ? (
+            // The business's own logo on its own address (decided 13 Dec 2026); the heading stays plain "Sign in".
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={business.logoUrl} alt={business.name} className="mb-2 size-20 rounded-xl bg-muted object-contain" />
+          ) : undefined
+        }
+      >
         {sent ? (
           <div className="flex flex-col gap-4">
             <Alert variant="success">{sent}</Alert>
