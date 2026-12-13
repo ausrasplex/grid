@@ -102,9 +102,12 @@ export function Section({
   description,
   actions,
   leading,
+  top,
   flush = false,
   children,
 }: {
+  /** Something above the title inside the card, e.g. a business's logo on its sign-in screen. */
+  top?: ReactNode;
   title?: string;
   description?: string;
   actions?: ReactNode;
@@ -117,8 +120,9 @@ export function Section({
   const tipped = !!title && isLongDescription(description);
   return (
     <Card>
-      {(title || description || actions || leading) && (
+      {(title || description || actions || leading || top) && (
         <CardHeader className={cn(flush && "pb-3")}>
+          {top}
           {/* The buttons sit level with the title; the description runs underneath. */}
           {(title || actions || leading) && (
             // Buttons too wide to sit beside the title on a phone wrap underneath it rather than squashing it.
