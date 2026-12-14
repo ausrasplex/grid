@@ -35,6 +35,8 @@ export default defineBlock({
     { id: "scheduling.defaults", group: "Jobs", keywords: ["visits", "booking", "calendar", "busy day", "hours"], slot: "settings.company", label: "Scheduling", icon: "calendar", href: "/schedule/defaults", permission: "scheduling.settings", order: 44 },
   ],
   routes: async () => (await import("./routes")).routes,
+  // The Jobs table's Filters dialog (docs/stage-2-projects.md "The Jobs table").
+  jobFilters: async () => (await import("./job-filters")).jobFilters,
   homeWidgets: [
     {
       id: "scheduling.today",

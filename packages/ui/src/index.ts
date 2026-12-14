@@ -53,6 +53,31 @@ export { PageViewer, type FindMatch, type ViewerPage } from "./page-viewer";
 // Client data helpers
 export { api, useApi, useAction, ApiError } from "./api";
 export { Segmented, SearchInput, SelectRow, formatBytes, whenRemoved } from "./controls";
+export {
+  FilterButton,
+  FiltersDialog,
+  FilterGroup,
+  FilterChips,
+  SelectFilter,
+  MultiSelectFilter,
+  withCount,
+  SavedFilterChips,
+  useListFilters,
+  useSavedFilters,
+  paramsToQuery,
+  queryToParams,
+  rowMatchesGroups,
+  dateRange,
+  inDateRange,
+  isoDate,
+  type ActiveFilter,
+  type ListFilters,
+  type SavedFilter,
+  type FiltersSaving,
+  type FilterGroupData,
+  type FilterParams,
+  type DateRangeChoice,
+} from "./filters";
 
 // The plan viewer's overlay (Plans provides it; Markups and Photos draw on it)
 export {

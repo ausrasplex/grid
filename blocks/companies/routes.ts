@@ -5,6 +5,7 @@ import * as svc from "./service";
 import { businessPicture } from "./pictures";
 import { z } from "zod";
 import { listActivity } from "./activity";
+import { deleteSavedFilter, listSavedFilters, saveFilter, savedFilterListSchema, savedFilterSchema } from "./saved-filters";
 import { deleteCurrentCompany, deleteSummary, leaveCurrentCompany, listMyDeletedCompanies, restoreMyCompany } from "./deletion";
 import {
   changeRoleSchema,
@@ -33,6 +34,10 @@ export const routes: Routes = {
 
   // --- Active company
   "GET /current": { handler: (ctx) => svc.getCurrentCompany(ctx) },
+  // Your own saved filters on a list (Jobs, Sites): ?list=jobs. Anyone signed in to the business, for themselves.
+  "GET /current/saved-filters": { handler: (ctx, request) => listSavedFilters(ctx, savedFilterListSchema.parse(request.query.get("list"))) },
+  "POST /current/saved-filters": { handler: (ctx, request) => saveFilter(ctx, savedFilterSchema.parse(request.body)) },
+  "DELETE /current/saved-filters/:id": { handler: (ctx, request) => deleteSavedFilter(ctx, request.params.id!) },
   // Settings › Business details: the business picture (changed through /api/pictures/company).
   "GET /current/picture": { handler: (ctx) => businessPicture(requireCompany(ctx)) },
   // Settings › Activity: the audit log, a page at a time (?before=<last id>&person=<user id>&search=<words>).

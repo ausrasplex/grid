@@ -123,7 +123,8 @@ export async function getSite(ctx: RequestContext, siteId: string, tx: Tx = db):
   };
 }
 
-export type SitesTab = "active" | "mine" | "archived";
+/** "all" (Dec 2026) is every site, so the Sites list can count each tab itself, like Jobs. */
+export type SitesTab = "active" | "mine" | "archived" | "all";
 
 export interface SiteListRow {
   id: string;
@@ -136,11 +137,15 @@ export interface SiteListRow {
   buildings: number;
   archivedAt: Date | null;
   lastOpenedAt: Date | null;
+  /** Last time a job here changed: the Sites list sorts by it after Last opened. */
+  lastActivityAt: Date;
+  /** You've opened it (what "Mine" means for now). */
+  mine: boolean;
 }
 
 /**
- * The Sites list (docs/navigation.md §4): Active · Mine · Archived, searched
- * by site name, address or customer, most recently opened first.
+ * The Sites list (docs/navigation.md §4): Active · Mine · Archived · All,
+ * searched by site name, address or client, most recently opened first.
  * "Mine" = sites you've opened. (From phase 7 it becomes sites with a job you're on.)
  */
 export async function listSites(ctx: RequestContext, options: { tab?: SitesTab; q?: string; limit?: number } = {}): Promise<SiteListRow[]> {
@@ -157,7 +162,7 @@ export async function listSites(ctx: RequestContext, options: { tab?: SitesTab; 
   const states = await db.siteCompanyState.findMany({
     where: {
       companyId,
-      archivedAt: tab === "archived" ? { not: null } : null,
+      ...(tab === "all" ? {} : { archivedAt: tab === "archived" ? { not: null } : null }),
       ...(tab === "mine" ? { siteId: { in: [...opened.keys()] } } : {}),
       site: { deletedAt: null },
       AND: words.map((word) => ({
@@ -170,7 +175,7 @@ export async function listSites(ctx: RequestContext, options: { tab?: SitesTab; 
     },
     include: { site: { select: { id: true, name: true, ...addressSelect, kind: true, _count: { select: { buildings: true } } } } },
     orderBy: { lastActivityAt: "desc" },
-    take: 300,
+    take: tab === "all" ? 2000 : 300,
   });
 
   const rows = states.map((state) => ({
@@ -185,13 +190,14 @@ export async function listSites(ctx: RequestContext, options: { tab?: SitesTab; 
     archivedAt: state.archivedAt,
     lastOpenedAt: opened.get(state.siteId) ?? null,
     lastActivityAt: state.lastActivityAt,
+    mine: opened.has(state.siteId),
   }));
   // Most recently opened first, then most recent activity.
   rows.sort(
     (first, second) =>
       (second.lastOpenedAt?.getTime() ?? 0) - (first.lastOpenedAt?.getTime() ?? 0) || second.lastActivityAt.getTime() - first.lastActivityAt.getTime(),
   );
-  return rows.slice(0, options.limit ?? 100).map(({ lastActivityAt: _, ...site }) => site);
+  return rows.slice(0, options.limit ?? (tab === "all" ? 2000 : 100));
 }
 
 // ---------------------------------------------------------------------

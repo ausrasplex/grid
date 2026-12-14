@@ -20,6 +20,11 @@ export const routes: Routes = {
     permission: "sites.view",
     handler: (ctx, request) => svc.listSites(ctx, listSitesQuery.parse(Object.fromEntries(request.query))),
   },
+  // The Sites list page: every site matching ?q= (all tabs) with its Filters dialog's groups.
+  "GET /list": {
+    permission: "sites.view",
+    handler: async (ctx, request) => (await import("./list-page")).sitesPage(ctx, { q: request.query.get("q")?.slice(0, 200) || undefined }),
+  },
   "POST /": { permission: "sites.create", handler: (ctx, request) => svc.createManagedSite(ctx, createSiteSchema.parse(request.body)) },
   "GET /:siteId": { permission: "sites.view", handler: (ctx, request) => svc.getSite(ctx, request.params.siteId!) },
   "PATCH /:siteId": {

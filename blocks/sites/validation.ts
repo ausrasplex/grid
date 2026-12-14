@@ -62,7 +62,7 @@ export const levelsUseSchema = z
   .refine((value) => (value.levelIds?.length ?? 0) + (value.names?.length ?? 0) > 0, "Pick the floors");
 
 export const listSitesQuery = z.object({
-  tab: z.enum(["active", "mine", "archived"]).default("active"),
+  tab: z.enum(["active", "mine", "archived", "all"]).default("active"),
   q: z.string().max(200).optional(),
 });
 

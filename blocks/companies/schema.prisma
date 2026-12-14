@@ -158,3 +158,23 @@ model Leave {
   @@index([companyId, startsOn])
 }
 
+
+/// A person's saved filters on a list (Jobs, Sites), e.g. "Unpaid · Brunswick":
+/// a chip that puts the same filters back on with one tap. Each person's own,
+/// in each business. docs/stage-2-projects.md "The Jobs table".
+model SavedFilter {
+  id        String   @id @default(uuid())
+  companyId String
+  userId    String
+  /// Which list: "jobs" or "sites". Text, so a new list needs no migration.
+  list      String
+  name      String
+  /// The filters as the web address has them ("tab=finished&money=overdue"),
+  /// without the search words.
+  query     String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId, userId, list, position])
+}

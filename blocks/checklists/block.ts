@@ -22,6 +22,8 @@ export default defineBlock({
   // Where Standards are used on its things, for a clause's "Used on" (docs/standards-block.md).
   standardsUsedOn: async () => (await import("./standards-used")).standardsUsedOn,
   routes: async () => (await import("./routes")).routes,
+  // The Jobs table's Filters dialog (docs/stage-2-projects.md "The Jobs table").
+  jobFilters: async () => (await import("./job-filters")).jobFilters,
   on: {
     // An issued report's items go on the job's list as "Report: <Title>" (docs/reports-block.md "The Checklist").
     "reports.issued": async (payload, meta) => {
