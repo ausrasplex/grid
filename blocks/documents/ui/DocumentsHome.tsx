@@ -5,11 +5,11 @@
 // and upload into a library.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FileText, Settings, Upload } from "lucide-react";
+import { FileText, Link2, Settings, Upload } from "lucide-react";
 import { ActionButton, Alert, Button, EmptyState, List, PageHeader, SearchInput, Section, SelectField, Sheet, SheetContent, Stack, api, useAction } from "@grid/ui";
 import { UPLOAD_ACCEPT } from "../kinds";
 import { SearchResults } from "./SearchResults";
-import { Chips, DocumentLink, UploadList, matches, useUploads, type DocumentRowJson } from "./shared";
+import { Chips, DocumentLink, UploadList, WebLinkSheet, matches, useUploads, type DocumentRowJson } from "./shared";
 
 export interface LibraryJson {
   id: string;
@@ -95,6 +95,8 @@ export function DocumentsHome({
     }
   }
 
+  /** Adding a web link (docs/documents-block.md "Web links"). */
+  const [addingLink, setAddingLink] = useState(false);
   const libraryName = (id: string) => libraries.find((library) => library.id === id)?.name ?? "the library";
   const shown = documents.filter((row) => (libraryId === "ALL" || row.libraryId === libraryId) && matches(row, query));
   const current = libraries.find((library) => library.id === libraryId);
@@ -144,7 +146,12 @@ export function DocumentsHome({
                 <Settings className="size-5" />
               </a>
             )}
-            {permissions.upload && libraries.length > 0 && <ActionButton icon={<Upload />} label="Upload" onClick={startUpload} />}
+            {permissions.upload && libraries.length > 0 && (
+              <>
+                <ActionButton variant="outline" icon={<Link2 />} label="Add a link" onClick={() => setAddingLink(true)} />
+                <ActionButton icon={<Upload />} label="Upload" onClick={startUpload} />
+              </>
+            )}
           </>
         }
       />
@@ -182,13 +189,18 @@ export function DocumentsHome({
                 icon={<FileText />}
                 action={
                   permissions.upload && (
-                    <Button variant="outline" onClick={startUpload}>
-                      <Upload /> Upload
-                    </Button>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Button variant="outline" onClick={startUpload}>
+                        <Upload /> Upload
+                      </Button>
+                      <Button variant="outline" onClick={() => setAddingLink(true)}>
+                        <Link2 /> Add a link
+                      </Button>
+                    </div>
                   )
                 }
               >
-                {permissions.upload ? "Upload manuals, data sheets and certificates: PDFs, photos, Word and Excel files." : "Nobody has uploaded anything here yet."}
+                {permissions.upload ? "Upload manuals, data sheets and certificates: PDFs, photos, Word and Excel files. Or add a link to one kept in Google Drive or OneDrive." : "Nobody has uploaded anything here yet."}
               </EmptyState>
             )
           ) : (
@@ -202,6 +214,19 @@ export function DocumentsHome({
         <SearchResults query={query} />
       </Stack>
 
+      {addingLink && (
+        <WebLinkSheet
+          target={{ libraries: true }}
+          places={libraries.map((library) => ({ value: library.id, label: library.name }))}
+          placeLabel="Library"
+          defaultPlace={libraryId !== "ALL" ? libraryId : (libraries[0]?.id ?? "")}
+          onClose={() => setAddingLink(false)}
+          onSaved={async (message) => {
+            setDone(message);
+            await reload();
+          }}
+        />
+      )}
       <Sheet open={picking} onOpenChange={setPicking}>
         <SheetContent title="Upload documents" description="PDFs, photos, Word, Excel and CSV files. Pick a library first." desktop="dialog">
           <div className="flex flex-col gap-4 px-4 pt-2 pb-4">

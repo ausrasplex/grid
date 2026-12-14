@@ -4,6 +4,7 @@ import { notFound, type Routes } from "@grid/core";
 import * as svc from "./service";
 import {
   addDocumentsSchema,
+  addWebLinkSchema,
   currentSchema,
   deleteNowSchema,
   folderSchema,
@@ -43,6 +44,8 @@ export const routes: Routes = {
 
   // Adding
   "POST /add": { permission: "documents.upload", handler: (ctx, request) => svc.addDocuments(ctx, addDocumentsSchema.parse(request.body)) },
+  // A web link to a document kept somewhere else (Google Sheets, OneDrive…): the same people who can upload.
+  "POST /weblinks": { permission: "documents.upload", handler: (ctx, request) => svc.addWebLink(ctx, addWebLinkSchema.parse(request.body)) },
 
   // One document
   // Search inside documents (PDF page text, spreadsheet cells): ?q=…[&job=<projectId>].

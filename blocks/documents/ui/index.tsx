@@ -10,7 +10,7 @@
 //   slot "documents.sheet"             other Blocks add to the spreadsheet viewer (row sign-offs)
 
 import { AddMoreChip, CardLink, rowLines } from "@grid/ui";
-import { FolderOpen } from "lucide-react";
+import { ExternalLink, FolderOpen } from "lucide-react";
 import { can, forbidden, notFound } from "@grid/core";
 import { getStorageSettings } from "@grid/db";
 import type { BlockPages, BlockPanels, SheetViewerPanelProps } from "@grid/ui";
@@ -116,8 +116,14 @@ export const panels: BlockPanels = {
           <ul className={rowLines}>
             {recent.map((item) => (
               <li key={item.id}>
-                <a href={`/documents/doc/${item.id}`} className="flex min-h-touch items-center gap-3 px-4 py-2 hover:bg-hover">
+                {/* A web link opens its site (Google Sheets…) straight away. */}
+                <a
+                  href={item.url ?? `/documents/doc/${item.id}`}
+                  {...(item.url ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                  className="flex min-h-touch items-center gap-3 px-4 py-2 hover:bg-hover"
+                >
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.title}</span>
+                  {item.url && <ExternalLink aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
                   {item.status === "PENDING" && <span className="shrink-0 text-xs text-muted-foreground">Getting ready…</span>}
                 </a>
               </li>

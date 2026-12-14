@@ -62,6 +62,11 @@ model LibraryDocument {
   projectId        String?
   folderId         String?
   title            String
+  /// A web link (Dec 2026): the address of a document kept somewhere else
+  /// (Google Sheets, OneDrive…). Set means it has no versions or file in Grid;
+  /// tapping it opens the address. docs/documents-block.md "Web links".
+  url              String?
+  /// The note on a document (a web link's "Latest cable schedule from the builder").
   description      String    @default("")
   manufacturer     String    @default("")
   models           String[]  @default([])
