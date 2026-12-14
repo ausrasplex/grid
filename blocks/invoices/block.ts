@@ -43,6 +43,8 @@ export default defineBlock({
   // Where Standards are used on its things, for a clause's "Used on" (docs/standards-block.md).
   standardsUsedOn: async () => (await import("./standards-used")).standardsUsedOn,
   routes: async () => (await import("./routes")).routes,
+  // The Jobs table's Filters dialog (docs/stage-2-projects.md "The Jobs table").
+  jobFilters: async () => (await import("./job-filters")).jobFilters,
   // The files link, /i/<token>: the approved invoice and its attachments, opened with an emailed code (docs/invoices-block.md §3d).
   publicRoutes: async () => (await import("./public")).publicRoutes,
   // Home widget (docs/home-widgets.md). Drawn by ui/EarningsWidget.tsx.

@@ -652,6 +652,8 @@ export const pages: BlockPages = {
             columns={table.columns}
             showStorage={table.showStorage}
             canCreate={can(ctx, "projects.create")}
+            filterGroups={table.filters}
+            scope={ctx.companyId ?? ""}
           />
         </>
       );

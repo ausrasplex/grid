@@ -3,6 +3,7 @@
 
 import type { LineStandard, StandardsUsedOnHook } from "./standards.ts";
 import type { HomeWidgetDef } from "./home-widgets.ts";
+import type { ListFilterGroup } from "./list-filters.ts";
 
 /** Permission keys are "<block>.<thing>[.<action>]", e.g. "rfis.create". */
 export type Permission = string;
@@ -320,6 +321,20 @@ export interface BlockDefinition {
    * business has the block on. Lazy. docs/scheduling-block.md "Second status".
    */
   jobSecondStatus?: () => Promise<(ctx: RequestContext, projectIds: string[]) => Promise<Record<string, JobSecondStatus>>>;
+  /**
+   * Filter groups this block adds to the Jobs table's Filters dialog, for
+   * these jobs: Money (invoices), Quote (quotes), Assigned to (scheduling,
+   * teams only), Loose ends (reports and checklists share the key). Only what
+   * the person may see. Asked only when the business has the block on. Lazy.
+   * docs/stage-2-projects.md "The Jobs table".
+   */
+  jobFilters?: () => Promise<(ctx: RequestContext, projectIds: string[]) => Promise<ListFilterGroup[]>>;
+  /**
+   * Filter groups this block adds to the Sites list's Filters dialog, for
+   * these sites: Client and Last job (projects, which knows the jobs). Asked
+   * only when the business has the block on. Lazy. docs/navigation.md §4.
+   */
+  siteFilters?: () => Promise<(ctx: RequestContext, siteIds: string[]) => Promise<ListFilterGroup[]>>;
   /**
    * What's still open on a job when someone finishes it: unticked checklist
    * items (checklists), visits still booked (scheduling). Finish job lists

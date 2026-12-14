@@ -112,6 +112,7 @@ export function SheetContent({
   title,
   description,
   footer,
+  headerActions,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "bottom" | "right" | "left";
@@ -121,6 +122,8 @@ export function SheetContent({
   description?: string;
   /** The main buttons (Cancel, Save), pinned to the bottom while the form scrolls. */
   footer?: React.ReactNode;
+  /** Small icon buttons beside the close button (the Filters dialog's Save). */
+  headerActions?: React.ReactNode;
 }) {
   const wide = useWide();
   const tipped = isLongDescription(description);
@@ -159,9 +162,12 @@ export function SheetContent({
             {/* A long description goes behind a ? beside the title (Dec 2026). */}
             {tipped && <InfoTip label={`About ${title}`}>{description}</InfoTip>}
           </div>
+          <div className="flex shrink-0 items-center gap-1">
+          {headerActions}
           <SheetPrimitive.Close ref={closeRef} className="inline-flex size-touch shrink-0 items-center justify-center rounded-full hover:bg-hover" aria-label="Close">
             <X className="size-5" />
           </SheetPrimitive.Close>
+          </div>
         </div>
         {description ? (
           <SheetPrimitive.Description className={tipped ? "sr-only" : "px-4 text-sm text-muted-foreground"}>{description}</SheetPrimitive.Description>

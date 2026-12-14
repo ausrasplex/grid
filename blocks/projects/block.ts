@@ -28,6 +28,8 @@ export default defineBlock({
     { id: "projects.search", slot: "header.actions", label: "Search", icon: "search", href: "/jobs/search", permission: "projects.view", order: 5 },
   ],
   routes: async () => (await import("./routes")).routes,
+  // The Sites list's Client and Last job filters (docs/navigation.md §4).
+  siteFilters: async () => (await import("./filters")).siteFilters,
   // Home widgets (docs/home-widgets.md). Drawn by ui/HomeWidgets.tsx.
   homeWidgets: [
     {

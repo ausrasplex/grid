@@ -3,7 +3,8 @@
 // files for jobs answers through its manifest's `jobStorage` hook.
 
 import "server-only";
-import { app, can, requireCompany, type JobSecondStatus, type JobStorageLine, type RequestContext } from "@grid/core";
+import { app, can, requireCompany, type JobSecondStatus, type JobStorageLine, type ListFilterGroup, type RequestContext } from "@grid/core";
+import { jobFilterGroups } from "./filters";
 import { db, type Prisma } from "@grid/db";
 import { getProject, secondStatuses } from "./service";
 
@@ -86,6 +87,8 @@ export interface JobsTable {
   /** The count columns, in order: one per kind of thing any job has. */
   columns: { key: string; label: string }[];
   showStorage: boolean;
+  /** The Filters dialog's groups: Client, Suburb, Money, Quote… (filters.ts). */
+  filters: ListFilterGroup[];
 }
 
 /** Every job of this business with what's on it, for /jobs. */
@@ -96,7 +99,9 @@ export async function jobsTable(ctx: RequestContext): Promise<JobsTable> {
     select: {
       id: true,
       name: true,
+      clientId: true,
       clientName: true,
+      leadSourceId: true,
       status: true,
       stage: true,
       startedAt: true,
@@ -118,7 +123,7 @@ export async function jobsTable(ctx: RequestContext): Promise<JobsTable> {
     columns.set(line.key, line.label);
   }
   const showStorage = can(ctx, "projects.complete");
-  const second = await secondStatuses(ctx, projects);
+  const [second, filters] = await Promise.all([secondStatuses(ctx, projects), jobFilterGroups(ctx, projects)]);
   return {
     rows: projects.map((project) => {
       const jobLines = byJob.get(project.id) ?? [];
@@ -143,5 +148,6 @@ export async function jobsTable(ctx: RequestContext): Promise<JobsTable> {
     }),
     columns: [...columns].map(([key, label]) => ({ key, label })).sort((first, second) => first.label.localeCompare(second.label)),
     showStorage,
+    filters,
   };
 }

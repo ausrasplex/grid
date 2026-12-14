@@ -18,7 +18,7 @@ export const pages: BlockPages = {
   // /sites/<id>/settings      the site's name & address and Buildings & levels (like Job settings)
   "": async ({ ctx, params: [siteId, sub, jobId] }) => {
     if (!siteId) {
-      return <SitesList solo={ctx.solo} canCreateJob={can(ctx, "projects.create")} canCreateSite={can(ctx, "sites.create")} />;
+      return <SitesList solo={ctx.solo} canCreateJob={can(ctx, "projects.create")} canCreateSite={can(ctx, "sites.create")} scope={ctx.companyId ?? ""} />;
     }
     if (sub === "structure") {
       const site = await getSite(ctx, siteId);

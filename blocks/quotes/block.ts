@@ -39,6 +39,8 @@ export default defineBlock({
   // Where Standards are used on its things, for a clause's "Used on" (docs/standards-block.md).
   standardsUsedOn: async () => (await import("./standards-used")).standardsUsedOn,
   routes: async () => (await import("./routes")).routes,
+  // The Jobs table's Filters dialog (docs/stage-2-projects.md "The Jobs table").
+  jobFilters: async () => (await import("./job-filters")).jobFilters,
   // Another Block (Reports) starts a quote from plain lines (docs/reports-block.md "Quote from a report").
   quoteFromLines: async () => (await import("./from-lines")).quoteFromLines,
   homeWidgets: [
