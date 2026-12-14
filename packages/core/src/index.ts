@@ -13,3 +13,4 @@ export * from "./home-widgets.ts";
 export * from "./in-use.ts";
 export * from "./standards.ts";
 export * from "./list-filters.ts";
+export * from "./photo-taken.ts";

@@ -6,6 +6,7 @@
 // sending it twice never makes two copies.
 
 import { ApiError } from "@grid/ui";
+import { photoTakenDate, readPhotoTaken } from "@grid/core";
 
 /**
  * How long an upload may take before it's given up and tried again later
@@ -236,12 +237,32 @@ async function run() {
 
 export const OUTBOX_EVENT = EVENT;
 
+/** How much of a photo to read for its camera details: they sit near the start. */
+const DETAILS_BYTES = 1024 * 1024;
+
+/**
+ * When the photo was taken, from its camera details (EXIF), or null when it
+ * has none. Read from the original file, before shrinking drops them.
+ * docs/photos-block.md "When a photo was taken".
+ */
+export async function photoTakenAt(file: Blob): Promise<number | null> {
+  try {
+    const start = new Uint8Array(await file.slice(0, DETAILS_BYTES).arrayBuffer());
+    return photoTakenDate(readPhotoTaken(start))?.getTime() ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Shrinks a photo on the phone before it's stored or sent: long edge
  * 2560px, JPEG. Also turns iPhone HEIC photos into JPEG. Falls back to the
- * original file if the browser can't read it.
+ * original file if the browser can't read it. `takenAt` is when the photo
+ * was taken, read from its camera details first (shrinking drops them), or
+ * null when it has none.
  */
-export async function prepareImage(file: File): Promise<{ blob: Blob; name: string }> {
+export async function prepareImage(file: File): Promise<{ blob: Blob; name: string; takenAt: number | null }> {
+  const takenAt = await photoTakenAt(file);
   try {
     const bitmap = await createImageBitmap(file, {
       imageOrientation: "from-image",
@@ -255,11 +276,11 @@ export async function prepareImage(file: File): Promise<{ blob: Blob; name: stri
     canvas.getContext("2d")!.drawImage(bitmap, 0, 0, width, height);
     bitmap.close();
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-    if (blob) return { blob, name: file.name.replace(/\.[^.]+$/, "") + ".jpg" };
+    if (blob) return { blob, name: file.name.replace(/\.[^.]+$/, "") + ".jpg", takenAt };
   } catch {
     /* fall through */
   }
-  return { blob: file, name: file.name };
+  return { blob: file, name: file.name, takenAt };
 }
 
 /** A v4 UUID (moved to @grid/ui so other Blocks can make ids too). */

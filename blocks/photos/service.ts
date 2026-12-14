@@ -4,8 +4,8 @@
 // Each record belongs to the company that took it. Others on the job only
 // see records marked SHARED (2b); solo businesses never see the choice.
 
-import { HttpError, app, badRequest, conflict, forbidden, notFound, requireCompany, type CleanupItem, type LevelUsage, type RequestContext } from "@grid/core";
-import { attachFile, audit, db, getStorageSettings, purgeDate, purgeStoredFile, recordCleanup, storedBytes, type Prisma } from "@grid/db";
+import { HttpError, app, badRequest, conflict, forbidden, notFound, photoTakenDate, readPhotoTaken, requireCompany, type CleanupItem, type LevelUsage, type RequestContext } from "@grid/core";
+import { attachFile, audit, db, getStorageSettings, purgeDate, purgeStoredFile, readStoredFileStart, recordCleanup, storedBytes, type Prisma } from "@grid/db";
 import { canSeeJob, getProject, jobLabelsForSystem, type JobView } from "@grid/block-projects";
 import type { AddNoteInput, AddPhotoInput, UpdatePhotoInput } from "./validation";
 
@@ -244,9 +244,14 @@ export async function addPhoto(ctx: RequestContext, input: AddPhotoInput) {
   }
   const job = await jobFor(ctx, input.projectId, true);
   const area = cleanArea(job, input.buildingId, input.levelId);
-  const takenAt = input.takenAt && input.takenAt.getTime() <= Date.now() + 5 * 60_000 ? input.takenAt : new Date();
-  const upload = await db.storedFile.findUnique({ where: { id: input.fileId }, select: { mime: true } });
+  const upload = await db.storedFile.findUnique({ where: { id: input.fileId }, select: { mime: true, key: true, variants: true } });
   if (upload && !upload.mime.startsWith("image/")) throw badRequest("Only photos can go here. Add PDFs to the job's plans.");
+  // When it was taken: the photo's own camera details when the upload still
+  // has them, else what the phone read from them before shrinking it (or the
+  // file's date), else now. docs/photos-block.md "When a photo was taken".
+  const fromDetails = upload ? await takenAtFromFile(upload) : null;
+  const fromPhone = input.takenAt && input.takenAt.getTime() <= Date.now() + 5 * 60_000 ? input.takenAt : null;
+  const takenAt = fromDetails ?? fromPhone ?? new Date();
 
   await db.$transaction(async (tx) => {
     try {
@@ -289,6 +294,16 @@ export async function addPhoto(ctx: RequestContext, input: AddPhotoInput) {
   });
   await emit("photos.added", { projectId: input.projectId, photoId: input.id }, ctx);
   return { id: input.id, duplicate: false };
+}
+
+/** When an uploaded photo was taken, from its camera details, or null (none, or shrunk on the phone). */
+async function takenAtFromFile(file: { key: string; mime: string; variants: unknown }): Promise<Date | null> {
+  try {
+    return photoTakenDate(readPhotoTaken(await readStoredFileStart(file, 1024 * 1024)));
+  } catch {
+    // Can't read it (gone, being cleaned up): the phone's date will do.
+    return null;
+  }
 }
 
 async function ownPhoto(ctx: RequestContext, id: string) {
