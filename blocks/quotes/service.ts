@@ -405,7 +405,7 @@ async function acceptedTotals(quotes: { status: string; currentRevisionId: strin
   return new Map(revisions.map((revision) => [revision.id, totalsFor(revision.snapshot as unknown as QuoteSnapshot, chosen.get(revision.id) ?? []).totalCents]));
 }
 
-export async function listQuotes(ctx: RequestContext, options: { tab?: "open" | "draft" | "sent" | "won" | "all"; q?: string; clientIds?: string[] } = {}) {
+export async function listQuotes(ctx: RequestContext, options: { tab?: "open" | "draft" | "sent" | "won" | "all"; q?: string; clientIds?: string[]; limit?: number } = {}) {
   const companyId = requireCompany(ctx);
   const tab = options.tab ?? "open";
   const status: Prisma.QuoteWhereInput["status"] =
@@ -429,7 +429,7 @@ export async function listQuotes(ctx: RequestContext, options: { tab?: "open" | 
     },
     include: { lines: true },
     orderBy: { updatedAt: "desc" },
-    take: 200,
+    take: options.limit ?? 200,
   });
   const settings = await taxSettings(companyId);
   const agreed = await acceptedTotals(rows);
@@ -445,6 +445,10 @@ export async function listQuotes(ctx: RequestContext, options: { tab?: "open" | 
       status: row.status,
       totalCents: row.uploadedTotal != null ? cents(row.uploadedTotal)! : (agreed.get(row.currentRevisionId ?? "") ?? totals.totalCents),
       uploaded: !!row.uploadedFileId,
+      /** For the Quotes list's filters (Dec 2026): its job, and whether it's a Variation. */
+      projectId: row.projectId,
+      variation: !!row.variationOfId,
+      createdAt: row.createdAt,
       validUntil: row.validUntil,
       sentAt: row.sentAt,
       viewedAt: row.viewedAt,

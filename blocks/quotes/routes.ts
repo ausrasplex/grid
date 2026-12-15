@@ -82,6 +82,11 @@ export const routes: Routes = {
 
   // Quotes
   "GET /": { permission: "quotes.view", handler: (ctx, request) => svc.listQuotes(ctx, listQuery.parse(queryParams(request))) },
+  // The Quotes list page: every quote matching ?q= (all statuses) with its Filters dialog's groups.
+  "GET /list": {
+    permission: "quotes.view",
+    handler: async (ctx, request) => (await import("./list-page")).quotesPage(ctx, { q: request.query.get("q")?.slice(0, 200) || undefined }),
+  },
   "POST /": { permission: "quotes.create", handler: (ctx, request) => svc.createQuote(ctx, createQuoteSchema.parse(request.body)) },
   // A quote made outside Grid: upload its PDF first (/api/files), then this.
   "POST /upload": { permission: "quotes.create", handler: (ctx, request) => svc.uploadQuote(ctx, uploadQuoteSchema.parse(request.body)) },

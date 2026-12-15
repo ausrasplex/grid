@@ -208,6 +208,19 @@ Decided Nov 2026 (`blocks/quotes-variations-plan.md` in the Grid project) and ch
 - **From a report** (`docs/reports-block.md` "Quote from a report"): once the main quote is sent or accepted, Make a quote makes a Variation with the report's items as lines.
 - **Stored for later:** `Quote.completedAt`, for marking a Variation done on its own (the Earnings widget's week). Withdrawing or declining a main quote that has Variations is allowed; they stay listed under it.
 
+## 5b. Quotes list filters (decided and built 15 Dec 2026)
+
+The Quotes list has the same Filters dialog as the Jobs table and Sites list (`docs/stage-2-projects.md` "The Jobs table"): a filter icon button inline on the right of the search box, chips for what's on, Save as an icon beside the dialog's close button, Saved filters (`SavedFilter.list` "quotes"), filters in the web address and the last ones remembered on the device.
+
+- **Show:** Open (drafts and sent), Drafts, Sent, Won (accepted), Lost (declined, expired, withdrawn or voided; once there is one), All, each with its count.
+- **Sent quotes that are:** Not opened yet, Opened (email tracking or the link), Past valid date. Offered on Open, Sent and All while there's a sent quote.
+- **Sent:** This week, This month, This financial year, or Custom From and To, by the date it was sent (drafts aren't sent, so they drop out).
+- **Client, Suburb, Assigned to, Lead source:** each quote has its job's (every quote is on a job), worked out by Jobs' own `jobFilterGroups()` (exported from `@grid/block-projects`), so they match the Jobs table.
+- **Type:** Main quote, Variation, Uploaded PDF. **Value:** Under $1,000, $1,000 to $5,000, $5,000 to $20,000, Over $20,000 (the total incl. tax shown on the list).
+- **Sort by:** Recently changed (the default), Biggest, Valid until (soonest), Quote number.
+- The heading says how many quotes show and what the sent ones are worth ("$12,400 waiting for an answer").
+- `GET /api/quotes/list?q=` returns every quote matching the search (all statuses) with its groups (`blocks/quotes/list-page.ts`); the page opens with them all, so only a search asks the server again.
+
 ## 6. Sending and acceptance
 
 - Sent as a **PDF from the company's own template (§6a, Document Templates block)** + a **secure link** (unguessable, expires with the quote) showing the same design online.
