@@ -14,11 +14,11 @@ import { app, badRequest, can, conflict, notFound, requireCompany, type RequestC
 import { attachFile, audit, db, folderBytes, purgeStoredFile, storedFilePath, type Prisma, type Tx } from "@grid/db";
 import { canSeeJob, getProject, isJobArchived, myActiveJobs } from "@grid/block-projects";
 import { assertNotArchived, openOnArchivedJob } from "./archive";
-import { documentKind, titleFromFileName, type DocumentKind } from "./kinds";
+import { documentKind, linkSite, titleFromFileName, type DocumentKind, type LinkSite } from "./kinds";
 import { pagesDir, removePages, renderPdfPages, sheetFile, writeSheets } from "./render";
 import { extractText, findInVersion } from "./text";
 import { addColumns, readWorkbook, summarise, type AddedColumns, type SheetData, type SheetSummary } from "./sheets";
-import type { AddDocumentsInput, LibraryInput, UpdateDocumentInput } from "./validation";
+import type { AddDocumentsInput, AddWebLinkInput, LibraryInput, UpdateDocumentInput } from "./validation";
 
 const MOD = "documents";
 
@@ -154,10 +154,15 @@ async function filesOf(fileIds: string[]) {
 function rowOf(document: DocumentWithVersions, files: Map<string, { mime: string; size: number; originalName: string | null }>, names: { libraries?: Map<string, string> } = {}) {
   const current = document.versions.find((version) => version.id === document.currentVersionId) ?? document.versions[0] ?? null;
   const file = current ? files.get(current.fileId) : undefined;
-  const kind: DocumentKind = file ? documentKind(file.mime) : "other";
+  const kind: DocumentKind = document.url ? "link" : file ? documentKind(file.mime) : "other";
   return {
     id: document.id,
     title: document.title,
+    /** A web link's address (opened in the browser or the site's app), else null. */
+    url: document.url,
+    /** Which site a web link is on, for its icon and label. */
+    site: document.url ? linkSite(document.url) : (null as LinkSite | null),
+    description: document.description,
     libraryId: document.libraryId,
     libraryName: document.libraryId ? (names.libraries?.get(document.libraryId) ?? null) : null,
     projectId: document.projectId,
@@ -167,7 +172,8 @@ function rowOf(document: DocumentWithVersions, files: Map<string, { mime: string
     tags: document.tags,
     kind,
     pages: current?.pages ?? 0,
-    status: current?.status ?? "FAILED",
+    // A web link has nothing to get ready.
+    status: document.url ? ("READY" as const) : (current?.status ?? "FAILED"),
     versions: document.versions.length,
     /** For the little picture: a rendered first page, or the photo itself. */
     thumb: !current ? null : kind === "pdf" ? (current.status === "READY" ? `/api/documents/pages/${current.id}/thumb.jpg` : null) : kind === "image" ? `/api/files/${current.fileId}?v=thumb` : null,
@@ -382,11 +388,54 @@ export async function addDocuments(ctx: RequestContext, input: AddDocumentsInput
   return { added, duplicates };
 }
 
+/**
+ * A web link to a document kept somewhere else (Google Sheets, OneDrive…),
+ * into a library or a job's folder. No file and no versions: Grid keeps the
+ * address, name and note. docs/documents-block.md "Web links".
+ */
+export async function addWebLink(ctx: RequestContext, input: AddWebLinkInput) {
+  const companyId = requireCompany(ctx);
+  const library = input.libraryId ? await ownLibrary(db, companyId, input.libraryId) : null;
+  if (input.projectId) {
+    await jobOrThrow(ctx, input.projectId);
+    await assertNotArchived(input.projectId);
+    if (input.folderId) await ownFolder(db, companyId, input.projectId, input.folderId);
+  }
+  const document = await db.$transaction(async (tx) => {
+    const created = await tx.libraryDocument.create({
+      data: {
+        companyId,
+        libraryId: library?.id ?? null,
+        projectId: library ? null : input.projectId,
+        folderId: library ? null : input.folderId,
+        title: input.title,
+        url: input.url,
+        description: input.description,
+        allowDownload: library?.allowDownload ?? true,
+        createdById: ctx.userId,
+      },
+    });
+    await audit(tx, {
+      blockId: MOD,
+      actorId: ctx.userId,
+      companyId,
+      entityType: "LibraryDocument",
+      entityId: created.id,
+      action: "link_added",
+      diff: { title: input.title, url: input.url, ...(library ? { library: library.name } : { projectId: input.projectId }) },
+    });
+    return created;
+  });
+  await app().events.emit("documents.added", { count: 1, libraryId: input.libraryId, projectId: input.projectId }, { emittedBy: MOD, companyId, actorId: ctx.userId });
+  return { id: document.id, title: document.title };
+}
+
 /** Uploads a new version; it becomes current. */
 export async function addVersion(ctx: RequestContext, documentId: string, input: { fileId: string; note: string | null }) {
   const companyId = requireCompany(ctx);
   const result = await db.$transaction(async (tx) => {
     const document = await ownDocument(tx, ctx, documentId);
+    if (document.url) throw badRequest("A link has no versions in Grid. Change its address instead.");
     if (document.projectId) await assertNotArchived(document.projectId);
     const [file] = await myUploads(tx, ctx, [input.fileId]);
     await attachFile(tx, file!.id, { companyId, userId: ctx.userId, blockId: MOD });
@@ -440,6 +489,9 @@ export async function getDocument(ctx: RequestContext, documentId: string, openV
   return {
     id: document.id,
     title: document.title,
+    /** A web link's address, else null (docs/documents-block.md "Web links"). */
+    url: document.url,
+    site: document.url ? linkSite(document.url) : null,
     description: document.description,
     manufacturer: document.manufacturer,
     models: document.models,
@@ -483,6 +535,7 @@ export async function updateDocument(ctx: RequestContext, documentId: string, in
   const companyId = requireCompany(ctx);
   return db.$transaction(async (tx) => {
     const document = await ownDocument(tx, ctx, documentId);
+    if (input.url !== undefined && !document.url) throw badRequest("Only a link has an address. Upload a new version to change a file.");
     if (input.libraryId !== undefined) {
       if (!document.libraryId) throw badRequest("A job's documents stay on the job. Pin a library document to a job instead.");
       await ownLibrary(tx, companyId, input.libraryId);

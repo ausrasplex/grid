@@ -20,7 +20,7 @@ The `documents` Block (optional, on for every trade and for sole traders; pages 
 - **Pin to a job** from a library document (`documents.edit`): your active jobs; already-pinned jobs are listed with Take off.
 - **Delete** goes to Recently deleted (**Settings › Storage**, panel `storage.deleted`, `documents.delete`): Restore or Delete now; the storage clean-up removes it for good after the set days ("Deleted document"). Deleting a business removes its documents (`purgeCompany`).
 - **Permissions:** `documents.view`, `.upload`, `.edit`, `.delete`, `.libraries.manage`. Foreman: view, upload, edit. Employee and Viewer: view. Owner: all. (`products.manage` and the notes permissions come with the product catalogue.)
-- **Data:** `DocumentLibrary`, `DocumentSettings` (`jobFolders`), `JobDocumentFolder`, `LibraryDocument` (library or job), `DocumentVersion` (`status`, `pages`, `pageSizes`; `sheets` stored for the spreadsheet viewer), `DocumentLink` (pinned to a job).
+- **Data:** `DocumentLibrary`, `DocumentSettings` (`jobFolders`), `JobDocumentFolder`, `LibraryDocument` (library or job; `url` for a web link), `DocumentVersion` (`status`, `pages`, `pageSizes`; `sheets` stored for the spreadsheet viewer), `DocumentLink` (pinned to a job).
 - **Not yet:** Word to PDF, offline, the product catalogue, company connections. (Search inside documents and find on page came in part 4; the spreadsheet viewer and Sign-offs in parts 2 and 3.)
 
 ## What 5b part 2 built (Nov 2026): the spreadsheet viewer
@@ -178,6 +178,19 @@ Files that belong to one job, not the business-wide library: fit-off sheets, poi
 - **Who sees them:** anyone who can see the job and has `documents.view`. Job documents follow the job: when multi-company jobs arrive (phase 8), each business's job documents stay its own unless shared, like photos.
 - **Deleting** a job document is a soft delete into Recently deleted (Settings › Storage), restorable until the clean-up removes it. Deleting a business removes its job documents with it (the `purgeCompany` hook).
 - **Search** covers job documents too (PDF text and spreadsheet cell text), filtered to the jobs the person can see; a job's own search box searches only that job.
+
+### Web links (decided and built 15 Dec 2026)
+
+Some documents live somewhere else and change there: the builder's cable schedule in Google Sheets, a points list in OneDrive. Grid keeps a **link** to them instead of a copy.
+
+- **Where:** a job's Documents (into one of its folders, or none) and the business's libraries. A library link can be pinned to jobs like any library document.
+- **Add a link** (beside Upload on both pages, and the link button on each job folder): **Web address** (pasted from the browser or the app's Share › Copy link; "https://" added if it's left off; only http and https), **Name** (filled in from the address when it holds a file name; Google and OneDrive addresses are just ids, so it's typed), an optional **Note** ("Latest from the builder, updated weekly"), and the folder or library.
+- **Opening:** tapping a link opens the address in the browser, or the site's own app when the phone has it, where the person is already signed in. It always leaves Grid, so it works for private files; Grid never shows them inside itself or copies them.
+- **The site** is worked out from the address (`linkSite()` in `kinds.ts`): Google Sheets, Docs, Slides, Forms or Drive, OneDrive, SharePoint, Dropbox, else Website. It shows as a plain icon for that kind of thing (a sheet, a doc, a cloud, a globe; brand logos aren't used) and as words in the row ("Google Sheets · its note · date").
+- **Details page** (the › on a link's row, or opening `/documents/doc/<id>`): the site, address and note with **Open** and **Copy link**; the ⋯ menu has Details (Web address, Name, folder or library, Note, manufacturer, models and tags), Pin to a job (library links) and Delete. No versions or Allow download: change the address instead.
+- **Who:** the same as files. `documents.upload` adds links, `documents.edit` changes them, `documents.delete` deletes them (to Recently deleted, like files), `documents.view` opens them. Not on an archived job.
+- **Not included:** search inside a linked document (Grid never has its words), invoice attachments (there's no file to attach), and offline.
+- **Data:** `LibraryDocument.url` (set means a web link, with no `DocumentVersion`s); its note is `description`. `POST /api/documents/weblinks`. In the code these are "web links", since `DocumentLink` already means a library document pinned to a job.
 
 ### Spreadsheet viewer (agreed November 2026)
 

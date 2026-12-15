@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanUrl } from "./kinds";
 
 const uuid = z.uuid();
 const name = (message: string) => z.string().trim().min(1, message).max(60);
@@ -17,6 +18,32 @@ export const addDocumentsSchema = z
   .strict()
   .refine((input) => !!input.libraryId !== !!input.projectId, "Pick a library or a job");
 
+/** A web link's address: http or https only, "https://" added when it was left off. */
+const webAddress = z
+  .string()
+  .max(2000)
+  .transform((text, context) => {
+    const url = cleanUrl(text);
+    if (!url) {
+      context.addIssue({ code: "custom", message: "That doesn't look like a web address. Copy it from the browser or the app's Share › Copy link." });
+      return z.NEVER;
+    }
+    return url;
+  });
+
+export const addWebLinkSchema = z
+  .object({
+    url: webAddress,
+    title: z.string().trim().min(1, "Give it a name").max(160),
+    description: z.string().trim().max(2000).default(""),
+    /** Where it goes: a library, or a job (and optionally one of its folders). */
+    libraryId: uuid.nullable().default(null),
+    projectId: uuid.nullable().default(null),
+    folderId: uuid.nullable().default(null),
+  })
+  .strict()
+  .refine((input) => !!input.libraryId !== !!input.projectId, "Pick a library or a job");
+
 export const updateDocumentSchema = z
   .object({
     title: z.string().trim().min(1, "Give it a title").max(160),
@@ -29,6 +56,8 @@ export const updateDocumentSchema = z
     folderId: uuid.nullable(),
     allowDownload: z.boolean(),
     availableOffline: z.boolean(),
+    /** Web links only. */
+    url: webAddress,
   })
   .partial()
   .strict();
@@ -53,6 +82,7 @@ export const linkFolderSchema = z.object({ folderId: uuid.nullable() }).strict()
 export const deleteNowSchema = z.object({ ids: z.array(uuid).min(1).max(500) }).strict();
 
 export type AddDocumentsInput = z.infer<typeof addDocumentsSchema>;
+export type AddWebLinkInput = z.infer<typeof addWebLinkSchema>;
 export type UpdateDocumentInput = z.infer<typeof updateDocumentSchema>;
 export type LibraryInput = z.infer<typeof librarySchema>;
 

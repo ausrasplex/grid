@@ -1,16 +1,20 @@
 "use client";
 
 // Pieces every Documents screen uses: uploading with progress, a document
-// row, and filter chips.
+// row, filter chips, and adding a web link.
 
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, File, FileImage, FileSpreadsheet, FileText, Loader2, Presentation } from "lucide-react";
-import { Scroller, cn } from "@grid/ui";
-import { KIND_LABEL, type DocumentKind } from "../kinds";
+import { AlertTriangle, ChevronRight, ClipboardList, Cloud, ExternalLink, File, FileImage, FileSpreadsheet, FileText, Globe, HardDrive, Link2, Loader2, Presentation } from "lucide-react";
+import { Alert, Button, Field, FormActions, Scroller, SelectField, Sheet, SheetContent, api, cn, useAction } from "@grid/ui";
+import { KIND_LABEL, LINK_SITE_LABEL, cleanUrl, linkSite, titleFromUrl, type DocumentKind, type LinkSite } from "../kinds";
 
 export interface DocumentRowJson {
   id: string;
   title: string;
+  /** A web link's address (docs/documents-block.md "Web links"), else null. */
+  url: string | null;
+  site: LinkSite | null;
+  description: string;
   libraryId: string | null;
   libraryName: string | null;
   projectId: string | null;
@@ -109,8 +113,27 @@ const KIND_ICON: Record<DocumentKind, typeof File> = {
   spreadsheet: FileSpreadsheet,
   slides: Presentation,
   text: FileText,
+  link: Link2,
   other: File,
 };
+
+const SITE_ICON: Record<LinkSite, typeof File> = {
+  "google-sheets": FileSpreadsheet,
+  "google-docs": FileText,
+  "google-slides": Presentation,
+  "google-forms": ClipboardList,
+  "google-drive": HardDrive,
+  onedrive: Cloud,
+  sharepoint: Cloud,
+  dropbox: Cloud,
+  web: Globe,
+};
+
+/** A web link's picture: what kind of thing it is on that site (a sheet, a doc, a drive), plain like the rest of Grid. */
+export function SiteIcon({ site, className }: { site: LinkSite; className?: string }) {
+  const Icon = SITE_ICON[site];
+  return <Icon aria-hidden className={className} />;
+}
 
 export function KindIcon({ kind, className }: { kind: DocumentKind; className?: string }) {
   const Icon = KIND_ICON[kind];
@@ -119,8 +142,9 @@ export function KindIcon({ kind, className }: { kind: DocumentKind; className?: 
 
 const day = (date: string) => new Date(date).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 
-/** "PDF · 24 pages · 3 versions · 12 Nov 2026" */
+/** "PDF · 24 pages · 3 versions · 12 Nov 2026"; a web link: "Google Sheets · its note · 12 Nov 2026" */
 export function documentMeta(row: DocumentRowJson, extra?: string | null) {
+  if (row.url) return [extra, row.site ? LINK_SITE_LABEL[row.site] : "Link", row.description || null, day(row.updatedAt)].filter(Boolean).join(" · ");
   return [
     extra,
     KIND_LABEL[row.kind],
@@ -132,13 +156,24 @@ export function documentMeta(row: DocumentRowJson, extra?: string | null) {
     .join(" · ");
 }
 
-/** One document in a list: a little picture of it, its title and details. */
+/**
+ * One document in a list: a little picture of it, its title and details. A
+ * web link opens its site (in the browser, or the site's app when the phone
+ * has it) and has a › for its details in Grid.
+ */
 export function DocumentLink({ row, meta, badge, after }: { row: DocumentRowJson; meta?: string | null; badge?: ReactNode; after?: ReactNode }) {
+  const opensOutside = !!row.url;
   return (
     <li className="flex items-center">
-      <a href={`/documents/doc/${row.id}`} className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-hover active:bg-hover sm:px-5">
+      <a
+        href={row.url ?? `/documents/doc/${row.id}`}
+        {...(opensOutside ? { target: "_blank", rel: "noopener noreferrer", "aria-label": `${row.title} (opens ${row.site ? LINK_SITE_LABEL[row.site] : "the link"})` } : {})}
+        className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-hover active:bg-hover sm:px-5"
+      >
         <span className="paper flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-white text-neutral-500">
-          {row.status === "PENDING" ? (
+          {row.url ? (
+            <SiteIcon site={row.site ?? "web"} className="size-6" />
+          ) : row.status === "PENDING" ? (
             <Loader2 aria-label="Getting it ready" className="size-5 animate-spin" />
           ) : row.status === "FAILED" ? (
             <AlertTriangle aria-label="Couldn't read it" className="size-5 text-destructive" />
@@ -152,13 +187,132 @@ export function DocumentLink({ row, meta, badge, after }: { row: DocumentRowJson
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate font-semibold">{row.title}</span>
+            {opensOutside && <ExternalLink aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />}
             {badge}
           </span>
           <span className="block truncate text-sm text-muted-foreground">{documentMeta(row, meta)}</span>
         </span>
       </a>
+      {opensOutside && (
+        <a
+          href={`/documents/doc/${row.id}`}
+          aria-label={`Details for ${row.title}`}
+          title="Details"
+          className="mr-1 flex size-touch shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-hover hover:text-foreground sm:mr-2"
+        >
+          <ChevronRight className="size-5" />
+        </a>
+      )}
       {after}
     </li>
+  );
+}
+
+/**
+ * Add a web link (docs/documents-block.md "Web links"): the address, a name
+ * (filled in from the address when it says one), a note, and where it goes
+ * (a job's folder or a library). Opens the site when tapped; nothing is copied.
+ */
+export function WebLinkSheet({
+  target,
+  places,
+  placeLabel,
+  defaultPlace,
+  onClose,
+  onSaved,
+}: {
+  /** Where the places are: a job (its folders) or the libraries. */
+  target: { projectId: string } | { libraries: true };
+  places: { value: string; label: string }[];
+  /** "Folder" or "Library". */
+  placeLabel: string;
+  defaultPlace: string;
+  onClose: () => void;
+  onSaved: (message: string) => Promise<void> | void;
+}) {
+  const [address, setAddress] = useState("");
+  const [title, setTitle] = useState("");
+  const [titleTyped, setTitleTyped] = useState(false);
+  const [note, setNote] = useState("");
+  const [place, setPlace] = useState(defaultPlace);
+  const action = useAction();
+  const url = cleanUrl(address);
+  const site = url ? linkSite(url) : null;
+  // Fill in the name from the address until the person types their own.
+  const fillTitle = (text: string) => {
+    if (titleTyped) return;
+    const cleaned = cleanUrl(text);
+    setTitle(cleaned ? titleFromUrl(cleaned) : "");
+  };
+  const noFolder = place === "" || place === "__none";
+  return (
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent title="Add a link" description="A document kept somewhere else, like a Google Sheet or a OneDrive file. Tapping it opens it there." desktop="dialog">
+        <form
+          className="flex flex-col gap-4 px-4 pb-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void action.run(async () => {
+              const where = "projectId" in target ? { projectId: target.projectId, folderId: noFolder ? null : place } : { libraryId: place };
+              const added = await api<{ id: string; title: string }>("/documents/weblinks", { body: { url: address, title: title.trim(), description: note.trim(), ...where } });
+              await onSaved(`Added the link “${added.title}”.`);
+              onClose();
+            });
+          }}
+        >
+          <Field
+            label="Web address"
+            hint={site && site !== "web" ? `${LINK_SITE_LABEL[site]} link` : "Copy it from the browser, or the app's Share › Copy link."}
+            value={address}
+            onChange={(event) => {
+              setAddress(event.target.value);
+              fillTitle(event.target.value);
+            }}
+            inputMode="url"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            placeholder="https://docs.google.com/spreadsheets/…"
+            required
+            autoFocus
+          />
+          <Field
+            label="Name"
+            value={title}
+            onChange={(event) => {
+              setTitle(event.target.value);
+              setTitleTyped(event.target.value.trim() !== "");
+            }}
+            maxLength={160}
+            placeholder="e.g. Cable schedule"
+            required
+          />
+          <label className="flex flex-col gap-2 text-sm font-semibold">
+            <span>
+              Note <span className="font-normal text-muted-foreground">(optional)</span>
+            </span>
+            <textarea
+              rows={2}
+              value={note}
+              maxLength={2000}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="e.g. Latest from the builder, updated weekly"
+              className="w-full rounded-md border border-input bg-card px-3 py-2 text-base font-normal"
+            />
+          </label>
+          {places.length > 0 && <SelectField label={placeLabel} value={place} onChange={(event) => setPlace(event.target.value)} options={places} />}
+          <Alert variant="error">{action.error}</Alert>
+          <FormActions>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={action.busy || !url || !title.trim() || ("libraries" in target && !place)}>
+              Add link
+            </Button>
+          </FormActions>
+        </form>
+      </SheetContent>
+    </Sheet>
   );
 }
 

@@ -2,15 +2,16 @@
 
 // A job's documents: fit-off sheets, points lists, schedules… in the job's
 // folders, plus library documents pinned to the job (marked "Library").
-// Upload straight to a folder, add from the library, and tidy folders.
+// Upload straight to a folder, add a link to a document kept somewhere else
+// (Google Sheets, OneDrive…), add from the library, and tidy folders.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, FolderPlus, Library, MoreHorizontal, Upload } from "lucide-react";
+import { ArrowLeft, FolderPlus, Library, Link2, MoreHorizontal, Upload } from "lucide-react";
 import { ActionButton, Alert, Badge, Button, EmptyState, Field, FormActions, List, PageHeader, SearchInput, Section, SelectField, Sheet, SheetContent, Stack, api, useAction, cn, pickerLines } from "@grid/ui";
 import { UPLOAD_ACCEPT } from "../kinds";
 import { DuplicatesAlert, addedMessage } from "./DocumentsHome";
 import { SearchResults } from "./SearchResults";
-import { DocumentLink, UploadList, matches, useUploads, type DocumentRowJson } from "./shared";
+import { DocumentLink, UploadList, WebLinkSheet, matches, useUploads, type DocumentRowJson } from "./shared";
 
 export interface JobDocumentsJson {
   folders: { id: string; name: string }[];
@@ -29,6 +30,8 @@ export function JobDocuments({ job, initial, permissions }: { job: { id: string;
   const [folderSheet, setFolderSheet] = useState<{ id: string | null; name: string } | null>(null);
   const [linkSheet, setLinkSheet] = useState<JobDocumentsJson["links"][number] | null>(null);
   const [fromLibrary, setFromLibrary] = useState(false);
+  /** Add a link, into this folder (NONE: not in a folder). */
+  const [webLinkTo, setWebLinkTo] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [duplicates, setDuplicates] = useState<{ list: Duplicate[]; folderId: string | null } | null>(null);
   const [working, setWorking] = useState<string | null>(null);
@@ -96,7 +99,14 @@ export function JobDocuments({ job, initial, permissions }: { job: { id: string;
             <ArrowLeft className="size-3.5" /> {job.name}
           </a>
         }
-        actions={permissions.upload && <ActionButton icon={<Upload />} label="Upload" onClick={() => startUpload(null)} />}
+        actions={
+          permissions.upload && (
+            <>
+              <ActionButton variant="outline" icon={<Link2 />} label="Add a link" onClick={() => setWebLinkTo(data.folders[0]?.id ?? NONE)} />
+              <ActionButton icon={<Upload />} label="Upload" onClick={() => startUpload(null)} />
+            </>
+          )
+        }
       />
       <input ref={input} type="file" multiple hidden accept={UPLOAD_ACCEPT} onChange={(event) => void pick(event.target.files)} aria-label="Document files" />
       <Stack>
@@ -134,9 +144,14 @@ export function JobDocuments({ job, initial, permissions }: { job: { id: string;
                   (permissions.upload || permissions.edit) && (
                     <>
                       {permissions.upload && (
-                        <Button variant="ghost" size="icon" aria-label={`Upload to ${group.name}`} title={`Upload to ${group.name}`} onClick={() => startUpload(group.id)}>
-                          <Upload />
-                        </Button>
+                        <>
+                          <Button variant="ghost" size="icon" aria-label={`Add a link to ${group.name}`} title={`Add a link to ${group.name}`} onClick={() => setWebLinkTo(group.id)}>
+                            <Link2 />
+                          </Button>
+                          <Button variant="ghost" size="icon" aria-label={`Upload to ${group.name}`} title={`Upload to ${group.name}`} onClick={() => startUpload(group.id)}>
+                            <Upload />
+                          </Button>
+                        </>
                       )}
                       {permissions.edit && (
                         <Button variant="ghost" size="icon" aria-label={`Change the ${group.name} folder`} title="Rename or remove" onClick={() => setFolderSheet({ id: group.id, name: group.name })}>
@@ -189,7 +204,7 @@ export function JobDocuments({ job, initial, permissions }: { job: { id: string;
       </Stack>
 
       <Sheet open={uploadTo === "pick"} onOpenChange={(open) => !open && setUploadTo(null)}>
-        <SheetContent title="Upload to this job" description="Fit-off sheets, points lists, schedules: PDFs, photos, Word and Excel files." desktop="dialog">
+        <SheetContent title="Upload to this job" description="Fit-off sheets, points lists, schedules: PDFs, photos, Word and Excel files. Kept in Google Sheets or OneDrive? Use Add a link." desktop="dialog">
           <div className="flex flex-col gap-4 px-4 pt-2 pb-4">
             <SelectField label="Folder" value={folderTarget} onChange={(event) => setFolderTarget(event.target.value)} options={folderOptions} />
             <Button size="lg" onClick={() => input.current?.click()}>
@@ -201,6 +216,19 @@ export function JobDocuments({ job, initial, permissions }: { job: { id: string;
 
       {folderSheet && <FolderSheet projectId={job.id} folder={folderSheet} onClose={() => setFolderSheet(null)} onSaved={reload} />}
       {linkSheet && <LinkSheet link={linkSheet} folders={folderOptions} onClose={() => setLinkSheet(null)} onSaved={reload} />}
+      {webLinkTo !== null && (
+        <WebLinkSheet
+          target={{ projectId: job.id }}
+          places={folderOptions}
+          placeLabel="Folder"
+          defaultPlace={webLinkTo}
+          onClose={() => setWebLinkTo(null)}
+          onSaved={async (message) => {
+            setDone(message);
+            await reload();
+          }}
+        />
+      )}
       {fromLibrary && (
         <FromLibrarySheet
           projectId={job.id}

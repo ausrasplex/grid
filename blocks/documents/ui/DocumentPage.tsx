@@ -2,16 +2,17 @@
 
 // One document: the viewer for the current version (or an older one), and
 // its actions: download, upload a new version, details, versions, pin to a
-// job, delete.
+// job, delete. A web link (docs/documents-block.md "Web links") shows its
+// site, address and note with Open and Copy link instead of a viewer.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeft, Download, Loader2, MoreHorizontal, Upload } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Copy, Download, ExternalLink, Loader2, MoreHorizontal, Upload } from "lucide-react";
 import { ActionButton, Alert, Badge, Button, Field, FormActions, Label, List, ListRow, PageHeader, SelectField, Sheet, SheetContent, Stack, Switch, api, formatBytes, useAction, SwitchText } from "@grid/ui";
-import { KIND_LABEL, UPLOAD_ACCEPT, type DocumentKind } from "../kinds";
+import { KIND_LABEL, LINK_SITE_LABEL, UPLOAD_ACCEPT, type DocumentKind, type LinkSite } from "../kinds";
 import { PageViewer, type FindMatch, type SheetViewerPanelProps } from "@grid/ui";
 import { SheetViewer } from "./SheetViewer";
 import type { SheetSummary } from "../sheets";
-import { KindIcon, UploadList, useUploads } from "./shared";
+import { KindIcon, SiteIcon, UploadList, useUploads } from "./shared";
 
 export interface VersionJson {
   id: string;
@@ -35,6 +36,9 @@ export interface VersionJson {
 export interface DocumentJson {
   id: string;
   title: string;
+  /** A web link's address, else null: no versions, opened in the browser or the site's app. */
+  url: string | null;
+  site: LinkSite | null;
   /** On an archived job (phase 2e). */
   archived: boolean;
   description: string;
@@ -136,11 +140,24 @@ export function DocumentPage({
               <ArrowLeft className="size-3.5" /> {back.label}
             </a>
             {document.folder && <span>· {document.folder.name}</span>}
+            {document.url && <span>· {LINK_SITE_LABEL[document.site ?? "web"]} link</span>}
             {version && <span>· {KIND_LABEL[version.kind]}{version.kind === "pdf" && version.pages ? ` · ${version.pages} page${version.pages === 1 ? "" : "s"}` : ""}{version.kind === "spreadsheet" && version.sheets.length > 1 ? ` · ${version.sheets.length} sheets` : ""}</span>}
           </span>
         }
         actions={
           <>
+            {document.url && (
+              <a
+                href={document.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open in ${LINK_SITE_LABEL[document.site ?? "web"]}`}
+                title={`Open in ${LINK_SITE_LABEL[document.site ?? "web"]}`}
+                className="flex size-touch items-center justify-center rounded-(--radius-button) bg-primary font-semibold text-primary-foreground hover:bg-primary/90 sm:w-auto sm:gap-2 sm:px-4"
+              >
+                <ExternalLink className="size-5" /> <span className="hidden sm:inline">Open</span>
+              </a>
+            )}
             {canDownload && version && (
               <a
                 href={`/api/files/${version.fileId}?v=original&download=1`}
@@ -168,8 +185,10 @@ export function DocumentPage({
             </a>
           </Alert>
         )}
-        {document.description && <p className="text-sm whitespace-pre-line text-muted-foreground">{document.description}</p>}
-        {version ? <VersionView
+        {document.description && !document.url && <p className="text-sm whitespace-pre-line text-muted-foreground">{document.description}</p>}
+        {document.url ? (
+          <WebLinkView url={document.url} site={document.site ?? "web"} title={document.title} note={document.description} />
+        ) : version ? <VersionView
             key={version.id}
             version={version}
             title={document.title}
@@ -186,7 +205,8 @@ export function DocumentPage({
       <Sheet open={sheet === "menu"} onOpenChange={(open) => !open && setSheet(null)}>
         <SheetContent title={document.title} desktop="dialog">
           <ul className="flex flex-col gap-2 px-4 pb-4">
-            {permissions.upload && (
+            {/* A web link has no versions in Grid: change its address in Details. */}
+            {permissions.upload && !document.url && (
               <MenuButton
                 onClick={() => {
                   setSheet(null);
@@ -196,7 +216,7 @@ export function DocumentPage({
                 <Upload /> Upload a new version
               </MenuButton>
             )}
-            <MenuButton onClick={() => setSheet("versions")}>Versions ({document.versions.length})</MenuButton>
+            {!document.url && <MenuButton onClick={() => setSheet("versions")}>Versions ({document.versions.length})</MenuButton>}
             {permissions.edit && <MenuButton onClick={() => setSheet("details")}>Details</MenuButton>}
             {permissions.edit && document.library && <MenuButton onClick={() => setSheet("pin")}>Pin to a job{document.links.length ? ` (on ${document.links.length})` : ""}</MenuButton>}
             {permissions.delete && (
@@ -235,6 +255,52 @@ function MenuButton({ onClick, destructive, children }: { onClick: () => void; d
         {children}
       </button>
     </li>
+  );
+}
+
+/** A web link: where it goes, its note, and Open / Copy link. Nothing is copied into Grid. */
+function WebLinkView({ url, site, title, note }: { url: string; site: LinkSite; title: string; note: string }) {
+  const [copied, setCopied] = useState(false);
+  let host = url;
+  try {
+    host = new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    /* shown as it is */
+  }
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-xl border bg-card px-4 py-10 text-center">
+      <span className="paper flex size-16 items-center justify-center rounded-xl border bg-white text-neutral-500">
+        <SiteIcon site={site} className="size-8" />
+      </span>
+      <p className="font-semibold">{title}</p>
+      <p className="text-sm text-muted-foreground">
+        {LINK_SITE_LABEL[site]} · {host}
+      </p>
+      {note && <p className="max-w-prose text-sm whitespace-pre-line">{note}</p>}
+      <p className="max-w-full truncate text-xs text-muted-foreground" title={url}>
+        {url}
+      </p>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button asChild size="lg">
+          <a href={url} target="_blank" rel="noopener noreferrer">
+            <ExternalLink /> Open in {LINK_SITE_LABEL[site]}
+          </a>
+        </Button>
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={() =>
+            void navigator.clipboard?.writeText(url).then(() => {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 2000);
+            })
+          }
+        >
+          <Copy /> {copied ? "Copied" : "Copy link"}
+        </Button>
+      </div>
+      <p className="max-w-prose text-xs text-muted-foreground">It opens on {LINK_SITE_LABEL[site] === "Website" ? "that site" : LINK_SITE_LABEL[site]}, so you need access there too. Grid keeps the link, not a copy.</p>
+    </div>
   );
 }
 
@@ -335,6 +401,7 @@ function DetailsSheet({
   onSaved: () => Promise<void>;
 }) {
   const [form, setForm] = useState({
+    url: document.url ?? "",
     title: document.title,
     description: document.description,
     manufacturer: document.manufacturer,
@@ -364,7 +431,7 @@ function DetailsSheet({
                   models: textList(form.models),
                   productType: form.productType,
                   tags: textList(form.tags),
-                  allowDownload: form.allowDownload,
+                  ...(document.url ? { url: form.url } : { allowDownload: form.allowDownload }),
                   ...(document.library ? { libraryId: form.libraryId } : { folderId: form.folderId || null }),
                 },
               });
@@ -373,7 +440,10 @@ function DetailsSheet({
             });
           }}
         >
-          <Field label="Title" value={form.title} onChange={(event) => set({ title: event.target.value })} required maxLength={160} />
+          {document.url && (
+            <Field label="Web address" value={form.url} onChange={(event) => set({ url: event.target.value })} required inputMode="url" autoCapitalize="off" spellCheck={false} />
+          )}
+          <Field label={document.url ? "Name" : "Title"} value={form.title} onChange={(event) => set({ title: event.target.value })} required maxLength={160} />
           {document.library ? (
             <SelectField label="Library" value={form.libraryId} onChange={(event) => set({ libraryId: event.target.value })} options={libraries.map((library) => ({ value: library.id, label: library.name }))} />
           ) : (
@@ -384,7 +454,7 @@ function DetailsSheet({
           <Field label="Product type" value={form.productType} onChange={(event) => set({ productType: event.target.value })} maxLength={80} placeholder="e.g. Thermostat" />
           <Field label="Tags" hint="Separate them with commas" value={form.tags} onChange={(event) => set({ tags: event.target.value })} placeholder="e.g. BMS, Level 2" />
           <div className="flex flex-col gap-2 lg:max-w-2xl">
-            <Label htmlFor="document-description">Description</Label>
+            <Label htmlFor="document-description">{document.url ? "Note" : "Description"}</Label>
             <textarea
               id="document-description"
               value={form.description}
@@ -394,10 +464,12 @@ function DetailsSheet({
               className="min-h-24 rounded-md border border-input bg-card px-3 py-2 text-base"
             />
           </div>
-          <label className="flex min-h-touch items-center justify-between gap-4">
-            <SwitchText title={"Allow download"} description={"Off: people can only read it in Grid."} />
-            <Switch checked={form.allowDownload} onCheckedChange={(checked) => set({ allowDownload: checked })} />
-          </label>
+          {!document.url && (
+            <label className="flex min-h-touch items-center justify-between gap-4">
+              <SwitchText title={"Allow download"} description={"Off: people can only read it in Grid."} />
+              <Switch checked={form.allowDownload} onCheckedChange={(checked) => set({ allowDownload: checked })} />
+            </label>
+          )}
           <Alert variant="error">{action.error}</Alert>
           <FormActions>
             <Button type="button" variant="outline" onClick={onClose}>
