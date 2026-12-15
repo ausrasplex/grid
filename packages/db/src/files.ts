@@ -316,6 +316,15 @@ export async function openStoredFile(file: { key: string; mime: string; variants
   return { stream: createReadStream(/*turbopackIgnore: true*/ full), size: stats.size, mime: variantInfo ? "image/jpeg" : file.mime };
 }
 
+/** The first `bytes` of a stored original (a photo's camera details sit near its start). */
+export async function readStoredFileStart(file: { key: string; mime: string; variants: unknown }, bytes: number): Promise<Buffer> {
+  const full = resolveKey(file.key);
+  const stream = createReadStream(/*turbopackIgnore: true*/ full, { start: 0, end: Math.max(0, bytes - 1) });
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks);
+}
+
 /** Original plus copies: what removing a file frees up. */
 export function storedBytes(file: { size: number; variants: unknown }): number {
   const variants = Object.values((file.variants ?? {}) as Record<string, VariantInfo>);

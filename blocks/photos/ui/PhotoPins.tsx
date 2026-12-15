@@ -110,7 +110,7 @@ export function PhotoPins({ projectId, jobName, initial, canAdd }: { projectId: 
     try {
       const items: OutboxItem[] = [];
       for (const [index, file] of [...files].entries()) {
-        const { blob, name } = await prepareImage(file);
+        const { blob, name, takenAt } = await prepareImage(file);
         items.push({
           id: newId(),
           projectId,
@@ -119,7 +119,8 @@ export function PhotoPins({ projectId, jobName, initial, canAdd }: { projectId: 
           levelId: sheet.buildingId ? sheet.levelId : null,
           tag: "NONE",
           caption: `On ${sheet.number}`,
-          takenAt: Date.now(),
+          // When it was taken (camera details), else now: a pin's photo is usually taken there and then.
+          takenAt: takenAt ?? Date.now() + index,
           pin: { sheetId: sheet.id, x: at[0], y: at[1], layerId: overlay.activeLayerId },
           // The note goes on the first photo only, so a pin doesn't show it several times.
           note: index === 0 && note?.trim() ? note.trim() : undefined,

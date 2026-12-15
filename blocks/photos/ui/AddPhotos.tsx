@@ -70,7 +70,7 @@ export function AddPhotos({ files, job: initialJob, areas: initialAreas, default
           // photos at once could run an older phone out of memory and freeze.
           const items: OutboxItem[] = [];
           for (const [index, file] of files.entries()) {
-            const { blob, name } = await prepareImage(file);
+            const { blob, name, takenAt } = await prepareImage(file);
             items.push({
               id: newId(),
               projectId: job.id,
@@ -79,8 +79,10 @@ export function AddPhotos({ files, job: initialJob, areas: initialAreas, default
               levelId: picked?.levelId ?? null,
               tag,
               caption: caption.trim(),
-              // Camera photos have a fresh lastModified; library photos keep when they were taken.
-              takenAt: Math.min(file.lastModified || now, now) + index,
+              // When it was taken, from the photo's camera details (EXIF). Without
+              // them, the file's own date: fresh for a camera photo, but for one
+              // from the library it can be when it was saved or shared, not taken.
+              takenAt: takenAt ?? Math.min(file.lastModified || now, now) + index,
               blob,
               name,
               state: "waiting",

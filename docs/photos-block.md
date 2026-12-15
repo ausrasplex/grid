@@ -18,6 +18,15 @@ Status: **built** (phase 2b-lite, November 2026). An optional Block, on in the s
 - **Which job:** the job you're on now, or the one you used last. There's a one-tap change of job, then the area, Before/After and an optional caption. The same caption goes on every photo in a batch.
 - **From a job's Photos & notes page:** **Add photos** lets the phone offer camera or library, and files them against the area you're looking at.
 
+### When a photo was taken (decided and built 15 Dec 2026)
+
+- A photo's date (`JobPhoto.takenAt`) is **when it was taken**, read from its camera details (EXIF `DateTimeOriginal`, with `OffsetTimeOriginal` when the phone wrote one), not when it was uploaded. Photos are sorted and dated by it everywhere (Photos & notes, the photo report, invoice attachments).
+- **The phone reads it first.** Shrinking a photo before upload (a canvas redraw to 2560px) drops its camera details, so `prepareImage()` reads the date from the original file's first 1 MB before shrinking. It works for JPEG and HEIC photos and PNGs with an eXIf chunk (`readPhotoTaken()` / `photoTakenDate()` in `@grid/core`, `photo-taken.ts`).
+- **The server checks too.** When an upload still has its details (the phone couldn't shrink it and sent the original), the server reads the date from the stored file and that wins. Otherwise it uses the phone's date.
+- **Without camera details** (a screenshot, a photo sent through an app that strips them): Add photos uses the file's own date, a photo pin uses now, and the server falls back to now.
+- **No time zone in the photo:** its clock is read as local time on the phone that uploads it, or in the server's TZ. A date more than a day in the future (a camera with its clock wrong) isn't used.
+- **Photos uploaded before this change** keep the date they were given. Their stored copies were shrunk on the phone, so their camera details aren't on the server to read again.
+
 ## Without signal
 
 - **Saved on the phone first.** Photos go into an outbox on the phone (IndexedDB) before anything is sent. The outbox is sent from **every page** (panel `shell.background`, Dec 2026), not just the Photos pages: before, Save photo took you back to the job page and the photos sat on the phone looking stuck. An upload that takes over 2 minutes (30 seconds for the small save after it) is given up and tried again later, so a weak signal can't leave it hanging on Uploading; photos are shrunk one at a time so older phones don't run out of memory; and if the phone's storage doesn't answer within 10 seconds, Save says so instead of sitting on Saving….
@@ -81,7 +90,7 @@ Two kinds of leftover files build up, and a clean-up handles both every night (2
 
 ## Data
 
-- `JobPhoto`: `id` (from the phone), `projectId`, `companyId`, `buildingId?`, `levelId?`, `fileId`, `caption?`, `tag` (`NONE | BEFORE | AFTER`), `visibility` (`PRIVATE | SHARED`, default PRIVATE), `takenAt` (from the phone), `takenById`, `deletedAt`, and the photo pin (4b): `planSheetId?`, `planX?`, `planY?`.
+- `JobPhoto`: `id` (from the phone), `projectId`, `companyId`, `buildingId?`, `levelId?`, `fileId`, `caption?`, `tag` (`NONE | BEFORE | AFTER`), `visibility` (`PRIVATE | SHARED`, default PRIVATE), `takenAt` (when it was taken, from its camera details: see "When a photo was taken"), `takenById`, `deletedAt`, and the photo pin (4b): `planSheetId?`, `planX?`, `planY?`.
 - `JobNote`: `projectId`, `companyId`, area, `body`, `visibility`, `createdById`, `deletedAt`.
 - `PhotoComment` ("Notes" on a photo; named so it isn't mixed up with `JobNote`): `photoId`, `projectId`, `companyId`, `body`, `createdById`, `createdAt`, `updatedAt`, `deletedAt`. See "Notes on a photo" below.
 - **Visibility** is stored now (roadmap rule 6). Others on a job only see SHARED records. The choice appears once there's a contract chain (2b).
