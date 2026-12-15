@@ -1,5 +1,5 @@
-// Saved filters (Dec 2026): a person's named filters on the Jobs and Sites
-// lists, shown as chips to put them back on with one tap. Each person's own,
+// Saved filters (Dec 2026): a person's named filters on the Jobs, Sites and
+// Quotes lists, shown as chips to put them back on with one tap. Each person's own,
 // in each business; nobody else sees them. Written to the audit log like any
 // other change. docs/stage-2-projects.md "The Jobs table".
 
@@ -10,7 +10,7 @@ import { z } from "zod";
 const MOD = "companies";
 
 /** The lists that have saved filters. */
-export const SAVED_FILTER_LISTS = ["jobs", "sites"] as const;
+export const SAVED_FILTER_LISTS = ["jobs", "sites", "quotes"] as const;
 export type SavedFilterList = (typeof SAVED_FILTER_LISTS)[number];
 
 export const savedFilterListSchema = z.enum(SAVED_FILTER_LISTS);

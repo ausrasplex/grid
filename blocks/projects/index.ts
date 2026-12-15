@@ -1,5 +1,7 @@
 // Public API for blocks that depend on "projects" (photos, plans, quotes…).
 export { jobsToPurge, restoreQuotingJob } from "./delete";
+// The Jobs table's filter groups (Client, Suburb, Assigned to, Lead source…), shared with the Quotes list.
+export { jobFilterGroups } from "./filters";
 export {
   getProject,
   createProject,

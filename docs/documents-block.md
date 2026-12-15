@@ -190,6 +190,7 @@ Some documents live somewhere else and change there: the builder's cable schedul
 - **Details page** (the › on a link's row, or opening `/documents/doc/<id>`): the site, address and note with **Open** and **Copy link**; the ⋯ menu has Details (Web address, Name, folder or library, Note, manufacturer, models and tags), Pin to a job (library links) and Delete. No versions or Allow download: change the address instead.
 - **Who:** the same as files. `documents.upload` adds links, `documents.edit` changes them, `documents.delete` deletes them (to Recently deleted, like files), `documents.view` opens them. Not on an archived job.
 - **Not included:** search inside a linked document (Grid never has its words), invoice attachments (there's no file to attach), and offline.
+- **Possible later:** the sites' own logos (Google Sheets, Dropbox, OneDrive…) beside a link's name, kept apart from the theme-coloured icons. Left out for now (decided 15 Dec 2026).
 - **Data:** `LibraryDocument.url` (set means a web link, with no `DocumentVersion`s); its note is `description`. `POST /api/documents/weblinks`. In the code these are "web links", since `DocumentLink` already means a library document pinned to a job.
 
 ### Spreadsheet viewer (agreed November 2026)

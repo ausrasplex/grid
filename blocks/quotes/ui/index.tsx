@@ -29,7 +29,7 @@ import { PriceBook, type PriceItemRow } from "./PriceBook";
 import { QuoteEditor, type QuoteJson } from "./QuoteEditor";
 import { QuotePdf } from "./QuotePdf";
 import { QuoteScreenSettings, type QuoteScreenSettingsJson } from "./QuoteScreenSettings";
-import { QuotesList, type QuoteRowJson } from "./QuotesList";
+import { QuotesList, type QuotesPageJson } from "./QuotesList";
 import { StatusBadge } from "./StatusBadge";
 import { TaxSettingsForm, type TaxSettingsJson } from "./TaxSettingsForm";
 import { TermsSettings, type TermsJson } from "./TermsSettings";
@@ -67,8 +67,8 @@ export const pages: BlockPages = {
         />
       );
     }
-    const [rows, settings] = await Promise.all([listQuotes(ctx), getTaxSettings(ctx)]);
-    return <QuotesList initial={json<QuoteRowJson[]>(rows)} currency={settings.currency} locale={settings.locale} canCreate={can(ctx, "quotes.create")} />;
+    const [page, settings] = await Promise.all([(await import("../list-page")).quotesPage(ctx, {}), getTaxSettings(ctx)]);
+    return <QuotesList initial={json<QuotesPageJson>(page)} currency={settings.currency} locale={settings.locale} canCreate={can(ctx, "quotes.create")} scope={ctx.companyId ?? ""} />;
   },
 
   // Settings › You › Quote screen.
