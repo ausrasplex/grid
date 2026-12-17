@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "../lib/utils";
 
 // text-base (16px) on purpose: smaller fonts make iOS zoom the page on focus.
-export function Input({ className, type = "text", ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, type = "text", ...props }: React.ComponentProps<"input">) {
   return (
     <input
       type={type}
