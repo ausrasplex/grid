@@ -191,10 +191,10 @@ To say something about each active job after "Active" ("Active • Scheduled", "
 
 ## Things filed to a floor
 
-If your Block stores a `levelId` (a photo, a sheet, an inspection), say how many things are on a level, so a floor is only deleted when it is empty. Count every business and include Recently deleted (separately worded):
+If your Block stores a `buildingId` or `levelId` (a photo, a sheet, an inspection), say how many things are on a building or level, so only one never used can be deleted (a used one is archived; `docs/stage-2-projects.md` "Archiving and deleting buildings and levels"). Count every business and include Recently deleted. A query with `levelId: null` is the whole building. With `activeJobsOnly` (Archive asking) answer nothing unless you're the projects Block:
 
 ```ts
-levelUsage: async () => (await import("./service")).levelUsage, // (levelId) => Promise<{ count, one, many }[]>
+placeUsage: async () => (await import("./service")).placeUsage, // ({ buildingId, levelId, activeJobsOnly }) => Promise<{ count, one, many }[]>
 ```
 
 And say how to move them when a job moves to another floor (`docs/stage-2-projects.md` "Moving a job to another floor"): the places you have things on a job, what's at one, and moving them inside the projects block's transaction. Move every business's rows on the job, Recently deleted included:

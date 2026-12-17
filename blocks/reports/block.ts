@@ -53,6 +53,7 @@ export default defineBlock({
   // When a report is issued, the Checklist Block adds its items (docs/reports-block.md "The Checklist").
   emits: ["reports.created", "reports.issued"],
   inUse: async () => (await import("./deleting")).inUse,
+  placeUsage: async () => (await import("./deleting")).placeUsage,
   recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
   jobAreaMove: async () => (await import("./deleting")).jobAreaMove,
   cleanup: async () => {

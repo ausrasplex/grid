@@ -3,7 +3,7 @@
 // StoredFile of the business); tag codes are left revoked, so a printed
 // sticker is still recognised as no longer working.
 
-import type { LevelUsage } from "@grid/core";
+import type { LevelUsage, PlaceUsageQuery } from "@grid/core";
 import { db } from "@grid/db";
 
 export async function companyUsage(companyId: string): Promise<LevelUsage[]> {
@@ -37,8 +37,13 @@ export async function purgeProject(projectId: string): Promise<string[]> {
   return [];
 }
 
-/** Gear on a level right now, so a floor with gear on it isn't deleted. */
-export async function levelUsage(levelId: string): Promise<LevelUsage[]> {
-  const count = await db.assetCustody.count({ where: { levelId, toAt: null, asset: { deletedAt: null } } });
-  return count ? [{ count, one: "asset", many: "assets" }] : [];
+/** Gear that's been on a building or level (any time, any business), so only one never used is deleted. */
+export async function placeUsage(query: PlaceUsageQuery): Promise<LevelUsage[]> {
+  if (query.activeJobsOnly) return [];
+  const place = query.levelId ? { levelId: query.levelId } : { buildingId: query.buildingId };
+  const [moves, faults] = await Promise.all([db.assetCustody.count({ where: place }), db.assetFault.count({ where: place })]);
+  return [
+    { count: moves, one: "asset move", many: "asset moves" },
+    { count: faults, one: "asset fault", many: "asset faults" },
+  ];
 }

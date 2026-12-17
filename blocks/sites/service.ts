@@ -39,7 +39,8 @@ async function emit(event: string, payload: unknown, ctx: { companyId: string | 
 }
 
 const structureInclude = {
-  buildings: { orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { levels: { orderBy: { order: "desc" } } } },
+  // Deleted buildings and levels (never used, in Recently deleted) are left out everywhere; archived ones stay, marked.
+  buildings: { where: { deletedAt: null }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], include: { levels: { where: { deletedAt: null }, orderBy: { order: "desc" } } } },
 } satisfies Prisma.SiteInclude;
 
 /** The site if this company may see it, else 404 (never reveals that it exists). */
@@ -85,10 +86,13 @@ export interface SiteStructure {
     id: string;
     name: string;
     kind: "MULTI" | "SINGLE";
+    /** Archived: kept for old jobs, left out of new jobs, Covers and pickers (`pickable()` in ./structure). */
+    archivedAt: Date | null;
     levels: {
       id: string;
       name: string;
       shortName: string;
+      archivedAt: Date | null;
       /** What it's used for ("Plant room"), or null. */
       use: string | null;
       /** "Level 40 · Plant room": the name with its use. */
@@ -118,7 +122,8 @@ export async function getSite(ctx: RequestContext, siteId: string, tx: Tx = db):
       id: building.id,
       name: building.name,
       kind: building.kind,
-      levels: building.levels.map((level) => ({ id: level.id, name: level.name, shortName: level.shortName, use: level.use, label: levelLabel(level), order: level.order })),
+      archivedAt: building.archivedAt,
+      levels: building.levels.map((level) => ({ id: level.id, name: level.name, shortName: level.shortName, use: level.use, label: levelLabel(level), order: level.order, archivedAt: level.archivedAt })),
     })),
   };
 }
@@ -173,7 +178,7 @@ export async function listSites(ctx: RequestContext, options: { tab?: SitesTab; 
         ],
       })),
     },
-    include: { site: { select: { id: true, name: true, ...addressSelect, kind: true, _count: { select: { buildings: true } } } } },
+    include: { site: { select: { id: true, name: true, ...addressSelect, kind: true, _count: { select: { buildings: { where: { deletedAt: null, archivedAt: null } } } } } } },
     orderBy: { lastActivityAt: "desc" },
     take: tab === "all" ? 2000 : 300,
   });
@@ -240,7 +245,7 @@ export async function findOrCreatePrivateSite(
   const key = columns.addressKey;
   const existing = await tx.site.findFirst({
     where: { ownerCompanyId: input.companyId, addressKey: key, deletedAt: null },
-    include: { buildings: { orderBy: { order: "asc" }, take: 1 } },
+    include: { buildings: { where: { deletedAt: null, archivedAt: null }, orderBy: { order: "asc" }, take: 1 } },
     orderBy: { createdAt: "asc" },
   });
   if (existing) {
@@ -445,9 +450,9 @@ export async function addBuilding(ctx: RequestContext, siteId: string, input: Ad
   });
 }
 
-async function ownedBuilding(tx: Tx, ctx: RequestContext, buildingId: string) {
+export async function ownedBuilding(tx: Tx, ctx: RequestContext, buildingId: string) {
   const companyId = requireCompany(ctx);
-  const building = await tx.building.findUnique({ where: { id: buildingId }, include: { levels: { orderBy: { order: "desc" } } } });
+  const building = await tx.building.findFirst({ where: { id: buildingId, deletedAt: null }, include: { levels: { where: { deletedAt: null }, orderBy: { order: "desc" } } } });
   if (!building) throw notFound("Building not found");
   const site = await visibleSite(tx, companyId, building.siteId);
   assertOwner(ctx, site);
@@ -519,8 +524,8 @@ export async function addLevels(ctx: RequestContext, buildingId: string, input: 
   });
 }
 
-async function ownedLevel(tx: Tx, ctx: RequestContext, levelId: string) {
-  const level = await tx.level.findUnique({ where: { id: levelId } });
+export async function ownedLevel(tx: Tx, ctx: RequestContext, levelId: string) {
+  const level = await tx.level.findFirst({ where: { id: levelId, deletedAt: null } });
   if (!level) throw notFound("Level not found");
   const owned = await ownedBuilding(tx, ctx, level.buildingId);
   return { level, ...owned };
@@ -548,46 +553,6 @@ export interface LevelDeletedEvent {
   levelId: string;
   buildingId: string;
   siteId: string;
-}
-
-/** What's filed to a level, from every block ("12 photos", "1 job covers it"). Empty when it can be deleted. */
-async function usageOf(levelId: string): Promise<string[]> {
-  const counts = await Promise.all(
-    app()
-      .registry.blocks.filter((block) => block.levelUsage)
-      .map(async (block) => (await block.levelUsage!())(levelId)),
-  );
-  return counts.flat().filter((usage) => usage.count > 0).map((usage) => `${usage.count} ${usage.count === 1 ? usage.one : usage.many}`);
-}
-
-/** Before deleting: what's on the level (nothing means it can go). */
-export async function levelUsage(ctx: RequestContext, levelId: string): Promise<{ name: string; inUse: string[] }> {
-  const { level } = await ownedLevel(db, ctx, levelId);
-  return { name: level.name, inUse: await usageOf(levelId) };
-}
-
-/**
- * Deletes a floor, only when nothing is filed to it: no photos, notes,
- * plan sheets or jobs covering it (Recently deleted counts too). Gone for
- * good, so nothing can come back pointing at it.
- */
-export async function deleteLevel(ctx: RequestContext, levelId: string) {
-  const { level, building, site, companyId } = await ownedLevel(db, ctx, levelId);
-  const inUse = await usageOf(levelId);
-  if (inUse.length) throw conflict(`${level.name} still has ${listWords(inUse)} on it. Move or remove them first.`);
-  await db.$transaction(async (tx) => {
-    await tx.userSiteLocation.updateMany({ where: { levelId }, data: { levelId: null } });
-    await tx.level.delete({ where: { id: levelId } });
-    await audit(tx, { blockId: MOD, actorId: ctx.userId, companyId, entityType: "Level", entityId: levelId, action: "deleted", diff: { name: level.name, shortName: level.shortName, building: building.name } });
-  });
-  const payload: LevelDeletedEvent = { levelId, buildingId: building.id, siteId: site.id };
-  await emit("sites.level.deleted", payload, ctx);
-  return { id: levelId, deleted: true };
-}
-
-/** "a, b and c". */
-function listWords(items: string[]): string {
-  return items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
 /**

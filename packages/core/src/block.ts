@@ -237,11 +237,14 @@ export interface BlockDefinition {
    */
   cleanup?: () => Promise<BlockCleanup>;
   /**
-   * What this block has filed to a level (photos, notes, plan sheets, jobs
-   * that cover it), counting anything still in Recently deleted. A floor is
-   * only deleted when every block says it has nothing there. Lazy.
+   * What this block has filed to a building or level (photos, notes, plan
+   * sheets, quotes, report items, gear, jobs that cover it), from any
+   * business, Recently deleted included (docs/stage-2-projects.md "Archiving
+   * and deleting buildings and levels"). Only one never used is deleted.
+   * With `activeJobsOnly`, only jobs still on that cover it count (Archive);
+   * other blocks answer nothing then. Lazy.
    */
-  levelUsage?: () => Promise<(levelId: string) => Promise<LevelUsage[]>>;
+  placeUsage?: () => Promise<(query: PlaceUsageQuery) => Promise<LevelUsage[]>>;
   /**
    * Moving a job's things from one floor to another (Job settings › Move to
    * another floor, docs/stage-2-projects.md "Moving a job to another
@@ -630,6 +633,14 @@ export interface PlanDrawingInput {
   viewer?: RequestContext;
 }
 
+/** A building (levelId null: it and everything on its levels) or one of its levels (placeUsage hook). */
+export interface PlaceUsageQuery {
+  buildingId: string;
+  levelId: string | null;
+  /** Archiving: only active jobs covering it count. */
+  activeJobsOnly?: boolean;
+}
+
 /** "12 photos", "1 plan sheet in Recently deleted": a count with its words. */
 export interface LevelUsage {
   count: number;
@@ -685,7 +696,7 @@ export interface InUseQuery {
 
 /** One line on Settings › Recently deleted (recentlyDeleted hook). */
 export interface DeletedItem {
-  /** Which list it's in: "Jobs", "Quotes", "Invoices", "Clients", "Sites", "Assets", "Visits". */
+  /** Which list it's in: "Jobs", "Quotes", "Invoices", "Clients", "Sites", "Buildings & levels", "Assets", "Visits". */
   group: string;
   id: string;
   /** "Q-1042 Kitchen rewire". */
@@ -737,7 +748,7 @@ export interface BlockJob {
 /** One thing a clean-up removed (or would, in a dry run). */
 export interface CleanupItem {
   companyId: string | null;
-  kind: "unfiled" | "deleted-photo" | "deleted-note" | "deleted-plan" | "deleted-ticket" | "deleted-tool" | "deleted-document" | "deleted-business" | "deleted-job" | "deleted-quote" | "deleted-invoice" | "deleted-client" | "deleted-site" | "deleted-asset" | "deleted-visit" | "deleted-report" | "archived-copy" | "stray";
+  kind: "unfiled" | "deleted-photo" | "deleted-note" | "deleted-plan" | "deleted-ticket" | "deleted-tool" | "deleted-document" | "deleted-business" | "deleted-job" | "deleted-quote" | "deleted-invoice" | "deleted-client" | "deleted-site" | "deleted-building" | "deleted-level" | "deleted-asset" | "deleted-visit" | "deleted-report" | "archived-copy" | "stray";
   label: string;
   refId?: string | null;
   bytes: number;

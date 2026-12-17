@@ -3,7 +3,7 @@
 // whether or not the business has it switched on: its rows are still there.
 
 import { app } from "./app.ts";
-import type { InUseQuery, LevelUsage } from "./block.ts";
+import type { InUseQuery, LevelUsage, PlaceUsageQuery } from "./block.ts";
 import type { RequestContext } from "./block.ts";
 import { conflict, forbidden } from "./errors.ts";
 
@@ -51,4 +51,18 @@ export async function refuseWhileUsed(query: Omit<InUseQuery, "includeDeleted">,
 /** For the nightly clean-up: true when nothing at all points at it any more, Recently deleted included. */
 export async function freeToRemove(query: Omit<InUseQuery, "includeDeleted">): Promise<boolean> {
   return (await whatUses({ ...query, includeDeleted: true })).length === 0;
+}
+
+/**
+ * What's filed to a building or level, from every Block (docs/stage-2-projects.md
+ * "Archiving and deleting buildings and levels"). Empty means never used.
+ */
+export async function whatIsFiledTo(query: PlaceUsageQuery): Promise<LevelUsage[]> {
+  const lines: LevelUsage[] = [];
+  for (const block of app().registry.blocks) {
+    if (!block.placeUsage) continue;
+    const hook = await block.placeUsage();
+    for (const line of await hook(query)) if (line.count > 0) lines.push(line);
+  }
+  return lines;
 }

@@ -9,6 +9,7 @@ import { StructureEditor } from "./StructureEditor";
 import { DeleteSite } from "./DeleteSite";
 import { SiteDetails } from "./SiteDetails";
 import { SiteNotes, type SiteNoteJson } from "./SiteNotes";
+import { isPlainSite, pickable } from "../structure";
 
 export const pages: BlockPages = {
   // /sites                    the Sites list
@@ -22,7 +23,7 @@ export const pages: BlockPages = {
     }
     if (sub === "structure") {
       const site = await getSite(ctx, siteId);
-      return <StructureEditor initial={site} canEdit={can(ctx, "sites.structure.edit")} />;
+      return <StructureEditor initial={site} canEdit={can(ctx, "sites.structure.edit")} canRemove={can(ctx, "sites.structure.remove")} />;
     }
     if (sub === "notes") {
       const site = await getSite(ctx, siteId);
@@ -44,7 +45,8 @@ export const pages: BlockPages = {
       const site = await getSite(ctx, siteId);
       // Only the business that owns the site changes it (a builder's shared site is theirs).
       if (!site.ownedByMe || !can(ctx, "sites.structure.edit")) return <Alert variant="error">You don't have permission to change this site.</Alert>;
-      const plain = site.buildings.length === 1 && site.buildings[0]!.kind === "SINGLE";
+      const plain = isPlainSite(site.buildings);
+      const buildingCount = pickable(site.buildings).length;
       return (
         <>
           <PageHeader
@@ -63,7 +65,7 @@ export const pages: BlockPages = {
                   href={`/sites/${site.id}/structure`}
                   icon={<Icon name="layers" />}
                   label="Buildings & levels"
-                  description={plain ? "Add a granny flat, shed or second storey" : `${site.buildings.length} building${site.buildings.length === 1 ? "" : "s"}`}
+                  description={plain ? "Add a granny flat, shed or second storey" : `${buildingCount} building${buildingCount === 1 ? "" : "s"}`}
                 />
               </List>
             </Section>

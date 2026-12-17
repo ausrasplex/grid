@@ -38,7 +38,7 @@ export default defineBlock({
       purgeCompany: purge.purgeCompany, purgeProject: purge.purgeProject,
     };
   },
-  levelUsage: async () => (await import("./service")).levelUsage,
+  placeUsage: async () => (await import("./service")).placeUsage,
   // Moving a job to another floor: what it has there goes too.
   jobAreaMove: async () => (await import("./move")).jobAreaMove,
   jobStorage: async () => (await import("./storage")).jobStorage,

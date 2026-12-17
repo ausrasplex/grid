@@ -11,6 +11,12 @@ export default defineBlock({
     { key: "sites.view", label: "See sites" },
     { key: "sites.create", label: "Create sites", description: "Managed sites like precincts and centres. House sites are made automatically from a job address." },
     { key: "sites.structure.edit", label: "Change buildings and levels", description: "Only on sites your company looks after" },
+    // Owners and Admins only (no grants), docs/stage-2-projects.md "Archiving and deleting buildings and levels".
+    {
+      key: "sites.structure.remove",
+      label: "Archive and delete buildings and levels",
+      description: "Archive one that's gone or no longer looked after; delete only one never used. On sites your company looks after",
+    },
     { key: "sites.notes.edit", label: "Edit site notes", description: "Access and hazard notes kept with the address" },
     // Owners and Admins only (no grants); Put back is Admins only. docs/recently-deleted.md.
     { key: "sites.delete", label: "Delete sites", description: "Only a site with no jobs, quotes or gear on it. Removed for good once Recently deleted runs out" },

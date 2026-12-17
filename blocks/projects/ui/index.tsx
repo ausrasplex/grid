@@ -16,7 +16,7 @@ import { ArrowLeft, Navigation, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 import { AddMoreChip, Alert, Badge, CardLink, Icon, QuickButtons, QuickTile, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
 import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/block-clients";
-import { getSite, recordLocation, type SiteStructure } from "@grid/block-sites";
+import { getSite, isPlainSite, pickable, recordLocation, type SiteStructure } from "@grid/block-sites";
 import { getProject, previewNextJobNumber, secondStatuses, stageWord, jobsAt, jobsForClient, recordArea, resumeOnSite, type Area } from "../service";
 import type { PlaceStartPanelProps } from "../index";
 import { CopyAddressLine, CopyLink, FinishJob, NotWonButton } from "./JobActions";
@@ -32,6 +32,7 @@ import { jobPlaces, outsideAreas } from "../move";
 import { JumpTo } from "./JumpTo";
 import { LocationBar, type LocBuilding } from "./LocationBar";
 import { NewJobForm } from "./NewJobForm";
+import { RestorePlace } from "@grid/block-sites/components";
 
 const date = (date: Date) => date.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" });
 const siteHref = (siteId: string, buildingId?: string | null, levelId?: string | null) => `/sites/${siteId}${buildingId ? `/${buildingId}` : ""}${levelId ? `/${levelId}` : ""}`;
@@ -39,7 +40,8 @@ const areaHref = (job: string, area: { buildingId: string; levelId: string | nul
 
 /** Buildings with active-job counts, for the breadcrumb pickers. */
 function locBuildings(site: SiteStructure, counts: Record<string, number>, jobAreas?: Area[]): LocBuilding[] {
-  return site.buildings.map((building) => ({
+  // Archived buildings and levels only when the job is on them.
+  return pickable(site.buildings, jobAreas ?? []).map((building) => ({
     id: building.id,
     name: building.name,
     kind: building.kind,
@@ -64,7 +66,8 @@ function ActionLink({ href, icon, label, primary }: { href: string; icon: string
   );
 }
 
-const isHouse = (site: SiteStructure) => site.buildings.length === 1 && site.buildings[0]!.kind === "SINGLE";
+// Archived buildings don't count (docs/stage-2-projects.md "Archiving and deleting buildings and levels").
+const isHouse = (site: SiteStructure) => isPlainSite(site.buildings);
 
 // ---------------------------------------------------------------------
 // Site, building and level pages
@@ -74,9 +77,11 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
   const { site, active, earlier, counts } = await jobsAt(ctx, { siteId });
   await recordLocation(ctx, { siteId });
   const canStructure = site.ownedByMe && can(ctx, "sites.structure.edit");
+  const canRemove = site.ownedByMe && can(ctx, "sites.structure.remove");
+  const liveBuildings = pickable(site.buildings);
   const canEditNotes = can(ctx, "sites.notes.edit");
   const plain = isHouse(site);
-  const levelCount = site.buildings.reduce((total, building) => total + building.levels.length, 0);
+  const levelCount = liveBuildings.reduce((total, building) => total + building.levels.length, 0);
 
   // Laid out like the job page (docs/stage-2-projects.md "Site page layout"): Details and Site notes beside the jobs on wide screens.
   // Details: at least as tall as the small cards (60px); with just the address, it sits in the middle.
@@ -87,7 +92,7 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
         <CopyAddressLine address={site.address} />
         {!plain && (
           <DetailLine icon="layers" label="Buildings">
-            {site.buildings.length} building{site.buildings.length === 1 ? "" : "s"}
+            {liveBuildings.length} building{liveBuildings.length === 1 ? "" : "s"}
             {levelCount > 0 && ` · ${levelCount} level${levelCount === 1 ? "" : "s"}`}
           </DetailLine>
         )}
@@ -144,7 +149,8 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
           </QuickButtons>
           {/* Phones and tablets: the address first, for when you pull up. */}
           <div className="xl:hidden">{details}</div>
-          {!plain && <BuildingsSection site={site} counts={counts} />}
+          {/* A house shows no buildings, but any archived granny flat or shed still shows, greyed with Restore. */}
+          {(!plain || site.buildings.some((building) => building.archivedAt)) && <BuildingsSection site={site} counts={counts} canRemove={canRemove} onlyArchived={plain} />}
           <JobRows ctx={ctx} title="Current jobs" jobs={active} empty="No active jobs here" />
           {earlier.length > 0 && <JobRows ctx={ctx} title={plain ? "Earlier jobs at this address" : "Earlier jobs at this site"} jobs={earlier} />}
           <div className="xl:hidden">{notes}</div>
@@ -159,21 +165,29 @@ async function SitePage({ ctx, siteId }: { ctx: RequestContext; siteId: string }
   );
 }
 
-function BuildingsSection({ site, counts }: { site: SiteStructure; counts: Record<string, number> }) {
+function BuildingsSection({ site, counts, canRemove, onlyArchived = false }: { site: SiteStructure; counts: Record<string, number>; canRemove: boolean; onlyArchived?: boolean }) {
+  const live = onlyArchived ? [] : site.buildings.filter((building) => !building.archivedAt);
+  const archived = site.buildings.filter((building) => building.archivedAt);
   return (
     <>
-      {site.buildings.map((building) => (
-        <Section key={building.id} title={building.name} description={building.kind === "MULTI" ? `${building.levels.length} levels` : "Single-level"} flush>
+      {live.map((building) => (
+        <Section key={building.id} title={building.name} description={building.kind === "MULTI" ? `${building.levels.filter((level) => !level.archivedAt).length} levels` : "Single-level"} flush>
           <List>
             {building.kind === "MULTI" && building.levels.length > 0 ? (
               building.levels.map((level) => (
-                <li key={level.id}>
-                  <a href={siteHref(site.id, building.id, level.id)} className="flex min-h-touch-lg items-center gap-3 px-4 py-3 hover:bg-hover active:bg-hover sm:px-5">
-                    <span className="w-12 shrink-0 rounded-md bg-muted py-1 text-center text-sm font-bold">{level.shortName}</span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">{level.label}</span>
+                <li key={level.id} className={cn("flex items-center", level.archivedAt && "text-muted-foreground")}>
+                  <a href={siteHref(site.id, building.id, level.id)} className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-hover active:bg-hover sm:px-5">
+                    <span className={cn("w-12 shrink-0 rounded-md bg-muted py-1 text-center text-sm font-bold", level.archivedAt && "opacity-60")}>{level.shortName}</span>
+                    <span className={cn("min-w-0 flex-1 truncate font-semibold", level.archivedAt && "font-normal")}>{level.label}</span>
+                    {level.archivedAt && <Badge variant="outline">Archived</Badge>}
                     {(counts[level.id] ?? 0) > 0 && <Badge variant="default">{counts[level.id]} active</Badge>}
                     <Icon name="chevron-right" className="size-5 text-muted-foreground" />
                   </a>
+                  {level.archivedAt && canRemove && (
+                    <span className="shrink-0 pr-4 sm:pr-5">
+                      <RestorePlace kind="level" id={level.id} name={level.name} />
+                    </span>
+                  )}
                 </li>
               ))
             ) : (
@@ -187,6 +201,27 @@ function BuildingsSection({ site, counts }: { site: SiteStructure; counts: Recor
           </List>
         </Section>
       ))}
+      {/* Gone or no longer looked after: kept for old jobs, greyed (docs/stage-2-projects.md). */}
+      {archived.length > 0 && (
+        <Section title="Archived buildings" description="Kept for old jobs. Not offered for new jobs." flush>
+          <List>
+            {archived.map((building) => (
+              <li key={building.id} className="flex items-center text-muted-foreground">
+                <a href={siteHref(site.id, building.id)} className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-hover active:bg-hover sm:px-5">
+                  <Icon name="building" className="size-5 shrink-0 opacity-60" />
+                  <span className="min-w-0 flex-1 truncate">{building.name}</span>
+                  <Icon name="chevron-right" className="size-5" />
+                </a>
+                {canRemove && (
+                  <span className="shrink-0 pr-4 sm:pr-5">
+                    <RestorePlace kind="building" id={building.id} name={building.name} />
+                  </span>
+                )}
+              </li>
+            ))}
+          </List>
+        </Section>
+      )}
     </>
   );
 }
@@ -201,7 +236,8 @@ async function BuildingPage({ ctx, siteId, buildingId, panels }: { ctx: RequestC
       <LocationBar site={site} buildings={locBuildings(site, counts)} buildingId={buildingId} />
       <PageHeader title={building.name} meta={site.name} />
       <Stack>
-        {building.kind === "MULTI" && <BuildingsSection site={{ ...site, buildings: [building] }} counts={counts} />}
+        {building.archivedAt && <Alert variant="notice" heading={`Archived on ${date(building.archivedAt)}`}>Kept for old jobs. It isn&apos;t offered for new jobs until it&apos;s restored.</Alert>}
+        {building.kind === "MULTI" && <BuildingsSection site={{ ...site, buildings: [{ ...building, archivedAt: null }] }} counts={counts} canRemove={site.ownedByMe && can(ctx, "sites.structure.remove")} />}
         {active.length > 0 ? (
           <JobRows ctx={ctx} title="Current jobs" jobs={active} />
         ) : (
@@ -240,6 +276,9 @@ async function LevelPage({
       <LocationBar site={site} buildings={locBuildings(site, counts)} buildingId={buildingId} levelId={levelId} />
       <PageHeader title={level.name} meta={[level.use, site.buildings.length > 1 ? building.name : null, site.name].filter(Boolean).join(" · ")} />
       <Stack>
+        {(level.archivedAt ?? building.archivedAt) && (
+          <Alert variant="notice" heading={`${level.archivedAt ? level.name : building.name} archived on ${date((level.archivedAt ?? building.archivedAt)!)}`}>Kept for old jobs. It isn&apos;t offered for new jobs until it&apos;s restored.</Alert>
+        )}
         {active.length > 0 ? (
           <JobRows ctx={ctx} title="Jobs on this level" jobs={active} />
         ) : (
@@ -730,7 +769,7 @@ export const pages: BlockPages = {
               </a>
             }
           />
-          <MoveArea job={{ id: job.id, name: job.name }} places={places} buildings={job.site.buildings} startFrom={buildingId ? { buildingId, levelId: levelId ?? null } : null} />
+          <MoveArea job={{ id: job.id, name: job.name }} places={places} buildings={pickable(job.site.buildings, job.covers)} startFrom={buildingId ? { buildingId, levelId: levelId ?? null } : null} />
         </>
       );
     }

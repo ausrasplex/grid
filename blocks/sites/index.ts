@@ -22,3 +22,4 @@ export interface BuildingConvertedEvent {
   buildingId: string;
   groundLevelId: string;
 }
+export { pickable, isPlainSite } from "./structure";

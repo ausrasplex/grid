@@ -61,6 +61,8 @@ export default defineBlock({
   },
   // A job, client or site with quotes isn't deleted (docs/recently-deleted.md).
   inUse: async () => (await import("./deleting")).inUse,
+  // A building or level with its quotes on it is never deleted (docs/stage-2-projects.md).
+  placeUsage: async () => (await import("./deleting")).placeUsage,
   recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
   // The customer's private link (/q/<token>): view, sign or decline.
   publicRoutes: async () => (await import("./public")).publicRoutes,

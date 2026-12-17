@@ -23,6 +23,7 @@ Each Block has its own Delete permission, Owners and Admins by default (no grant
 | Client | `clients.delete` | No jobs, quotes or invoices. |
 | Client business | `clients.delete` | Nobody's left at it. |
 | Site | `sites.delete` | The business looks after it, and it has no jobs (any business's), no quotes, no gear left there, and no other business using it. On Site settings. |
+| Building or level | `sites.structure.remove` | **Never used**: no job has ever covered it (any business, finished and Recently deleted jobs too) and nothing was ever filed to it (plans, photos, notes, quotes, report items, gear). A used one is archived instead. On Buildings & levels; see "Archiving and deleting buildings and levels" in `docs/stage-2-projects.md`. Put back checks a floor's name is still free. |
 | Asset | `assets.delete` | Any time (the ⋯ menu). Retire is still the way to put away gear you've used. |
 | Visit | `scheduling.visits.delete` | Any time (the visit on the job page). Cancel is still the everyday way to call one off. |
 
