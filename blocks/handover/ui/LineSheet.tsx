@@ -120,8 +120,7 @@ export function LineSheet({
               {line && (
                 <Button
                   type="button"
-                  variant="ghost"
-                  className="text-destructive"
+                  variant="destructiveOutline"
                   disabled={action.busy}
                   onClick={() => {
                     if (!window.confirm(`Take ${line.material.name} off the handover list?`)) return;

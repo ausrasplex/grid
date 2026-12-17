@@ -246,7 +246,7 @@ export function KitSheet({
           </datalist>
           <FormActions>
             <div className="flex gap-2">
-              <Button type="button" variant="ghost" className="text-destructive" onClick={onRemove}>
+              <Button type="button" variant="destructiveOutline" onClick={onRemove}>
                 Remove Kit
               </Button>
               <Button

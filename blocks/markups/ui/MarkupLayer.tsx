@@ -833,7 +833,7 @@ function SelectedCard({
                 <Type /> Change text
               </Button>
             )}
-            <Button size="sm" variant="ghost" className="text-destructive" onClick={onDelete}>
+            <Button size="sm" variant="destructiveOutline" onClick={onDelete}>
               <Trash2 /> Delete
             </Button>
           </div>

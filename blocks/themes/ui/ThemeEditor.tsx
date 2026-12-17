@@ -242,7 +242,7 @@ function ThemeEditor({
           <Alert variant="error">{save.error ?? other.error ?? chooser.error}</Alert>
           <FormActions>
             {saved && !readOnly && (
-              <Button type="button" variant="ghost" size="lg" className="sm:mr-auto text-destructive" onClick={() => setDeleting(true)}>
+              <Button type="button" variant="destructiveOutline" size="lg" className="sm:mr-auto" onClick={() => setDeleting(true)}>
                 <Trash2 /> Delete
               </Button>
             )}

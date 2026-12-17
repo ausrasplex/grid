@@ -6,7 +6,7 @@
 // (Google Sheets, OneDrive…), add from the library, and tidy folders.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, FolderPlus, Library, Link2, MoreHorizontal, Upload } from "lucide-react";
+import { FolderPlus, Library, Link2, MoreHorizontal, Upload } from "lucide-react";
 import { ActionButton, Alert, Badge, Button, EmptyState, Field, FormActions, List, PageHeader, SearchInput, Section, SelectField, Sheet, SheetContent, Stack, api, useAction, cn, pickerLines } from "@grid/ui";
 import { UPLOAD_ACCEPT } from "../kinds";
 import { DuplicatesAlert, addedMessage } from "./DocumentsHome";
@@ -94,11 +94,7 @@ export function JobDocuments({ job, initial, permissions }: { job: { id: string;
     <>
       <PageHeader
         title="Documents"
-        meta={
-          <a href={`/jobs/${job.id}`} className="inline-flex items-center gap-1 hover:underline">
-            <ArrowLeft className="size-3.5" /> {job.name}
-          </a>
-        }
+        back={{ href: `/jobs/${job.id}`, label: job.name }}
         actions={
           permissions.upload && (
             <>
@@ -269,8 +265,8 @@ function FolderSheet({ projectId, folder, onClose, onSaved }: { projectId: strin
             {folder.id && (
               <Button
                 type="button"
-                variant="ghost"
-                className="text-destructive sm:mr-auto"
+                variant="destructiveOutline"
+                className="sm:mr-auto"
                 disabled={action.busy}
                 onClick={() =>
                   void action.run(async () => {
@@ -308,8 +304,8 @@ function LinkSheet({ link, folders, onClose, onSaved }: { link: JobDocumentsJson
           <Alert variant="error">{action.error}</Alert>
           <FormActions>
             <Button
-              variant="ghost"
-              className="text-destructive sm:mr-auto"
+              variant="destructiveOutline"
+              className="sm:mr-auto"
               disabled={action.busy}
               onClick={() =>
                 void action.run(async () => {

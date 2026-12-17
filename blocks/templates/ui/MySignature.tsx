@@ -200,8 +200,7 @@ export function MySignature({ initial, initialDrawn, hasBusiness, userId }: { in
                 </Button>
                 <Button
                   type="button"
-                  variant="ghost"
-                  className="text-destructive"
+                  variant="destructiveOutline"
                   disabled={drawAction.busy}
                   onClick={() =>
                     drawAction.run(async () => {

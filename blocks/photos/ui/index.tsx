@@ -11,11 +11,12 @@
 import { can, forbidden, notFound } from "@grid/core";
 import { db, getStorageSettings } from "@grid/db";
 import { AddMoreChip, CardLink, Icon, PageHeader, QuickTile, buttonVariants, cn, type BlockPages, type BlockPanels, type PlanViewerPanelProps } from "@grid/ui";
-import { ArrowLeft, Camera, StickyNote } from "lucide-react";
+import { Camera, StickyNote } from "lucide-react";
 import { getProject, myActiveJobs, onSiteNow, type JobAreaPanelProps, type JobQuickPanelProps } from "@grid/block-projects";
 import { feed, feedSummary, listDeleted, pinsForSheet, type PhotoItem } from "../service";
 import { DeletedList, type DeletedRowJson } from "./DeletedList";
 import { Capture } from "./Capture";
+import { PhotosMenu } from "./PhotosMenu";
 import { OutboxRunner } from "./OutboxRunner";
 import { JobFeed, type Feed } from "./JobFeed";
 import { PhotoPins, type PinJson } from "./PhotoPins";
@@ -73,17 +74,14 @@ export const pages: BlockPages = {
       <>
         <PageHeader
           title="Photos & notes"
-          meta={
-            <a href={backHref} className="inline-flex items-center gap-1 hover:underline">
-              <ArrowLeft className="size-3.5" /> {job.name}
-            </a>
-          }
+          back={{ href: backHref, label: job.name }}
           actions={
-            // With the Reports Block on, Report opens the job's saved reports (docs/reports-block.md).
-            <a href={ctx.enabledBlocks.has("reports") && can(ctx, "reports.view") ? `/reports/job/${job.id}` : `/photos/report/${job.id}`} aria-label="Report" title="Report" className={cn(buttonVariants({ variant: "outline" }), "size-touch px-0 sm:w-auto sm:px-4")}>
-              <Icon name="file" />
-              <span className="hidden sm:inline">Report</span>
-            </a>
+            // Report, Add note and Add photo under one ⋯ (Dec 2026). With the Reports Block on, Report opens the job's saved reports (docs/reports-block.md).
+            <PhotosMenu
+              reportHref={ctx.enabledBlocks.has("reports") && can(ctx, "reports.view") ? `/reports/job/${job.id}` : `/photos/report/${job.id}`}
+              noteHref={`/photos/job/${job.id}?note=1`}
+              photoHref={`/photos/capture/${job.id}`}
+            />
           }
         />
         <JobFeed

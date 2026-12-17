@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { can } from "@grid/core";
 import { Alert, Icon, LinkRow, List, PageHeader, Section, Stack, type BlockPages } from "@grid/ui";
-import { ArrowLeft } from "lucide-react";
+
 import { getSite } from "../service";
 import { NewSiteForm } from "./NewSiteForm";
 import { SitesList } from "./SitesList";
@@ -30,11 +30,7 @@ export const pages: BlockPages = {
         <>
           <PageHeader
             title="Site notes"
-            meta={
-              <a href={jobId ? `/jobs/${encodeURIComponent(jobId)}` : `/sites/${site.id}`} className="inline-flex items-center gap-1 hover:underline">
-                <ArrowLeft className="size-3.5" /> {jobId ? "Back to the job" : site.name}
-              </a>
-            }
+            back={{ href: jobId ? `/jobs/${encodeURIComponent(jobId)}` : `/sites/${site.id}`, label: jobId ? "Back to the job" : site.name }}
           />
           <SiteNotes siteId={site.id} initial={JSON.parse(JSON.stringify(site.notes)) as SiteNoteJson[]} canEdit={can(ctx, "sites.notes.edit")} showTitle={false} />
         </>
@@ -49,11 +45,7 @@ export const pages: BlockPages = {
         <>
           <PageHeader
             title="Site settings"
-            meta={
-              <a href={`/sites/${site.id}`} className="inline-flex items-center gap-1 hover:underline">
-                <ArrowLeft className="size-3.5" /> {site.name}
-              </a>
-            }
+            back={{ href: `/sites/${site.id}`, label: site.name }}
           />
           <Stack>
             <SiteDetails site={{ id: site.id, name: site.name, address: site.address, addressParts: site.addressParts }} />

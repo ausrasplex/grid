@@ -51,7 +51,7 @@ export function Capture({ job, areas, lastArea, jobs }: Props) {
 
   return (
     <>
-      <PageHeader title="Take a photo" meta={files ? undefined : `For ${job.name}`} />
+      <PageHeader title="Take a photo" back={{ href: `/jobs/${job.id}`, label: job.name }} />
       <Stack>
         <OutboxBar />
         {files ? (

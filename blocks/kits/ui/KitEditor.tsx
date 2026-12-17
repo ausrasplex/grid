@@ -446,7 +446,7 @@ function KitMenu({ kitId }: { kitId: string }) {
           <Trash2 /> Yes, remove it
         </Button>
       ) : (
-        <Button variant="ghost" className="text-destructive" onClick={() => setConfirming(true)}>
+        <Button variant="destructiveOutline" onClick={() => setConfirming(true)}>
           <Trash2 /> Remove
         </Button>
       )}
@@ -643,7 +643,7 @@ function LineSheet({
           <FormActions>
             {!isNew && (
               <div className="flex gap-2">
-                <Button type="button" variant="ghost" className="text-destructive" onClick={onDelete}>
+                <Button type="button" variant="destructiveOutline" onClick={onDelete}>
                   Remove
                 </Button>
                 <Button type="button" variant="ghost" size="icon" aria-label="Move up" onClick={() => onMove(-1)}>

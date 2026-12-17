@@ -64,8 +64,7 @@ export function ShareCard({ projectId, hasClient }: { projectId: string; hasClie
               <Mail /> Email to client
             </Button>
             <Button
-              variant="ghost"
-              className="text-destructive"
+              variant="destructiveOutline"
               disabled={action.busy}
               onClick={() => {
                 if (!window.confirm("Turn off the client's link? It stops working straight away. You can make a new one any time.")) return;

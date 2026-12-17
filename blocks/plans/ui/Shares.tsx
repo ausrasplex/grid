@@ -153,7 +153,7 @@ function ShareRow({ share, busy, onOff }: { share: ShareJson; busy: boolean; onO
       {onOff && (
         <div className="flex shrink-0 gap-2">
           <CopyButton link={share.link} label="Copy" />
-          <Button variant="ghost" className="text-destructive" disabled={busy} onClick={onOff}>
+          <Button variant="destructiveOutline" disabled={busy} onClick={onOff}>
             Turn off
           </Button>
         </div>

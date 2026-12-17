@@ -179,8 +179,7 @@ function CategorySheet({ category, tops, hasChildren, onClose, onSaved }: { cate
             {category.id && (
               <Button
                 type="button"
-                variant="ghost"
-                className="text-destructive"
+                variant="destructiveOutline"
                 disabled={action.busy}
                 onClick={async () => {
                   if (!confirm(`Remove ${category.name}${hasChildren ? " and its subcategories" : ""}? Its materials stay, without a category.`)) return;
@@ -340,8 +339,7 @@ function SupplierSheet({ supplier, onClose, onSaved }: { supplier: Partial<Suppl
             {supplier.id && (
               <Button
                 type="button"
-                variant="ghost"
-                className="text-destructive"
+                variant="destructiveOutline"
                 disabled={action.busy}
                 onClick={async () => {
                   if (!confirm(`Remove ${supplier.name} and their prices? Materials bought from them keep their cost, as if typed in.`)) return;

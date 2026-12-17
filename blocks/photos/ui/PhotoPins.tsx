@@ -287,7 +287,7 @@ export function PhotoPins({ projectId, jobName, initial, canAdd }: { projectId: 
                           <Button size="sm" variant="ghost" onClick={() => void unpin(photo)}>
                             <MapPinOff /> Unpin
                           </Button>
-                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void remove(photo)}>
+                          <Button size="sm" variant="destructiveOutline" onClick={() => void remove(photo)}>
                             <Trash2 /> Delete
                           </Button>
                         </div>

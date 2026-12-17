@@ -80,8 +80,8 @@ function LibrarySheet({ library, onClose, onSaved }: { library: LibraryJson | nu
             {library && (
               <Button
                 type="button"
-                variant="ghost"
-                className="text-destructive sm:mr-auto"
+                variant="destructiveOutline"
+                className="sm:mr-auto"
                 disabled={action.busy}
                 onClick={() =>
                   void action.run(async () => {

@@ -316,8 +316,7 @@ function ClauseSheet({
               <div>
                 <Button
                   type="button"
-                  variant="ghost"
-                  className="text-destructive"
+                  variant="destructiveOutline"
                   disabled={action.busy}
                   onClick={() => {
                     if (!window.confirm(`Remove ${clause.label} from this book? Notes linked to it keep what they copied.`)) return;

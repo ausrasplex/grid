@@ -15,7 +15,6 @@ import {
   EmptyState,
   Field,
   FormActions,
-  Icon,
   PageHeader,
   SearchInput,
   Segmented,
@@ -164,6 +163,7 @@ export function ReportEditor(props: Props) {
       {/* Laid out like a quote: the title, the number and status, then Job and PDF on the right. */}
       <PageHeader
         title={fillReportText(report.title, fillValues) || "Report"}
+        back={{ href: `/jobs/${job.id}`, label: job.name }}
         meta={
           <span className="flex flex-wrap items-center gap-2">
             <span>{report.number}</span>
@@ -173,12 +173,6 @@ export function ReportEditor(props: Props) {
         }
         actions={
           <>
-            <Button variant="outline" asChild>
-              <a href={`/jobs/${job.id}`} aria-label="Open the job" title="Open the job">
-                <Icon name="job" />
-                <span className="hidden sm:inline">Job</span>
-              </a>
-            </Button>
             <Button variant="outline" asChild>
               <a href={`/reports/${report.id}/pdf`}>
                 <FileText />
@@ -1228,7 +1222,7 @@ function ItemSheet(props: {
 
           {canEdit && item && (
             <div className="border-t pt-4">
-              <Button type="button" variant="ghost" className="text-destructive" disabled={action.busy} onClick={() => void remove()}>
+              <Button type="button" variant="destructiveOutline" disabled={action.busy} onClick={() => void remove()}>
                 <Trash2 className="size-4" /> Take this item off the report
               </Button>
             </div>

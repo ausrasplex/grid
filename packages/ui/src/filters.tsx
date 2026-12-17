@@ -173,7 +173,7 @@ export function FiltersDialog({
               <span className="min-w-0 truncate text-sm">
                 Saved as <strong>{matching.name}</strong>
               </span>
-              <Button variant="ghost" className="text-destructive" disabled={busy} onClick={() => void run(() => saving.onRemove(matching.id))}>
+              <Button variant="destructiveOutline" disabled={busy} onClick={() => void run(() => saving.onRemove(matching.id))}>
                 Delete
               </Button>
             </div>

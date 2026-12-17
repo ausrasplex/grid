@@ -255,9 +255,9 @@ function VisitActions({
 }) {
   // Every button has an icon; Cancel and Delete drop "visit", the sheet is
   // already about the visit. On tablets and up, the main action stays full
-  // width and Change, Cancel and Delete share the row under it (Dec 2026).
+  // width and Change, Cancel and Delete share the row under it, on phones too (Dec 2026).
   const deleteButton = onDelete && (
-    <Button variant="ghost" className="text-destructive" disabled={busy} onClick={onDelete}>
+    <Button variant="destructiveOutline" disabled={busy} onClick={onDelete}>
       <Trash2 aria-hidden /> Delete
     </Button>
   );
@@ -281,14 +281,15 @@ function VisitActions({
           <RotateCcw aria-hidden /> Not done yet
         </Button>
       )}
-      <div className="flex flex-col gap-2 sm:grid sm:auto-cols-fr sm:grid-flow-col">
+      {/* Change, Cancel and Delete in one row when they fit, else two to a row (Dec 2026, phones too). */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2 [&>*]:px-2">
         {visit.status === "BOOKED" && (
           <Button variant="outline" onClick={onChange}>
             <Pencil aria-hidden /> Change
           </Button>
         )}
         {visit.status === "BOOKED" && (
-          <Button variant="ghost" className="text-destructive" disabled={busy} onClick={() => onStatus("CANCELLED")}>
+          <Button variant="destructiveOutline" disabled={busy} onClick={() => onStatus("CANCELLED")}>
             <CalendarX aria-hidden /> Cancel
           </Button>
         )}

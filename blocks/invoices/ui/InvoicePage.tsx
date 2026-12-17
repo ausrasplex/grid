@@ -5,7 +5,7 @@
 // how it's going in Xero.
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Boxes, Download, FileText, ListPlus, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
+import { Boxes, Download, FileText, ListPlus, Plus, RefreshCw, Send, Trash2 } from "lucide-react";
 import { Alert, Badge, Button, Field, FormActions, Label, LineStandards, PageHeader, Section, SelectField, Sheet, SheetContent, Stack, StandardsPicker, Switch, api, newId, useAction, SwitchText } from "@grid/ui";
 import { lineStandardText, type LineStandard } from "@grid/core";
 import { ClientPicker } from "@grid/block-clients/components";
@@ -241,10 +241,8 @@ export function InvoicePage({
 
   return (
     <>
-      <a href={invoice.job ? `/jobs/${invoice.job.id}` : "/invoices"} className="mb-2 inline-flex min-h-touch items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> {invoice.job ? invoice.job.name : "Invoices"}
-      </a>
       <PageHeader
+        back={invoice.job ? { href: `/jobs/${invoice.job.id}`, label: invoice.job.name } : { href: "/invoices", label: "Invoices" }}
         title={invoice.number ? `${invoice.number} · ${invoice.title}` : draft ? "Draft invoice" : invoice.title}
         meta={
           <span className="inline-flex flex-wrap items-center gap-2">
@@ -317,8 +315,7 @@ export function InvoicePage({
           <div className="flex flex-col items-center gap-2">
             <Alert variant="error">{other.error}</Alert>
             <Button
-              variant="ghost"
-              className="text-destructive"
+              variant="destructiveOutline"
               disabled={other.busy}
               onClick={() =>
                 void other.run(async () => {
@@ -589,9 +586,8 @@ export function InvoicePage({
             <FormActions>
               {/* Same size as Save and Approve, outlined in red with a bin, like the client form's Delete (Dec 2026). */}
               <Button
-                variant="outline"
+                variant="destructiveOutline"
                 size="lg"
-                className="border-destructive/40 text-destructive hover:text-destructive"
                 disabled={other.busy}
                 onClick={() =>
                   void other.run(async () => {

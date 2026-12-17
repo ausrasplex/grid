@@ -4,7 +4,7 @@
 // own page. New report (in the page header, like every other page's main
 // action) asks for a title and a date, then opens it.
 import { useState } from "react";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { ActionButton, Alert, Button, EmptyState, Field, PageHeader, Section, Sheet, SheetContent, api, rowLines, useAction } from "@grid/ui";
 import { StatusChip, dayLabel } from "./shared";
 
@@ -38,11 +38,7 @@ export function ReportsList({ job, initial, canEdit, startNew = false }: { job: 
     <>
       <PageHeader
         title="Reports"
-        meta={
-          <a href={`/jobs/${job.id}`} className="inline-flex items-center gap-1 hover:underline">
-            <ArrowLeft className="size-3.5" /> {job.name}
-          </a>
-        }
+        back={{ href: `/jobs/${job.id}`, label: job.name }}
         actions={canEdit ? <ActionButton icon={<Plus />} label="New report" onClick={() => setOpen(true)} /> : undefined}
       />
       {initial.length === 0 ? (

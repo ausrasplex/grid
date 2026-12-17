@@ -5,7 +5,7 @@
 import { can, hasStandardsLibrary, notFound } from "@grid/core";
 import { AddMoreChip, type BlockPages, type BlockPanels, CardLink, PageHeader } from "@grid/ui";
 import { getProject, type JobAddMorePanelProps, type JobTopPanelProps } from "@grid/block-projects";
-import { ArrowLeft, ListChecks } from "lucide-react";
+import { ListChecks } from "lucide-react";
 import { listItems } from "../service";
 import { Checklist } from "./Checklist";
 
@@ -18,11 +18,7 @@ export const pages: BlockPages = {
       <>
         <PageHeader
           title="Checklist"
-          meta={
-            <a href={`/jobs/${job.id}`} className="inline-flex items-center gap-1 hover:underline">
-              <ArrowLeft className="size-3.5" /> {job.name}
-            </a>
-          }
+          back={{ href: `/jobs/${job.id}`, label: job.name }}
         />
         <Checklist
           jobId={job.id}
