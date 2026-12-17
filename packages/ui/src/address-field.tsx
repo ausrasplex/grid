@@ -14,7 +14,8 @@
 // the box is split into the parts as you go, and the parts show underneath
 // so a wrong suburb can be fixed before saving.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Building2, Home, MapPin } from "lucide-react";
 import { AUSTRALIAN_STATES, capitalWords, formatAddress, isEmptyAddress, parseAddress, type Address } from "@grid/core";
 import { api } from "./api";
@@ -210,6 +211,39 @@ export function AddressField({
   const choose = (row: Row) => (row.kind === "site" ? chooseSite(row.site) : void chooseAddress(row.suggestion));
   const showing = open && rows.length > 0;
 
+  // The list is drawn outside the form (Dec 2026): inside a card it was cut off
+  // by the card's edge. It goes into the open pop-up if there is one (so
+  // tapping it doesn't close the pop-up), else the page, just under the box,
+  // and follows it as the page scrolls.
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [place, setPlace] = useState<{ host: HTMLElement; top: number; left: number; width: number; above: boolean } | null>(null);
+  useLayoutEffect(() => {
+    if (!showing) return;
+    const input = inputRef.current;
+    if (!input) return;
+    const host = (input.closest('[role="dialog"]') as HTMLElement | null) ?? document.body;
+    const measure = () => {
+      const box = input.getBoundingClientRect();
+      // Near the bottom of the screen (a phone with the keyboard up), it opens above the box instead.
+      const roomBelow = window.innerHeight - box.bottom;
+      const above = roomBelow < 240 && box.top > roomBelow;
+      const edge = above ? box.top - 4 : box.bottom + 4;
+      if (host === document.body) {
+        setPlace({ host, top: edge + window.scrollY, left: box.left + window.scrollX, width: box.width, above });
+      } else {
+        const hostBox = host.getBoundingClientRect();
+        setPlace({ host, top: edge - hostBox.top + host.scrollTop, left: box.left - hostBox.left + host.scrollLeft, width: box.width, above });
+      }
+    };
+    measure();
+    window.addEventListener("scroll", measure, true);
+    window.addEventListener("resize", measure);
+    return () => {
+      window.removeEventListener("scroll", measure, true);
+      window.removeEventListener("resize", measure);
+    };
+  }, [showing, rows.length]);
+
   const option = (row: Row, index: number) => (
     <li key={row.kind === "site" ? `site-${row.site.id}` : row.suggestion.placeId} id={`${listId}-${index}`} role="option" aria-selected={index === active}>
       <button
@@ -248,6 +282,7 @@ export function AddressField({
     <div className={cn("relative flex flex-col gap-2 lg:max-w-2xl", className)}>
       <Label htmlFor={inputId}>{label}</Label>
       <Input
+        ref={inputRef}
         id={inputId}
         value={text}
         autoComplete={suggesting ? "off" : "street-address"}
@@ -280,8 +315,16 @@ export function AddressField({
         }}
         {...props}
       />
-      {showing && (
-        <div id={listId} role="listbox" aria-label={`${label} suggestions`} className="absolute top-full right-0 left-0 z-50 mt-1 max-h-[60vh] overflow-y-auto overscroll-contain rounded-xl border bg-popover text-popover-foreground shadow-xl">
+      {showing && place && createPortal(
+        <div
+          id={listId}
+          role="listbox"
+          aria-label={`${label} suggestions`}
+          style={{ top: place.top, left: place.left, width: place.width }}
+          // Keep the box focused while a suggestion is tapped.
+          onMouseDown={(event) => event.preventDefault()}
+          className={cn("pointer-events-auto absolute z-[60] max-h-[min(50vh,24rem)] overflow-y-auto overscroll-contain rounded-xl border bg-popover text-popover-foreground shadow-xl", place.above && "-translate-y-full")}
+        >
           {siteRows.length > 0 && (
             <div role="group" aria-label="Your sites" className="p-1.5">
               <p className="px-3 pt-1 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">Your sites</p>
@@ -296,7 +339,8 @@ export function AddressField({
               <p className="px-3 pt-1 text-right text-xs text-muted-foreground">Powered by Google</p>
             </div>
           )}
-        </div>
+        </div>,
+        place.host,
       )}
       {!isEmptyAddress(value) && <AddressParts
           label={label}
