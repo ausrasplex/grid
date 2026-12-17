@@ -12,7 +12,7 @@
 
 import { redirect } from "next/navigation";
 import { can, notFound, type RequestContext } from "@grid/core";
-import { ArrowLeft, Navigation, Phone } from "lucide-react";
+import { Navigation, Phone } from "lucide-react";
 import type { ReactNode } from "react";
 import { AddMoreChip, Alert, Badge, CardLink, Icon, QuickButtons, QuickTile, LinkRow, List, PageHeader, Section, Stack, buttonVariants, cn, groupLabel, type BlockPages, type BlockPanels, type PanelRenderer, rowLines } from "@grid/ui";
 import { getClient, listLeadSources, type ClientPagePanelProps } from "@grid/block-clients";
@@ -485,14 +485,6 @@ async function JobPage({
           </Section>
         )}
 
-        {/* What's still empty on the job, as "+ Plans", "+ Photos"… chips. Hidden when there's nothing to add. */}
-        <section aria-label="Add more" className="hidden overflow-hidden rounded-xl bg-card has-[a]:block">
-          <h2 className="px-4 pt-4 pb-3 text-lg font-semibold sm:px-5">Add more</h2>
-          <div className="flex flex-wrap gap-2 px-4 pb-4 sm:px-5">
-            {addMorePanels}
-            {!site.notes.length && canEditNotes && <AddMoreChip href={`/sites/${site.id}/notes/${job.id}`} label="Site notes" />}
-          </div>
-        </section>
 
         {moneyPanels}
       </Stack>
@@ -514,6 +506,16 @@ async function JobPage({
             />
           </section>
         )}
+
+        {/* What's still empty on the job, as "+ Plans", "+ Photos"… chips. Hidden when there's nothing to add.
+            Always last, just above the job's buttons (Dec 2026). */}
+        <section aria-label="Add more" className="hidden overflow-hidden rounded-xl bg-card has-[a]:block">
+          <h2 className="px-4 pt-4 pb-3 text-lg font-semibold sm:px-5">Add more</h2>
+          <div className="flex flex-wrap gap-2 px-4 pb-4 sm:px-5">
+            {addMorePanels}
+            {!site.notes.length && canEditNotes && <AddMoreChip href={`/sites/${site.id}/notes/${job.id}`} label="Site notes" />}
+          </div>
+        </section>
 
         {actionPanels}
 
@@ -678,11 +680,7 @@ export const pages: BlockPages = {
         <>
           <PageHeader
             title="Job settings"
-            meta={
-              <a href={`/jobs/${job.id}`} className="inline-flex items-center gap-1 hover:underline">
-                <ArrowLeft className="size-3.5" /> {job.name}
-              </a>
-            }
+            back={{ href: `/jobs/${job.id}`, label: job.name }}
           />
           <Stack>
             {canEdit && (
@@ -724,11 +722,7 @@ export const pages: BlockPages = {
         <>
           <PageHeader
             title="Move to another floor"
-            meta={
-              <a href={`/jobs/${job.id}/settings`} className="inline-flex items-center gap-1 hover:underline">
-                <ArrowLeft className="size-3.5" /> {job.name}
-              </a>
-            }
+            back={{ href: `/jobs/${job.id}/settings`, label: job.name }}
           />
           <MoveArea job={{ id: job.id, name: job.name }} places={places} buildings={job.site.buildings} startFrom={buildingId ? { buildingId, levelId: levelId ?? null } : null} />
         </>

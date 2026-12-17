@@ -262,7 +262,7 @@ export function ClientForm({
       <StickyActions>
         {/* Delete sits on the other side of the footer from Save (Dec 2026). */}
         {onDelete && (
-          <Button type="button" variant="outline" className="flex-1 border-destructive/40 text-destructive hover:text-destructive sm:mr-auto sm:flex-none" onClick={onDelete}>
+          <Button type="button" variant="destructiveOutline" className="flex-1 sm:mr-auto sm:flex-none" onClick={onDelete}>
             <Trash2 aria-hidden /> Delete
           </Button>
         )}

@@ -5,7 +5,7 @@
 //   - sm (640px+): header actions show their labels, row actions sit inline
 //   - md (768px+, tablets): two-column grids where useful
 import type { ReactNode } from "react";
-import { ChevronRight, Inbox, Plus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Inbox, Plus } from "lucide-react";
 import { titleCase } from "@grid/core";
 import { cn } from "./lib/utils";
 import { Button, type ButtonProps } from "./components/button";
@@ -25,8 +25,14 @@ export function PageHeader({
   meta,
   subtitle,
   actions,
+  back,
 }: {
   title: string;
+  /**
+   * Where the page came from, shown above the title as "← Job name" (decided
+   * Dec 2026: every page reached from a job looks like the invoice page).
+   */
+  back?: { href: string; label: string };
   /**
    * A status chip on its own line between the title and the meta line (a job's
    * "Active • Scheduled"). With one, the title stays on one line ("…" when too
@@ -40,7 +46,7 @@ export function PageHeader({
 }) {
   const tipped = isLongDescription(subtitle);
   // The buttons sit centred on the whole title block (title, back link, meta), not on the top line (Dec 2026).
-  return (
+  const header = (
     <header className="mb-4 flex items-center justify-between gap-3 sm:mb-6">
       <div className={cn("min-w-0", status && "flex flex-col items-start gap-2")}>
         {/* With a status chip (the job page) the title stays on one line, ending in "…" when it's too long. */}
@@ -65,6 +71,15 @@ export function PageHeader({
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>
+  );
+  if (!back) return header;
+  return (
+    <>
+      <a href={back.href} className="mb-2 inline-flex min-h-touch max-w-full items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-4 shrink-0" aria-hidden /> <span className="truncate">{back.label}</span>
+      </a>
+      {header}
+    </>
   );
 }
 

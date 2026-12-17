@@ -124,8 +124,7 @@ export function Shares({ tickets, initial }: { tickets: TicketJson[]; initial: S
             </ul>
             <div className="flex justify-end p-3 pt-0">
               <Button
-                variant="ghost"
-                className="text-destructive"
+                variant="destructiveOutline"
                 disabled={action.busy}
                 onClick={() => {
                   if (!window.confirm(`Clear ${ended.length} ended link${ended.length === 1 ? "" : "s"}? They go for good, with the record of when they were opened.`)) return;
@@ -212,8 +211,8 @@ function ShareCard({
             <Pencil /> Change
           </Button>
           <Button
-            variant="ghost"
-            className="text-destructive sm:ml-auto"
+            variant="destructiveOutline"
+            className="sm:ml-auto"
             disabled={busy}
             onClick={() => {
               if (window.confirm(`Turn off the link for ${share.name}? It stops working straight away. You can make a new one any time.`)) onTurnOff();

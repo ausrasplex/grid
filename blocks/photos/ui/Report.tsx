@@ -24,7 +24,7 @@ export function Report({ job, areas, photos }: Props) {
   return (
     <>
       <div className="print:hidden">
-        <PageHeader title="Photo report" meta={job.name} actions={<PrintButton />} />
+        <PageHeader title="Photo report" back={{ href: `/photos/job/${job.id}`, label: job.name }} actions={<PrintButton />} />
       </div>
       <article className="paper rounded-xl bg-background p-5 text-foreground sm:p-8 print:rounded-none print:p-0">
         <header className="mb-6 border-b pb-4">

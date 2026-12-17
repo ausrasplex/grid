@@ -6,7 +6,7 @@
 // whether each is a new sheet or a new revision.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, FileStack, Loader2, Upload } from "lucide-react";
+import { AlertTriangle, FileStack, Loader2, Upload } from "lucide-react";
 import { ActionButton, Alert, Badge, Button, EmptyState, NativeSelect, PageHeader, SearchInput, Section, Sheet, SheetContent, Stack, api, cn } from "@grid/ui";
 import { disciplineName } from "../parse";
 import { PlanShares } from "./Shares";
@@ -135,11 +135,7 @@ export function PlansList({
     <>
       <PageHeader
         title="Plans"
-        meta={
-          <a href={`/jobs/${projectId}`} className="inline-flex items-center gap-1 hover:underline">
-            <ArrowLeft className="size-3.5" /> {jobName}
-          </a>
-        }
+        back={{ href: `/jobs/${projectId}`, label: jobName }}
         actions={canUpload && <ActionButton icon={<Upload />} label="Upload" onClick={() => input.current?.click()} />}
       />
       <input ref={input} type="file" multiple hidden accept="application/pdf,.pdf,image/png,image/jpeg,image/webp" onChange={(event) => void pick(event.target.files)} aria-label="Plan files" />

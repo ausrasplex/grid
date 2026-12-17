@@ -11,6 +11,8 @@ export const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
+        // Delete, Cancel, Turn off: drawn like an outline button with a red border and words, so it reads as a button (Dec 2026).
+        destructiveOutline: "border border-destructive/50 bg-card text-destructive hover:bg-[color-mix(in_srgb,var(--destructive)_12%,var(--card))] hover:text-destructive",
         outline: "border border-input bg-card hover:bg-[color-mix(in_srgb,var(--foreground)_10%,var(--card))]",
         // A solid mix, not a see-through secondary: that was almost the page colour in the Soft themes (Dec 2026).
         secondary: "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_10%,var(--secondary))]",

@@ -127,7 +127,7 @@ function CategorySheet({ category, onClose, onSaved }: { category: Partial<Categ
                   <Button type="button" variant="ghost" disabled={index === fields.length - 1} onClick={() => move(index, 1)} aria-label="Move down">
                     <ArrowDown />
                   </Button>
-                  <Button type="button" variant="ghost" className="ml-auto text-destructive" onClick={() => setFields(fields.filter((_, at) => at !== index))}>
+                  <Button type="button" variant="destructiveOutline" className="ml-auto" onClick={() => setFields(fields.filter((_, at) => at !== index))}>
                     <Trash2 /> Remove
                   </Button>
                 </div>
@@ -151,7 +151,7 @@ function CategorySheet({ category, onClose, onSaved }: { category: Partial<Categ
                     <Switch checked={routine.mustPass} onCheckedChange={(checked) => changeRoutine(index, { mustPass: checked })} />
                     <span className="text-sm font-medium">Must pass to use it</span>
                   </label>
-                  <Button type="button" variant="ghost" className="ml-auto text-destructive" onClick={() => setRoutines(routines.filter((_, at) => at !== index))}>
+                  <Button type="button" variant="destructiveOutline" className="ml-auto" onClick={() => setRoutines(routines.filter((_, at) => at !== index))}>
                     <Trash2 /> Remove
                   </Button>
                 </div>
@@ -170,8 +170,8 @@ function CategorySheet({ category, onClose, onSaved }: { category: Partial<Categ
           {category.id && (
             <Button
               type="button"
-              variant="ghost"
-              className="self-start text-destructive"
+              variant="destructiveOutline"
+              className="self-start"
               disabled={action.busy}
               onClick={() => {
                 const count = category.count ?? 0;

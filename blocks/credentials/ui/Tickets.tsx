@@ -159,8 +159,8 @@ function TicketSheet({ ticket, holder, onClose, onEdit, onDeleted }: { ticket: T
           <Alert variant="error">{action.error}</Alert>
           <FormActions>
             <Button
-              variant="ghost"
-              className="text-destructive sm:mr-auto"
+              variant="destructiveOutline"
+              className="sm:mr-auto"
               disabled={action.busy}
               onClick={async () => {
                 if (!window.confirm(`Delete ${ticket.title} and its photos?`)) return;

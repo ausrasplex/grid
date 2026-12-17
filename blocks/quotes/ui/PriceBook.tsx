@@ -250,8 +250,7 @@ function ItemSheet({
             {item.id && (
               <Button
                 type="button"
-                variant="ghost"
-                className="text-destructive"
+                variant="destructiveOutline"
                 onClick={async () => {
                   const result = await action.run(() => api(`/quotes/items/${item.id}`, { method: "DELETE" }));
                   if (result) onSaved();

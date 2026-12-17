@@ -90,10 +90,8 @@ export function HandoverList({
 
   return (
     <>
-      <a href={`/jobs/${jobId}`} className="mb-2 inline-flex min-h-touch items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> {view.job.name}
-      </a>
       <PageHeader
+        back={{ href: `/jobs/${jobId}`, label: view.job.name }}
         title="Handover"
         meta={[view.settings.title || view.company.title, view.lines.length ? `${view.lines.length} line${view.lines.length === 1 ? "" : "s"}` : null].filter(Boolean).join(" · ")}
         actions={

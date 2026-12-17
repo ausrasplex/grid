@@ -610,8 +610,7 @@ function Revisions({ sheet, viewing, canManage, onView, onChanged }: { sheet: Sh
                 {canManage && sheet.versions.length > 1 && (
                   <Button
                     size="sm"
-                    variant="ghost"
-                    className="text-destructive"
+                    variant="destructiveOutline"
                     disabled={action.busy}
                     onClick={() => {
                       if (!window.confirm(`Remove ${version.revision ? `Rev ${version.revision}` : "this upload"} of ${sheet.number}? Use this for an upload made by mistake.`)) return;
@@ -708,8 +707,7 @@ function SheetDetails({ sheet, areas, canManage, version, onSaved }: { sheet: Sh
       <FormActions>
         <Button
           type="button"
-          variant="ghost"
-          className="text-destructive"
+          variant="destructiveOutline"
           onClick={async () => {
             if (!window.confirm(`Delete ${sheet.number} and all its revisions? It stays in Recently deleted for a while.`)) return;
             const result = await action.run(() => api(`/plans/sheet/${sheet.id}`, { method: "DELETE" }));

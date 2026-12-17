@@ -40,7 +40,8 @@ export const pages: BlockPages = {
 };
 
 export const panels: BlockPanels = {
-  "job.top": async (props) => {
+  // With the money cards, under the Quote card (moved from job.top, Dec 2026).
+  "job.money": async (props) => {
     const { ctx, job } = props as typeof props & JobTopPanelProps;
     // A quote's job isn't work yet.
     if (job.status === "QUOTING" || job.status === "NOT_WON") return null;

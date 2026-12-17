@@ -206,7 +206,7 @@ function NoteForm({
       </label>
       <FormActions>
         {onDelete && (
-          <Button type="button" variant="ghost" className="text-destructive sm:mr-auto" onClick={onDelete} disabled={busy}>
+          <Button type="button" variant="destructiveOutline" className="sm:mr-auto" onClick={onDelete} disabled={busy}>
             Delete note
           </Button>
         )}

@@ -5,7 +5,7 @@
 //   PdfViewer     /standards/book/<id>/pdf[/<page>]: the pages, with find on page
 //   CheckGuesses  /standards/book/<id>/pdf/check: the clauses Grid found, to tick and add
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, FileText, ListChecks, RefreshCw, Trash2, Upload } from "lucide-react";
+import { FileText, ListChecks, RefreshCw, Trash2, Upload } from "lucide-react";
 import { Alert, Badge, Button, Checkbox, EmptyState, PageHeader, PageViewer, SearchInput, Section, Stack, api, buttonVariants, cn, rowLines, useAction, type FindMatch } from "@grid/ui";
 import type { GuessJson, PdfStateJson } from "../pdfs";
 import type { BookJson } from "../service";
@@ -146,7 +146,7 @@ export function PdfCard({ book, initial }: { book: BookJson; initial: PdfStateJs
                 </Button>
               </>
             ) : (
-              <Button variant="ghost" className="text-destructive" onClick={() => setSure(true)}>
+              <Button variant="destructiveOutline" onClick={() => setSure(true)}>
                 <Trash2 className="size-4" /> Remove PDF
               </Button>
             ))}
@@ -164,11 +164,7 @@ export function PdfViewer({ book, pages, startPage, startQuery = null }: { book:
     <>
       <PageHeader
         title={`${book.name}${book.title ? ` ${book.title}` : ""}`}
-        meta={
-          <a href={`/standards/book/${book.id}`} className="inline-flex items-center gap-1 hover:underline">
-            <ArrowLeft className="size-3.5" /> The book
-          </a>
-        }
+        back={{ href: `/standards/book/${book.id}`, label: "The book" }}
       />
       {pages ? (
         <PageViewer
@@ -218,11 +214,7 @@ export function CheckGuesses({ book, guesses }: { book: BookJson; guesses: Guess
     <>
       <PageHeader
         title="Clauses found in the PDF"
-        meta={
-          <a href={`/standards/book/${book.id}`} className="inline-flex items-center gap-1 hover:underline">
-            <ArrowLeft className="size-3.5" /> {book.name}
-          </a>
-        }
+        back={{ href: `/standards/book/${book.id}`, label: book.name }}
         subtitle="Grid's best guess from the headings. Untick anything that isn't a clause; you can change headings later."
       />
       <Stack>

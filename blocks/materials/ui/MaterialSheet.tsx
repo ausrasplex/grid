@@ -236,8 +236,7 @@ export function MaterialSheet({
             {material.id && (
               <Button
                 type="button"
-                variant="ghost"
-                className="text-destructive"
+                variant="destructiveOutline"
                 disabled={action.busy}
                 onClick={async () => {
                   if (!confirm(`Remove ${material.name} from Materials? Quotes, invoices and jobs that use it keep it.`)) return;

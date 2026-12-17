@@ -211,7 +211,7 @@ function DeleteRate({ id, others, busy, onDeleted }: { id: string; others: Code[
   if (!usage) {
     return (
       <div className="mt-2 border-t px-2 pt-3">
-        <Button type="button" variant="ghost" className="text-destructive" disabled={busy || action.busy} onClick={() => void action.run(async () => setUsage(await api(`/quotes/settings/codes/${id}/usage`)))}>
+        <Button type="button" variant="destructiveOutline" disabled={busy || action.busy} onClick={() => void action.run(async () => setUsage(await api(`/quotes/settings/codes/${id}/usage`)))}>
           Delete this rate
         </Button>
         <Alert variant="error">{action.error}</Alert>

@@ -580,6 +580,8 @@ export async function getQuote(ctx: RequestContext, id: string) {
     termsFile: await termsNow(companyId, quote),
     internalNotes: quote.internalNotes,
     projectId: quote.projectId,
+    /** The job's name, for the "← Job name" link above the title (Dec 2026). */
+    projectName: quote.projectId ? ((await db.project.findFirst({ where: { id: quote.projectId }, select: { name: true } }))?.name ?? null) : null,
     sentAt: quote.sentAt,
     acceptedAt: quote.acceptedAt,
     acceptedHow: quote.acceptedHow,

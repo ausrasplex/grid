@@ -137,7 +137,7 @@ export function FaultCard({ fault, canManage }: { fault: FaultJson; canManage: b
             Add a note
           </Button>
           {fault.next.includes("RETIRED") && (
-            <Button variant="ghost" className="text-destructive" onClick={() => setStep("RETIRED")}>
+            <Button variant="destructiveOutline" onClick={() => setStep("RETIRED")}>
               {STEP_BUTTONS.RETIRED}
             </Button>
           )}
