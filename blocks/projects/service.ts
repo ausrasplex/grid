@@ -4,7 +4,7 @@
 // ACTIVE or COMPLETED. In 2a that's always the host; 2b adds invited
 // companies down the contract chain.
 
-import { app, badRequest, conflict, forbidden, notFound, requireCompany, titleCase, type JobLeftover, type JumpResult, type JobLeftoversHook, type JobSecondStatus, type LevelUsage, type RequestContext, type WhereNow } from "@grid/core";
+import { app, badRequest, conflict, forbidden, notFound, requireCompany, titleCase, type JobLeftover, type JumpResult, type JobLeftoversHook, type JobSecondStatus, type LevelUsage, type PlaceUsageQuery, type RequestContext, type WhereNow } from "@grid/core";
 import { audit, db, ensureRouteCode, numberFloor, type Prisma, type Tx } from "@grid/db";
 import {
   addressKey,
@@ -14,6 +14,7 @@ import {
   lastLocation,
   listSites,
   locationOnSite,
+  pickable,
   recordLocation,
   syncCompanySite,
   type SiteStructure,
@@ -50,14 +51,16 @@ function assertHost(companyId: string, project: { hostCompanyId: string }) {
 }
 
 /** Checks every cover points at a building/level on this site, and tidies it. */
-function cleanCovers(site: SiteStructure, covers: CoverInput[]): CoverInput[] {
+/** `keep`: the job's Covers now, so an archived building or level it's already on can stay ticked. */
+function cleanCovers(site: SiteStructure, covers: CoverInput[], keep: CoverInput[] = []): CoverInput[] {
   const out = new Map<string, CoverInput>();
+  const buildings = pickable(site.buildings, keep);
   for (const cover of covers) {
-    const building = site.buildings.find((building) => building.id === cover.buildingId);
-    if (!building) throw badRequest("That building isn't on this site");
+    const building = buildings.find((building) => building.id === cover.buildingId);
+    if (!building) throw badRequest(site.buildings.some((other) => other.id === cover.buildingId) ? "That building is archived. Restore it on Buildings & levels first." : "That building isn't on this site");
     if (cover.levelId) {
       if (building.kind === "SINGLE") throw badRequest(`${building.name} has no levels`);
-      if (!building.levels.some((level) => level.id === cover.levelId)) throw badRequest(`That level isn't in ${building.name}`);
+      if (!building.levels.some((level) => level.id === cover.levelId)) throw badRequest(`That level isn't in ${building.name}, or it's archived`);
     }
     out.set(`${cover.buildingId}:${cover.levelId ?? ""}`, { buildingId: cover.buildingId, levelId: cover.levelId ?? null });
   }
@@ -147,7 +150,8 @@ export async function createProject(ctx: RequestContext, input: CreateProjectInp
       siteId = site.id;
       covers = cleanCovers(site, input.covers ?? []);
       if (covers.length === 0) {
-        if (site.buildings.length === 1) covers = [{ buildingId: site.buildings[0]!.id, levelId: null }];
+        const live = pickable(site.buildings);
+        if (live.length === 1) covers = [{ buildingId: live[0]!.id, levelId: null }];
         else throw badRequest("Pick the buildings or levels this job works on");
       }
     } else if (input.address) {
@@ -402,7 +406,9 @@ export function areasOf(site: SiteStructure, covers: { buildingId: string; level
     }
     const whole = mine.some((cover) => !cover.levelId);
     for (const level of building.levels) {
-      if (whole || mine.some((cover) => cover.levelId === level.id)) {
+      // An archived floor is only an area of a job that ticked it by name; "Whole building" leaves it out
+      // (anything filed there still shows under Outside current areas).
+      if ((whole && !level.archivedAt) || mine.some((cover) => cover.levelId === level.id)) {
         out.push({ buildingId: building.id, buildingName: building.name, levelId: level.id, levelName: level.label, shortName: level.shortName });
       }
     }
@@ -804,7 +810,8 @@ export async function updateProject(ctx: RequestContext, projectId: string, inpu
     let coversChanged = false;
     if (input.covers) {
       const site = await getSite(ctx, project.siteId, tx);
-      const next = cleanCovers(site, input.covers);
+      const now = await tx.projectCover.findMany({ where: { projectId }, select: { buildingId: true, levelId: true } });
+      const next = cleanCovers(site, input.covers, now);
       if (next.length === 0) throw badRequest("A job needs at least one building or level");
       // Shrinking never deletes work: items on a removed level stay on the job (later Blocks show them under "Outside current areas").
       await tx.projectCover.deleteMany({ where: { projectId } });
@@ -1132,9 +1139,20 @@ export async function search(ctx: RequestContext, typed: string): Promise<{ exac
 }
 
 /** Jobs (any business, finished ones too) that cover a level by name, so an empty floor can be deleted. */
-export async function levelUsage(levelId: string): Promise<LevelUsage[]> {
-  const jobs = await db.projectCover.count({ where: { levelId, project: { deletedAt: null } } });
-  return [{ count: jobs, one: "job covers it", many: "jobs cover it" }];
+/**
+ * Jobs that cover a building or level (any business). Deleting: every job
+ * ever, finished and Recently deleted ones too. Archiving: only jobs still
+ * on, and for a level, jobs on its whole building count as well.
+ */
+export async function placeUsage(query: PlaceUsageQuery): Promise<LevelUsage[]> {
+  if (query.activeJobsOnly) {
+    const place = query.levelId ? { buildingId: query.buildingId, OR: [{ levelId: query.levelId }, { levelId: null }] } : { buildingId: query.buildingId };
+    const jobs = await db.project.count({ where: { deletedAt: null, status: { in: ["ACTIVE", "QUOTING"] }, covers: { some: place } } });
+    return [{ count: jobs, one: "active job covers it", many: "active jobs cover it" }];
+  }
+  const place = query.levelId ? { levelId: query.levelId } : { buildingId: query.buildingId };
+  const jobs = await db.project.count({ where: { covers: { some: place } } });
+  return [{ count: jobs, one: "job has covered it", many: "jobs have covered it" }];
 }
 
 /** A floor was deleted: "last area" on a job falls back to its building. */

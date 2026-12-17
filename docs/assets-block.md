@@ -252,7 +252,7 @@ A vehicle is an asset in a built-in **Vehicle** category. Faults, custody, QR ta
 - **Actions** on the asset page (§2a): the first button follows the state: **Check out** ("I've got it", optionally on a job and level), **Return** (to a store, a van, or left on a job), **Take over** (moves it to you, keeping the job it's on), or Check out greyed out with the reason (Do not use, in repair, retired, lost). A Foreman also gets **Move** and **Give to someone**. Fault and Lost join them in part 3. While solo there's no person to pick.
 - **Permissions:** `assets.custody` (Employee and up: yourself, and taking over) and `assets.assign` (Foreman: others, and moving gear nobody has).
 - **History** on every asset: what happened, where, who, when, until when, and the note. The list shows where each asset is, and has a **With me** tab.
-- Each move sets `lastSeenAt`. A deleted job leaves its moves' names (`purgeProject`); a level with gear on it now counts in `levelUsage`.
+- Each move sets `lastSeenAt`. A deleted job leaves its moves' names (`purgeProject`); a building or level gear has ever been on counts in `placeUsage`, so it is archived, not deleted.
 - **Not yet:** telling the previous holder about a Take over (with notifications, stage 6), scanning counting as "seen" (part 5), and the job's Assets on site (part 5).
 
 ## What part 3 built (Nov 2026)

@@ -15,6 +15,8 @@ import {
   updateSiteSchema,
 } from "./validation";
 
+const removing = () => import("./removing");
+
 export const routes: Routes = {
   "GET /": {
     permission: "sites.view",
@@ -49,9 +51,17 @@ export const routes: Routes = {
     handler: (ctx, request) => svc.setLevelsUse(ctx, request.params.buildingId!, levelsUseSchema.parse(request.body)),
   },
   "POST /buildings/:buildingId/parking": { permission: "sites.structure.edit", handler: (ctx, request) => svc.basementsToParking(ctx, request.params.buildingId!) },
-  // Deleting a floor: see what's on it first; only an empty one can go.
-  "GET /levels/:levelId/usage": { permission: "sites.structure.edit", handler: (ctx, request) => svc.levelUsage(ctx, request.params.levelId!) },
-  "DELETE /levels/:levelId": { permission: "sites.structure.edit", handler: (ctx, request) => svc.deleteLevel(ctx, request.params.levelId!) },
+  // Archiving and deleting buildings and levels (docs/stage-2-projects.md): check first, then Archive, or Delete one never used.
+  "GET /buildings/:buildingId/check": { permission: "sites.structure.remove", handler: async (ctx, request) => (await removing()).checkPlace(ctx, "building", request.params.buildingId!) },
+  "POST /buildings/:buildingId/archive": { permission: "sites.structure.remove", handler: async (ctx, request) => (await removing()).archivePlace(ctx, "building", request.params.buildingId!) },
+  "POST /buildings/:buildingId/restore": { permission: "sites.structure.remove", handler: async (ctx, request) => (await removing()).restorePlace(ctx, "building", request.params.buildingId!) },
+  "DELETE /buildings/:buildingId": { permission: "sites.structure.remove", handler: async (ctx, request) => (await removing()).deletePlace(ctx, "building", request.params.buildingId!) },
+  "POST /buildings/:buildingId/put-back": { permission: "sites.structure.remove", handler: async (ctx, request) => (await removing()).putBackPlace(ctx, "building", request.params.buildingId!) },
+  "GET /levels/:levelId/check": { permission: "sites.structure.remove", handler: async (ctx, request) => (await removing()).checkPlace(ctx, "level", request.params.levelId!) },
+  "POST /levels/:levelId/archive": { permission: "sites.structure.remove", handler: async (ctx, request) => (await removing()).archivePlace(ctx, "level", request.params.levelId!) },
+  "POST /levels/:levelId/restore": { permission: "sites.structure.remove", handler: async (ctx, request) => (await removing()).restorePlace(ctx, "level", request.params.levelId!) },
+  "DELETE /levels/:levelId": { permission: "sites.structure.remove", handler: async (ctx, request) => (await removing()).deletePlace(ctx, "level", request.params.levelId!) },
+  "POST /levels/:levelId/put-back": { permission: "sites.structure.remove", handler: async (ctx, request) => (await removing()).putBackPlace(ctx, "level", request.params.levelId!) },
   "PATCH /notes/:noteId": { permission: "sites.notes.edit", handler: (ctx, request) => svc.updateSiteNote(ctx, request.params.noteId!, siteNoteSchema.parse(request.body)) },
   "DELETE /notes/:noteId": { permission: "sites.notes.edit", handler: (ctx, request) => svc.deleteSiteNote(ctx, request.params.noteId!) },
   "GET /:siteId/code": { permission: "sites.view", handler: (ctx, request) => svc.siteRouteCode(ctx, request.params.siteId!) },

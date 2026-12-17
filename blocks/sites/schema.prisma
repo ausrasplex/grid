@@ -62,6 +62,14 @@ model Building {
   order     Int          @default(0)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
+  /// Archived (docs/stage-2-projects.md "Archiving and deleting buildings
+  /// and levels"): gone or no longer looked after. Kept for old jobs, left
+  /// out of new jobs, Covers and pickers. Restore brings it back.
+  archivedAt   DateTime?
+  archivedById String?
+  /// Deleted: only one never used. In Recently deleted until the clean-up.
+  deletedAt    DateTime?
+  deletedById  String?
 
   site   Site    @relation(fields: [siteId], references: [id])
   levels Level[]
@@ -82,6 +90,14 @@ model Level {
   order      Int
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+  /// Archived (docs/stage-2-projects.md "Archiving and deleting buildings
+  /// and levels"): gone or no longer looked after. Kept for old jobs, left
+  /// out of new jobs, Covers and pickers. Restore brings it back (its building too, if archived).
+  archivedAt   DateTime?
+  archivedById String?
+  /// Deleted: only one never used. In Recently deleted until the clean-up.
+  deletedAt    DateTime?
+  deletedById  String?
 
   building Building @relation(fields: [buildingId], references: [id])
 

@@ -17,7 +17,7 @@ export const metadata = { title: "Recently deleted · Grid" };
 
 const DAY = 86_400_000;
 /** The order the lists show in; anything else after these. */
-const ORDER = ["Jobs", "Quotes", "Invoices", "Visits", "Clients", "Client businesses", "Sites", "Assets"];
+const ORDER = ["Jobs", "Quotes", "Invoices", "Visits", "Clients", "Client businesses", "Sites", "Buildings & levels", "Assets"];
 
 export default async function RecentlyDeletedPage() {
   const ctx = await getContext();

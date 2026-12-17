@@ -2,7 +2,7 @@
 // Settings › Recently deleted, where an Admin can put it back, until the
 // clean-up removes it for good. Its number is never given out again.
 
-import { conflict, notFound, requireCompany, requirePutBack, type CleanupItem, type DeletedItem, type InUseQuery, type JobAreaMoveHook, type LevelUsage, type RequestContext } from "@grid/core";
+import { conflict, notFound, requireCompany, requirePutBack, type CleanupItem, type DeletedItem, type InUseQuery, type JobAreaMoveHook, type LevelUsage, type PlaceUsageQuery, type RequestContext } from "@grid/core";
 import { audit, db, namesById, purgeStoredFile, raiseNumberFloor, type Tx } from "@grid/db";
 import { reportNumber } from "./service";
 
@@ -125,3 +125,10 @@ export const jobAreaMove: JobAreaMoveHook = {
     return [{ count: moved.count, one: "report item", many: "report items" }];
   },
 };
+
+/** Report items filed to a building or level (any business, Recently deleted too), so only one never used is deleted. */
+export async function placeUsage(query: PlaceUsageQuery): Promise<LevelUsage[]> {
+  if (query.activeJobsOnly) return [];
+  const place = query.levelId ? { levelId: query.levelId } : { buildingId: query.buildingId };
+  return [{ count: await db.reportItem.count({ where: place }), one: "report item", many: "report items" }];
+}

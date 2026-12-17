@@ -23,7 +23,7 @@
 
 import "server-only";
 import { rm } from "node:fs/promises";
-import { conflict, forbidden, freeToRemove, notFound, refuseWhileUsed, requireCompany, requirePutBack, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type RequestContext } from "@grid/core";
+import { conflict, forbidden, freeToRemove, notFound, refuseWhileUsed, requireCompany, requirePutBack, type CleanupItem, type DeletedItem, type InUseQuery, type LevelUsage, type PlaceUsageQuery, type RequestContext } from "@grid/core";
 import { audit, cacheRoot, db, namesById, purgeStoredFile, raiseNumberFloor, storedBytes, trailingNumber } from "@grid/db";
 import { restoreQuotingJob, type ProjectDeletedEvent } from "@grid/block-projects";
 
@@ -187,3 +187,10 @@ export async function purgeDeleted(options: { before: Date; dryRun: boolean }): 
   return items;
 }
 
+
+/** Quotes for a building or level (any business, Recently deleted too), so only one never used is deleted. */
+export async function placeUsage(query: PlaceUsageQuery): Promise<LevelUsage[]> {
+  if (query.activeJobsOnly) return [];
+  const place = query.levelId ? { levelId: query.levelId } : { buildingId: query.buildingId };
+  return [{ count: await db.quote.count({ where: place }), one: "quote", many: "quotes" }];
+}

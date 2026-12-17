@@ -81,7 +81,7 @@ export default defineBlock({
     Project: (id) => `/jobs/${id}`,
   },
   emits: ["projects.created", "projects.completed", "projects.reopened", "projects.archived", "projects.restored", "projects.deleted", "projects.putBack"],
-  levelUsage: async () => (await import("./service")).levelUsage,
+  placeUsage: async () => (await import("./service")).placeUsage,
   // What still uses a client or site (its jobs), so neither is deleted from under a job.
   inUse: async () => (await import("./purge")).inUse,
   // Settings › Recently deleted: deleted jobs, with Put back.

@@ -7,6 +7,7 @@
 import type { Address } from "@grid/core";
 import { useEffect, useState } from "react";
 import { Building2, Home, X } from "lucide-react";
+import { pickable } from "../structure";
 import { Button, Label, SearchInput, SelectField, Sheet, SheetContent, api, cn, pickerLines } from "@grid/ui";
 
 export interface PlaceSite {
@@ -16,7 +17,7 @@ export interface PlaceSite {
   /** The address in parts (left out by older callers: then the line is split up). */
   addressParts?: Address;
   kind: "MANAGED" | "PRIVATE";
-  buildings: { id: string; name: string; kind: "MULTI" | "SINGLE"; levels: { id: string; name: string; label?: string }[] }[];
+  buildings: { id: string; name: string; kind: "MULTI" | "SINGLE"; archivedAt?: Date | string | null; levels: { id: string; name: string; label?: string; archivedAt?: Date | string | null }[] }[];
 }
 
 export interface PlaceValue {
@@ -54,7 +55,9 @@ export function PlacePicker({ value, onChange, hint }: { value: PlaceValue | nul
   const choose = async (row: SiteRow) => {
     setLoadingSite(true);
     try {
-      const site = await api<PlaceSite>(`/sites/${row.id}`);
+      const full = await api<PlaceSite>(`/sites/${row.id}`);
+      // Archived buildings and levels aren't offered (docs/stage-2-projects.md).
+      const site = { ...full, buildings: pickable(full.buildings) };
       onChange({ site, buildingId: firstBuilding(site), levelId: null });
       setOpen(false);
     } finally {

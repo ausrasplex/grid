@@ -57,7 +57,7 @@ export default defineBlock({
   // Gear left at a site keeps it from being deleted; Settings › Recently deleted (docs/recently-deleted.md).
   inUse: async () => (await import("./deleting")).inUse,
   recentlyDeleted: async () => (await import("./deleting")).recentlyDeleted,
-  levelUsage: async () => (await import("./purge")).levelUsage,
+  placeUsage: async () => (await import("./purge")).placeUsage,
   // Moving a job to another floor: what it has there goes too.
   jobAreaMove: async () => (await import("./move")).jobAreaMove,
   jobs: async () => ({

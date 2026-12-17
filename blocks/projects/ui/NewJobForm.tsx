@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { emptyAddress, formatAddress, isEmptyAddress, titleCase } from "@grid/core";
 import { AddressField, Alert, Button, Field, FormActions, Icon, PageHeader, Section, Stack, api, useAction, useApi } from "@grid/ui";
 import { ClientPicker, type ClientJson } from "@grid/block-clients/components";
+import { pickable } from "@grid/block-sites/structure";
 import { CoversPicker, type Cover } from "./CoversPicker";
 
 interface Site {
@@ -15,7 +16,7 @@ interface Site {
   name: string;
   address: string;
   kind: "MANAGED" | "PRIVATE";
-  buildings: { id: string; name: string; kind: "MULTI" | "SINGLE"; levels: { id: string; name: string; shortName: string }[] }[];
+  buildings: { id: string; name: string; kind: "MULTI" | "SINGLE"; archivedAt?: Date | string | null; levels: { id: string; name: string; shortName: string; archivedAt?: Date | string | null }[] }[];
 }
 
 interface AddressCheck {
@@ -24,6 +25,11 @@ interface AddressCheck {
   archived: boolean;
   activeJobs: number;
   totalJobs: number;
+}
+
+/** A new job only goes on buildings and levels that aren't archived. */
+function liveSite(site: Site | null): Site | null {
+  return site && { ...site, buildings: pickable(site.buildings) };
 }
 
 /** Covers start empty unless there's only one obvious answer. */
@@ -51,8 +57,8 @@ export function NewJobForm({
   const [ownNumber, setOwnNumber] = useState(false);
   const [address, setAddress] = useState(emptyAddress);
   // The site: from the page, or picked from "Your sites" in the address box.
-  const [site, setSite] = useState<Site | null>(startSite);
-  const [covers, setCovers] = useState<Cover[]>(cover ? [cover] : defaultCovers(startSite));
+  const [site, setSite] = useState<Site | null>(() => liveSite(startSite));
+  const [covers, setCovers] = useState<Cover[]>(cover ? [cover] : defaultCovers(liveSite(startSite)));
   const [check, setCheck] = useState<AddressCheck | null>(null);
   const action = useAction();
 
@@ -111,7 +117,7 @@ export function NewJobForm({
                     // switches to that site, so its buildings and levels can be ticked.
                     if (match.kind !== "MANAGED") return;
                     const full = await api<Site>(`/sites/${match.id}`).catch(() => null);
-                    if (full) (setSite(full), setCovers(defaultCovers(full)));
+                    if (full) (setSite(liveSite(full)), setCovers(defaultCovers(liveSite(full))));
                   }}
                   required
                 />

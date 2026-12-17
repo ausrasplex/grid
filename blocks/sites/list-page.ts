@@ -21,7 +21,7 @@ export async function sitesPage(ctx: RequestContext, options: { q?: string }): P
   const [notes, buildings] = await Promise.all([
     // A site's notes are shown to everyone who can see the site.
     db.siteNote.groupBy({ by: ["siteId"], where: { siteId: { in: siteIds }, deletedAt: null }, _count: { _all: true } }),
-    db.building.findMany({ where: { siteId: { in: siteIds } }, select: { siteId: true, _count: { select: { levels: true } } } }),
+    db.building.findMany({ where: { siteId: { in: siteIds }, deletedAt: null, archivedAt: null }, select: { siteId: true, _count: { select: { levels: { where: { deletedAt: null, archivedAt: null } } } } } }),
   ]);
   const withNotes = new Set(notes.map((row) => row.siteId));
   // Set out: more than one building, or levels added to one.

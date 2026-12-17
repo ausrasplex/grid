@@ -11,6 +11,7 @@ import { MoveRight, TriangleAlert } from "lucide-react";
 import { Alert, Button, Field, FormActions, Section, SelectField, Sheet, SheetContent, Stack, api, useAction } from "@grid/ui";
 import { ClientPicker } from "@grid/block-clients/components";
 import { CoversPicker, type Cover } from "./CoversPicker";
+import { pickable } from "@grid/block-sites/structure";
 
 interface Props {
   job: {
@@ -28,7 +29,7 @@ interface Props {
   clients: { canPick: boolean; canAdd: boolean };
   /** The business's lead sources (hidden ones only if this job has one), and the job's client's; null when clients can't be seen. */
   leadSources: { options: { id: string; name: string }[]; clientSource: string | null } | null;
-  site: { name: string; buildings: { id: string; name: string; kind: "MULTI" | "SINGLE"; levels: { id: string; name: string; shortName: string }[] }[] };
+  site: { name: string; buildings: { id: string; name: string; kind: "MULTI" | "SINGLE"; archivedAt?: Date | null; levels: { id: string; name: string; shortName: string; archivedAt?: Date | null }[] }[] };
 }
 
 export function JobSettings({ job, places, site, clients, leadSources }: Props) {
@@ -40,7 +41,9 @@ export function JobSettings({ job, places, site, clients, leadSources }: Props) 
   const [jobNumber, setJobNumber] = useState(job.jobNumber ?? "");
   const [covers, setCovers] = useState<Cover[]>(job.covers);
   const action = useAction();
-  const simple = site.buildings.length === 1 && site.buildings[0]!.kind === "SINGLE";
+  // Archived buildings and levels only show when the job is already on them.
+  const buildings = pickable(site.buildings, job.covers);
+  const simple = buildings.length === 1 && buildings[0]!.kind === "SINGLE";
   // Floors coming off the job that still have things on them, once Save is pressed.
   const [leaving, setLeaving] = useState<typeof places>([]);
   const canMove = !simple && !job.archived;
@@ -102,7 +105,7 @@ export function JobSettings({ job, places, site, clients, leadSources }: Props) 
               title="What it covers"
               description="Taking a level off never deletes anything. If it still has photos, notes or plans on it, Grid asks whether to move them first."
             >
-              <CoversPicker buildings={site.buildings} value={covers} onChange={setCovers} />
+              <CoversPicker buildings={buildings} value={covers} onChange={setCovers} />
               {canMove && (
                 <Button asChild variant="outline" size="lg" block className="mt-4">
                   <a href={`/jobs/${job.id}/move`}>

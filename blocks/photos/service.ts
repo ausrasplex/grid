@@ -4,7 +4,7 @@
 // Each record belongs to the company that took it. Others on the job only
 // see records marked SHARED (2b); solo businesses never see the choice.
 
-import { HttpError, app, badRequest, conflict, forbidden, notFound, photoTakenDate, readPhotoTaken, requireCompany, type CleanupItem, type LevelUsage, type RequestContext } from "@grid/core";
+import { HttpError, app, badRequest, conflict, forbidden, notFound, photoTakenDate, readPhotoTaken, requireCompany, type CleanupItem, type LevelUsage, type PlaceUsageQuery, type RequestContext } from "@grid/core";
 import { attachFile, audit, db, getStorageSettings, purgeDate, purgeStoredFile, readStoredFileStart, recordCleanup, storedBytes, type Prisma } from "@grid/db";
 import { canSeeJob, getProject, jobLabelsForSystem, type JobView } from "@grid/block-projects";
 import type { AddNoteInput, AddPhotoInput, UpdatePhotoInput } from "./validation";
@@ -684,13 +684,15 @@ export async function purgeDeleted(options: { before: Date; dryRun: boolean }): 
   return purge(photos, notes, options.dryRun);
 }
 
-/** Photos and notes filed to a level (any business), so an empty floor can be deleted. */
-export async function levelUsage(levelId: string): Promise<LevelUsage[]> {
+/** Photos and notes filed to a building or level (any business), so only one never used is deleted. */
+export async function placeUsage(query: PlaceUsageQuery): Promise<LevelUsage[]> {
+  if (query.activeJobsOnly) return [];
+  const place = query.levelId ? { levelId: query.levelId } : { buildingId: query.buildingId };
   const [photos, deletedPhotos, notes, deletedNotes] = await Promise.all([
-    db.jobPhoto.count({ where: { levelId, deletedAt: null, purgedAt: null } }),
-    db.jobPhoto.count({ where: { levelId, deletedAt: { not: null }, purgedAt: null } }),
-    db.jobNote.count({ where: { levelId, deletedAt: null, purgedAt: null } }),
-    db.jobNote.count({ where: { levelId, deletedAt: { not: null }, purgedAt: null } }),
+    db.jobPhoto.count({ where: { ...place, deletedAt: null, purgedAt: null } }),
+    db.jobPhoto.count({ where: { ...place, deletedAt: { not: null }, purgedAt: null } }),
+    db.jobNote.count({ where: { ...place, deletedAt: null, purgedAt: null } }),
+    db.jobNote.count({ where: { ...place, deletedAt: { not: null }, purgedAt: null } }),
   ]);
   return [
     { count: photos, one: "photo", many: "photos" },

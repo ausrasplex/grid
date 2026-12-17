@@ -8,7 +8,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { app, badRequest, conflict, notFound, requireCompany, type CleanupItem, type LevelUsage, type RequestContext } from "@grid/core";
+import { app, badRequest, conflict, notFound, requireCompany, type CleanupItem, type LevelUsage, type PlaceUsageQuery, type RequestContext } from "@grid/core";
 import { attachFile, audit, db, folderBytes, getRenderingSettings, isPlanLevel, purgeStoredFile, storedBytes, storedFilePath, type PlanLevel, type Prisma, type Tx } from "@grid/db";
 import { canSeeJob, isJobArchived } from "@grid/block-projects";
 import { disciplineName, disciplineOf, guessSheet } from "./parse";
@@ -511,11 +511,13 @@ export async function purgeDeleted(options: { before: Date; dryRun: boolean }): 
 
 
 
-/** Plan sheets filed to a level (any business), so an empty floor can be deleted. */
-export async function levelUsage(levelId: string): Promise<LevelUsage[]> {
+/** Plan sheets filed to a building or level (any business), so only one never used is deleted. */
+export async function placeUsage(query: PlaceUsageQuery): Promise<LevelUsage[]> {
+  if (query.activeJobsOnly) return [];
+  const place = query.levelId ? { levelId: query.levelId } : { buildingId: query.buildingId };
   const [sheets, deleted] = await Promise.all([
-    db.planSheet.count({ where: { levelId, deletedAt: null, purgedAt: null } }),
-    db.planSheet.count({ where: { levelId, deletedAt: { not: null }, purgedAt: null } }),
+    db.planSheet.count({ where: { ...place, deletedAt: null, purgedAt: null } }),
+    db.planSheet.count({ where: { ...place, deletedAt: { not: null }, purgedAt: null } }),
   ]);
   return [
     { count: sheets, one: "plan sheet", many: "plan sheets" },

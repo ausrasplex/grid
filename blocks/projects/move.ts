@@ -10,6 +10,7 @@
 
 import { app, badRequest, forbidden, requireCompany, usageWords, type JobAreaMoveHook, type JobPlace, type JobPlaceSheet, type LevelUsage, type RequestContext } from "@grid/core";
 import { audit, db, type Tx } from "@grid/db";
+import { pickable } from "@grid/block-sites";
 import { getProject, type JobView } from "./service";
 import type { MoveAreaInput } from "./validation";
 import { coverChanges, isFilingPlace, placeKey, placeName, samePlace } from "./places";
@@ -98,6 +99,8 @@ export async function moveJobArea(ctx: RequestContext, projectId: string, input:
   if (samePlace(from, to)) throw badRequest("Pick a different floor to move to");
   if (!isFilingPlace(job.site, from)) throw badRequest("That area isn't on this site");
   if (!isFilingPlace(job.site, to)) throw badRequest("Pick a floor to move to");
+  // Not onto an archived building or floor, unless the job is already on it.
+  if (!isFilingPlace({ ...job.site, buildings: pickable(job.site.buildings, job.covers) }, to)) throw badRequest("That floor is archived. Restore it on Buildings & levels first.");
   const fromName = placeName(job.site, from)!;
   const toName = placeName(job.site, to)!;
   const hooks = await moveHooks();
